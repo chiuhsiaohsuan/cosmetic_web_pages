@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { BUSINESS_DEMO } from '../shared/business-divisions';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../enviroments/enviroment';
 
@@ -7,6 +8,7 @@ import { environment } from '../../enviroments/enviroment';
   providedIn: 'root'
 })
 export class ProductService {
+  private businessDemo=inject(BUSINESS_DEMO);
 
   // 一般商品 API
   private apiUrl = `${environment.apiUrl}/products`;
@@ -21,6 +23,7 @@ export class ProductService {
 
 
   getImageUrl(path: string) {
+    if(this.businessDemo&&/^(data:image\/(png|jpeg|webp);base64,|blob:)/.test(path))return path;
     return `${environment.imageUrl}/uploads/${path}`;
   }
 
@@ -73,11 +76,16 @@ export class ProductService {
     limit: number = 10,
     search: string = '',
     category: string = '',
-    status: string = ''
+    status: string = '',
+    groupId: string = '',
+    productId: string = '',
+    divisionSlug: string = '',
+    skuCode: string = ''
   ) {
-
+    const idFilter=productId.trim();
+    const idQuery=skuCode.trim() ? '&product_code='+encodeURIComponent(skuCode.trim()) : idFilter ? '&'+(idFilter.startsWith('#')?'product_id':'product_code')+'='+encodeURIComponent(idFilter.startsWith('#')?idFilter.slice(1):idFilter) : '';
     return this.http.get<any>(
-      `${this.adminApiUrl}?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}&status=${encodeURIComponent(status)}`,
+      `${this.adminApiUrl}?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}&status=${encodeURIComponent(status)}&group_id=${encodeURIComponent(groupId)}${idQuery}${this.businessDemo&&divisionSlug?'&division='+encodeURIComponent(divisionSlug):''}`,
       {
         withCredentials: true
       }
@@ -133,10 +141,14 @@ export class ProductService {
 
   uploadDetailImages(
     productId: number,
-    images: File[]
+    images: File[],
+    retainedImages?: string[],
+    expectedImages?: string[]
   ) {
 
     const formData = new FormData();
+    if(retainedImages)formData.append('retained_images',JSON.stringify(retainedImages));
+    if(expectedImages)formData.append('expected_images',JSON.stringify(expectedImages));
 
     images.forEach((img, index) => {
 
@@ -167,10 +179,10 @@ export class ProductService {
 
   }
 
-  updateExistingDetailImages(productId: number, images: string[]) {
+  updateExistingDetailImages(productId: number, images: string[], expectedImages?: string[]) {
     return this.http.put(
       `${this.adminApiUrl}/${productId}/detail-images/order`,
-      { images },
+      { images, ...(expectedImages ? {expected_images:expectedImages} : {}) },
       { withCredentials: true },
     );
   }
@@ -183,17 +195,6 @@ export class ProductService {
     return this.http.put(
       `${this.adminApiUrl}/${id}`,
       product,
-      {
-        withCredentials: true
-      }
-    );
-
-  }
-
-  deleteProduct(id: number) {
-
-    return this.http.delete(
-      `${this.adminApiUrl}/${id}`,
       {
         withCredentials: true
       }

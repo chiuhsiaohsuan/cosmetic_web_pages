@@ -1,0 +1,26 @@
+/* Shared layout for the new/edit article pages: content on the left, publishing settings on the right. */
+.article-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.article-card { padding: 22px 24px; border: 1px solid #e3e8e4; border-radius: 14px; background: #fff; }
+.article-card h2 { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid #eef0ec; font-size: 17px; }
+.article-side { position: sticky; top: 16px; display: grid; gap: 16px; }
+.article-fields { display: grid; gap: 16px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.field { display: grid; gap: 6px; }
+.field label { font-size: 14px; font-weight: 500; color: #263c34; }
+.field small { color: #6b766e; font-size: 12px; }
+.field input:not([type=file]), .field select, .field textarea { box-sizing: border-box; width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid #c9d1cc; border-radius: 8px; background: #fff; font: inherit; }
+.field textarea { resize: vertical; line-height: 1.8; }
+.article-fields .field textarea.content { min-height: 360px; height: 360px; }
+.cover { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border: 1px dashed #c9d1cc; border-radius: 10px; background: #f3f5f2; color: #8a958d; font-size: 14px; }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.file-button { position: relative; display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid #b3c4a7; border-radius: 8px; background: #fff; color: #2f4b3c; font-size: 14px; font-weight: 500; cursor: pointer; }
+.file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.side-actions { display: grid; gap: 10px; }
+.side-actions button { width: 100%; min-height: 46px; }
+@media (max-width: 960px) {
+  .article-layout { grid-template-columns: minmax(0, 1fr); }
+  .article-side { position: static; }
+}
+.article-edit-page .page-header, .article-add .page-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
+.article-edit-page .page-header h1 { margin: 0; }
+/* The shared admin theme draws a card around this form; the two inner cards replace it. */
+.article-add form { max-width: none !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }

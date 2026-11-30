@@ -1,0 +1,96 @@
+<section class="taxonomy-admin">
+  <header class="page-header">
+    <div><h1>商品分類</h1></div>
+  </header>
+
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="reload()">重新載入</button></p>
+  }
+  @if (notice()) {
+    <p class="notice success" role="status">{{ notice() }}</p>
+  }
+
+  @if (loading()) {
+    <p role="status">正在載入分類…</p>
+  } @else {
+    @if (missingDivisions().length) {
+      <div class="missing-divisions">
+        <span>尚未建立的事業部：</span>
+        @for (d of missingDivisions(); track d.slug) {
+          <button type="button" class="secondary" (click)="createDivision(d.slug)" [disabled]="saving()">＋ 建立「{{ d.adminName }}」</button>
+        }
+      </div>
+    }
+
+    @for (division of data().divisions; track division.id) {
+      <article class="division-card">
+        <header class="division-header">
+          <div class="division-title">
+            <h3>{{ divisionTitle(division) }}</h3>
+            @if (hidden(division)) { <span class="status off">{{ status(division) }}</span> }
+            @if (division.code === 'treatment') { <small class="note">只用於療程，不會出現在商品前台</small> }
+          </div>
+          <div class="actions">
+            <button type="button" class="secondary small" (click)="edit('division', division)" [disabled]="saving()">編輯事業部</button>
+            <button type="button" class="primary small" (click)="createGroup(division)" [disabled]="saving()">＋ 新增母分類</button>
+          </div>
+        </header>
+
+        @for (group of groupsFor(division.id); track group.id) {
+          <section class="group-block">
+            <div class="group-name">
+              <strong>{{ group.name }}</strong>
+              @if (hidden(group)) { <span class="status off">{{ status(group) }}</span> }
+              <button type="button" class="link" (click)="edit('group', group)" [disabled]="saving()" [attr.aria-label]="'編輯母分類 ' + group.name">編輯</button>
+            </div>
+            <ul class="category-list">
+              @for (category of categoriesFor(group.id); track category.id) {
+                <li>
+                  <button type="button" class="category-chip" [class.off]="hidden(category)" (click)="edit('category', category)" [disabled]="saving()"
+                    [attr.aria-label]="'編輯分類 ' + category.name" [title]="hidden(category) ? status(category) : '編輯分類'">
+                    {{ category.name }}@if (hidden(category)) { <small>（{{ status(category) }}）</small> }
+                  </button>
+                </li>
+              } @empty {
+                <li class="empty">尚無分類，新增商品前請至少建立一個。</li>
+              }
+              <li><button type="button" class="add-chip" (click)="createCategory(group)" [disabled]="saving()">＋ 新增分類</button></li>
+            </ul>
+          </section>
+        } @empty {
+          <p class="empty">尚無母分類，請按右上角「新增母分類」。</p>
+        }
+      </article>
+    } @empty {
+      <p class="empty">尚未建立任何事業部，請從上方建立。</p>
+    }
+  }
+
+  <dialog #editor class="taxonomy-dialog" (cancel)="$event.preventDefault(); close()">
+    @if (draft; as d) {
+      <form (ngSubmit)="save()">
+        <h3>{{ d.id ? '編輯' : '新增' }}{{ levelLabel[d.level] }}</h3>
+        @if (parentName()) { <p class="parent">所屬：{{ parentName() }}</p> }
+        <label>名稱
+          <input name="name" [(ngModel)]="d.name" [maxlength]="nameLimit[d.level]" required autofocus />
+        </label>
+        @if (!d.id && d.level !== 'division') {
+          <label>網址代稱
+            <input name="slug" [(ngModel)]="d.slug" maxlength="120" autocomplete="off" />
+            <small>前台網址會用到，只能用英文小寫、數字與連字號；建立後不可修改。已自動產生，可直接使用。</small>
+          </label>
+        }
+        <label>排序（數字小的排前面）
+          <input name="sortOrder" type="number" min="0" step="1" [(ngModel)]="d.sortOrder" />
+        </label>
+        <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="d.isActive" /> 啟用</label>
+        <label class="check"><input type="checkbox" name="showInNav" [(ngModel)]="d.showInNav" [disabled]="!d.isActive" /> 顯示在前台選單</label>
+        @if (dialogError()) { <p class="notice error" role="alert">{{ dialogError() }}</p> }
+        <div class="dialog-actions">
+          <button type="button" class="secondary" (click)="close()" [disabled]="saving()">取消</button>
+          <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? '儲存中…' : '儲存' }}</button>
+        </div>
+      </form>
+    }
+  </dialog>
+</section>

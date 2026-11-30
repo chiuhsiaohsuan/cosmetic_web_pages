@@ -1,42 +1,32 @@
-import { Component, OnDestroy, OnInit, signal, computed, Inject  } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal, computed, Inject, inject, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DEFAULT_HOME_BANNERS, HomeBannerService } from '../services/home-banners';
+import { ProductPrice } from '../shared/product-price';
 import { DOCUMENT } from '@angular/common';
 import { Title, Meta } from '@angular/platform-browser';
 import { RouterLink } from "@angular/router";
 import { ProductService } from '../services/product';
 import { NewsService, News } from '../services/news';
 import { environment } from '../../enviroments/enviroment';
+import { CatalogApi, PublicFamily, displayPrice } from '../catalog/catalog-api';
+import { catchError, map, of, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink],
+  imports: [RouterLink, ProductPrice],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
 export class Home implements OnInit, OnDestroy {
-  slides = [
-    {
-      src: '2026海報(1).png',
-      alt: 'Banner image 1',
-    },
-    {
-      src: '2026海報(2).png',
-      alt: 'Banner image 2',
-    },
-    {
-      src: '2026海報(3).png',
-      alt: 'Banner image 3',
-    },
-    {
-      src: '2026海報(4).png',
-      alt: 'Banner image 4',
-    },
-    {
-      src: '海鑽石KV.jpg',
-      alt: 'Banner image 5',
-    },
-  ];
+  private banners = inject(HomeBannerService);
+  private destroy = inject(DestroyRef);
+  slides = signal(DEFAULT_HOME_BANNERS.map(b => ({id: b.id, src: this.banners.imageUrl(b.image), alt: b.alt})));
   environment = environment;
+  private catalog = inject(CatalogApi);
   products = signal<any[]>([]);
+  families = signal<PublicFamily[]>([]);
+  price = displayPrice;
+  catalogImage = (value: string | null) => this.catalog.image(value);
   latestNews = signal<News[]>([]);
   hotProducts = computed(()=>{
 
@@ -63,11 +53,25 @@ export class Home implements OnInit, OnDestroy {
   ngOnInit() {
     this.setHomeSeo();
     this.startAutoplay();
-    this.productService.getProducts()
-    .subscribe(products=>{
-      this.products.set(products);
-
-        
+    this.banners.publicList().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: data => {
+        this.slides.set(data.items.map(b => ({id: b.id, src: this.banners.imageUrl(b.image), alt: b.alt})));
+        this.currentSlide.set(0); this.restartAutoplay();
+      },
+      error: () => { /* Keep the existing homepage banners if management is unavailable. */ },
+    });
+    // New catalogue: products marked 首頁熱門商品 (newest ones until any are marked); legacy catalogue: products flagged as hot.
+    this.catalog.capabilities().pipe(
+      switchMap(c => c.source === 'v2'
+        ? this.catalog.list({ featured: '1', sort: 'default', limit: '4' }).pipe(
+            switchMap(page => page.items.length ? of(page) : this.catalog.list({ sort: 'default', limit: '4' })),
+            map(page => ({ families: page.items, products: [] as any[] })))
+        : this.productService.getProducts().pipe(map(products => ({ families: [] as PublicFamily[], products })))),
+      catchError(() => of({ families: [] as PublicFamily[], products: [] as any[] })),
+      takeUntilDestroyed(this.destroy),
+    ).subscribe(result => {
+      this.families.set(result.families);
+      this.products.set(result.products);
     });
 
     this.newsService.getNews().subscribe({
@@ -140,18 +144,18 @@ export class Home implements OnInit, OnDestroy {
 
   private previousSlide() {
     this.currentSlide.update((index) =>
-      index === 0 ? this.slides.length - 1 : index - 1
+      index === 0 ? this.slides().length - 1 : index - 1
     );
   }
 
   private nextSlide() {
     this.currentSlide.update((index) =>
-      index === this.slides.length - 1 ? 0 : index + 1
+      index === this.slides().length - 1 ? 0 : index + 1
     );
   }
 
   private startAutoplay() {
-    if (this.slides.length > 1) {
+    if (this.slides().length > 1) {
       this.autoplayId = setInterval(() => this.nextSlide(), 3500);
     }
   }

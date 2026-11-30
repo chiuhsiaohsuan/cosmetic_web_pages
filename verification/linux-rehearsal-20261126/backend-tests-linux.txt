@@ -1,0 +1,2304 @@
+
+> backend@1.0.0 test
+> node --test test/*.test.js
+
+✔ catalog display and fulfillment are independent from active status and stock (5.318052ms)
+✔ exact ID input preserves BIGINT precision and rejects injection or invalid values (0.946461ms)
+✔ order exact ID is bound to both count and page query alongside scope/type (123.597129ms)
+✔ product exact ID remains parameterized with name and category/status filters (61.692221ms)
+✔ invalid IDs fail before querying and both APIs retain login/admin middleware (145.613489ms)
+✔ operator codes are normalized and parameterized without changing the system ID contract (51.42164ms)
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+✔ legacy product DELETE answers 409 PRODUCT_DELETE_DISABLED before any SQL and stays behind admin auth (409.411671ms)
+✔ verified registration fixes member role regardless of client role; login and buyer qualification agree (401.914858ms)
+✔ legacy JWT without identity claims remains valid under the general site verifier (4.664567ms)
+✔ login refuses to issue a JWT when the same-connection identity query fails (8.138333ms)
+✔ login callback failure is handled once and releases its connection (6.071094ms)
+✔ write quota counts denied and failed business attempts, survives new instances and resets only at a new window (51.695373ms)
+✔ LINE verification and shared IP quotas apply independently of member identity (109.768875ms)
+✔ missing persistent HMAC key and unknown counter COMMIT fail closed without retry (4.969833ms)
+✔ throttled booking request returns Retry-After before LINE verification or business SQL (190.585552ms)
+✔ member cart read exposes canonical retail and discounted unit amounts (98.75806ms)
+✔ cart reads and batch merge are authenticated and owner scoped (155.323621ms)
+✔ same absolute guest merge does not double quantity or modify stock (69.442957ms)
+✔ unavailable or points-only products, bad quantities and duplicate IDs fail before writes (67.306706ms)
+✔ a failure on the second product rolls back every cart change (10.373751ms)
+✔ child reassignment updates only category metadata and canonical display name, retaining URLs and stock (297.930725ms)
+✔ child assignment to an inactive parent rolls back, and omission preserves the original parent (140.779961ms)
+✔ public child queries hide disabled parents but preserve ungrouped legacy categories and direct disabled state (37.374788ms)
+✔ group IDs reject malformed, negative, fractional, unsafe and boolean values (1.624764ms)
+✔ legacy category rename/move/delete and parent edits cannot bypass mapped family authority (53.291947ms)
+✔ parent admin API keeps both login and admin guards (88.352541ms)
+✔ create and rename preserve slug; invalid fields and duplicates are rejected (79.038228ms)
+✔ delete rejects any child, including inactive children; empty parent can be deleted (36.945029ms)
+✔ disabled groups are absent from public list but retain direct URL state (33.449588ms)
+✔ new assignments reject disabled or missing parents; original inactive assignment may remain (2.439553ms)
+✔ product edits lock group, category, product in order; preserve original inactive association (1.474612ms)
+✔ category reassignment during lock wait fails before writing a product (1.294531ms)
+✔ proposed migration is additive and does not seed groups or rewrite commerce data (1.406146ms)
+✔ DML-only metadata access uses one schema-scoped SELECT via the approved view (10.425384ms)
+✔ unavailable view, missing grants or missing definer is BLOCKED without fallback or retries (2.950062ms)
+✔ invisible, missing, duplicated or additional triggers cannot satisfy audit protection (3.645946ms)
+✔ trigger name alone is insufficient: event, table, timing and row orientation must match (1.83919ms)
+✔ complete logic must reject every change, without conditions, no-op bodies or extra SQL (7.182626ms)
+✔ formatting differences in SQL keywords and whitespace preserve the exact rejecting logic (1.211295ms)
+✔ failed audit inspection rolls back before any business writes and releases the connection (5.467099ms)
+✔ proposed local view is nonupdatable, non-overwriting and exposes only the audit metadata (4.835763ms)
+✔ release blocks legacy write bypasses and preserves reads/new transactional paths (4.522067ms)
+✔ original JSON numeric tokens cannot round fractional money into an approved integer (1.61331ms)
+✔ release configuration fails closed on disabled features, missing keys or production mail (2.735999ms)
+✔ API timestamps are explicit UTC and official booking URLs cannot escape allowed domains (1.827932ms)
+✔ proposed migrations are additive and keep original Fresh Install evidence unchanged (2.253838ms)
+✔ release capabilities and service catalog are public; mutation requires CSRF and a valid member session (207.947097ms)
+✔ new order API scopes members to their DB identity and never trusts an admin claim in JWT (53.519335ms)
+✔ admin refund queue includes the exact refunded order-item quantities and snapshots (13.435706ms)
+✔ owned order detail exposes refunded item quantities and exact item refund rows (20.434508ms)
+✔ rule replacement is admin-only, guarded, auditable and replayable by the original key (43.417897ms)
+✔ rule replacement is closed by default and rejects unsafe drafts without changing the active rule (23.307673ms)
+✔ audit failure rolls back replacement; lost commit acknowledgement is reconciled by original key (26.119127ms)
+✔ approved draft creation fixes policy fields and supports scoped lookup and idempotent replay (38.348344ms)
+✔ a stale expected active rule cannot replace a newer rule (12.494766ms)
+✔ explicit startup review validates actual metadata with admin, then accepts only the DML app connection (12.138372ms)
+✔ no registered review means no fallback: the observed empty app view remains BLOCKED (2.065503ms)
+✔ plain JSON cannot forge a completed administrator review (0.484436ms)
+✔ wrong UUID, wrong admin account or global privilege cannot produce a review (1.607581ms)
+✔ missing metadata, changed trigger logic, changed definer or warnings stop review (6.554183ms)
+✔ runtime target and app privilege drift block without falling back to admin or view (3.825587ms)
+✔ review freezes metadata rather than retaining mutable admin result rows (2.021521ms)
+✔ expiration uses a monotonic clock and prevents further queries without fallback (1.180486ms)
+✔ explicit revocation blocks a previously validated connection (2.050669ms)
+✔ connection wrappers inherit only genuine registered review and verify their own target (1.741727ms)
+✔ pool rejects and destroys an unexpected target before returning a connection (1.740203ms)
+✔ production cannot consume local startup review (0.699668ms)
+✔ notification-only mode requires one event ID and never invokes maintenance (3.111062ms)
+✔ local Worker defaults to a disconnected plan, and requires tag plus explicit startup review (1.006677ms)
+✔ midnight unpaid expiration uses existing cancellation, restores stock exactly once and sends nothing (76.404247ms)
+✔ timely reported bank payment stays on hold for manual review after the cutoff (32.824747ms)
+✔ stock restoration failure rolls back cancellation and retains original evidence (33.748974ms)
+✔ appointment text uses explicit Taipei time and refuses ambiguous timestamps (36.439785ms)
+✔ outbox and in-app summaries agree and details cannot replace the trusted text (4.449216ms)
+✔ LINE links are fixed local routes selected by kind, never payload URLs (fetch Mock) (6.548737ms)
+✔ pending points are not available before Taipei calendar day 8 begins (16.762444ms)
+✔ actual release activation moves pending exactly once and starts a full year at maturity (7.171978ms)
+✔ open refunds, unpaid orders and incomplete orders never promote pending points (1.807013ms)
+✔ requested, processing, full and unknown refund states fail closed without an open row (2.072471ms)
+✔ refund during waiting period reverses pending points without creating debt (4.634423ms)
+✔ partial refund reduces eventual activation without rewriting the lot or old ledger (2.623925ms)
+✔ two approved partial refunds recover only each additional amount (2.479151ms)
+✔ fractional goods refunds recalculate points from the exact remaining cents (1.090061ms)
+✔ 1000 earned / 800 spent / 200 left refund recovers 200 and records 800 debt (2.945347ms)
+✔ newly activated 500 points settle 500 of 800 debt before becoming spendable (6.980658ms)
+✔ already expired unused points are excluded from refund debt (8.70922ms)
+✔ discounted line allocations use largest remainders and sum to the order subtotal (4.51885ms)
+✔ discount allocation uses proportional weights before stable tie-breaking (0.841901ms)
+✔ integer merchandise, discount and final ceiling use BigInt once for the entire order (14.669952ms)
+✔ payment cutoff is exactly 24 hours after creation across midnight and leap day; SQL parsing never guesses a timezone (4.649334ms)
+✔ release quoting refuses v2 tokens while the old calculation contract stays available (1.565283ms)
+✔ physical cart, signed quote, immutable item snapshots and release settlement reconcile (SQL double) (115.878877ms)
+✔ v2 completed request replays its original decimal amount under a later release policy (30.185796ms)
+✔ missing release CHECK / NULL guard prevents a transaction before business writes (1.314337ms)
+✔ unknown COMMIT destroys connection, never retries or sends another rollback (1.424523ms)
+✔ physical refunds require item quantities and use saved discounted line amounts (55.657575ms)
+✔ rejected item quantities become available again, but approval reserves them permanently (14.720889ms)
+✔ approval rechecks item quantity and snapshot amount against earlier approved refunds (2.52037ms)
+✔ refund request is owner-bound, integer-capped and idempotent; a second pending request is rejected (11.600561ms)
+✔ approval requires actual refund reference, revokes service booking and cannot be overwritten (12.318264ms)
+✔ partial refunds are cumulative and preserve remaining service entitlement (5.640877ms)
+✔ rejecting a refund releases its hold without changing money, points or entitlement (2.183775ms)
+✔ failure after refund changes rolls back money, entitlement, appointment and decision together (1.782096ms)
+✔ H2 cannot ship a treatment, full refund or unresolved refund; valid physical shipping is preserved (2.664591ms)
+✔ service quote / order use real token codec, integer rounding, complete snapshots and zero freight (SQL double) (30.818336ms)
+✔ service cannot book before bank verification; next-day review accepts a timely bank receipt (12.999802ms)
+✔ the exact 24-hour cutoff, future bank timestamps and receipt before ordering require manual review (19.639959ms)
+✔ appointment revisions retain safe BIGINT IDs and invalidate old reminder versions (41.545185ms)
+✔ only admin can finish a treatment after its booked end, then earn waits until Taipei midnight on day 8 (20.901214ms)
+✔ wrong owner and non-admin bank verification cannot mutate an order (8.003063ms)
+✔ enabling request holds without slot enforcement cannot fall back to legacy scheduling (0.485198ms)
+✔ slot-backed confirmation reuses actual appointment/reminder service and cancellation versions (SQL double) (25.27055ms)
+✔ mock notification is explicitly mock_sent, idempotent and rechecks every transaction connection (21.532226ms)
+✔ changed or cancelled appointment suppresses queued reminders without sending (4.214538ms)
+✔ refund-in-progress defers the reminder instead of discarding it or calling LINE (3.230736ms)
+✔ LINE requires friendship and opt-in; missing friendship never invokes the sender (1.901966ms)
+✔ network uncertainty and stale processing become UNKNOWN without automatic resend (3.233404ms)
+✔ claim COMMIT failure cannot call external sender; wrong identity stops before any SQL (5.307035ms)
+✔ LINE adapter has one fixed API endpoint, no redirects, bounded timeout and persisted retry key (fetch Mock) (2.532598ms)
+✔ appointment and booking notifications link to booking progress, not payment or catalogues (4.218817ms)
+✔ delivery ACK followed by status-persistence failure halts even after a known database rollback (2.697785ms)
+✔ an unconfirmed claim cannot invoke the sender (9.039245ms)
+✔ delivery ACK without one persisted result becomes UNKNOWN and stops later sends (6.040329ms)
+✔ a scoped worker binds both claim and stale-job writes to synthetic member IDs (2.840129ms)
+✔ scope mismatch returned by a query cannot call the sender (1.310509ms)
+✔ maintenance candidates for orders and point lots are scoped before any mutations (6.698618ms)
+✔ single-notification scope is applied to claim and stale updates (5.590628ms)
+✔ delivery content version detects every reviewed field even within the same updated_at second (5.709036ms)
+✔ timestamps and logistics progress are excluded; DB numeric and route string IDs canonicalize equally (0.666668ms)
+✔ missing shipment has no dispatch version (0.480452ms)
+✔ fresh schema creates unique InnoDB tables in foreign-key order (3.471444ms)
+✔ fresh schema matches the existing SKU column, constraint, and index contract (12.757732ms)
+✔ fresh schema has no seeds, backfills, or upgrade DDL (0.90865ms)
+✔ public list only returns active banners with stable sort order; admin sees drafts (324.050572ms)
+✔ admin authentication and authorization precede SQL and image parsing (58.023765ms)
+✔ CSRF protects mutations before SQL (35.165188ms)
+✔ upload creates reencoded image and metadata together (61.908422ms)
+✔ editing order and unpublishing preserves image without trusting client paths (13.486954ms)
+✔ stale version and missing row do not overwrite data (33.464606ms)
+✔ delete requires version and removes only selected banner (29.076762ms)
+✔ invalid fields and missing image cannot create a banner (61.76437ms)
+✔ malformed and SVG images are rejected before SQL (40.145432ms)
+✔ known SQL failure rolls back and cleans new upload (88.536101ms)
+✔ COMMIT UNKNOWN keeps uploaded file and does not retry (45.231821ms)
+✔ unprovisioned schema returns explicit 503 and no fabricated admin data (10.557559ms)
+✔ replacement removes the previous managed image only after successful commit (75.338945ms)
+✔ oversize image is rejected before database writes (113.742703ms)
+✔ batch reorder updates all positions and versions in one transaction without changing images or visibility (24.492675ms)
+✔ failure after first reorder update rolls back the entire batch (15.516673ms)
+✔ reorder rejects duplicates, partial lists, and stale versions (62.22342ms)
+✔ reorder cannot bypass admin authentication or CSRF (32.569488ms)
+✔ unknown reorder commit is never retried and remains queryable (25.161346ms)
+✖ HTTPS proxy preserves raw webhook bytes and replaces untrusted forwarded headers (176.537212ms)
+Error: ENOENT: no such file or directory, stat '/srv/testrun/dist/https-test/browser/index.html'
+✔ HTTPS proxy rejects wrong host, secret/source paths and mail/business-write routes (56.145777ms)
+✔ disabled mail transport never loads nodemailer and rejects sending (110.148976ms)
+✔ persistent event insert is idempotent, templates are safe, and failed source transaction leaves no notification (10.189585ms)
+✔ disabled producer never touches the DB and unknown source types fail closed (0.953434ms)
+✔ actual HTTP notification router scopes list/read/read-all, cursor and category to current member (390.661568ms)
+✔ list query orders by the numeric column, not the string id alias (1.004051ms)
+✔ points notifications use the points category, fixed safe text, and never expose a lot id as an order link (1.008696ms)
+✔ unknown commit result never reports success or retries (0.786488ms)
+✔ real member repository security audit and notification roll back together with failed Mail Job (7.937594ms)
+✔ future isolated probe rejects absent approval, default port, nonloopback and wrong identity shape without connecting (2.740712ms)
+✔ LIFF verifier cannot be created without explicit approval or channel configuration (3.32761ms)
+✔ only official verify endpoint is called once; server verifies audience, issuer, expiry and LINE subject (72.526522ms)
+✔ invalid tokens, oversized responses and network uncertainty never retry or echo token (2.633895ms)
+✔ verified LINE subject must match this website member binding with consent and no block (3.266698ms)
+✔ default capability is disabled and never touches pool or LINE (217.094263ms)
+✔ loopback mock validates DNS, TCP and Node fetch without external requests (124.076593ms)
+✔ local mock timeout is bounded and classified without leaking error text (49.408123ms)
+✔ network classifier exposes only allowlisted error classes/codes (0.689961ms)
+✔ diagnostic timeout is range-limited and CLI target policy can be checked without network (26.186611ms)
+✔ binding status reports configured enqueue mode without claiming worker delivery (10.540678ms)
+✔ production binding requires explicit consent, State/Nonce/PKCE and same session; single-use challenge (20.705461ms)
+✔ production binding does not persist false binding: friend_false (8.106302ms)
+✔ production binding does not persist false binding: 403 (5.756651ms)
+✔ production binding does not persist false binding: timeout (8.671474ms)
+✔ production binding does not persist false binding: unexpected (2.339603ms)
+✔ production binding does not persist false binding: invalid_claim (4.280697ms)
+✔ missing proposed column stops before OAuth identity or authorization URL (1.052698ms)
+✔ legacy binding is not assumed a friend; notifications cannot be enabled without evidence (7.046046ms)
+✔ opt-out and unlink cancel only pending/retry and retain processing / accepted / uncertain attempts (13.910652ms)
+✔ consent changed during identity exchange invalidates callback binding transaction (5.600507ms)
+✔ P3 compatibility entry point uses exactly the shared production OAuth implementation (1.040511ms)
+✔ production callback rejects expired State before identity HTTP (1.418217ms)
+✔ production callback rejects consumed State before identity HTTP (1.74234ms)
+✔ production callback rejects different_member State before identity HTTP (2.032125ms)
+✔ shared Friendship rejects unexpected null JSON without retry (81.535398ms)
+✔ shared Friendship rejects unexpected string JSON without retry (2.386286ms)
+✔ shared Friendship rejects unexpected array JSON without retry (4.398794ms)
+✔ shared Friendship rejects unexpected non_boolean JSON without retry (2.450329ms)
+✔ official worker defaults disabled without DB, token provider or transport access (7.076174ms)
+✔ official readiness is read-only, checks 004/005/006 and never reads token (6.580883ms)
+✔ official database identity mismatch server_uuid stops before claim/token (2.6528ms)
+✔ official database identity mismatch database_name stops before claim/token (0.770844ms)
+✔ official database identity mismatch server_port stops before claim/token (1.48043ms)
+✔ official database identity mismatch active_roles stops before claim/token (2.209525ms)
+✔ official database identity mismatch account stops before claim/token (2.20888ms)
+✔ 006 wrong attributes column_type fail closed (6.399905ms)
+✔ 006 wrong attributes is_nullable fail closed (2.489084ms)
+✔ 006 wrong attributes column_default fail closed (1.925667ms)
+✔ only exact table privileges accepted; missing, global, cross DB, roles and Reservation mutation rejected (1.885695ms)
+✔ official configuration rejects protected DB cosmetic_copy_categories_010 (0.232987ms)
+✔ official configuration rejects protected DB cosmetic_test_line_p3_1ab2076ee776d555 (0.116945ms)
+✔ official configuration rejects protected DB cosmetic_test_line_acceptance_5047e416bd5f3e3b (0.096847ms)
+✔ historical accepted is never claimed (8.281964ms)
+✔ historical uncertain is never claimed (1.05202ms)
+✔ historical processing is never claimed (1.470643ms)
+✔ historical retry is never claimed (3.217132ms)
+✔ historical/unknown source mock is untouched (5.981477ms)
+✔ historical/unknown source no_marker is untouched (0.693836ms)
+✔ historical/unknown source old_activation is untouched (2.993356ms)
+✔ historical/unknown source before_activation is untouched (1.120619ms)
+✔ historical/unknown source short_key is untouched (1.896733ms)
+✔ historical/unknown source legacy_key is untouched (3.095449ms)
+✔ historical/unknown source prior_attempt is untouched (1.147236ms)
+✔ historical/unknown source reserved is untouched (0.879482ms)
+✔ historical/unknown source unconfirmed_friend is untouched (0.946517ms)
+✔ official Mock HTTP 200: one request and permanent reservation (86.095864ms)
+✔ official Mock HTTP 400: one request and permanent reservation (8.861239ms)
+✔ official Mock HTTP 500: one request and permanent reservation (13.146945ms)
+✔ official Mock timeout is terminal uncertain, never retries (7.700269ms)
+✔ multiple official workers claim one event and consume one DB reservation (36.256234ms)
+✔ Finalize failure and unknown commit acknowledgement never repeat HTTP (27.673788ms)
+✔ flag revoked after precheck prevents transport (4.819999ms)
+✔ official 004/005 schema defect missing_005 stops before token/claim (1.403136ms)
+✔ official 004/005 schema defect event_key_not_unique stops before token/claim (3.818303ms)
+✔ official 004/005 schema defect reservation_not_unique stops before token/claim (1.168833ms)
+✔ official 004/005 schema defect not_innodb stops before token/claim (1.240188ms)
+✔ permanent Reservation created by a competing process after Claim blocks transport and is preserved (32.309783ms)
+✔ actual enqueue output flows through official source checks to one Mock HTTP request (29.723691ms)
+✔ Clean schema plan is standalone, exact new database, no old rows/products, no destructive or reusable DDL (8.898149ms)
+✔ Initialize memory DB: all ten data tables zero, one identity row, least privilege accounts, baseline readback (90.258566ms)
+✔ Database name collision stops before CREATE DATABASE; no clean/drop/retry behavior (9.394553ms)
+✔ Schema failure preserves partial new artifacts and never creates baseline or rolls back destructively (21.920009ms)
+✔ Plan fail closed: old DB (12.780018ms)
+✔ Plan fail closed: old port (8.657977ms)
+✔ Plan fail closed: unknown UUID (6.94958ms)
+✔ Plan fail closed: unapproved (12.206636ms)
+✔ Plan fail closed: unsafe account (8.220375ms)
+✔ Plan fail closed: missing SID (22.410386ms)
+✔ Missing or broadened ACL rejects initialization and runtime before SQL (10.572815ms)
+✔ Runtime refuses mismatched UUID (24.393ms)
+✔ Runtime refuses mismatched version (14.763559ms)
+✔ Runtime refuses mismatched port (21.697433ms)
+✔ Runtime refuses mismatched database (16.727913ms)
+✔ Runtime refuses mismatched datadir (19.101473ms)
+✔ Runtime refuses mismatched event scheduler (15.622579ms)
+✔ Missing initialization, changed schema/zero baseline/digest and raw unregistered users fail closed (36.197862ms)
+✔ Runtime account grant rejection: missing (19.309591ms)
+✔ Runtime account grant rejection: excess (11.147248ms)
+✔ Runtime account grant rejection: global (22.035797ms)
+✔ Runtime account grant rejection: role (13.177298ms)
+✔ Member provisioning is explicit, generates synthetic provenance and cannot fake OAuth (384.021466ms)
+✔ First member operation checks both roles, zero data and local password without OAuth or event writes (621.766896ms)
+✔ First member operation refuses existing_member before writes (305.196055ms)
+✔ First member operation refuses existing_outbox before writes (12.385736ms)
+✔ First member operation refuses existing_order before writes (18.380617ms)
+✔ First member operation refuses existing_attempt before writes (19.089222ms)
+✔ First member operation refuses existing_reservation before writes (8.326058ms)
+✔ First member operation refuses bad_readonly_grants before writes (7.60491ms)
+✔ First member operation refuses bad_service_grants before writes (13.403959ms)
+✔ First member operation refuses other_id before writes (7.255343ms)
+✔ First member commit response loss stops without retrying either INSERT (270.702587ms)
+✔ Administrator member provisioning rejects missing initialization evidence before business writes (6.661168ms)
+✔ Clean DB full binding/acceptance Mock: accepted, separate storage, one HTTP, audit retained (520.744738ms)
+✔ Clean DB full binding/acceptance Mock: rejected, separate storage, one HTTP, audit retained (464.803743ms)
+✔ Clean DB full binding/acceptance Mock: uncertain, separate storage, one HTTP, audit retained (387.963352ms)
+✔ Clean DB full binding/acceptance Mock: timeout, separate storage, one HTTP, audit retained (479.767093ms)
+✔ Clean DB full binding/acceptance Mock: finalize_failed, separate storage, one HTTP, audit retained (550.059801ms)
+✖ Real ACL tool Dry Run creates nothing, and Verify rejects nonexistent layout (15.374941ms)
+✔ Public context uses approved v2 target and exact role; ACL/approval failure occurs before DB connection (26.668533ms)
+✔ Unconfirmed Console or placeholder HTTPS cannot enter v2 real binding; readonly configuration can remain unbound (8.954208ms)
+✔ Known safe errors are classified, arbitrary credential-looking exception text is never echoed (0.427763ms)
+✖ Public storage CLI Dry Run preserves UTF-8 metadata and requires independent approval before Apply (146.323902ms)
+✖ Windows secure administrator wrapper supports offline Dry Run and rejects unapproved initialization before prompting (14.811063ms)
+✔ Single confirmation initializes only clean memory DB, validates both roles, retains old fixtures, and publishes local runtime record (69.599191ms)
+✔ Explicit empty administrator password reaches fixed local preflight and completes memory initialization (24.20954ms)
+✔ Missing administrator password remains rejected before connection (6.859032ms)
+✔ Empty administrator password does not permit short readonly password (14.891457ms)
+✔ Empty administrator password does not permit short service password (9.130797ms)
+✔ Simple init rejects existing_parent before connecting or writing (10.032195ms)
+✔ Simple init rejects existing_root before connecting or writing (5.961309ms)
+✔ Simple init rejects unelevated before connecting or writing (10.091365ms)
+✔ Live readonly preflight rejects database_collision before any ACL or DB write (13.808061ms)
+✔ Live readonly preflight rejects account_collision before any ACL or DB write (7.130664ms)
+✔ Live readonly preflight rejects wrong_mysql_identity before any ACL or DB write (14.74356ms)
+✔ ACL parent failure is terminal and cannot create database (11.55086ms)
+✔ ACL storage failure is terminal and cannot create database (13.372398ms)
+✔ Failure during non-atomic DDL retains partial new artifacts, never drops, retries, or publishes readiness (27.952075ms)
+✔ Lost database completion result never retries or advances to publish (29.938229ms)
+✔ Post-initialization verify failure stops without retrying initialization (18.173716ms)
+✔ Post-initialization publish failure stops without retrying initialization (21.799013ms)
+✔ Missing confirmation or changed reviewed settings never connects or writes (15.316623ms)
+✔ Credentials and raw connection exceptions never appear in result; references are cleared (7.4675ms)
+✔ Protected local runtime trust replaces manual digest env, but rejects bad ACL, incomplete or altered records (176.457111ms)
+✖ Public PowerShell entry Preview is offline and does not prompt, initialize or expose credentials (14.073925ms)
+✖ PowerShell single-confirmation secure stdin transport: success (4.932085ms)
+✖ PowerShell single-confirmation secure stdin transport: unknown (7.42703ms)
+✖ Parent absent: Dry Run leaves synthetic filesystem unchanged and matches canonical policy digest (11.305446ms)
+✖ Parent fail closed: existing; never changes existing directories (6.977301ms)
+✖ Parent fail closed: reparse; never changes existing directories (7.348196ms)
+✖ Parent fail closed: wrong_owner; never changes existing directories (3.355763ms)
+✖ Parent fail closed: inheritance; never changes existing directories (6.234692ms)
+✖ Parent fail closed: broad_write; never changes existing directories (10.642923ms)
+✖ Parent fail closed: wrong_sid; never changes existing directories (7.990371ms)
+✖ Parent fail closed: wrong_target; never changes existing directories (9.192956ms)
+✖ Parent fail closed: wrong_operator; never changes existing directories (7.494095ms)
+✖ Parent fail closed: unelevated; never changes existing directories (10.282555ms)
+✖ Parent failure preserves restricted artifacts: create_failure (5.630802ms)
+✖ Parent failure preserves restricted artifacts: partial_failure (4.340868ms)
+✖ Parent failure preserves restricted artifacts: readback_mismatch (3.584912ms)
+✖ Parent failure preserves restricted artifacts: ancestor_changed (4.693773ms)
+✖ Parent failure preserves restricted artifacts: race (4.229101ms)
+✖ Parent Mock success verifies descriptor and readback, then actual Root Dry Run performs no Apply (4.944629ms)
+✔ Parent CLI refuses unapproved Apply before native adapter invocation (4.464897ms)
+✔ Approval metadata requires explicit candidate digest, real reference and operator-supplied time; only memory is changed in Mock (20.305273ms)
+✔ Parent and Storage approval scope cannot initialize any database or read credentials (5.522146ms)
+✖ Native exclusive creator compiles without invoking any Windows creation or ACL API (3.55699ms)
+✔ New baseline is a metadata allowlist; never promotes current observation into historical verification (10.289629ms)
+✔ Approved baseline must match independent canonical digest; changed UUID, approval, extra fields and future times fail (2.050901ms)
+✔ Proposal persistence refuses overwrite and preserves original bytes (14.003107ms)
+✔ SQL preview is fully commented, exact table scope, no password value, wildcard grants, audit deletion or account overwrite (2.047652ms)
+✔ SQL reachability inventory captures current locks and separates unexposed webhook/change paths (9.786741ms)
+✔ Actual preview with unresolved hostname, approval and member stays blocked; prints reasons, not input credentials (3.07736ms)
+✔ Synthetic complete metadata can validate but never grants operational readiness (3.951445ms)
+✔ Offline config fail-closed: old database (2.022105ms)
+✔ Offline config fail-closed: wrong port (2.034187ms)
+✔ Offline config fail-closed: wildcard allowlist (3.17314ms)
+✔ Offline config fail-closed: DB reservation off (7.608685ms)
+✔ Offline config fail-closed: scheduler on (1.825167ms)
+✔ Offline config fail-closed: legacy member (1.284938ms)
+✔ Offline config fail-closed: historical member (0.896566ms)
+✔ Offline config fail-closed: placeholder hostname (6.629803ms)
+✔ Offline config fail-closed: callback mismatch (2.200326ms)
+✔ Offline config fail-closed: Console unconfirmed (1.880508ms)
+✔ Offline config fail-closed: different provider (0.667929ms)
+✔ Offline config fail-closed: old state (0.900865ms)
+✔ Offline config fail-closed: external journal (0.633733ms)
+✔ Offline config fail-closed: repair enabled (0.607695ms)
+✔ Offline config fail-closed: unknown key (0.83117ms)
+✔ New Run guard excludes historical IDs/keys/runs and rejects incomplete provenance; never claims or sends (1.62997ms)
+✔ Historical snapshots cannot be invented from insufficient reports (1.325464ms)
+✔ Privacy aggregation cannot certify live bindings from synthetic-looking names/email alone (4.076694ms)
+✔ ACL plan rejects broad principals, old roots and unresolved SIDs; grants baseline/root read-only to executors (6.489963ms)
+✖ Windows parses proposed SDDL entirely in memory; no filesystem ACL is applied (6.064455ms)
+✔ Offline CLI unresolved config returns exit 2 and ACL unresolved SID returns exit 1 without side effects (236.874961ms)
+✔ Offline prepare refuses existing output directory before reading real evidence (95.091884ms)
+✖ PowerShell 5.1 wrapper synthetic pipe, isolation, preflight ordering, accepted, replay, transcript redaction (45.144212ms)
+✖ PowerShell 5.1 wrapper synthetic pipe, isolation, preflight ordering, timeout uncertain, replay, transcript redaction (35.721514ms)
+✔ P3 allowlist accepts explicit isolated target; rejects protected DB, missing pin, credentials and obsolete ports (17.640633ms)
+✔ P3 DB identity is SELECT only and requires exact server UUID, port, bind and database (1.918199ms)
+✔ P3 synthetic member guard rejects admin, old member, real email, disabled/deleted and existing orders (6.471872ms)
+✔ Friendship success uses current OAuth token, profile+openid, fixed GET, PKCE and verified ID token, returns no token (208.868225ms)
+✔ P3 OAuth/Friendship fail closed: not friend (51.54633ms)
+✔ P3 OAuth/Friendship fail closed: blocked (39.326964ms)
+✔ P3 OAuth/Friendship fail closed: 403 (35.621751ms)
+✔ P3 OAuth/Friendship fail closed: 500 (35.843573ms)
+✔ P3 OAuth/Friendship fail closed: timeout (57.05708ms)
+✔ P3 OAuth/Friendship fail closed: malformed body (69.52047ms)
+✔ P3 OAuth/Friendship fail closed: redirect (25.103701ms)
+✔ P3 OAuth/Friendship fail closed: profile missing (16.818211ms)
+✔ P3 OAuth/Friendship fail closed: openid missing (15.353307ms)
+✔ P3 OAuth/Friendship fail closed: nonce wrong (11.072821ms)
+✔ P3 OAuth/Friendship fail closed: issuer wrong (12.98475ms)
+✔ P3 OAuth/Friendship fail closed: audience wrong (19.084375ms)
+✔ P3 OAuth/Friendship fail closed: expired ID (16.202042ms)
+✔ P3 OAuth/Friendship fail closed: subject malformed (15.15763ms)
+✔ Friendship network unknown fails closed with safe error; no automatic retry (4.466824ms)
+✔ P3 binding retains authenticated member/session, consent, state, nonce, PKCE and replay rejection (48.299647ms)
+✔ P3 binding rejects expired state and 30 minute service expiry without HTTP (6.379051ms)
+✔ Private binding HTTP Host, Origin, scoped member login and callback fail closed (synthetic local server) (103.842971ms)
+✔ Fresh friendship receipt binds config and binding version, expires and contains no recipient/token (9.263593ms)
+✔ Pure Mock acceptance full lifecycle: accepted, permanent reservation and restart guard (106.612335ms)
+✔ Pure Mock acceptance full lifecycle: rejected, permanent reservation and restart guard (53.602485ms)
+✔ Pure Mock acceptance full lifecycle: uncertain, permanent reservation and restart guard (55.939629ms)
+✔ Pure Mock acceptance full lifecycle: timeout, permanent reservation and restart guard (1060.751598ms)
+✔ Pure Mock acceptance full lifecycle: finalize failure, permanent reservation and restart guard (36.330642ms)
+✔ Pure Mock acceptance full lifecycle: commit acknowledgement lost, permanent reservation and restart guard (44.603931ms)
+✔ Acceptance missing schema fails before prepare, claim, reservation or HTTP (4.325058ms)
+✔ Pure Mock acceptance preserves unrelated nine attempts, seven reservations and protected fault sample (55.686409ms)
+✔ LINE preflight accepts isolated same-origin HTTPS config without claiming channel verification (3.068163ms)
+✔ LINE preflight rejects remote DB, real sender and cross-origin callback without leaking values (1.125101ms)
+✔ LINE preflight rejects incomplete settings and credential-bearing or non-HTTPS URLs (3.396819ms)
+✔ approval snapshot binds the exact target, retry key, binding version and payload without exposing LINE ID (7.730061ms)
+✔ approval digest supports legacy preview text and rejects changed payload (0.831168ms)
+✔ approval digest is stable across JSON object key ordering (0.663707ms)
+✔ one-send scope only accepts isolated test DBs and single atomic reservation (9.33226ms)
+✔ Claim -> HTTP 200 -> Finalize: one request, no DB transaction open during HTTP, durable phases (183.046265ms)
+✔ HTTP 400 -> dead/rejected, one request, never re-sent (35.241274ms)
+✔ HTTP 401 -> dead/rejected, one request, never re-sent (34.47275ms)
+✔ HTTP 429 -> dead/rejected, one request, never re-sent (25.684312ms)
+✔ HTTP 500 -> uncertain/uncertain, one request, never re-sent (37.89847ms)
+✔ timeout stays uncertain and is persisted with a safe classification; not re-sent (102.313043ms)
+✔ network error after request_started is uncertain (not not_sent) and never auto re-sent (10.708571ms)
+✔ preflight failure never reaches HTTP, reservation hook or DB reservation (10.632765ms)
+✔ crash after Claim, before Reservation: no HTTP, no reservation, reconciler flags unverified and offers no repair (18.346794ms)
+✔ crash after Reservation, before HTTP: request_started never persisted, no HTTP, only controlled repair to dead (no requeue) (15.618208ms)
+✔ HTTP accepted but Finalize fails: known result is journaled, outbox stays processing, never re-sent (19.36945ms)
+✔ transient Finalize/commit failure is retried; result recorded once (19.762214ms)
+✔ DB drops before Claim: nothing sent, row untouched, later retry sends exactly once (30.05769ms)
+✔ DB drop while recording request_started: no HTTP; restart cannot resend (6.822033ms)
+✔ five concurrent workers: one Claim, one HTTP request, one attempt (32.791252ms)
+✔ DB reservation: unique per retry key; existing row blocks send and is untouched (22.930346ms)
+✔ stale worker after lease takeover cannot overwrite the newer state; lease expiry alone never resends (19.044391ms)
+✔ Reconciler diagnose is read-only; repair cannot turn uncertain into accepted/failed/pending (4.838512ms)
+✔ Reconciler finalize_from_attempt uses only the recorded final result (0.998895ms)
+✔ unlink racing claimed: worker owns Finalize, no duplicate HTTP (8.066783ms)
+✔ unlink racing reserved: worker owns Finalize, no duplicate HTTP (4.796205ms)
+✔ unlink racing request_started: worker owns Finalize, no duplicate HTTP (6.485524ms)
+✔ unlink racing finalize_failed: worker owns Finalize, no duplicate HTTP (7.562997ms)
+✔ opt_out racing claimed: worker owns Finalize, no duplicate HTTP (2.583706ms)
+✔ opt_out racing reserved: worker owns Finalize, no duplicate HTTP (6.445803ms)
+✔ opt_out racing request_started: worker owns Finalize, no duplicate HTTP (10.249742ms)
+✔ opt_out racing finalize_failed: worker owns Finalize, no duplicate HTTP (4.025222ms)
+✔ unfollow racing claimed: worker owns Finalize, no duplicate HTTP (3.065248ms)
+✔ unfollow racing reserved: worker owns Finalize, no duplicate HTTP (8.58164ms)
+✔ unfollow racing request_started: worker owns Finalize, no duplicate HTTP (3.621072ms)
+✔ unfollow racing finalize_failed: worker owns Finalize, no duplicate HTTP (3.201932ms)
+✔ opt-out after HTTP starts preserves dead response (5.066096ms)
+✔ opt-out after HTTP starts preserves uncertain response (2.990536ms)
+✔ complete 005 structural contract is required, not a three-column count (15.419597ms)
+✔ 004-compatible schema is reported separately and cannot start a 005 worker (0.916759ms)
+✔ file-only and conflicting reservation settings fail closed; API default is DB (1.818723ms)
+✔ repair is disabled unless separately opted in, even with an operator string (7.836832ms)
+✔ acceptance requires explicit isolated identity and rejects historical ports and real credentials in mock (2.1194ms)
+✔ MySQL integration entry refuses missing identity and historical port before connecting (556.529682ms)
+✔ push uses official HTTPS endpoint, bearer auth, JSON and the supplied retry key (77.71351ms)
+✔ same retry key and exact body can be resent for LINE deduplication (2.11055ms)
+✔ accepted retry-key conflict is terminal accepted, not retryable (0.77881ms)
+✔ 409 without accepted-request-id is uncertain and is not treated as successful delivery (1.423367ms)
+✔ HTTP 400 is a permanent non-retryable failure (0.996268ms)
+✔ HTTP 401 is a permanent non-retryable failure (1.148009ms)
+✔ HTTP 403 is a permanent non-retryable failure (0.591487ms)
+✔ HTTP 429 is surfaced for manual rate-limit handling and is not automatically retried (1.458552ms)
+✔ HTTP 5xx is uncertain and can be retried using the same retry key (3.757984ms)
+✔ timeout is uncertain and reports no response status (1.493274ms)
+✔ network failure is uncertain and reports no error text (0.703158ms)
+✔ reservation failure before fetch is definite not-sent (3.492203ms)
+✔ missing token is rejected and invalid recipient or retry key is not sent before network (0.953743ms)
+✔ sender returns accepted, not delivery confirmation, and never logs token or recipient (0.926284ms)
+✔ well-formed synthetic token builds Bearer header and sends exactly once (170.178492ms)
+✔ preflight rejects token with C0 control: 0 HTTP requests, no reservation, not_sent (7.892766ms)
+✔ preflight rejects token with DEL: 0 HTTP requests, no reservation, not_sent (1.601617ms)
+✔ preflight rejects token with NUL: 0 HTTP requests, no reservation, not_sent (4.936062ms)
+✔ preflight rejects token with LF: 0 HTTP requests, no reservation, not_sent (1.610053ms)
+✔ preflight rejects token with CRLF: 0 HTTP requests, no reservation, not_sent (3.058781ms)
+✔ preflight rejects token with BOM: 0 HTTP requests, no reservation, not_sent (2.111114ms)
+✔ preflight rejects token with zero-width: 0 HTTP requests, no reservation, not_sent (4.96654ms)
+✔ preflight rejects token with full-width: 0 HTTP requests, no reservation, not_sent (4.800603ms)
+✔ preflight rejects token with C1: 0 HTTP requests, no reservation, not_sent (2.75534ms)
+✔ preflight rejects token with NBSP: 0 HTTP requests, no reservation, not_sent (1.607019ms)
+✔ preflight rejects token with inner space: 0 HTTP requests, no reservation, not_sent (2.424702ms)
+✔ preflight rejects token with leading space: 0 HTTP requests, no reservation, not_sent (1.266375ms)
+✔ preflight rejects token with trailing space: 0 HTTP requests, no reservation, not_sent (1.77316ms)
+✔ preflight rejects token with tab: 0 HTTP requests, no reservation, not_sent (2.558026ms)
+✔ preflight rejects token with quote: 0 HTTP requests, no reservation, not_sent (3.607254ms)
+✔ preflight rejects token with apostrophe: 0 HTTP requests, no reservation, not_sent (2.386384ms)
+✔ preflight rejects token with backslash: 0 HTTP requests, no reservation, not_sent (1.361299ms)
+✔ token is never trimmed or repaired (1.435246ms)
+✔ preflight rejects bad recipient before reservation and network (2.137731ms)
+✔ preflight rejects bad retry key before reservation and network (4.644212ms)
+✔ preflight rejects no messages before reservation and network (8.336545ms)
+✔ preflight rejects 6 messages before reservation and network (3.287849ms)
+✔ preflight rejects non-object message before reservation and network (2.937404ms)
+✔ preflight rejects empty text before reservation and network (2.886102ms)
+✔ preflight rejects oversize text before reservation and network (1.131808ms)
+✔ preflight rejects circular payload before reservation and network (3.557663ms)
+✔ preflight rejects bigint payload before reservation and network (2.381312ms)
+✔ network error after fetch started stays uncertain and is classified without leaking (4.091053ms)
+✔ TypeError thrown by fetch itself is NOT treated as definitely not sent (5.634809ms)
+✔ concurrent senders cannot bypass the one-shot reservation (31.445548ms)
+✔ preflight failure leaves one-shot reservation file uncreated (2.627537ms)
+✔ eligibility rejects unlink, opt-out, blocked, binding-version and order-owner mismatch (10.428017ms)
+✔ dispatch processes one explicit outbox and records accepted as platform acceptance (20.964663ms)
+✔ unlinked or opted-out member is cancelled without calling sender (8.901114ms)
+✔ 409 means retry-key request already accepted; no second message classification (6.207711ms)
+✔ 4xx/429 become terminal manual-review states; 5xx/timeout stay uncertain and are never re-queued (30.921093ms)
+✔ retry stops before LINE retry-key 24-hour expiry window (2.688469ms)
+✔ single-send mode marks uncertain terminal and a second dispatch cannot resend (5.364877ms)
+✔ before-request failure is recorded as not sent and never calls transport (3.629039ms)
+✔ one-shot dispatch requires the exact approved recipient/content snapshot (7.587403ms)
+✔ unsupported sender mode is rejected without selecting queue items (1.705722ms)
+◇ injected env (46) from .env.example // tip: ◈ encrypted .env [www.dotenvx.com]
+✔ webhook requires configured destination; valid signed empty events succeed without sending (422.909483ms)
+✔ LINE signature validates the exact raw bytes and rejects altered, absent and malformed signatures (1.976382ms)
+✔ LINE binding is unavailable without explicit complete backend settings (0.678954ms)
+✔ official OAuth adapter sends PKCE verifier then verifies ID token server-side without persisting tokens (59.396039ms)
+✔ HTTP registration verification, canonical storage and duplicate Email 409 (419.91169ms)
+✔ HTTP registration Email boundary 100 (271.87371ms)
+✔ HTTP registration Email boundary 101 (228.372629ms)
+✔ HTTP registration Email boundary 200 (198.478807ms)
+✔ HTTP registration Email boundary 201 (183.174648ms)
+✔ HTTP registration Email boundary 254 (180.091079ms)
+✔ HTTP registration Email boundary 255 (22.432739ms)
+✔ HTTP login returns HttpOnly versioned cookie, validates JWT and rejects bad passwords/CSRF (73.900261ms)
+✔ HTTP Email change invalidates old cookie/reset URL, preserves LINE, and permits new Email login (139.123252ms)
+✔ HTTP forgot/reset uses Mock Mailer; consumed link and pre-reset session fail (262.449313ms)
+✔ HTTP checkout Email boundary 100 (51.779116ms)
+✔ HTTP checkout Email boundary 101 (30.826147ms)
+✔ HTTP checkout Email boundary 200 (30.148567ms)
+✔ HTTP checkout Email boundary 201 (37.028317ms)
+✔ HTTP checkout Email boundary 254 (38.533039ms)
+✔ HTTP checkout Email boundary 255 (42.24391ms)
+✔ HTTP invalid/control-character Email is rejected before auth, mail or order SQL (46.154938ms)
+✔ initializer preview preserves the exact member-only script order and grants without broad or LINE sender rights (8.889136ms)
+✔ invalid credentials cannot connect or appear in initializer output (1.596439ms)
+✔ wrong server identity stops before target queries or any SET/DDL (7.186404ms)
+✔ collision, DDL failure, and unknown SET outcomes never retry; readonly restoration is attempted (14.294173ms)
+✔ stale reviewed preview rejects all connections before any credential is used (2.359742ms)
+✔ restore SET acknowledgement lost / connection closed reports READ_ONLY_RESTORE_UNVERIFIED without reconnect or DDL replay (8.818051ms)
+✔ restore readback connection closed reports READ_ONLY_RESTORE_UNVERIFIED without reconnect or DDL replay (3.852279ms)
+✔ restore readback still OFF reports READ_ONLY_RESTORE_UNVERIFIED without reconnect or DDL replay (4.184489ms)
+✔ disable SET lost and restore also disconnected reports READ_ONLY_RESTORE_UNVERIFIED without reconnect or DDL replay (10.993048ms)
+✔ read_only drift after disabling super_read_only stops before database creation and never sets read_only OFF (4.924587ms)
+✔ successful Mock execution uses exactly previewed DDL and grants, then confirms readonly restoration (31.136489ms)
+✔ PowerShell credentials only cross stdin and unverified capture cannot report PASS (1.007519ms)
+✔ completed Mock schema/accounts cannot return PASS when readonly restoration is unverified: restoreDisconnect (9.521733ms)
+✔ completed Mock schema/accounts cannot return PASS when readonly restoration is unverified: readbackDisconnect (7.718435ms)
+﹣ Windows PowerShell 5.1 actual stdin transport preserves reviewed Chinese SQL and Unicode without a DB connection (0.233765ms) # SKIP
+✖ account-only preflight executes SELECT exclusively and does not require new passwords (10.93241ms)
+✖ partially existing account at any host reports privilege differences without GRANT, reset or repair (9.927902ms)
+✖ account completion rejects schema/index/FK/zero-data changes before any mutation (13.287105ms)
+✖ account-only path executes exactly two source CREATE USER and 38 source GRANT, preserves schema, and verifies logins (13.033823ms)
+✖ account completion stops for concurrent administrator work, unknown CREATE/GRANT, or extra privileges; never retries (26.237834ms)
+✖ account completion restoration disconnect reports READ_ONLY_RESTORE_UNVERIFIED without reconnect (14.133833ms)
+✔ account completion rejects a changed approval snapshot before connecting (6.767172ms)
+✖ completed accounts with lost readonly readback remain unverified, never successful (15.342289ms)
+✖ account verification detects schema/data drift without repairing or rerunning migrations (12.584757ms)
+✔ InnoDB plan is connection-free, has 27 implemented cases, and excludes shared instances and cleanup (3.141804ms)
+✔ target guard rejects 33307/33306, shared UUID, non-loopback, old DB, and shared datadir before connecting (3.196286ms)
+✔ execution requires explicit approval without any pool or credential lookup (3.411937ms)
+✔ SQL guard excludes globals, DDL, LINE records, cross-db access, and unarmed fixture writes (1.913197ms)
+✔ actual repository SQL passes the scoped adapter and UTC serialization; no real connection used (3.165026ms)
+✔ COMMIT response loss happens after exactly one real adapter commit; repository does not replay work (1.470836ms)
+✔ actual checkout module uses injected pool and isolated flags without loading .env or changing process flags (18.688897ms)
+✔ read-only schema helper counts only requested commerce/member tables, never LINE record tables (7.468942ms)
+✔ failed live identity preflight never arms writes, never emits credentials, and closes all mock pools (6.531615ms)
+✔ test launcher defaults to plan, uses UTF8 anonymous stdin, and never puts credentials in argv/env/files (1.749435ms)
+﹣ actual PowerShell test launcher without -Run only prints plan and prompts for no credentials (0.773494ms) # SKIP
+✔ continuation accepts only the specifically reviewed ALTER-only run with complete readonly evidence (15.76946ms)
+✔ long-email runner has no ALTER execution or migration loading path (1.040812ms)
+✔ explicit new Run may follow proven pre-write failures, never incomplete or mutating results (0.494964ms)
+✔ 254-column policy preserves charset, collation, NULL and default attributes (0.319465ms)
+✔ DDL assertion accepts only the observed equivalent receiver charset/collation spelling and 254 length (2.723948ms)
+✔ DDL assertion still rejects changes to other columns, index, FK, table options and AUTO_INCREMENT (2.160673ms)
+✔ DDL assertion does not hide receiver length, collation, nullability or default mismatches (6.313369ms)
+✔ new Run boundary fixtures normalize without accepting 255 characters (1.198731ms)
+✔ wrong instance is rejected before driver access and does not disclose credentials (3.694791ms)
+✔ readonly diagnosis forwards the exact synthetic credential once and safely classifies MySQL rejection (2.171533ms)
+✔ readonly diagnosis rejects missing credentials and unapproved account without connecting (1.237368ms)
+﹣ Windows PowerShell SecureString and the existing UTF-8 stdin path preserve synthetic credentials exactly (0.429605ms) # SKIP
+✔ profile only accepts validated name and phone; does not write email or sensitive fields (11.517157ms)
+✔ first address defaults; later addresses do not replace it; reads are private (22.234106ms)
+✔ serialized concurrent creates stop at ten and keep exactly one default (21.827322ms)
+✔ same request key creates once; changed body conflicts; result lookup is private (7.945042ms)
+✔ lost commit acknowledgement is resolved by reading, never creating a second address (5.493618ms)
+✔ two tabs editing one version have one winner and a 409 loser (4.076538ms)
+✔ default switch advances relevant versions and deleting default does not select a replacement (8.639459ms)
+✔ address rejects county before persistence (4.564065ms)
+✔ address rejects postal before persistence (6.520215ms)
+✔ address rejects version before persistence (8.948259ms)
+✔ address rejects control before persistence (3.922093ms)
+✔ address rejects long before persistence (3.035981ms)
+✔ address rejects owner before persistence (5.004771ms)
+✔ address write/request failure rolls back all artifacts (8.000235ms)
+✔ email start leaves email unchanged and stores only a code HMAC; no recoverable code in durable jobs (56.602618ms)
+✔ email verifies once, versions out sessions, records audit and durable old-email notification; LINE unchanged (13.245385ms)
+✔ wrong password persists rate counters but cannot create a challenge or mail (25.40737ms)
+✔ wrong code failures persist across five attempts; correct code after lockout is rejected (9.816193ms)
+✔ expired, wrong-purpose, wrong-member and invalidated challenges cannot update identity (28.270993ms)
+✔ resend rotates challenge/code and enforces cooldown even with a new start request (28.000601ms)
+✔ duplicate email is case-insensitive and two verifications racing for one target have only one winner (17.433984ms)
+✔ mail enqueue failure rolls back identity change, consumption and audit (8.891402ms)
+✔ Mock mailer success/failure is separate from DB and never automatically resends an unknown result (7.492693ms)
+✔ expired mail is suppressed; delivered encrypted payload is cleared (12.336618ms)
+✔ backend and frontend official dataset match exactly; no fabricated six digit codes (3.496104ms)
+✔ target email and IP rates are shared across different accounts and remain durable on rejection (66.310032ms)
+✔ concurrent verification of one challenge changes identity and queues old notice exactly once (11.003755ms)
+✔ old email notification remains durable after a Mock mailer failure; queued codes cannot be reconstructed after a crash (17.83957ms)
+✔ a hung Mock SMTP call is bounded and classified uncertain without an automatic resend (13.324611ms)
+✔ forgot-password cannot create a new reset link after the selected old Email changes (211.215913ms)
+✔ reset link selected before an Email change cannot update password after the link is cleared (115.134108ms)
+✔ successful reset consumes the exact token and increments the versioned session identity (99.915605ms)
+✔ anonymous address/profile/email requests are rejected before private reads or writes (155.540067ms)
+✔ legacy update explicitly rejects even unchanged Email and sensitive fields, without silent success (32.180052ms)
+✔ PATCH supports only本人 name/phone with CSRF and no-store (45.715512ms)
+✔ address HTTP lifecycle enforces versions, ownership and default deletion (96.766418ms)
+✔ address idempotency rejects bad keys, scopes results by authenticated owner (34.330279ms)
+✔ security and schema readiness are fail-closed, flags default disabled (28.226782ms)
+✔ email HTTP success clears the cookie and rejects all old/legacy sessions (77.917025ms)
+✔ safe API failures never include raw persistence errors (37.914125ms)
+✔ SQL adapter locks users first and serializes UTC dates without changing legacy pool config (9.433989ms)
+✔ SQL adapter does not retry an unknown commit and always releases its connection (5.534335ms)
+✔ member migration proposals derive FK type, reject collisions, and require email uniqueness preflight (3.619538ms)
+✔ member-only fixture supplies email capacity and reset fields without changing shared fixtures or loading data (3.817037ms)
+✔ new proposals do not modify LINE 004/005/006 audit/reservation structures (1.469369ms)
+✔ backend: shared parsing/multiplication vectors and currency boundaries (5.603584ms)
+✔ frontend: shared parsing/multiplication vectors and currency boundaries (2.977855ms)
+✔ earn is integer points after summing eligible cents, never a cash conversion (0.774958ms)
+✔ payment raw numeric token rejects exponents/rounding tricks without retaining payload (6.869284ms)
+◇ injected env (42) from .env.example // tip: ◈ encrypted .env [www.dotenvx.com]
+✔ D2-D mapped cohort is rejected by v1 member/admin create and legacy cancellation before stock mutation (21.322393ms)
+✔ anonymous cannot create, list, read or inspect shipments (237.54763ms)
+✔ notification HTTP writes retain production CSRF and disabled feature never queries notification tables (46.191335ms)
+✔ in-app notification is committed with actual order cancellation and rolls back on insert failure (4.124402ms)
+✔ member category queries are authenticated, owner-scoped and classify real payment/order fields (167.535854ms)
+✔ member cannot use admin routes (18.386469ms)
+✔ production login/logout keep Secure, HttpOnly and SameSite=None cookies (27.65578ms)
+✔ expired JWT is rejected by the real verification middleware (9.192088ms)
+✔ JWT admin claim cannot override the current database role (6.303624ms)
+✔ member creation uses authenticated identity, ignoring submitted user_id (17.553545ms)
+✔ versioned login signs auth_version and the original API middleware rejects the token after identity changes (20.846082ms)
+✔ both payment submission URLs require login; confirm requires admin (25.648199ms)
+✔ member B cannot read or mutate member A order, shipment, cart (62.667196ms)
+✔ CSRF rejects cookie-only writes; token endpoint is not cached (15.081844ms)
+✔ invalid statuses and unreasonable transitions reject with rollback/release (2.660445ms)
+✔ cancel twice restores stock once (0.954814ms)
+✔ member checkout uses locked member price and ignores forged client prices (3.452115ms)
+✔ manual guest and member orders receive canonical general and member prices respectively (5.389221ms)
+✔ invalid stored member price aborts checkout without order or stock writes (1.580269ms)
+✔ structured address is validated and snapshotted inside the original bank/COD order transaction (8.084418ms)
+✔ invalid region/version or disabled snapshot support stops before an order transaction (1.144301ms)
+✔ structured snapshot insert and original stock/cart/order writes roll back together (1.78313ms)
+✔ insufficient stock leaves no partial order (1.990468ms)
+✔ item SQL error rolls back order and inventory and stops processing (4.899306ms)
+✔ commit failure rolls back and releases the connection (1.750016ms)
+✔ checkout retry returns same order without another stock deduction (1.623813ms)
+✔ invalid quantities rejected (2.083402ms)
+✔ payment confirmation twice preserves original timestamp (1.696231ms)
+✔ legacy points order status and shipment writers cannot bypass Checkout (7.411081ms)
+✔ delivery save does not dispatch; explicit dispatch is idempotent (8.566469ms)
+✔ actual detail serializes marked UTC, retaining unmarked legacy times and dispatch version (2.972391ms)
+✔ cancelled or unpaid order cannot ship (1.431491ms)
+✔ invalid tracking URLs and logistics status rejected (0.548573ms)
+✔ old orders return empty shipments and retain timestamps (4.888077ms)
+✔ customer receipt does not set carrier delivered time (1.116062ms)
+✔ COD ships unpaid; receipt and settlement are independent and settlement is idempotent (4.086281ms)
+✔ cross-origin LINE routes enforce cookies, CSRF, Host/Origin and redirect errors to the front-end (128.923914ms)
+✔ dispatch detail exposes a version; admin B changing tracking after admin A GET makes POST conflict without writes (55.809367ms)
+✔ missing, malformed or stale dispatch version fails closed: missing (27.145501ms)
+✔ missing, malformed or stale dispatch version fails closed: 3 (33.254633ms)
+✔ missing, malformed or stale dispatch version fails closed: 64 (56.980069ms)
+✔ two admins concurrently dispatch one order: locking and shipped_at allow only one canonical outbox (70.917817ms)
+✔ unrelated order edits and same-second shipment timestamps do not cause version conflicts (21.108776ms)
+✔ outbox failure rolls back shipment time and order status in the same dispatch transaction (9.616817ms)
+✔ shipping succeeds with unbound membership and never invokes a sender (19.86265ms)
+✔ shipping succeeds with opt_out membership and never invokes a sender (28.247134ms)
+✔ shipping succeeds with blocked membership and never invokes a sender (25.978371ms)
+✔ shipping succeeds with consented membership and never invokes a sender (44.468957ms)
+✔ tracking correction after shipping neither creates a second event nor rewrites the first payload (20.695796ms)
+✔ legacy versioned event is preserved without inserting a canonical duplicate (25.741074ms)
+✔ legacy shipment:<id> event is also preserved with no second dispatch event (27.403067ms)
+✔ official backend feature flag enqueues only qualified members: bound (22.377978ms)
+✔ official backend feature flag enqueues only qualified members: unbound (20.420727ms)
+✔ official backend feature flag enqueues only qualified members: opt_out (19.716593ms)
+✔ official backend feature flag enqueues only qualified members: unconfirmed_friend (16.937563ms)
+✔ official backend feature flag enqueues only qualified members: cod (16.318502ms)
+✔ official backend feature flag enqueues only qualified members: identity_mismatch (11.639119ms)
+✔ official backend feature flag enqueues only qualified members: outbox_failure (13.080873ms)
+✔ current payment eligibility is rechecked under lock independently of the content version (33.40078ms)
+✔ unknown payment method is rejected before any transaction (0.676365ms)
+✔ legacy order commit uncertainty is explicit and never auto-retries (SQL double) (1.441212ms)
+✔ payment format rejects extra cents/exponents and accepts the exact decimal order amount (44.624181ms)
+✔ password policy accepts eight characters without composition rules and caps UTF-8 bytes (1.439088ms)
+✔ rejects non-string and over-72-byte passwords before any SQL (173.806066ms)
+✔ new link stores only versioned hash and an explicit UTC deadline (142.208792ms)
+{ event: 'password_reset_failed', phase: 'consume' }
+✔ current hashed link consumes the selected token using UTC and never retries unknown writes (105.477511ms)
+{ event: 'password_reset_failed', phase: 'mail' }
+{ event: 'password_reset_failed', phase: 'mail' }
+✔ callback and synchronous mail failures return neutral acceptance (24.564654ms)
+✔ new catalog SKU and image are committed together without copying general stock (264.779886ms)
+✔ catalog multipart saves validated image and audit in the same product/config transaction (49.707995ms)
+✔ known SQL rollback removes new asset and leaves previous image/stock unchanged (99.459218ms)
+✔ stale stock rejects image/config update and cleans the new file (105.489032ms)
+✔ unknown commit retains possible committed image and never retries the transaction (89.947898ms)
+✔ malformed image and SVG are rejected before any SQL commit (29.431475ms)
+✔ auth and closed feature gate run before the uploader (25.948435ms)
+✔ JSON-only clients retain existing image and cannot inject an image path (28.303586ms)
+✔ malformed multipart config is rejected with uploaded asset cleanup (85.174563ms)
+✔ new reward allocates zero by default with a new SKU; cash stock never copied (3.436033ms)
+✔ old points catalog cannot configure mapped SKUs or service/package products (6.027963ms)
+✔ stock allocation and adjustment require reason and optimistic stock comparison (5.414706ms)
+✔ ordinary SKU cannot be edited as a reward or have its stock repurposed (0.765716ms)
+✔ config failure rolls back product insertion and leaves no audit or cash stock change (1.083866ms)
+✔ same-snapshot concurrent stock edits permit only the first writer (2.689264ms)
+✔ rejects invalid stock, unknown identity/pricing fields and malformed quantities (0.877083ms)
+✔ new completion policy waits until Taipei day 8, excludes freight and preserves old orders (1.469665ms)
+✔ points activate at midnight on Taipei calendar day 8; the anniversary day expires after it ends (1.470703ms)
+✔ late worker execution never shifts activation or expiry (0.684223ms)
+✔ paid, shipped, cancelled and unpaid completed orders cannot activate (0.430621ms)
+✔ only unresolved refunds hold activation; completed partial refunds use the net grant (0.653663ms)
+✔ day 8 is Taipei midnight and expiry follows the full anniversary day (3.538749ms)
+✔ integer merchandise amount earns one point per NTD; fractional input is rejected (0.979922ms)
+✔ ambiguous database dates and impossible timestamps cannot authorize activation (1.497102ms)
+✔ reconcile accepts signed cancellation releases and debt settlement while rejecting wrong allocation signs (3.497636ms)
+✔ 12 calendar months remain valid through the anniversary day in Asia/Taipei (1.692446ms)
+✔ last valid date is the day before the exclusive expiry instant (2.681433ms)
+✔ expiry notice picks only the tightest due window and never after expiry (0.730664ms)
+✔ FEFO consumes earliest expiry first, skips pending, expired, void and exhausted lots (2.535082ms)
+✔ FEFO is deterministic for equal expiry and effective time (0.442682ms)
+✔ reconcile passes when account, ledger, lots and allocations agree (0.551437ms)
+✔ reconcile reports every kind of drift instead of trusting the cache (0.270573ms)
+✔ reconcile flags negative ledger, over-allocation, bad expiry and expiry backlog (1.032963ms)
+✔ debt and expiry ledger entries reconcile with partial allocation (3.009231ms)
+✔ earn rule is admin supplied, validated, strict, and calculated in integer cents with round down (1.461783ms)
+✔ redemption item and shipping settings validate per mode and restricted fails closed (0.92936ms)
+✔ only absent pre-035 tables permit legacy fallback; permission and connection errors propagate (5.477574ms)
+✔ legacy expiry delegates to unheld expiry on installed schema, including no active holds (17.437704ms)
+✔ legacy refund recovery rejects active holds before reading or modifying source allocations (8.27321ms)
+✔ real legacy debit locks account then rejects active hold before allocation or ledger writes (2.489961ms)
+✔ grants: column order and mysql2 row-object format do not matter (11.86565ms)
+✔ grants: a missing privilege or column fails (5.190886ms)
+✔ grants: any extra privilege, column, table, or option fails (1.768106ms)
+✔ grants: global, database-wide and cross-schema grants fail (1.596388ms)
+✔ grants: garbage rows are reported, not ignored (0.705737ms)
+✔ readonly: only SELECT on the listed tables (4.256585ms)
+✔ visible databases: default system schemas are fine, others are not (1.549927ms)
+✔ parseOnly: selects known scenarios and rejects the rest (1.380107ms)
+✔ runner grant mirror equals the grant plan documented in 011 (6.087802ms)
+✔ earn: disabled flag does nothing; no rule / wrong event / guest / cancelled / redemption order earn nothing (11.64648ms)
+✔ earn: points come from the admin rule, maturity from the rule, snapshot kept, one lot per order (11.894202ms)
+✔ earn: below the rule minimum earns nothing; order_completed rules ignore payment events (3.136815ms)
+✔ earn: a rolled back order transaction leaves no points, ledger row or notification (1.466077ms)
+✔ earn: unknown COMMIT is reported as unknown and never retried (1.327017ms)
+✔ earn: in-app notification flag off still posts points and writes no notification (1.242629ms)
+✔ activation: not before matures_at; then effective_at=matures_at, 12 month expiry, ledger and notification (5.153819ms)
+✔ activation: a run later than the 12 month window activates and expires in one transaction (8.626966ms)
+✔ activation: replay of an activated lot through the unit returns the stored entry (3.239112ms)
+✔ activation: pending points cannot be redeemed; they can once activated (5.742416ms)
+✔ activation: a lot whose source order was cancelled is held for an admin decision, never promoted or revoked (2.656281ms)
+✔ activation: interrupted run recovers; unknown COMMIT is reported, not retried, other lots continue (4.886212ms)
+✔ expiry: only the unused remainder expires, at the exact boundary, as a ledger row with a full-remainder allocation (1.922364ms)
+✔ expiry: month-end and leap-year lots expire after the clamped anniversary day (0.182968ms)
+✔ expiry vs redemption: debit first leaves only the remainder to expire; debit after the instant gets nothing (2.506394ms)
+✔ expiry: a lot already fully used is never written off; a lot used after selection is re-checked under lock (1.057647ms)
+✔ expiry: other members are untouched and an over-allocated lot fails closed (1.401328ms)
+✔ reminders: none early, one per window per lot, 30 and 7 are distinct, used-up lots skipped (4.095803ms)
+✔ reminders: a missed 30-day window is not back-filled; notification flag off writes nothing (0.705989ms)
+✔ reminders: id-cursor paging reaches every lot even when earlier lots were already notified (5.419187ms)
+✔ lifecycle runners: disabled when POINTS_ENABLED is off; batch size validated (0.903714ms)
+✔ admin lifecycle API: off by default, admin only, runs one task per call (337.520046ms)
+✔ new policy earns at the fixed 1:1 rate and matures at Taipei day 8 midnight (3.979319ms)
+✔ versioned earn: sum cents once, pin eligibility rule, post once and preserve historical ledger (SQL double) (1.450739ms)
+✔ versioned earn: unpaid/production/unapproved snapshots cannot authorize posting (0.965866ms)
+✔ versioned earn: later active ratio does not reprice a pinned ungranted order (0.880257ms)
+✔ new policy capture is disabled by default, production blocked, and snapshot is write-once (1.754953ms)
+✔ new earn policy rejects rules outside the approved fixed contract (1.101209ms)
+✔ versioned earn: committed-but-unacknowledged grant is found by original event key, never posted twice (SQL double) (1.225461ms)
+✔ full quote/redeem/manual receipt/shipping flow preserves points and snapshots (54.206207ms)
+✔ cancellation restores only live lots and is idempotent without extending expiry (12.827005ms)
+✔ paid cancellation keeps receipt and raises manual refund review without claiming refund (5.83835ms)
+✔ server state, owner, auth version and idempotency content cannot be bypassed (14.393686ms)
+✔ changed quote, expired token, stock and points are rechecked before writes (35.560812ms)
+✔ each redemption write failure rolls back order, stock, ledger, audit and idempotent result (24.427373ms)
+✔ receipt, shipping and cancellation partial writes roll back atomically (62.84546ms)
+✔ lost COMMIT ACK and rollback uncertainty return UNKNOWN without retry; lookup confirms persisted result (11.718031ms)
+✔ serial mock competitors cannot duplicate a request or both cancel and ship (5.001151ms)
+✔ voided sources, debt and already recovered grants block cancellation without returning stock (12.061394ms)
+✔ bad payment evidence, wrong carrier and stale versions do not change order state (7.034215ms)
+✔ address quote uses only server-owned address and rechecks its version (3.290831ms)
+✔ quote rejects unavailable offers and configuration; insufficient points cannot get a token (6.701945ms)
+✔ cancelled orders continue counting against lifetime member limits (2.998998ms)
+✔ inspection enforces ownership, redacts member receipt and reports cancellation without claiming refund (9.209905ms)
+✔ lock waits cannot carry an expired token or expired point lot into a new order (5.490742ms)
+✔ import, confirm and switch approved versions under year lock while retaining previous data (61.934444ms)
+✔ confirmation requires valid admin, unchanged digests and explicit source confirmation (16.095113ms)
+✔ selection rejects unapproved, stale or tampered versions and rolls back event failure (34.323171ms)
+✔ official 2026/2027 calendars match the reviewed MANIFEST and pass the checkout parser (54.252677ms)
+✔ cross-year review deadline skips the 2027 New Year holiday and the weekend (7.390727ms)
+✔ submission pins approved version and verification ignores later selection changes (51.50357ms)
+✔ cross-year snapshots require both approved calendars and preserve their order (28.749255ms)
+✔ tampered deadlines, version references, or approval history fail closed (25.910563ms)
+✔ lock waits cannot bypass payment expiry or silently change the submission day (13.578807ms)
+✔ approved stored version can be restored and used for a stable payment snapshot (15.188494ms)
+✔ raw bytes and parsed workday changes are each bound to the approved version (27.318984ms)
+✔ calendar migration remains a guarded unresolved review template (1.872458ms)
+✔ mixed lots restore only unexpired points and cancel-expiry allocations net to zero (21.341735ms)
+✔ malformed, duplicated or missing original allocations never produce a partial plan (3.187254ms)
+✔ uncertain recovery, voided batches and debt block restoration explicitly (0.97434ms)
+✔ closed by default; isolated target and production configuration fail closed (197.523593ms)
+✔ real Cookie authentication, auth version, administrator checks and CSRF protect writes (132.695545ms)
+✔ resource ownership comes from Cookie; command bodies cannot override order or actor; unsupported actions absent (140.068853ms)
+✔ Express 5 null-prototype query reaches list/catalog; allow-list and repeated keys still rejected (70.261508ms)
+✔ production server mounts only the closed-by-default production composition; never isolated, legacy or 037 routers (1.261388ms)
+✔ lookup separates roles and actions; storage details never leak (74.845617ms)
+✔ admin delivery/ship routes: admin + CSRF + strict fields; order id and actor come from URL and Cookie (89.405266ms)
+✔ batch expiry routes are admin-only and CSRF-protected; bodies pass through unchanged (57.337186ms)
+✔ signed JWT passes the real site verifier before Checkout identity-domain enforcement (271.469879ms)
+✔ closed by default: no pool is created, capabilities report disabled and every operation is 503 (117.773667ms)
+✔ checkout identity domain rejects legacy and cross-schema JWTs on member and admin routes (93.914882ms)
+✔ every prerequisite is required: flag, member security, dedicated non-root account, server UUID, shipping rule, bank text (2.90208ms)
+✔ flag on rejects absent, legacy and rehearsal checkout schemas before creating a pool (72.398423ms)
+✔ enabled only after read-only preflight verifies target and 038 schema; capabilities then carry bank text (56.919235ms)
+✔ target, account or schema mismatch keeps the mall closed; per-transaction verifier rejects foreign targets (73.417696ms)
+✔ paid checkout stays closed for missing, unapproved, ambiguous or incomplete calendars (118.779062ms)
+✔ paid checkout preflight requires calendar coverage across the 24-hour reporting window (15.062104ms)
+✔ failed preflight closes the dedicated pool once and keeps every Checkout write closed (42.259395ms)
+✔ application and enabled router construction failures each close the pool once (54.744246ms)
+✔ pool close rejection is recorded without opening Checkout or rejecting ready (22.798361ms)
+✔ multi-SKU reservation holds aggregate points and each SKU without debiting, replay is immutable (33.825181ms)
+✔ paid redeem checks the real approved calendar in its transaction and rolls back on invalid coverage (77.410124ms)
+✔ paid redeem rejects missing next-year calendar before committing any order or hold (16.821831ms)
+✔ calendar becoming invalid after a valid paid order blocks the next paid redeem but not free redeem (65.968112ms)
+✔ existing paid order submits under a later approved selection, and invalid selection fails closed (61.544563ms)
+✔ free and threshold-free consume both holds atomically, without payment rows or deadline (21.112968ms)
+✔ second SKU, consume and audit failures roll back all business state and request result (32.967466ms)
+✔ report, rejection and confirmation preserve deadline and consume stock only once (21.165548ms)
+✔ exact 24-hour boundary denies report, expiry releases once and cancellation races are serialized (17.42986ms)
+✔ unshipped free order refund credits and returns once, preserving consumed evidence (12.517009ms)
+✔ concurrent redemptions cannot oversell; unknown commit halts further commands (20.255163ms)
+✔ simultaneous requests sharing a key create one order and one reservation (16.284856ms)
+✔ HTTP quote supplies server prices and versions, rejects injected fields, and never reserves (14.713943ms)
+✔ shipment stays closed unless fulfillment is explicitly enabled (8.848491ms)
+✔ admin delivery then ship: debited-only, versioned, idempotent, atomic, and terminal afterwards (39.027297ms)
+✔ unpaid or under-review orders cannot receive delivery data or be shipped; member cancel blocked after shipment (18.044224ms)
+✔ admin batch expiry: only due unpaid orders expire, each via the expire command; review-overdue is remind-only; replay is safe (36.47435ms)
+✔ batch expiry stops on a non-definite failure and reports the remaining orders as not attempted (13.112332ms)
+✔ offline command defaults to a disconnected plan and requires explicit synthetic mode (1.40911ms)
+✔ all synthetic scenarios finish without printing private snapshots or tokens (77.458085ms)
+✔ only linked outstanding debt is cleared and settled points return to their original lot (2.95646ms)
+✔ a restored settlement lot expires at its original boundary without a grace period (0.256785ms)
+✔ fully outstanding and fully settled linked debts are both reconciled without affecting other debt (0.1622ms)
+✔ one settlement transaction can allocate to multiple debt parts on the same lot (4.480716ms)
+✔ multiple settlement lots are reversed independently with their original expiries (0.796343ms)
+✔ unproven, duplicate, over-reversed or time-inconsistent settlements fail closed (0.934044ms)
+✔ one refund settles redeemed debt before reserved debt, then orders parts by time and numeric ID (0.643476ms)
+✔ repayment cannot mix refunds or accept duplicate, future or invalid debt parts (0.727703ms)
+✔ repayment prioritizes older refunds before newer redeemed debt (0.963373ms)
+✔ repayment validates all refunds even when an earlier refund exhausts the payment (0.588902ms)
+✔ release separates refunded source recovery, held expiry, debt correction and substitute restoration (2.945974ms)
+✔ release without linked refunds preserves original expiry and unrelated debt (0.346722ms)
+✔ release expires restored substitute points at their original boundary (0.306956ms)
+✔ release continues with provable corrections and reports invalid settlement and substitute sources (2.903736ms)
+✔ release reverses substitute recovery against its original refund ledger, not the refund ID (2.358204ms)
+✔ release rejects invalid source flags, attribution over the hold, unrelated debt and chronology (2.866348ms)
+✔ release aggregates reversible allocation limits and outstanding debt across distinct links (1.562506ms)
+✔ refund evidence migration remains guarded, unresolved and append-only (1.722751ms)
+✔ release schema binds each order to its stock movement and prevents duplicate redeemed debt parts (1.072323ms)
+✔ one refund recovery transaction can correct multiple independently attributed holds (0.744268ms)
+✔ settlement reversal evidence distinguishes debt parts sharing one transaction and lot (0.847741ms)
+✔ each reversal kind must reference its exact refund recovery or substitute evidence row (2.399945ms)
+✔ each carrier accepts its destination shape and preserves textual store identity (3.299655ms)
+✔ destinations reject unknown carriers, incomplete stores and injected fields (1.17457ms)
+✔ all carrier fees require payment before shipping and transitions do not mutate input (1.660486ms)
+✔ cancellation is terminal and never turns paid shipping into a claimed refund (3.703995ms)
+✔ untrusted or inconsistent state fails closed (1.778366ms)
+✔ persists FEFO holds without posting a debit and excludes them from another reservation (16.88548ms)
+✔ rechecks time after lot locks and rejects insufficient or indebted accounts (2.579372ms)
+✔ rejects inconsistent ledger and incomplete or foreign-owned active holds (3.930914ms)
+✔ refund recovery state locks the account and returns verified active holds and source usage (5.027187ms)
+✔ detail write failure rolls back the header in the caller transaction (1.017136ms)
+✔ point and stock holds share a transaction and stock is reserved, not sold (6.11968ms)
+✔ stock hold failure rolls back both the point hold and the stock decrement (8.496487ms)
+✔ stock hold rejects a mismatched order item and cannot be created twice (6.765922ms)
+✔ release verifies its original movement and returns stock exactly once (8.968359ms)
+✔ release failure rolls back stock and its release movement (7.222814ms)
+✔ release rejects clock rollback and stock overflow without altering the hold (2.8569ms)
+✔ consumes exactly the original held lots even after one expires (4.996559ms)
+✔ consume blocks debt and invalid reservation time without changing the hold (5.37196ms)
+✔ consume rolls back ledger, allocations, balance and hold on each write failure (6.94597ms)
+✔ consuming points and stock is atomic and never decreases stock a second time (8.80527ms)
+✔ stock confirmation rejects mismatched debit allocations and rolls point consumption back (10.782268ms)
+✔ expiry writes off unheld points at the boundary and leaves reserved points redeemable (3.339405ms)
+✔ expiry preserves fully held lots, runs despite debt, and rejects inconsistent replays (5.823453ms)
+✔ expiry replay checks the original ledger and allocation, not only the idempotency key (1.089429ms)
+✔ expiry failure rolls back ledger, allocation and account changes (7.127712ms)
+✔ multi-SKU order reserves each item once with its own deterministic movement key (3.07597ms)
+✔ multi-SKU consume marks every hold with the debit and never decrements stock again (3.277148ms)
+✔ multi-SKU release restores each product once, one release event, release_order_id set (5.478398ms)
+✔ a failed second reservation rolls back points, stock and earlier holds (1.61838ms)
+✔ mixed, missing and uncovered stock holds are never reported complete (6.802472ms)
+✔ stock holds reject crossed item, order, product, owner and debit links (14.608362ms)
+✔ member limit usage reads order_items so multi-SKU orders count each product (1.424406ms)
+✔ order cancellation releases stock and points once and expires released overdue lots (4.299625ms)
+✔ refund impact and expiry evidence failures roll the entire cancellation back (11.392898ms)
+✔ consumed multi-SKU refund preserves expiry, credits once and returns every SKU once (24.255551ms)
+✔ recovered refund source and stock refund failure never leave a partial credit (17.317574ms)
+✔ requires explicit target/schema review and refuses write entry before acquiring a connection (3.728147ms)
+✔ target review precedes session settings and schema review precedes all application reads (2.687568ms)
+✔ unknown target/schema cannot read business rows and rollback is never retried (3.875922ms)
+✔ SQL order reader verifies every monetary, ownership and projection snapshot (20.795911ms)
+✔ request queries stay parameterized, scoped and preserve BIGINT JSON result strings (1.207457ms)
+✔ database time projection preserves UTC milliseconds and rejects coercion or precision loss (1.566113ms)
+✔ receipt and cancellation map integer fees and UTC without reading unrelated orders (2.749009ms)
+✔ quote reads reuse public SKU eligibility, preserve offer versions and scope stored addresses (14.084325ms)
+✔ uncertain BEGIN or setup rollback is UNKNOWN and permanently blocks further commands (50.976405ms)
+✔ known schema failure with acknowledged rollback preserves the original error (2.535278ms)
+✔ SQL-backed application creates paid-shipping order with real FEFO ledger, inventory CAS and audit primitives (67.680366ms)
+✔ write approval and fresh target-bound review are required before any connection (4.310686ms)
+✔ every redemption persistence failure discards the entire synthetic transaction (119.080792ms)
+✔ receipt and projection failures never publish paid or partial receipt state (87.564194ms)
+✔ lost commit ACK destroys the connection without rollback retry, halts writes and permits readonly lookup (15.385596ms)
+✔ rollback uncertainty destroys once and does not retry or commit (8.856321ms)
+✔ unreviewed store address columns cannot write orders and unknown actions cannot reserve requests (11.905115ms)
+✔ incomplete unit cannot commit; closed units cannot execute new commands or be reused (2.479776ms)
+✔ unverified write schema rolls back once and destroys without performing business DML (6.957019ms)
+✔ review expiry is rechecked before raw COMMIT and cannot be extended by mutating caller proof (22.801226ms)
+✔ a valid initial stock version zero advances to one without bypassing CAS (18.826262ms)
+✔ paid shipment atomically saves immutable carrier, tracking, UTC basis, order and sidecar projections (21.466994ms)
+✔ unpaid, missing receipt or preexisting shipment blocks dispatch without overwriting history (55.76756ms)
+✔ unpaid and paid cancellation restore original lots once, preserve receipt and append linked audit facts (52.603962ms)
+✔ at exact expiry cancellation reverses and expires in one transaction without reviving points (15.241108ms)
+✔ source recovery, voided lots, debt or corrupted original allocations stop cancellation before any refund (58.687309ms)
+✔ every shipment and cancellation persistence fault rolls back ledger, stock and all projections (211.442011ms)
+✔ cancel ACK uncertainty permits only original-result lookup, never a second stock or point return (15.615044ms)
+✔ cancelling a lot already processed by expiry appends a distinct expiry and reconciles signed reversals (28.33928ms)
+✔ review-only migration covers every new table column emitted by the real SQL adapter (31.892022ms)
+✔ submission enters review and snapshots the two-workday deadline (37.451638ms)
+✔ exclusive 24-hour boundary rejects late submission and releases only unpaid reservations (12.885531ms)
+✔ reported transfers stay reserved after review deadline and require manual cancellation review (22.582493ms)
+✔ debt blocks confirmation for manual review without changing the reservation state (15.338713ms)
+✔ rejected report returns to awaiting payment without extending the original deadline (7.653693ms)
+✔ zero shipping fee needs no transfer, review, deadline alert or cancellation path (7.106915ms)
+✔ invalid amounts, account digits and transfer timestamps never enter review (7.610611ms)
+✔ approved shipping carriers have fixed bank-transfer fees and distinct destinations (4.561291ms)
+✔ offer sets points price; cash covers only shipping and earns no points (1.532208ms)
+✔ rejects fractional, invalid or unsafe points and multiplication overflow (4.069152ms)
+✔ cancel returns only the unexpired portion without extending original deadlines (2.085752ms)
+✔ proposed points mall migrations stop before any DDL (8.119733ms)
+✔ case store SQL references only columns defined by the proposed case schema (6.016388ms)
+✔ proposed case schema preserves hold identity and append-only classification constraints (6.859843ms)
+✔ proposed trigger metadata view remains guarded, nonupdatable, and target-bound by template (2.851938ms)
+✔ reservation/payment proposal preserves legacy debits and records hold-first payment state (14.193188ms)
+✔ approved payment policy: multi-SKU sidecar, free shipping, optional payer, in-window resubmission (1.53816ms)
+✔ reservation proposal pins redeemed refund evidence and closes nullable CHECK branches (2.448587ms)
+✔ one order may hold several SKUs, each with its own movement and shared debit (2.31973ms)
+✔ a partial multi-item reservation rolls back every row (5.335014ms)
+✔ stock holds reject items that belong to another order or product (3.519741ms)
+✔ requires a pool and an explicit case schema verifier before composing the application (2.226939ms)
+✔ case listing runs behind commerce and case schema verification in one transaction (14.553218ms)
+✔ request lookup distinguishes absent, unresolved, and committed results within the admin scope (7.800726ms)
+✔ classification, idempotency result, and admin audit commit together and replay once (12.746922ms)
+✔ audit failure rolls back the case event and idempotency row together (4.944578ms)
+✔ schema verification failure prevents case reads and rolls back (1.330677ms)
+✔ application rejects non-admin actors before opening a transaction (0.829581ms)
+✔ classifies a case incrementally and marks it resolved only at the exact case total (4.496787ms)
+✔ rejects over-classification and invalid redeemed or reserved links (1.821646ms)
+✔ rejects invalid prior resolution totals and empty submissions (1.043246ms)
+✔ complete case schema metadata validates regardless of row ordering (19.212848ms)
+✔ case schema rejects ID type drift, hidden indexes, changed foreign keys, and weakened checks (10.34424ms)
+✔ case schema requires exact append-only trigger behavior and target schema (5.200388ms)
+✔ metadata verification requires an explicit trigger metadata reader (3.157394ms)
+✔ metadata verification uses the supplied read-only trigger reader and rejects warnings (8.231656ms)
+✔ 038 additions validate without accepting missing FK or weakened hold guards (8.834635ms)
+✔ classifies a refund case in the caller transaction without changing the debt balance (8.489341ms)
+✔ lists only open cases to administrators with the remaining unclassified points (4.640425ms)
+✔ rejects case over-classification before inserting any resolution events (0.773079ms)
+✔ rejects classifications that exceed verified redemption or hold allocation evidence (2.543436ms)
+✔ trigger metadata reader queries only the approved view with the exact schema table scope (5.52453ms)
+✔ reader rejects unexpected scope, metadata warnings, and unavailable view explicitly (1.667445ms)
+✔ factory defaults closed and exposes its disabled capabilities without storage access (29.01017ms)
+✔ closed resolution route preserves the separately enabled read capability (3.753784ms)
+✔ approved case listing requires an authenticated administrator and bounds the limit (14.371498ms)
+✔ classification requires administrator auth, CSRF, a request key, and forwards only trusted actor data (18.745321ms)
+✔ resolution rejects unsupported body fields and never returns storage details (8.169453ms)
+✔ write approval cannot be enabled without reads and a complete secure composition (0.863219ms)
+✔ request lookup is admin-only and returns only the application outcome (12.421199ms)
+✔ persists refund evidence as caller-owned, ordered, linked inserts (9.569843ms)
+✔ validates evidence totals and hold links before writing anything (4.378072ms)
+✔ no-recovery evaluations are recorded without child rows (0.716577ms)
+✔ refunds without an earned lot retain explicit zero-recovery evidence (5.994645ms)
+✔ persists unattributed debt as a separate manual-review case (1.043244ms)
+✔ propagates database failures for the caller to roll back (1.449983ms)
+✔ recovers only unheld points and attributes residual debt redeemed-first, then to source holds (8.919738ms)
+✔ partial recovery splits remaining debt redeemed-first and records exact reserved hold links (1.017558ms)
+✔ debt beyond redeemed source points is assigned by hold creation time then order ID (0.720232ms)
+✔ reports source debt that cannot be attributed from locked allocation evidence (0.354692ms)
+✔ rejects mismatched active holds, overallocated lots and invalid source usage (1.446878ms)
+✔ expired and not-yet-effective lots are not clawback candidates (0.765268ms)
+✔ posts refund clawback and its hold/evidence records through the caller transaction (12.33835ms)
+✔ replays an already-recorded refund recovery without writing twice (4.223792ms)
+✔ records approved refunds without an earned lot or remaining point clawback (1.08967ms)
+✔ recovers pending points and voids the source lot on a full refund (2.088749ms)
+✔ records irreconcilable source debt for later manual review instead of hiding it (2.218784ms)
+✔ reservation excludes existing holds and uses FEFO without mutating lots (6.87963ms)
+✔ expiry writes off only unheld remainder at the exclusive expiry boundary (0.586801ms)
+✔ release preserves original expiry and immediately expires held points at or after expiry (1.032426ms)
+✔ separate releases of an expired lot write off their portions even after initial expiry (0.676797ms)
+✔ incomplete or inconsistent holds are rejected rather than treated as zero (1.15096ms)
+✔ deadline starts after Taipei submission day and uses announced makeup workdays (20.477932ms)
+✔ cross-year and leap-day calculations require both complete calendars (12.322469ms)
+✔ rejects missing, duplicate, malformed and ambiguous official calendar data (17.917553ms)
+✔ composition creates no connections and leaves writes closed by default (14.96695ms)
+✔ approved read composition still quotes without enabling legacy writes (26.422585ms)
+✔ legacy write composition is blocked even with all former approvals (2.311573ms)
+✔ reviewed complete 032 metadata validates independently of row ordering (8.230368ms)
+✔ observed escaped MySQL introducer literals match only the same reviewed CHECK conditions (7.416279ms)
+✔ same object counts cannot conceal changed types, defaults, collation, nullability or engine (3.480267ms)
+✔ FK source, target, order and actions must match without cross-schema references (3.907267ms)
+✔ unique and composite index definitions, sequence and visibility are checked (6.704582ms)
+✔ CHECK expression logic and NULL conditions cannot be weakened or disabled (3.788096ms)
+✔ unexpected CHECK syntax and incomplete metadata fail closed (0.773582ms)
+✔ diagnostics name the exact schema group and preserve strict rejection (1.326932ms)
+✔ schema review CLI defaults to no connection and refuses non-interactive credentials (182.74885ms)
+✔ factory defaults closed and capabilities never advertise writable redemption (36.547136ms)
+✔ approved quote requires authentication plus CSRF and maps actor from trusted middleware (14.918524ms)
+✔ lookup separates member and administrator actions and sanitizes storage errors (23.470923ms)
+✔ all writes stay closed despite approved reads, authenticated admin and CSRF (16.919857ms)
+✔ order snapshots enforce admin middleware and preserve server-owned actor and role (11.824713ms)
+✔ explicit write composition requires quote, lookup and a real command method (0.647794ms)
+✔ approved command routes enforce login, CSRF and admin isolation before one application call (23.805906ms)
+✔ unknown command outcome is preserved without retry or sensitive error leakage (3.6048ms)
+✔ fee adapter round-trips all approved fees and rejects coercion or fractional amounts (4.416295ms)
+✔ assembly is deterministic, copies destinations, and carries no claim of authorization (3.79484ms)
+✔ confirmation changes with actor, metadata, quantities, carrier or any destination field (5.541567ms)
+✔ address identity and version bind confirmation without fabricating store address IDs (1.286731ms)
+✔ insufficient balance blocks eligibility without changing accepted prices (0.569093ms)
+✔ metadata requires canonical string identities and refuses injected prices (1.440371ms)
+✔ authenticated encrypted confirmations bind purpose, owner, login version and exact expiry (27.09762ms)
+✔ malformed, tampered, wrong-key and other-purpose tokens are rejected uniformly (19.298021ms)
+✔ issuance rejects invalid TTL, clock and noncanonical confirmation fields (2.844669ms)
+✔ p2 runner: scenario names unique, identity outside existing ports (4.16443ms)
+✔ p2 runner: PLAN mode starts nothing and executes no DDL (291.229353ms)
+✔ p2 runner: selection is explicit, authorized, unique and ordered (8.561654ms)
+✔ p2 runner: real transaction wrapper and allSettled layers retain the work value (1.783894ms)
+✔ p2 runner: dedicated identity does not reuse historical directories or ports (0.551993ms)
+✔ p2 runner: every granted table exists in schema or 010/011 (1.950889ms)
+✔ p2 runner: plan grants pass; missing, extra, option and cross-db grants fail (15.308773ms)
+✔ query-only PLAN uses fresh 33321 and exactly six checks (285.769622ms)
+✔ 013 contains only three nonduplicated index prefixes and preserves member index (6.958551ms)
+✔ ANALYZE parser uses actual iterator counts, including scientific notation (8.048829ms)
+✔ plan judgement requires selected key and rejects large ALL, filesort and FORCE (1.84738ms)
+✔ filter oracle covers all type/scope intersections and deterministic date/id ordering (4.392826ms)
+✔ normal shutdown requires final startup segment and absent PID (15.284497ms)
+✔ fixture dependencies, actual SQL capture and one-shot failure paths are explicit (1.063252ms)
+✔ mysql2 and repository result shapes remain distinct (5.077676ms)
+✔ MySQL metadata COUNT handles mysql2 numeric/string shapes without weakening seven-trigger assertion (2.626848ms)
+✔ all bounded COUNT/storage fields reject invalid mysql2 values and SUM stays exact (4.813907ms)
+✔ before/after fixture and cost comparison uses reproducible data and all payment updates rollback (1.152613ms)
+✔ query-only PLAN uses fresh 33322 and exactly six checks (289.168143ms)
+✔ 013 contains only three nonduplicated index prefixes and preserves member index (1.395068ms)
+✔ ANALYZE parser uses actual iterator counts, including scientific notation (2.348895ms)
+✔ plan judgement requires selected key and rejects large ALL, filesort and FORCE (1.870729ms)
+✔ filter oracle covers all type/scope intersections and deterministic date/id ordering (0.819056ms)
+✔ normal shutdown requires final startup segment and absent PID (15.52528ms)
+✔ fixture dependencies, actual SQL capture and one-shot failure paths are explicit (1.245749ms)
+✔ mysql2 and repository result shapes remain distinct (0.844813ms)
+✔ MySQL metadata COUNT handles mysql2 numeric/string shapes without weakening seven-trigger assertion (3.755312ms)
+✔ all bounded COUNT/storage fields reject invalid mysql2 values and SUM stays exact (3.935463ms)
+✔ before/after fixture and cost comparison uses reproducible data and all payment updates rollback (0.810914ms)
+✔ large unindexed ALL remains a blocker even with possible_keys (3.774123ms)
+✔ covering multiple-range filesort enters measured cost assessment (2.001364ms)
+✔ unexplained or noncovering filesort is blocked (1.520331ms)
+✔ materially slower filesort cannot be hidden behind a range key (0.642272ms)
+✔ material iterator regression blocks and overlapping timing regression warns (0.66172ms)
+✔ wrong result, sort, pagination or baseline identity always fails (6.534841ms)
+✔ missing or duplicated after evidence cannot PASS (1.302928ms)
+✔ single observation is REVIEW, never a stable performance claim (0.988616ms)
+✔ small scan and covering exact COUNT are assessed separately from large ALL (0.89382ms)
+✔ unexpected key, FORCE and IGNORE INDEX are blocked (1.024185ms)
+✔ sample summary reports median/range and parser multiplies loops with fractional per-loop rows (12.093766ms)
+✔ metadata decimal counts and mysql2 wrapping remain strict (1.429516ms)
+✔ query-only PLAN uses fresh 33320 and exactly six checks (303.84004ms)
+✔ 013 contains only three nonduplicated index prefixes and preserves member index (1.130832ms)
+✔ ANALYZE parser uses actual iterator counts, including scientific notation (1.849013ms)
+✔ plan judgement requires selected key and rejects large ALL, filesort and FORCE (1.736425ms)
+✔ filter oracle covers all type/scope intersections and deterministic date/id ordering (0.632386ms)
+✔ normal shutdown requires final startup segment and absent PID (10.527245ms)
+✔ fixture dependencies, actual SQL capture and one-shot failure paths are explicit (1.174861ms)
+✔ mysql2 and repository result shapes remain distinct (1.456828ms)
+✔ MySQL metadata COUNT handles mysql2 numeric/string shapes without weakening seven-trigger assertion (5.359726ms)
+✔ P3 runner PLAN starts nothing and isolates 33319 identity (259.93376ms)
+✔ P3 runner grant plan has only exact table/column rights and no delete/DDL/global grant (9.954471ms)
+✔ P3 runner fault wrapper preserves mysql2/transaction/allSettled layers and releases on injected failure (3.678209ms)
+✔ P3 runner normal SHUTDOWN requires both current-startup log confirmation and absent PID (23.813492ms)
+✔ P3 runner failures stop scenarios and always include normal shutdown path, with no automatic retry/cleanup (1.803544ms)
+✔ P3 preflight: 012 contains exactly the two reviewed ALTERs; 011 remains the sidecar source (3.391777ms)
+✔ P3 preflight: baseline source definitions include addresses, stock and request-result contracts (5.338581ms)
+✔ P3 preflight: mysql2 query and real transaction wrappers have distinct nesting (4.760705ms)
+✔ P3 preflight: grant parser accepts column order only, rejects extra privilege/cross-schema grants (4.666092ms)
+✔ P3 preflight: MySQL default system schema visibility is not mistaken for application privilege (0.676552ms)
+✔ P3 preflight: actual points/cash source lock order and transaction ownership (0.594101ms)
+✔ P3 preflight: live HTTP write remains fixed 503 and no new sender/worker exists (0.505338ms)
+✔ P3 preflight: MySQL 8.4 metadata query contracts use each table actual column names (0.321881ms)
+✔ points-only physical rewards remain redeemable without being cash-public (18.919642ms)
+✔ manual fulfillment is blocked even when an item is configured free and active (8.602118ms)
+✔ P3 free order uses existing orders/stock, real FEFO repository, address/name snapshots and one notification (9.123925ms)
+✔ P3 same key replays immutable result after item/address changes; changed content conflicts (3.204848ms)
+✔ P3 concurrent same-member debits cannot overspend; concurrent different members cannot oversell (13.233289ms)
+✔ P3 rejected quantity, address ownership, downlisted/disabled/expired items and insufficient balances roll back (14.570941ms)
+✔ P3 every write failure restores order/stock/points/request/notification atomically (17.130357ms)
+✔ P3 COMMIT UNKNOWN never retries and resolves through owner-scoped request lookup (3.951342ms)
+✔ P3 shipping modes fail closed; missing fees cannot turn into zero or paid (5.916093ms)
+✔ P3 rejects frontend prices/fees/points and disabled service never queries SQL (9.514571ms)
+✔ P3 redemption order completion/payment events never earn additional points (2.673837ms)
+✔ P3 HTTP sealed write path even with flags, read-only quote/history/result, auth/admin isolation (373.764668ms)
+✔ active mall reservation blocks the legacy redemption debit and rolls back every write (2.662026ms)
+✔ FEFO consumes the earliest-expiring lot first across several lots and reconciles (14.501607ms)
+✔ pending lots can never be spent and a failed debit writes nothing (3.036619ms)
+✔ same event twice never debits or earns twice; different content under one key conflicts (8.282586ms)
+✔ debt blocks debit; inconsistent lots/ledger fail closed instead of showing numbers (4.300579ms)
+✔ transaction outcomes: rollback restores state, unknown COMMIT is reported and never retried (7.62089ms)
+✔ expiry boundary: a lot is usable strictly before expires_at, in leap-year and month-end cases (2.735425ms)
+✔ summary buckets 30/7 day windows and lists expiring lots with notice windows (2.436428ms)
+✔ pending batch read is owner-scoped, numerically ordered and never activates matured lots (4.160669ms)
+✔ precise expiry is reported and removed from available balance at the exact instant without a worker (1.247649ms)
+✔ pending endpoint is authenticated, owner-scoped and read-only even with a forged user query (315.451474ms)
+✔ transaction cursor pages have no gaps or duplicates and sort numerically (2.49737ms)
+✔ ids: BIGINT stays a string, out-of-range and non-decimal input is rejected (1.215245ms)
+✔ members cannot see each other: ownership scoped allocations, summary and transactions (3.691167ms)
+✔ SQL contract: every INSERT column exists in the 011 draft, no DELETE, summary never reads the cache (8.11551ms)
+✔ member API: disabled, unauthenticated, empty and service-error states are distinct (116.799747ms)
+✔ member API: only own data, no write surface, client-supplied identity ignored (273.566254ms)
+✔ points mall: public for visitors, hides unpublished items, never exposes stock counts (126.060253ms)
+✔ admin API: admin only, rules are saved as drafts with audit, item settings validated (174.684513ms)
+✔ approved draft replaces the expected active rule and records both audits (5.968388ms)
+✔ rejects stale, missing, retired or unapproved rules before any writes (4.349947ms)
+✔ admin stores both prices as exact DECIMAL values and updates both in one statement (171.227684ms)
+✔ operator SKU and capacity persist within the existing admin transaction (48.572189ms)
+✔ legacy absolute stock, toggle retries, shared images and deletion all reject mapped SKUs before mutation (112.155541ms)
+✔ duplicate SKU, missing schema and SQL failures roll back product, stock and prices (77.28664ms)
+✔ missing member price column rolls back newly created product and bad member prices are rejected (34.007649ms)
+✔ new custom fields persist and round-trip in order through the actual admin router (31.491398ms)
+✔ editing a legacy product can add custom content without altering supplied commerce values (21.028018ms)
+✔ missing migration blocks and rolls back the whole product change instead of dropping custom fields (25.881221ms)
+✔ old clients can omit layout and retain existing custom data (22.888089ms)
+✔ unknown versions, excessive data and forged structural fields are rejected (2.168286ms)
+✔ custom layout remains behind login/admin guards and invalid input writes nothing (42.971472ms)
+✔ metadata edit omits stock SQL even if a stale client sends absolute stock (24.935379ms)
+✔ missing or stale revision blocks before all writes (36.093612ms)
+✔ read revision detects another admin metadata or skin-type edit, excludes inventory (35.791885ms)
+✔ product metadata update accepts omitted stock and never resets it (21.651967ms)
+✔ commit acknowledgement failure is explicitly unknown and not retried (19.798909ms)
+✔ detail upload atomically retains own references and appends new image (16.186135ms)
+✔ detail revisions and cross-product retained references safely reject (35.510766ms)
+✔ invalid detail manifests fail validation, not unknown commit (11.029409ms)
+✔ unknown upload commit preserves files for review; known failure cleans only staged files (397.630685ms)
+✔ general and member quotes are calculated from server product values (4.12627ms)
+✔ legacy null and equal member price do not invent a discount; explicit zero is respected (0.609674ms)
+✔ prices retain cents exactly through canonical SQL values and server quotes (13.348674ms)
+✔ bad prices, inverted member price and ambiguous inputs are rejected (1.147903ms)
+✔ member price persistence binds values and unprovisioned schema fails explicitly (1.024387ms)
+✔ named template saves and reloads as an independent layout without any product writes (186.711332ms)
+✔ deleting a saved template does not modify a product or stored layout copy (104.10289ms)
+✔ missing schema and duplicate name produce explicit errors, not false success (28.521955ms)
+✔ admin verification, input bounds and ID binding cannot be bypassed (66.239773ms)
+✔ operator codes normalize without replacing numeric primary IDs (2.362919ms)
+✔ invalid codes and unpaired groups fail before any SQL (1.29862ms)
+✔ metadata updates use the supplied transaction connection and original primary ID (0.885411ms)
+✔ legacy requests do not need new columns or make extra SQL calls (0.383007ms)
+✔ unique race and missing migration fail safely rather than pretending saved (1.220357ms)
+✔ real SQL failures propagate to the existing transaction rollback handler (0.703296ms)
+✔ new empty-schema baseline contains exact nullable shipment and points contracts; no ALTER/destructive DDL (24.734896ms)
+✔ CHECK semantic comparison preserves NULL/precedence and rejects fake or weakened definitions (2.929438ms)
+✔ points gate accepts reviewed old FK name only with complete matching semantics (metadata double) (75.125781ms)
+✔ member-limit CHECK truth table rejects SQL UNKNOWN bypasses for partial configuration (pure AST model, not MySQL) (7.45033ms)
+✔ shipment schema fails closed before work with missing/wrong columns (metadata double) (1.432776ms)
+✔ service direction contract uses bank transfer, one store, no transfer and no points (2.762992ms)
+✔ unapproved booking boundaries remain explicitly labelled Demo assumptions (0.881864ms)
+✔ all isolated scenarios reset private state and preserve package arithmetic (5.518935ms)
+✔ remittance report is unpaid; expired hold plus paid funds requires review (2.233193ms)
+✔ Demo QR and manual paths share one receipt and never consume twice (2.514187ms)
+✔ unknown result queries original key without resubmitting; refunds remain pending (4.653531ms)
+✔ service Schema remains guarded, typed-token review only and separate from physical stock (1.468484ms)
+✔ hold expires at 24 hours or earlier slot start, and expires exactly at the boundary (6.990582ms)
+✔ paid owner can submit; a pending request occupies capacity, rejection releases it (38.629474ms)
+✔ approval consumes its own hold, reuses actual appointment service and emits existing reminders (SQL double) (69.828991ms)
+✔ expired hold frees capacity without worker and can never become an appointment (6.401151ms)
+✔ wrong owner, unpaid/refunding orders, stale versions and cross-member cancellation fail (13.052556ms)
+✔ approval notification failure rolls back appointment, entitlement and request together through the real transaction wrapper (SQL double) (15.329976ms)
+✔ waiting for resources past the hold deadline expires the request and never creates an appointment (6.147222ms)
+✔ submission that waits until the resource starts fails without creating a hold (1.497809ms)
+✔ old and new appointment resources are collected before numeric ordered locking (5.71001ms)
+✔ unqualified resources disappear from choices and cannot accept a forged request or approval (12.828828ms)
+✔ missing qualification fails closed; only admin may grant an actual service product (13.476757ms)
+✔ stale versions, malformed booleans and active reservations block revocation without mutations (13.689401ms)
+✔ revocation takes its clock after locking and missing/disabled metadata is rejected (6.433797ms)
+✔ admin and strict future UTC intervals are mandatory (5.643196ms)
+✔ create uses resource locking before overlap check and audits the result (5.160333ms)
+✔ version conflicts, reserved capacity and disabled CHECK fail closed (7.441688ms)
+✔ reservation rejects full/closed/mismatched slots and excludes itself on reschedule (4.83132ms)
+✔ two simulated transactions share resource mutex; only one capacity-one reservation succeeds (SQL double) (5.354671ms)
+✔ weekly preview is read-only; matching apply checks every candidate before bounded inserts (8.957642ms)
+✔ unconfigured service duration fails closed instead of treating the whole slot as a treatment (3.973355ms)
+✔ duration settings lock the actual service product, audit changes and reject stale edits (4.597784ms)
+✔ manual scheduling rechecks time after resource locking instead of booking an already-started slot (1.865311ms)
+✔ weekly expansion is explicit Taipei to UTC, excludes holidays and never creates partial tail slots (5.042246ms)
+✔ calendar mistakes, huge batches, empty output, past slots and invalid weekdays fail before SQL (1.89232ms)
+✔ duration and both buffers fit inside the reserved slot; service times exclude the buffers (2.324262ms)
+✔ shipment writes require all four exact nullable UTC basis columns (10.752293ms)
+✔ marked SQL UTC becomes a millisecond ISO instant without modifying the source (1.839128ms)
+✔ historic order4 and mixed old/new fields retain independent provenance (0.51579ms)
+✔ invalid marker, impossible marked calendar and driver-inferred Date fail closed (0.975884ms)
+✔ serialization is independent of process TZ across UTC, Taipei and New York (343.629432ms)
+✔ cart request lookup is owner scoped; missing and unresolved never authorize retry (29.401493ms)
+✔ quote binds cart/spec/metadata and session but a sufficient stock-only version change is not a price conflict (35.200197ms)
+✔ recipient, overflow and server-side policy constraints fail closed (13.803278ms)
+✔ exact SKUs use original product IDs; cart row IDs and BIGINT family IDs are separate (5.644849ms)
+✔ absolute PUT and same-key replay do not increment; changed payload conflicts (14.417759ms)
+✔ stale revision and duplicates fail; merge never sums distinct capacity SKUs (2.783479ms)
+✔ cart owner cannot access other member rows or treat family/cartItemId as SKU (5.778576ms)
+✔ invalid and duplicate persisted cart data is not silently deleted or merged (2.447853ms)
+✔ stock, disabled SKU, inactive category, points channel and services cannot enter physical cart (10.380524ms)
+✔ unavailable rows remain visible and can be removed with quantity zero (6.879721ms)
+✔ pricing preserves decimal database values and never trusts client money (6.962986ms)
+✔ disabled/deleted members and unapproved admin buyer are denied server-side (1.276689ms)
+✔ quote uses current member prices and approved shipping; no order, stock or notification writes (13.468134ms)
+✔ same quote must be explicitly reconfirmed; new price/policy produces 409 and replacement quote (19.496755ms)
+✔ token rejects tampering, expiry, purpose, session, foreign owner and mismatched address/cart (21.407854ms)
+✔ shipping policy missing, restricted destination, non-ambient and incomplete profile cannot quote a usable token (10.683714ms)
+✔ insufficient stock yields blocker, not successful checkout (9.95656ms)
+✔ write fault rolls back request result and all cart changes; commit unknown never auto-retries (8.493436ms)
+✔ HTTP server approval and cart env are independent; misflags/query cannot enable sealed cart (230.191197ms)
+✔ HTTP authentication/schema failures do not downgrade to legacy cart (50.541565ms)
+✔ HTTP PUT/merge strict fields, current ownership, quote-only POST and no order route (106.410413ms)
+✔ six independent random secrets; isolated bootstrap/shutdown and four application roles; no serialization (9.54658ms)
+✔ ASCII runtime paths are explicit and exact; Unicode, relative and mismatched paths fail closed (14.480335ms)
+✔ DPAPI, unloaded-profile and credential-save failures cannot trigger persistence fallback (1.749333ms)
+✔ partial RNG failure wipes already generated bytes; duplicate entropy stops (2.806564ms)
+✔ G1_DPAPI_FAILED: failure clears memory and driver references, never selects persistence (6.258519ms)
+✔ G1_USER_PROFILE_UNAVAILABLE: failure clears memory and driver references, never selects persistence (2.334485ms)
+✔ G1_CREDENTIAL_PERSIST_FAILED: failure clears memory and driver references, never selects persistence (1.090263ms)
+✔ normal shutdown uses memory first; cleanup runs afterward and is idempotent (0.754395ms)
+✔ only known server-close errors are accepted after sending SHUTDOWN (1.352881ms)
+✔ uncleared credentials fail verification; cleanup failure cannot be labeled success (5.412135ms)
+✔ explicit process exit runs synchronous cleanup without writing secrets (85.797606ms)
+✔ exit cleanup failure reports fixed code and nonzero status, never the secret (0.83574ms)
+✖ evidence UUID/schema/stop reason/checksums bind to the current directory (24.33158ms)
+✖ copied earlier-Run results and unbound case files are rejected (2.25987ms)
+✖ operator import/default describe cannot execute DB or consume prior authorization (62.225446ms)
+✖ operator and credential lifecycle are covered by the new bundle; no DPAPI/persistence call remains (0.490911ms)
+✔ review artifact recompiles identically; statement hashes, dependencies and CP scope (115.898704ms)
+✔ baseline preserves R1 parent IDs, old prices/category/stock; unknown taxonomy is TEST_ONLY (48.966712ms)
+✔ CHECK grammar normalizes MySQL rendering while retaining AND/OR semantics (1.356268ms)
+✔ fingerprint checker rejects type, nullable, default, index, FK, CHECK and unexpected table drift (51.201216ms)
+✖ manifest gate accepts only exact future scope and rejects altered approvals offline (43.125183ms)
+✔ draft refusal happens before mysql2, db singleton, credential input or sockets (118.744237ms)
+✖ offline describe imports no database or env and exposes precisely 15 wired / M11 blocked (206.440924ms)
+✔ trace wrapper redacts SQL/values and calls ACK-loss hook only after driver commit (4.02903ms)
+✔ controlled barriers release both waiters without a fake database mutex (7.11021ms)
+✔ owned path guard refuses a path outside the unique run (0.969834ms)
+✔ MySQL distribution inventory covers every file and rejects Unicode basedirs (19.695484ms)
+✖ my.ini accepts exact approved ASCII paths and rejects Unicode paths or boundary changes (40.957855ms)
+✔ bootstrap transport requires explicit approval and exact localhost reverse resolution (0.909899ms)
+✔ original 97 acceptance cases remain NOT RUN (7.742849ms)
+✔ UTF-8 decoder preserves Chinese JSON bytes and rejects corrupt or ambiguous transport (6.166742ms)
+✔ stderr, nonzero exit, signal and spawn error remain separate from JSON stdout (0.887929ms)
+✖ Unicode process identity requires exact executable, command line, config and PID (1.703472ms)
+﹣ Windows PowerShell 5.1: actual BOM-free UTF-8 stdout / Chinese absolute path round trip (0.240963ms) # Windows PowerShell 5.1 is not installed on this test host
+﹣ Windows PowerShell 5.1: raw JSON output stays UTF-8 even with CP950 console encoding (0.127013ms) # Windows PowerShell 5.1 is not installed on this test host
+﹣ PowerShell 7: actual BOM-free UTF-8 stdout / Chinese absolute path round trip (0.077381ms) # PowerShell 7 is not installed on this test host
+﹣ PowerShell 7: raw JSON output stays UTF-8 even with CP950 console encoding (0.072171ms) # PowerShell 7 is not installed on this test host
+﹣ PowerShell errors emit no JSON stdout and a separate error exit (0.06661ms) # SKIP
+﹣ PowerShell multiple success objects cannot become multiple stdout JSON results (0.054872ms) # SKIP
+✔ SKU admin uses real JWT/database role and CSRF, never client userId/admin claims (329.966386ms)
+✔ all flags default OFF; even true flags cannot bypass sealed production execution approval (56.295152ms)
+✔ enabled Mock rejects absent schema and obsolete INT price schema rather than partial data (36.166363ms)
+✔ HTTP family and SKU DTO preserve BIGINT strings; replay works and stale prices conflict (106.8373ms)
+✔ unknown commit does not retry; request lookup is owner-scoped and not_found is not permission to retry (39.498978ms)
+✔ admin list, partial metadata and reorder HTTP contracts keep stock untouched (50.490389ms)
+✔ an existing request without a result is unresolved over HTTP and never treated as a successful retry (34.12573ms)
+✔ stock adjustment has independent permission, key namespace, version and unknown lookup path (28.244256ms)
+✔ service kinds/metadata stock/positive initial stocks/activation remain rejected (31.506943ms)
+✔ real upload pipeline keeps unknown staged images private, authorizes preview and cleans only proven-unused files (184.031298ms)
+✔ decimal SKU prices agree across cart, quote, order and immutable snapshots (SQL double) (71.335436ms)
+✔ obsolete cash calculation version refuses fresh checkout but does not change token-purpose version (2.414819ms)
+✔ new cash order pins the approved test earn policy in the same transaction; replay never adopts a later rule (35.983887ms)
+✔ mapped SKU guards never mistake hidden metadata or denied column privilege for a legacy schema (4.797126ms)
+✔ only proven complete pre-021 absence allows old points data; partial migrations fail closed (1.058752ms)
+✔ two connections can buy different capacities of same family without merging inventory (78.675393ms)
+✔ committed replay bypasses token expiry but fresh key rejects expired quote (49.986919ms)
+✔ cancellation failures roll back every compensation write and notification (113.079571ms)
+✔ missing 022/schema blocks the approved Mock factory without a partial order (193.921975ms)
+✔ same family capacities create one order with exact decimal snapshots and one stock authority (11.684262ms)
+✔ multi-family and reverse input order acquire parent and SKU locks in numeric order (9.448308ms)
+✔ last SKU competition uses isolated Mock connections; one winner, no oversell (not InnoDB proof) (18.579483ms)
+✔ same key replays even after quote expiry/catalog disable/cart clear; different payload conflicts (8.318794ms)
+✔ all write failure points rollback order/items/movement/notification/cart/request/stock (61.19314ms)
+✔ stock shortage, member changes, policy mismatch, services and wrong family reject before order insert (33.337519ms)
+✔ snapshot survives product rename/reprice/unpublish and family move; old details show unknown (5.757615ms)
+✔ cancel replenishes exact original SKUs once, records versions/movements, never pays/refunds/re-publishes (9.115483ms)
+✔ paid, shipped, points and legacy-without-snapshot cancellation remain blocked (21.996041ms)
+✔ lookup never leaks across owner; not_found/unresolved never permits retry (4.225146ms)
+✔ emergency write disable keeps approved owner result lookup available (44.033721ms)
+✔ HTTP approval is sealed despite all env/query flags; no DB connection when closed (15.272531ms)
+✔ HTTP creates only through approved Mock, unknown commit is not success and original key lookup recovers (32.788327ms)
+✔ HTTP permission, DTO and payment policy cannot be supplied by client (29.662062ms)
+✔ member-limit CHECK accepts only equivalent escaped MySQL literal representations (33.069496ms)
+✔ formal POST fixed 503 even all flags and trusted read/manage capabilities true (215.25596ms)
+✔ default approvals reject before DB; query/localStorage claims cannot grant capability (43.358719ms)
+✔ member quote authentication and real CSRF guard, admin list verifyAdmin (79.341819ms)
+✔ owner result unknown/not_found remain no retry; assets never disclose staged/private paths (41.013162ms)
+✔ missing FK contract blocks all new DB reads (17.691842ms)
+✔ admin Offer commit acknowledgement loss returns unknown; original actor lookup resolves without retry (37.780676ms)
+✔ exact SKU Offer IDs, safe BIGINT family, distinct capacities and costs (37.566382ms)
+✔ real FEFO primitive crosses lots; snapshot, stock version, sidecar, notice and result atomic (27.709539ms)
+✔ expired lots never fund a redemption; ledger truth stays unchanged (14.416849ms)
+✔ same key case variants replay original committed result after Offer pause, no second debit (19.351773ms)
+✔ Offer version update and idempotency; stale version and member cannot write (7.257796ms)
+✔ changed version, same-version cost drift, address version and token ownership rejected (31.957897ms)
+✔ pending policy, per-order, per-member request and units limits fail closed (13.26248ms)
+✔ stock, debt, insufficient points, inactive SKU, closed period and shipping policy block (13.391357ms)
+✔ services, packages, public and dual channel never become points offers (1.778023ms)
+✔ two Mock connections last stock and same member point competition never overspend (36.063622ms)
+✔ full rollback at INSERT INTO order_requests (6.572735ms)
+✔ full rollback at INSERT INTO orders (5.411946ms)
+✔ full rollback at INSERT INTO order_items (13.186184ms)
+✔ full rollback at INSERT INTO points_transactions (7.973834ms)
+✔ full rollback at INSERT INTO points_allocations (21.002955ms)
+✔ full rollback at UPDATE points_accounts (10.990217ms)
+✔ full rollback at UPDATE products SET stock=stock- (7.078997ms)
+✔ full rollback at INSERT INTO sku_inventory_movements (9.651249ms)
+✔ full rollback at INSERT INTO points_redemption_orders (13.786096ms)
+✔ full rollback at INSERT INTO member_notifications (6.545352ms)
+✔ full rollback at UPDATE order_requests (15.533645ms)
+✔ unknown commit stays unknown until original owner query; no retry grant (16.756295ms)
+✔ 022/024 schema gate checks types and composite FK; no staged path in DTO (27.04704ms)
+✔ points order cancellation never enters cash compensation (12.45928ms)
+✔ cash route cannot consume points_only last stock (dual sale remains unapproved) (3.829305ms)
+✔ cash/points last unit scheduled on same products.id: stale cash channel rejected, one sale (34.763428ms)
+✔ expired/foreign cash confirmation tokens cannot authorize points (8.131726ms)
+✔ times are UTC, invalid DB date blocks, and a wait across expiry forces refusal (9.4371ms)
+✔ Offer edit failures roll back audit, version and request result (7.760607ms)
+✔ legacy version zero cannot authorize redemption but admin adopts it with expected zero (9.846956ms)
+✔ family read preserves BIGINT and exact SKUs; private/staged asset lookup never leaks (2.88713ms)
+✔ production defaults closed, including legacy/test-looking enable flags (4.670122ms)
+✔ test approvals cannot activate production and production approval cannot activate test/development (0.789461ms)
+✔ every enabled scope must be explicitly approved (9.817739ms)
+✔ approval binds exact host, port and schema; omitted/default identity is rejected (1.523896ms)
+✔ expired approval and malformed boolean fail closed (1.489218ms)
+✔ expiry is checked against current time after startup (0.552252ms)
+✔ admin and public read are independent; stock does not enable catalog writes or activation (0.828843ms)
+✔ cart can be on without quotes or a persisted quote key (4.947252ms)
+✔ lookup and cancellation stay available without checkout/cart/policy/key (1.217455ms)
+✔ checkout requires approved quote/cart/read/lookup dependencies (3.414979ms)
+✔ unapproved shipping/payment/TTL/quantity policy is rejected (1.657508ms)
+✔ bad/missing secret and file failures do not disclose contents or fall back (1.753356ms)
+✔ quote key rejects absent JWT secret and shared text/base64/hex key material (6.974743ms)
+✔ real HTTP gates: checkout disabled still permits authenticated lookup and cancellation (419.143904ms)
+✔ real HTTP quote gate is independent and does not acquire a DB connection when off (63.340144ms)
+✔ family list aggregates before LIMIT, batches SKU reads, keeps BIGINT strings and pairs prices from one SKU (30.890963ms)
+✔ crossed minima produce two ranges without inventing a paired offer (2.241806ms)
+✔ same price and single SKU have no redundant from suffix (4.08746ms)
+✔ out-of-stock low prices never become starting price; all sold out returns null money (5.106747ms)
+✔ inactive, private, unmapped taxonomy and unsupported services never appear as public families (7.608983ms)
+✔ bad prices fail closed instead of silently using another SKU or rounding (3.546342ms)
+✔ staged or nonpublic image IDs are insufficient; inactive SKU image does not leak (2.026006ms)
+✔ a staged variant image falls back to the public main asset without exposing private storedPath (3.012535ms)
+✔ exact SKU and legacy URL bridge retain identity; foreign/disabled SKUs do not fall back (4.937253ms)
+✔ search/filter/price cursor pagination has no duplicate family or string-ID ordering error (8.733394ms)
+✔ unapproved division/category and unknown query inputs are explicit errors (1.246158ms)
+✔ HTTP public read approval cannot be enabled by env, URL, cookies or request bodies (167.222249ms)
+✔ HTTP missing schema is unavailable, not an empty successful catalog; no write routes exist (29.383707ms)
+✔ HTTP public images require an attached public reference and retain no-store (34.861835ms)
+✔ detail projections never send raw BIGINT IDs through the driver (1.936989ms)
+✔ HTTP families, exact SKUs, divisions and legacy identity use the same read-only contract (54.674158ms)
+✔ quantity disclosure defaults to zero rather than inventing an approved stock or per-order policy (1.236898ms)
+✔ explicit member zero and null prices stay distinct (0.759193ms)
+✔ LIKE wildcards are escaped and business filtering cannot be inferred from names (0.713628ms)
+✔ numeric family sorting and equal-price cursors distinguish IDs 9, 10 and values above MAX_SAFE_INTEGER (1.684375ms)
+✔ SKU canonical options normalize key order, NFC, numeric strings and unit case without converting units (9.288119ms)
+✔ SKU IDs distinguish signed INT SKU from lossless BIGINT family and reject unsafe numbers (1.442658ms)
+✔ SKU prices preserve cents and explicit zero/null while rejecting invalid, inverted, stock, and service input (5.507603ms)
+✔ SQL repository creates one draft family/two inactive SKUs with the original INT identity and zero stocks (10.615171ms)
+✔ same normalized request key replays, changed contents conflict, and simultaneous retries do not duplicate (7.412201ms)
+✔ Mock fault rollback preserves family/SKU/assets/request atomically: INSERT INTO product_families (3.76506ms)
+✔ Mock fault rollback preserves family/SKU/assets/request atomically: INSERT INTO products (4.81922ms)
+✔ Mock fault rollback preserves family/SKU/assets/request atomically: INSERT INTO catalog_admin_audit (2.012431ms)
+✔ Mock fault rollback preserves family/SKU/assets/request atomically: UPDATE order_requests (6.932076ms)
+✔ lost COMMIT ACK retains committed state, never retries and owner lookup proves the original result (4.653029ms)
+✔ schema proof accepts DECIMAL money and rejects the obsolete INT price contract (4.407353ms)
+✔ metadata and stock versions are independent; old metadata cannot reset the changed stock (13.168496ms)
+✔ SKU price change requires both versions; stale, borrowed SKU, stock injection and duplicates fail (14.284913ms)
+✔ new SKU extends the same family and changes metadata version only (3.831805ms)
+✔ staged assets belong to the uploader, unknown upload commit preserves the stage for lookup (2.875638ms)
+✔ legacy mapped/service products and metadata smuggling are rejected independently of browser state (1.630548ms)
+✔ service stocks cannot be used as appointment capacity or member package uses (2.809533ms)
+✔ partial family edits preserve omitted fields and shared image references without deleting assets (6.702414ms)
+✔ full SKU reorder checks ownership/completeness/versions; replay does not reorder twice (13.731239ms)
+✔ Family detail media order persists asset references without deleting shared assets (7.61469ms)
+✔ admin list count remains a string and IDs use numeric database order across BIGINT boundary (5.236209ms)
+✔ committed request with missing result is unresolved, never re-executed (5.661739ms)
+✔ two Mock connections with the same stock version permit one adjustment and preserve exact audit versions (24.484839ms)
+✔ stock fault restores inventory, versions, movement, audit and result: INSERT INTO sku_inventory_movements (9.245103ms)
+✔ stock fault restores inventory, versions, movement, audit and result: INSERT INTO catalog_admin_audit (5.786745ms)
+✔ stock fault restores inventory, versions, movement, audit and result: UPDATE order_requests (6.814383ms)
+✔ DB uniqueness failure on a different label but the same canonical spec rolls back price and asset updates (9.320939ms)
+✔ an attached image remains valid across families and later admin changes without deleting the shared file (10.897261ms)
+✔ read schema precision and data precision errors are distinct and never rounded away (11.744531ms)
+✔ write capability needs independent lookup availability and legacy taxonomy uses a current locking read (1.142807ms)
+✔ hidden input preserves spaces and Unicode without echoing or line endings (15.52294ms)
+✔ hidden input rejects remaining control characters (3.729936ms)
+✔ customer tracking URL requires an exact trusted HTTPS carrier host (2.197803ms)
+◇ injected env (46) from .env.example // tip: ⌁ auth for agents [www.vestauth.com]
+✔ verification-only accepts signed matching empty events, rejects real events and wrong signatures/destination (2.528087ms)
+ℹ tests 1381
+ℹ suites 0
+ℹ pass 1329
+ℹ fail 43
+ℹ cancelled 0
+ℹ skipped 9
+ℹ todo 0
+ℹ duration_ms 7128.667183
+
+✖ failing tests:
+
+test at test/https-entry.test.js:9:1
+✖ HTTPS proxy preserves raw webhook bytes and replaces untrusted forwarded headers (176.537212ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/https-entry.test.js:19:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-clean.test.js:93:1
+✖ Real ACL tool Dry Run creates nothing, and Verify rejects nonexistent layout (15.374941ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-clean.test.js:96:31)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-clean.test.js:118:1
+✖ Public storage CLI Dry Run preserves UTF-8 metadata and requires independent approval before Apply (146.323902ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-clean.test.js:123:121)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-clean.test.js:127:1
+✖ Windows secure administrator wrapper supports offline Dry Run and rejects unapproved initialization before prompting (14.811063ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-clean.test.js:131:33)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-initialize.test.js:68:1
+✖ Public PowerShell entry Preview is offline and does not prompt, initialize or expose credentials (14.073925ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== ''
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-initialize.test.js:69:257)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: '',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-initialize.test.js:74:44
+✖ PowerShell single-confirmation secure stdin transport: success (4.932085ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-initialize.test.js:75:259)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-initialize.test.js:74:44
+✖ PowerShell single-confirmation secure stdin transport: unknown (7.42703ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-initialize.test.js:75:259)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:6:1
+✖ Parent absent: Dry Run leaves synthetic filesystem unchanged and matches canonical policy digest (11.305446ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:6:118)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.start (node:internal/test_runner/test:1191:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:7:259
+✖ Parent fail closed: existing; never changes existing directories (6.977301ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:7:343)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:7:259
+✖ Parent fail closed: reparse; never changes existing directories (7.348196ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:7:343)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:7:259
+✖ Parent fail closed: wrong_owner; never changes existing directories (3.355763ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:7:343)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:7:259
+✖ Parent fail closed: inheritance; never changes existing directories (6.234692ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:7:343)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:7:259
+✖ Parent fail closed: broad_write; never changes existing directories (10.642923ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:7:343)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:7:259
+✖ Parent fail closed: wrong_sid; never changes existing directories (7.990371ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:7:343)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:7:259
+✖ Parent fail closed: wrong_target; never changes existing directories (9.192956ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:7:343)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:7:259
+✖ Parent fail closed: wrong_operator; never changes existing directories (7.494095ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:7:343)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:7:259
+✖ Parent fail closed: unelevated; never changes existing directories (10.282555ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:7:343)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:8:229
+✖ Parent failure preserves restricted artifacts: create_failure (5.630802ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:8:304)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:8:229
+✖ Parent failure preserves restricted artifacts: partial_failure (4.340868ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:8:304)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:8:229
+✖ Parent failure preserves restricted artifacts: readback_mismatch (3.584912ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:8:304)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:8:229
+✖ Parent failure preserves restricted artifacts: ancestor_changed (4.693773ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:8:304)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:8:229
+✖ Parent failure preserves restricted artifacts: race (4.229101ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:8:304)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:9:1
+✖ Parent Mock success verifies descriptor and readback, then actual Root Dry Run performs no Apply (4.944629ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at run (/srv/testrun/backend/test/line-p3-parent.test.js:5:199)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:10:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-parent.test.js:32:1
+✖ Native exclusive creator compiles without invoking any Windows creation or ACL API (3.55699ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-parent.test.js:36:241)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-security-plan.test.js:57:1
+✖ Windows parses proposed SDDL entirely in memory; no filesystem ACL is applied (6.064455ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  null !== 0
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/line-p3-security-plan.test.js:61:129)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/line-p3-wrapper.test.js:3:32
+✖ PowerShell 5.1 wrapper synthetic pipe, isolation, preflight ordering, accepted, replay, transcript redaction (45.144212ms)
+  Error: spawn powershell.exe ENOENT
+      at ChildProcess._handle.onexit (node:internal/child_process:287:19)
+      at onErrorNT (node:internal/child_process:508:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'spawn powershell.exe',
+    path: 'powershell.exe',
+    spawnargs: [ '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '/srv/testrun/verification/line-p3-send-mock-test.ps1', '-Endpoint', 'http://127.0.0.1:34015/push', '-TranscriptPath', '/tmp/p3-ps-mock-zgMMH1/transcript.txt' ]
+  }
+
+test at test/line-p3-wrapper.test.js:3:32
+✖ PowerShell 5.1 wrapper synthetic pipe, isolation, preflight ordering, timeout uncertain, replay, transcript redaction (35.721514ms)
+  Error: spawn powershell.exe ENOENT
+      at ChildProcess._handle.onexit (node:internal/child_process:287:19)
+      at onErrorNT (node:internal/child_process:508:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'spawn powershell.exe',
+    path: 'powershell.exe',
+    spawnargs: [ '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '/srv/testrun/verification/line-p3-send-mock-test.ps1', '-Endpoint', 'http://127.0.0.1:39653/push', '-TranscriptPath', '/tmp/p3-ps-mock-F7O1YN/transcript.txt' ]
+  }
+
+test at test/member-initialize.test.js:299:1
+✖ account-only preflight executes SELECT exclusively and does not require new passwords (10.93241ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'FAIL' !== 'PASS'
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/member-initialize.test.js:302:10)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'FAIL',
+    expected: 'PASS',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/member-initialize.test.js:305:1
+✖ partially existing account at any host reports privilege differences without GRANT, reset or repair (9.927902ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'ENOENT'
+  - 'ACCOUNT_ALREADY_EXISTS_STOP'
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/member-initialize.test.js:308:10)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'ENOENT',
+    expected: 'ACCOUNT_ALREADY_EXISTS_STOP',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/member-initialize.test.js:311:1
+✖ account completion rejects schema/index/FK/zero-data changes before any mutation (13.287105ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'ENOENT'
+  - 'MEMBER_SCHEMA_NOT_READY'
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/member-initialize.test.js:315:12)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'ENOENT',
+    expected: 'MEMBER_SCHEMA_NOT_READY',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/member-initialize.test.js:318:1
+✖ account-only path executes exactly two source CREATE USER and 38 source GRANT, preserves schema, and verifies logins (13.033823ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'FAIL' !== 'PASS'
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/member-initialize.test.js:321:10)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'FAIL',
+    expected: 'PASS',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/member-initialize.test.js:325:1
+✖ account completion stops for concurrent administrator work, unknown CREATE/GRANT, or extra privileges; never retries (26.237834ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - true
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/member-initialize.test.js:330:91)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/member-initialize.test.js:333:1
+✖ account completion restoration disconnect reports READ_ONLY_RESTORE_UNVERIFIED without reconnect (14.133833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'FAIL'
+  - 'READ_ONLY_RESTORE_UNVERIFIED'
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/member-initialize.test.js:335:10)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'FAIL',
+    expected: 'READ_ONLY_RESTORE_UNVERIFIED',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/member-initialize.test.js:344:1
+✖ completed accounts with lost readonly readback remain unverified, never successful (15.342289ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'FAIL'
+  - 'READ_ONLY_RESTORE_UNVERIFIED'
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/member-initialize.test.js:347:10)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'FAIL',
+    expected: 'READ_ONLY_RESTORE_UNVERIFIED',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/member-initialize.test.js:350:1
+✖ account verification detects schema/data drift without repairing or rerunning migrations (12.584757ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'ENOENT'
+  - 'MEMBER_SCHEMA_OR_DATA_CHANGED'
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/member-initialize.test.js:353:10)
+      at async Test.run (node:internal/test_runner/test:1332:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'ENOENT',
+    expected: 'MEMBER_SCHEMA_OR_DATA_CHANGED',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/sku-g1-lifecycle.test.js:63:1
+✖ evidence UUID/schema/stop reason/checksums bind to the current directory (24.33158ms)
+  Error: approved_root must be a canonical absolute Windows path
+      at need (/srv/testrun/backend/test/sku-g1-lifecycle.cjs:4:54)
+      at validateRunPaths (/srv/testrun/backend/test/sku-g1-lifecycle.cjs:11:5)
+      at Object.createRunEvidence (/srv/testrun/backend/test/sku-g1-lifecycle.cjs:70:17)
+      at temporaryEvidence (/srv/testrun/backend/test/sku-g1-lifecycle.test.js:60:13)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/sku-g1-lifecycle.test.js:64:15)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12) {
+    code: 'G1_LIFECYCLE_BLOCKED'
+  }
+
+test at test/sku-g1-lifecycle.test.js:70:1
+✖ copied earlier-Run results and unbound case files are rejected (2.25987ms)
+  Error: approved_root must be a canonical absolute Windows path
+      at need (/srv/testrun/backend/test/sku-g1-lifecycle.cjs:4:54)
+      at validateRunPaths (/srv/testrun/backend/test/sku-g1-lifecycle.cjs:11:5)
+      at Object.createRunEvidence (/srv/testrun/backend/test/sku-g1-lifecycle.cjs:70:17)
+      at temporaryEvidence (/srv/testrun/backend/test/sku-g1-lifecycle.test.js:60:13)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/sku-g1-lifecycle.test.js:71:15)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12) {
+    code: 'G1_LIFECYCLE_BLOCKED'
+  }
+
+test at test/sku-g1-lifecycle.test.js:77:1
+✖ operator import/default describe cannot execute DB or consume prior authorization (62.225446ms)
+  AssertionError [ERR_ASSERTION]: node:internal/modules/cjs/loader:1520
+    throw err;
+    ^
+  
+  Error: Cannot find module './tmp/sku-g1-authorized-once.cjs'
+  Require stack:
+  - /srv/testrun/[eval]
+      at Module._resolveFilename (node:internal/modules/cjs/loader:1517:15)
+      at wrapResolveFilename (node:internal/modules/cjs/loader:1071:27)
+      at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1095:10)
+      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1122:12)
+      at Module.<anonymous> (node:internal/modules/cjs/loader:1294:5)
+      at Module._load ([eval]:1:177)
+      at wrapModuleLoad (node:internal/modules/cjs/loader:255:19)
+      at Module.require (node:internal/modules/cjs/loader:1617:12)
+      at require (node:internal/modules/helpers:153:16)
+      at [eval]:1:206 {
+    code: 'MODULE_NOT_FOUND',
+    requireStack: [ '/srv/testrun/[eval]' ]
+  }
+  
+  Node.js v24.18.0
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/sku-g1-lifecycle.test.js:79:103)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/sku-g1-lifecycle.test.js:81:1
+✖ operator and credential lifecycle are covered by the new bundle; no DPAPI/persistence call remains (0.490911ms)
+  Error: ENOENT: no such file or directory, open '/srv/testrun/tmp/sku-g1-authorized-once.cjs'
+      at Object.readFileSync (node:fs:441:20)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/sku-g1-lifecycle.test.js:83:19)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/srv/testrun/tmp/sku-g1-authorized-once.cjs'
+  }
+
+test at test/sku-g1-offline.test.js:63:1
+✖ manifest gate accepts only exact future scope and rejects altered approvals offline (43.125183ms)
+  Error: ENOENT: no such file or directory, open '/srv/testrun/tmp/sku-g1-authorized-once.cjs'
+      at Object.openSync (node:fs:561:18)
+      at Object.readFileSync (node:fs:445:35)
+      at /srv/testrun/backend/test/sku-g1-mysql.cjs:155:94
+      at Array.map (<anonymous>)
+      at Object.bundleHash (/srv/testrun/backend/test/sku-g1-mysql.cjs:155:66)
+      at manifest (/srv/testrun/backend/test/sku-g1-offline.test.js:13:33)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/sku-g1-offline.test.js:64:35)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/srv/testrun/tmp/sku-g1-authorized-once.cjs'
+  }
+
+test at test/sku-g1-offline.test.js:76:1
+✖ offline describe imports no database or env and exposes precisely 15 wired / M11 blocked (206.440924ms)
+  AssertionError [ERR_ASSERTION]: node:fs:561
+    return binding.open(
+                   ^
+  
+  Error: ENOENT: no such file or directory, open '/srv/testrun/tmp/sku-g1-authorized-once.cjs'
+      at Object.openSync (node:fs:561:18)
+      at Object.readFileSync (node:fs:445:35)
+      at /srv/testrun/backend/test/sku-g1-mysql.cjs:155:94
+      at Array.map (<anonymous>)
+      at Object.bundleHash (/srv/testrun/backend/test/sku-g1-mysql.cjs:155:66)
+      at Object.describe (/srv/testrun/backend/test/sku-g1-run.cjs:7:104)
+      at [eval]:1:269
+      at runScriptInThisContext (node:internal/vm:219:10)
+      at node:internal/process/execution:451:12
+      at [eval]-wrapper:6:24 {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/srv/testrun/tmp/sku-g1-authorized-once.cjs'
+  }
+  
+  Node.js v24.18.0
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (/srv/testrun/backend/test/sku-g1-offline.test.js:78:105)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/sku-g1-offline.test.js:101:1
+✖ my.ini accepts exact approved ASCII paths and rejects Unicode paths or boundary changes (40.957855ms)
+  Error: ENOENT: no such file or directory, open '/srv/testrun/tmp/sku-g1-authorized-once.cjs'
+      at Object.openSync (node:fs:561:18)
+      at Object.readFileSync (node:fs:445:35)
+      at /srv/testrun/backend/test/sku-g1-mysql.cjs:155:94
+      at Array.map (<anonymous>)
+      at Object.bundleHash (/srv/testrun/backend/test/sku-g1-mysql.cjs:155:66)
+      at manifest (/srv/testrun/backend/test/sku-g1-offline.test.js:13:33)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/sku-g1-offline.test.js:102:11)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/srv/testrun/tmp/sku-g1-authorized-once.cjs'
+  }
+
+test at test/sku-g1-offline.test.js:128:1
+✖ Unicode process identity requires exact executable, command line, config and PID (1.703472ms)
+  Error: Absolute identity paths required
+      at need (/srv/testrun/backend/test/sku-g1-mysql.cjs:8:54)
+      at Object.assertProcessIdentity (/srv/testrun/backend/test/sku-g1-mysql.cjs:56:3)
+      at TestContext.<anonymous> (/srv/testrun/backend/test/sku-g1-offline.test.js:138:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    code: 'G1_EXECUTION_BLOCKED'
+  }

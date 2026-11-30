@@ -1,0 +1,3921 @@
+{
+  "scope": "DB-P0 offline plan, not a test execution",
+  "originalSource": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md",
+  "originalCount": 65,
+  "incrementalCount": 32,
+  "original": [
+    {
+      "id": "S01",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:11",
+      "layer": "I",
+      "originalScenario": "純合成基準＋核准增量 Schema",
+      "originalExpected": "SHOW CREATE／INDEX／FK／CHECK／trigger 與草案一致；無多餘 stock 權威",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "純合成基準＋核准增量 Schema；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "SHOW CREATE／INDEX／FK／CHECK／trigger 與草案一致；無多餘 stock 權威"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S01/case.json",
+        "<RUN_DIR>/cases/S01/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S01/expected-actual.json",
+        "<RUN_DIR>/cases/S01/before-after.json"
+      ],
+      "original65": [
+        "S01"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "S02",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:12",
+      "layer": "U/I",
+      "originalScenario": "020 已有與尚無兩種 schema fingerprint",
+      "originalExpected": "不重複加欄位、不忽略既有 pair CHECK／unique／collation",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "020 已有與尚無兩種 schema fingerprint；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不重複加欄位、不忽略既有 pair CHECK／unique／collation"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S02/case.json",
+        "<RUN_DIR>/cases/S02/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S02/expected-actual.json",
+        "<RUN_DIR>/cases/S02/before-after.json"
+      ],
+      "original65": [
+        "S02"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "S03",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:13",
+      "layer": "I",
+      "originalScenario": "單規格舊商品映射",
+      "originalExpected": "原 products.id、stock、price、cart/order/points FK 完全保留，未造容量",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "單規格舊商品映射；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "原 products.id、stock、price、cart/order/points FK 完全保留，未造容量"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S03/case.json",
+        "<RUN_DIR>/cases/S03/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S03/expected-actual.json",
+        "<RUN_DIR>/cases/S03/before-after.json"
+      ],
+      "original65": [
+        "S03"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "S04",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:14",
+      "layer": "I",
+      "originalScenario": "核准的多列容量歸 family",
+      "originalExpected": "各 SKU 庫存不加總／複製；不同規格可各自查找",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "核准的多列容量歸 family；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "各 SKU 庫存不加總／複製；不同規格可各自查找"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S04/case.json",
+        "<RUN_DIR>/cases/S04/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S04/expected-actual.json",
+        "<RUN_DIR>/cases/S04/before-after.json"
+      ],
+      "original65": [
+        "S04"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "S05",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:15",
+      "layer": "U/I",
+      "originalScenario": "不明業務／跨分類／NULL parent／重複代碼",
+      "originalExpected": "未歸屬保持不可切 v2 販售；唯一與複合 FK 真正拒絕錯配",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "不明業務／跨分類／NULL parent／重複代碼；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "未歸屬保持不可切 v2 販售；唯一與複合 FK 真正拒絕錯配"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S05/case.json",
+        "<RUN_DIR>/cases/S05/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S05/expected-actual.json",
+        "<RUN_DIR>/cases/S05/before-after.json"
+      ],
+      "original65": [
+        "S05"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "S06",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:16",
+      "layer": "U/I",
+      "originalScenario": "既有 cart 重複 SKU／無效數量",
+      "originalExpected": "有可覆核清單；未解決前不直接建 unique 或丟資料",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "既有 cart 重複 SKU／無效數量；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "有可覆核清單；未解決前不直接建 unique 或丟資料"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S06/case.json",
+        "<RUN_DIR>/cases/S06/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S06/expected-actual.json",
+        "<RUN_DIR>/cases/S06/before-after.json"
+      ],
+      "original65": [
+        "S06"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "S07",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:17",
+      "layer": "U/I",
+      "originalScenario": "64-bit family/asset/version 與既有 INT 上限",
+      "originalExpected": "超2^53 ID不失真；INT越界拒絕；排序不是字串排序",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "64-bit family/asset/version 與既有 INT 上限；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "超2^53 ID不失真；INT越界拒絕；排序不是字串排序"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S07/case.json",
+        "<RUN_DIR>/cases/S07/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S07/expected-actual.json",
+        "<RUN_DIR>/cases/S07/before-after.json"
+      ],
+      "original65": [
+        "S07"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "S08",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:18",
+      "layer": "H/I",
+      "originalScenario": "使用最小應用帳號實跑 SELECT／FOR SHARE／FOR UPDATE",
+      "originalExpected": "能執行必要交易；不因鎖讀授予全表 UPDATE／LOCK TABLES",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "使用最小應用帳號實跑 SELECT／FOR SHARE／FOR UPDATE；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "能執行必要交易；不因鎖讀授予全表 UPDATE／LOCK TABLES"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S08/case.json",
+        "<RUN_DIR>/cases/S08/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S08/expected-actual.json",
+        "<RUN_DIR>/cases/S08/before-after.json"
+      ],
+      "original65": [
+        "S08"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "S09",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:19",
+      "layer": "H/I",
+      "originalScenario": "嘗試產品價格／audit UPDATE、DELETE、DDL、跨庫、GRANT",
+      "originalExpected": "未核准欄位／表與權限操作全部拒絕；既有 cart DELETE 只限該表",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "嘗試產品價格／audit UPDATE、DELETE、DDL、跨庫、GRANT；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "未核准欄位／表與權限操作全部拒絕；既有 cart DELETE 只限該表"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S09/case.json",
+        "<RUN_DIR>/cases/S09/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S09/expected-actual.json",
+        "<RUN_DIR>/cases/S09/before-after.json"
+      ],
+      "original65": [
+        "S09"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "S10",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:20",
+      "layer": "I",
+      "originalScenario": "新舊 metadata writer 同時更新已切換 family",
+      "originalExpected": "相容投影一致，舊 writer 不繞過 family version 或覆寫 stock",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "BASE＋CATALOG＋LEGACY；以現況核對後的純合成Schema建立，無正式資料",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "新舊 metadata writer 同時更新已切換 family；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "相容投影一致，舊 writer 不繞過 family version 或覆寫 stock"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/S10/case.json",
+        "<RUN_DIR>/cases/S10/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/S10/expected-actual.json",
+        "<RUN_DIR>/cases/S10/before-after.json",
+        "<RUN_DIR>/cases/S10/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "S10"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "所有原SKU/父鍵/價格/stock不被DDL猜測或重寫；約束與approved fingerprint逐項吻合；guard不作執行版"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M01",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:26",
+      "layer": "U/H/I",
+      "originalScenario": "一次建立 family＋兩 SKU＋資產引用／audit",
+      "originalExpected": "全部成功才提交；新規格 inactive，初始庫存有授權及原因",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "一次建立 family＋兩 SKU＋資產引用／audit；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "全部成功才提交；新規格 inactive，初始庫存有授權及原因"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M01/case.json",
+        "<RUN_DIR>/cases/M01/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M01/expected-actual.json",
+        "<RUN_DIR>/cases/M01/before-after.json"
+      ],
+      "original65": [
+        "M01"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M02",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:27",
+      "layer": "U/H/I",
+      "originalScenario": "第二 SKU 無效／重複碼／大小寫變體／重複 options",
+      "originalExpected": "不留下 family、第一 SKU、opening movement 或部分資產附掛",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "第二 SKU 無效／重複碼／大小寫變體／重複 options；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不留下 family、第一 SKU、opening movement 或部分資產附掛"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M02/case.json",
+        "<RUN_DIR>/cases/M02/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M02/expected-actual.json",
+        "<RUN_DIR>/cases/M02/before-after.json",
+        "<RUN_DIR>/cases/M02/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "M02"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M03",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:28",
+      "layer": "H/I",
+      "originalScenario": "兩管理員相同 expectedVersion 修改價／內容",
+      "originalExpected": "僅一方成功，另一方409；不最後寫入覆蓋",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "兩管理員相同 expectedVersion 修改價／內容；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "僅一方成功，另一方409；不最後寫入覆蓋"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M03/case.json",
+        "<RUN_DIR>/cases/M03/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M03/expected-actual.json",
+        "<RUN_DIR>/cases/M03/before-after.json",
+        "<RUN_DIR>/cases/M03/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "M03"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M04",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:29",
+      "layer": "H/I",
+      "originalScenario": "metadata 儲存期間另一單售出／調庫存",
+      "originalExpected": "metadata 不含 stock；已售庫存不被舊畫面回填",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "metadata 儲存期間另一單售出／調庫存；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "metadata 不含 stock；已售庫存不被舊畫面回填"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M04/case.json",
+        "<RUN_DIR>/cases/M04/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M04/expected-actual.json",
+        "<RUN_DIR>/cases/M04/before-after.json",
+        "<RUN_DIR>/cases/M04/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "M04"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M05",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:30",
+      "layer": "U/H/I",
+      "originalScenario": "同庫存調整 key 重送／換 delta／過期 stockVersion",
+      "originalExpected": "一次 movement；異內容或版本衝突409，stock不變",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "同庫存調整 key 重送／換 delta／過期 stockVersion；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "一次 movement；異內容或版本衝突409，stock不變"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M05/case.json",
+        "<RUN_DIR>/cases/M05/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M05/expected-actual.json",
+        "<RUN_DIR>/cases/M05/before-after.json",
+        "<RUN_DIR>/cases/M05/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "M05"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M06",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:31",
+      "layer": "H/I",
+      "originalScenario": "新 SKU 代碼競爭／借用別 family SKU／任意搬業務",
+      "originalExpected": "DB unique及服務關聯拒絕，不寫部分資料",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "新 SKU 代碼競爭／借用別 family SKU／任意搬業務；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "DB unique及服務關聯拒絕，不寫部分資料"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M06/case.json",
+        "<RUN_DIR>/cases/M06/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M06/expected-actual.json",
+        "<RUN_DIR>/cases/M06/before-after.json",
+        "<RUN_DIR>/cases/M06/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "M06"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M07",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:32",
+      "layer": "H/I",
+      "originalScenario": "會員、非管理員、未配置調整權限管理員",
+      "originalExpected": "正式 verifyToken/verifyAdmin／調整 capability，UI disabled 不是授權",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "會員、非管理員、未配置調整權限管理員；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "正式 verifyToken/verifyAdmin／調整 capability，UI disabled 不是授權"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M07/case.json",
+        "<RUN_DIR>/cases/M07/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M07/expected-actual.json",
+        "<RUN_DIR>/cases/M07/before-after.json"
+      ],
+      "original65": [
+        "M07"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M08",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:33",
+      "layer": "U/H/I",
+      "originalScenario": "禁止 SVG／偽 MIME／過大／解碼錯／路徑穿越／他人 staged asset",
+      "originalExpected": "沿用真 uploader 驗證；新正式介面不接受 Demo data/blob/asset 假路徑",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "禁止 SVG／偽 MIME／過大／解碼錯／路徑穿越／他人 staged asset；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "沿用真 uploader 驗證；新正式介面不接受 Demo data/blob/asset 假路徑"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M08/case.json",
+        "<RUN_DIR>/cases/M08/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M08/expected-actual.json",
+        "<RUN_DIR>/cases/M08/before-after.json"
+      ],
+      "original65": [
+        "M08"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M09",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:34",
+      "layer": "U/H/I",
+      "originalScenario": "family 與多 SKU 共用圖片後替換一筆",
+      "originalExpected": "其他引用仍可讀，不提前刪舊檔",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "family 與多 SKU 共用圖片後替換一筆；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "其他引用仍可讀，不提前刪舊檔"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M09/case.json",
+        "<RUN_DIR>/cases/M09/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M09/expected-actual.json",
+        "<RUN_DIR>/cases/M09/before-after.json",
+        "<RUN_DIR>/cases/M09/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "M09"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M10",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:35",
+      "layer": "I",
+      "originalScenario": "資產 DB commit ACK 遺失＋清理併發",
+      "originalExpected": "unknown 保留圖，依原 key 查結果；仍引用的圖絕不被刪",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "資產 DB commit ACK 遺失＋清理併發；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "unknown 保留圖，依原 key 查結果；仍引用的圖絕不被刪"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M10/case.json",
+        "<RUN_DIR>/cases/M10/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M10/expected-actual.json",
+        "<RUN_DIR>/cases/M10/before-after.json",
+        "<RUN_DIR>/cases/M10/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "M10"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M11",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:36",
+      "layer": "H/I",
+      "originalScenario": "圖片排序有重複／遺漏／跨 family asset",
+      "originalExpected": "全批拒絕，原圖片順序及附掛不變",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "圖片排序有重複／遺漏／跨 family asset；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "全批拒絕，原圖片順序及附掛不變"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M11/case.json",
+        "<RUN_DIR>/cases/M11/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M11/expected-actual.json",
+        "<RUN_DIR>/cases/M11/before-after.json"
+      ],
+      "original65": [
+        "M11"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "M12",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:37",
+      "layer": "U/H/I",
+      "originalScenario": "已有訂單／cart／points 引用的 SKU 刪除",
+      "originalExpected": "不硬刪；停用保留歷史與原 SKU 身分",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CATALOG：兩Family／三精確SKU、attached/staged共用圖片、兩個合成管理員",
+      "testAccounts": "CATALOG_MIN；HTTP管理員ADM_A/ADM_B，會員A作拒絕對照",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "已有訂單／cart／points 引用的 SKU 刪除；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不硬刪；停用保留歷史與原 SKU 身分"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/M12/case.json",
+        "<RUN_DIR>/cases/M12/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/M12/expected-actual.json",
+        "<RUN_DIR>/cases/M12/before-after.json"
+      ],
+      "original65": [
+        "M12"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "metadata與stock_version分離；未知結果保圖；一request一audit；跨Family無引用污染；原stock不被metadata覆寫"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C01",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:43",
+      "layer": "U/H/B/I",
+      "originalScenario": "同 family 的30ml／200ml加cart、登入合併與同單",
+      "originalExpected": "不合併成一個family數量；每SKU價、數量及快照對應正確",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "同 family 的30ml／200ml加cart、登入合併與同單；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不合併成一個family數量；每SKU價、數量及快照對應正確"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C01/case.json",
+        "<RUN_DIR>/cases/C01/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C01/expected-actual.json",
+        "<RUN_DIR>/cases/C01/before-after.json"
+      ],
+      "original65": [
+        "C01"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C02",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:44",
+      "layer": "U/H/B",
+      "originalScenario": "訪客／會員／人工單指定與未指定會員",
+      "originalExpected": "既有一般價／會員價／NULL／0／折扣呈現不變；後端身份判定",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "訪客／會員／人工單指定與未指定會員；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "既有一般價／會員價／NULL／0／折扣呈現不變；後端身份判定"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C02/case.json",
+        "<RUN_DIR>/cases/C02/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C02/expected-actual.json",
+        "<RUN_DIR>/cases/C02/before-after.json"
+      ],
+      "original65": [
+        "C02"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "原項非I層級；保留NOT RUN，R2交接另附當次U/H/B回歸，不能冒充SQL證據"
+    },
+    {
+      "id": "C03",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:45",
+      "layer": "H/I",
+      "originalScenario": "修改前端 price、member、total、shipping、family替SKU",
+      "originalExpected": "不能覆寫後端計價；不接受或忽略規則須契約固定且驗證不影響結果",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "修改前端 price、member、total、shipping、family替SKU；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不能覆寫後端計價；不接受或忽略規則須契約固定且驗證不影響結果"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C03/case.json",
+        "<RUN_DIR>/cases/C03/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C03/expected-actual.json",
+        "<RUN_DIR>/cases/C03/before-after.json"
+      ],
+      "original65": [
+        "C03"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C04",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:46",
+      "layer": "H/I",
+      "originalScenario": "修改quote／借別人token／過期／購物車變更",
+      "originalExpected": "驗簽、owner、內容／版本核對；未提交拒絕且不扣stock",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "修改quote／借別人token／過期／購物車變更；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "驗簽、owner、內容／版本核對；未提交拒絕且不扣stock"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C04/case.json",
+        "<RUN_DIR>/cases/C04/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C04/expected-actual.json",
+        "<RUN_DIR>/cases/C04/before-after.json"
+      ],
+      "original65": [
+        "C04"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C05",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:47",
+      "layer": "I",
+      "originalScenario": "兩連線同SKU搶最後一件，明確barrier",
+      "originalExpected": "一成功一庫存不足，stock=0、一次order/item/movement/notification/result",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "兩連線同SKU搶最後一件，明確barrier；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "一成功一庫存不足，stock=0、一次order/item/movement/notification/result"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C05/case.json",
+        "<RUN_DIR>/cases/C05/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C05/expected-actual.json",
+        "<RUN_DIR>/cases/C05/before-after.json",
+        "<RUN_DIR>/cases/C05/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C05"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C06",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:48",
+      "layer": "I",
+      "originalScenario": "同family不同SKU並行買，各有庫存",
+      "originalExpected": "正確獨立扣減，不能借另一容量庫存；不被family總量錯誤阻擋",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "同family不同SKU並行買，各有庫存；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "正確獨立扣減，不能借另一容量庫存；不被family總量錯誤阻擋"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C06/case.json",
+        "<RUN_DIR>/cases/C06/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C06/expected-actual.json",
+        "<RUN_DIR>/cases/C06/before-after.json",
+        "<RUN_DIR>/cases/C06/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C06"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C07",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:49",
+      "layer": "I",
+      "originalScenario": "兩筆多SKU訂單傳入相反順序",
+      "originalExpected": "實際都以ID數值序拿鎖；無超賣；死鎖/timeout若發生明確保存與停止",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "兩筆多SKU訂單傳入相反順序；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "實際都以ID數值序拿鎖；無超賣；死鎖/timeout若發生明確保存與停止"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C07/case.json",
+        "<RUN_DIR>/cases/C07/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C07/expected-actual.json",
+        "<RUN_DIR>/cases/C07/before-after.json",
+        "<RUN_DIR>/cases/C07/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C07"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C08",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:50",
+      "layer": "I",
+      "originalScenario": "等待鎖時改價／會員資格／SKU status／family status／分類",
+      "originalExpected": "拿鎖後重驗，409或重新確認，不能用等待前舊快照放行",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "等待鎖時改價／會員資格／SKU status／family status／分類；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "拿鎖後重驗，409或重新確認，不能用等待前舊快照放行"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C08/case.json",
+        "<RUN_DIR>/cases/C08/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C08/expected-actual.json",
+        "<RUN_DIR>/cases/C08/before-after.json",
+        "<RUN_DIR>/cases/C08/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C08"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C09",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:51",
+      "layer": "I",
+      "originalScenario": "依SKU hint讀family後，另一連線搬移關聯",
+      "originalExpected": "發現版本或parent改變即回滾，不逆序補鎖或用錯family資料",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "依SKU hint讀family後，另一連線搬移關聯；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "發現版本或parent改變即回滾，不逆序補鎖或用錯family資料"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C09/case.json",
+        "<RUN_DIR>/cases/C09/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C09/expected-actual.json",
+        "<RUN_DIR>/cases/C09/before-after.json",
+        "<RUN_DIR>/cases/C09/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C09"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C10",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:52",
+      "layer": "I",
+      "originalScenario": "交易在order、第二item、stock、movement、notify、request-result逐點故障",
+      "originalExpected": "任何一步失敗所有新增／扣減／cart清除一起回滾；具體錯誤與failpoint保留",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "交易在order、第二item、stock、movement、notify、request-result逐點故障；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "任何一步失敗所有新增／扣減／cart清除一起回滾；具體錯誤與failpoint保留"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C10/case.json",
+        "<RUN_DIR>/cases/C10/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C10/expected-actual.json",
+        "<RUN_DIR>/cases/C10/before-after.json"
+      ],
+      "original65": [
+        "C10"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C11",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:53",
+      "layer": "H/I",
+      "originalScenario": "同key相同body同時送；大小寫key；SKU/數量/地址改變",
+      "originalExpected": "一張訂單／同結果；內容不同409；跨scope不互相重放",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "同key相同body同時送；大小寫key；SKU/數量/地址改變；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "一張訂單／同結果；內容不同409；跨scope不互相重放"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C11/case.json",
+        "<RUN_DIR>/cases/C11/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C11/expected-actual.json",
+        "<RUN_DIR>/cases/C11/before-after.json",
+        "<RUN_DIR>/cases/C11/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C11"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C12",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:54",
+      "layer": "I",
+      "originalScenario": "COMMIT 已成但 ACK 遺失／COMMIT 前已知rollback",
+      "originalExpected": "unknown無自動retry；本人lookup真實成單；rollback無任何部分資料",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "COMMIT 已成但 ACK 遺失／COMMIT 前已知rollback；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "unknown無自動retry；本人lookup真實成單；rollback無任何部分資料"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C12/case.json",
+        "<RUN_DIR>/cases/C12/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C12/expected-actual.json",
+        "<RUN_DIR>/cases/C12/before-after.json",
+        "<RUN_DIR>/cases/C12/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C12"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C13",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:55",
+      "layer": "H/I",
+      "originalScenario": "未提交request／lookup無row／lookup SQL失敗",
+      "originalExpected": "不誤判成功或確定失敗；SQL失敗503而非not_found；retryAllowed=false",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "未提交request／lookup無row／lookup SQL失敗；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不誤判成功或確定失敗；SQL失敗503而非not_found；retryAllowed=false"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C13/case.json",
+        "<RUN_DIR>/cases/C13/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C13/expected-actual.json",
+        "<RUN_DIR>/cases/C13/before-after.json"
+      ],
+      "original65": [
+        "C13"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C14",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:56",
+      "layer": "H/I",
+      "originalScenario": "已成功原key在quote過期或SKU停用後重送",
+      "originalExpected": "回原提交結果，不再扣庫存，不先跑當前可售性而拒絕舊結果",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "已成功原key在quote過期或SKU停用後重送；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "回原提交結果，不再扣庫存，不先跑當前可售性而拒絕舊結果"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C14/case.json",
+        "<RUN_DIR>/cases/C14/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C14/expected-actual.json",
+        "<RUN_DIR>/cases/C14/before-after.json"
+      ],
+      "original65": [
+        "C14"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C15",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:57",
+      "layer": "H/B/I",
+      "originalScenario": "A帳號查B key、登出／換人後舊HTTP晚回",
+      "originalExpected": "不洩漏訂單／地址／cart；generation與後端owner驗證皆有效",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "A帳號查B key、登出／換人後舊HTTP晚回；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不洩漏訂單／地址／cart；generation與後端owner驗證皆有效"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C15/case.json",
+        "<RUN_DIR>/cases/C15/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C15/expected-actual.json",
+        "<RUN_DIR>/cases/C15/before-after.json",
+        "<RUN_DIR>/cases/C15/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C15"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C16",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:58",
+      "layer": "U/H/I",
+      "originalScenario": "既有cash取消、兩連線重複取消、SKU已停用",
+      "originalExpected": "依原product_id回補一次、movement一致、不自動上架、不虛稱已退款",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "既有cash取消、兩連線重複取消、SKU已停用；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "依原product_id回補一次、movement一致、不自動上架、不虛稱已退款"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C16/case.json",
+        "<RUN_DIR>/cases/C16/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C16/expected-actual.json",
+        "<RUN_DIR>/cases/C16/before-after.json",
+        "<RUN_DIR>/cases/C16/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C16"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C17",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:59",
+      "layer": "H/I",
+      "originalScenario": "points取消／返點／付款申報／未授權庫存回補",
+      "originalExpected": "原安全封鎖維持；不新增未核准財務或補償行為",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "points取消／返點／付款申報／未授權庫存回補；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "原安全封鎖維持；不新增未核准財務或補償行為"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C17/case.json",
+        "<RUN_DIR>/cases/C17/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C17/expected-actual.json",
+        "<RUN_DIR>/cases/C17/before-after.json"
+      ],
+      "original65": [
+        "C17"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C18",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:60",
+      "layer": "U/H/B/I",
+      "originalScenario": "成單後改family名稱／規格／價格／圖／分類",
+      "originalExpected": "新單讀不可變快照；舊無snapshot顯示未記錄，不假造歷史",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "成單後改family名稱／規格／價格／圖／分類；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "新單讀不可變快照；舊無snapshot顯示未記錄，不假造歷史"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C18/case.json",
+        "<RUN_DIR>/cases/C18/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C18/expected-actual.json",
+        "<RUN_DIR>/cases/C18/before-after.json"
+      ],
+      "original65": [
+        "C18"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C19",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:61",
+      "layer": "I",
+      "originalScenario": "cart修改／合併與checkout並行",
+      "originalExpected": "member/cart鎖序正確，提交意圖與所扣SKU一致；不重複清錯cart",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "cart修改／合併與checkout並行；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "member/cart鎖序正確，提交意圖與所扣SKU一致；不重複清錯cart"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C19/case.json",
+        "<RUN_DIR>/cases/C19/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C19/expected-actual.json",
+        "<RUN_DIR>/cases/C19/before-after.json",
+        "<RUN_DIR>/cases/C19/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C19"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "C20",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:62",
+      "layer": "U/H/I",
+      "originalScenario": "金額／數量／stock_version邊界溢位與無效價格",
+      "originalExpected": "無負庫存／整數溢位／NaN／浮點價差；錯誤不寫部分資料",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "CASH：同Family 30ml/200ml、另一Family、兩會員cart、未付款／已付款／舊無快照訂單",
+      "testAccounts": "APP_TXN_MIN；HTTP會員A/B；不授予管理員買方資格",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "金額／數量／stock_version邊界溢位與無效價格；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "無負庫存／整數溢位／NaN／浮點價差；錯誤不寫部分資料"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/C20/case.json",
+        "<RUN_DIR>/cases/C20/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/C20/expected-actual.json",
+        "<RUN_DIR>/cases/C20/before-after.json"
+      ],
+      "original65": [
+        "C20"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "每SKU stock/version/movement守恆；一request一order；items快照不可變；cart/owner一致；rollback差異=0；unknown不重試"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P01",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:68",
+      "layer": "U/H/I",
+      "originalScenario": "兩容量不同points_cost／期間／上限／缺貨",
+      "originalExpected": "精確SKU offer與快照；不借family預設或現金會員價",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "兩容量不同points_cost／期間／上限／缺貨；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "精確SKU offer與快照；不借family預設或現金會員價"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P01/case.json",
+        "<RUN_DIR>/cases/P01/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P01/expected-actual.json",
+        "<RUN_DIR>/cases/P01/before-after.json"
+      ],
+      "original65": [
+        "P01"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P02",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:69",
+      "layer": "I",
+      "originalScenario": "一張SKU兌換單跨點數批次FEFO",
+      "originalExpected": "沿用真repository、帳戶鎖、到期序allocations；不改FEFO算法",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "一張SKU兌換單跨點數批次FEFO；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "沿用真repository、帳戶鎖、到期序allocations；不改FEFO算法"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P02/case.json",
+        "<RUN_DIR>/cases/P02/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P02/expected-actual.json",
+        "<RUN_DIR>/cases/P02/before-after.json",
+        "<RUN_DIR>/cases/P02/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P02"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P03",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:70",
+      "layer": "I",
+      "originalScenario": "points不足／負債／來源無效／到期邊界／鎖等待跨期間",
+      "originalExpected": "拒絕且無order、stock、debit、notify、result部分資料",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "points不足／負債／來源無效／到期邊界／鎖等待跨期間；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "拒絕且無order、stock、debit、notify、result部分資料"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P03/case.json",
+        "<RUN_DIR>/cases/P03/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P03/expected-actual.json",
+        "<RUN_DIR>/cases/P03/before-after.json",
+        "<RUN_DIR>/cases/P03/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P03"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P04",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:71",
+      "layer": "I",
+      "originalScenario": "SKU/family/offer/地址等待鎖時變更",
+      "originalExpected": "重新驗證身份、版本與期間，不以quote snapshot當提交權威",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "SKU/family/offer/地址等待鎖時變更；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "重新驗證身份、版本與期間，不以quote snapshot當提交權威"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P04/case.json",
+        "<RUN_DIR>/cases/P04/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P04/expected-actual.json",
+        "<RUN_DIR>/cases/P04/before-after.json",
+        "<RUN_DIR>/cases/P04/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P04"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P05",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:72",
+      "layer": "I",
+      "originalScenario": "debit／allocation／stock／sidecar／snapshot／notification/result逐點失敗",
+      "originalExpected": "points＋stock＋orders＋所有分配及事件全回滾",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "debit／allocation／stock／sidecar／snapshot／notification/result逐點失敗；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "points＋stock＋orders＋所有分配及事件全回滾"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P05/case.json",
+        "<RUN_DIR>/cases/P05/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P05/expected-actual.json",
+        "<RUN_DIR>/cases/P05/before-after.json"
+      ],
+      "original65": [
+        "P05"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P06",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:73",
+      "layer": "H/I",
+      "originalScenario": "P3 v1已提交key查詢／v2 scope／COMMIT UNKNOWN",
+      "originalExpected": "不跨版本重扣，仍可查原結果；未知不自動重送",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "P3 v1已提交key查詢／v2 scope／COMMIT UNKNOWN；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不跨版本重扣，仍可查原結果；未知不自動重送"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P06/case.json",
+        "<RUN_DIR>/cases/P06/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P06/expected-actual.json",
+        "<RUN_DIR>/cases/P06/before-after.json"
+      ],
+      "original65": [
+        "P06"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P07",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:74",
+      "layer": "H/I",
+      "originalScenario": "public legacy offer／points_only獨立SKU／未核准雙通路",
+      "originalExpected": "不因family導入而取消現有互斥guard；舊配額不自動合併",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "public legacy offer／points_only獨立SKU／未核准雙通路；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不因family導入而取消現有互斥guard；舊配額不自動合併"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P07/case.json",
+        "<RUN_DIR>/cases/P07/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P07/expected-actual.json",
+        "<RUN_DIR>/cases/P07/before-after.json"
+      ],
+      "original65": [
+        "P07"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P08",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:75",
+      "layer": "I",
+      "originalScenario": "**僅雙通路核准後**同SKU cash先鎖、points後鎖",
+      "originalExpected": "最後庫存只成功一次；points失敗方不扣帳本",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料",
+        "雙通路政策及獨立程式/Schema改造核准前 BLOCKED_POLICY，不能以互斥測試替代或自動N/A"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "**僅雙通路核准後**同SKU cash先鎖、points後鎖；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "最後庫存只成功一次；points失敗方不扣帳本"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P08/case.json",
+        "<RUN_DIR>/cases/P08/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P08/expected-actual.json",
+        "<RUN_DIR>/cases/P08/before-after.json",
+        "<RUN_DIR>/cases/P08/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P08"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P09",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:76",
+      "layer": "I",
+      "originalScenario": "**僅雙通路核准後**points先鎖、cash後鎖",
+      "originalExpected": "與P08反向也正確，不用兩個products列冒充同SKU測試",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料",
+        "雙通路政策及獨立程式/Schema改造核准前 BLOCKED_POLICY，不能以互斥測試替代或自動N/A"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "**僅雙通路核准後**points先鎖、cash後鎖；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "與P08反向也正確，不用兩個products列冒充同SKU測試"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P09/case.json",
+        "<RUN_DIR>/cases/P09/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P09/expected-actual.json",
+        "<RUN_DIR>/cases/P09/before-after.json",
+        "<RUN_DIR>/cases/P09/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P09"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P10",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:77",
+      "layer": "H/I",
+      "originalScenario": "fixed/free_over_points/restricted及缺少profile",
+      "originalExpected": "延續safe block，free才not_required；不設paid_at／已付款",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "fixed/free_over_points/restricted及缺少profile；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "延續safe block，free才not_required；不設paid_at／已付款"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P10/case.json",
+        "<RUN_DIR>/cases/P10/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P10/expected-actual.json",
+        "<RUN_DIR>/cases/P10/before-after.json"
+      ],
+      "original65": [
+        "P10"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P11",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:78",
+      "layer": "H/I",
+      "originalScenario": "points order收貨／出貨事件重送",
+      "originalExpected": "不再發cash回饋、不重複outbox／站內通知；Claim/Send/Finalize保持",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "points order收貨／出貨事件重送；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不再發cash回饋、不重複outbox／站內通知；Claim/Send/Finalize保持"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P11/case.json",
+        "<RUN_DIR>/cases/P11/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P11/expected-actual.json",
+        "<RUN_DIR>/cases/P11/before-after.json",
+        "<RUN_DIR>/cases/P11/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P11"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "P12",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:79",
+      "layer": "I",
+      "originalScenario": "cash付款grant、points lifecycle、SKU調整、分類修改交叉鎖域",
+      "originalExpected": "保存lock順序與等待證據，無新增循環鎖；不是只測兩張checkout單",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "POINTS：同Family兩容量40/80點，FEFO 40+80可用、20已到期、30待生效、本人兩版本地址",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "cash付款grant、points lifecycle、SKU調整、分類修改交叉鎖域；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "取得至少兩個不同CONNECTION_ID；依case安排雙向barrier，保留current SQL／等待與timeout資料，不只Promise.all",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "保存lock順序與等待證據，無新增循環鎖；不是只測兩張checkout單"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/P12/case.json",
+        "<RUN_DIR>/cases/P12/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/P12/expected-actual.json",
+        "<RUN_DIR>/cases/P12/before-after.json",
+        "<RUN_DIR>/cases/P12/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P12"
+      ],
+      "independentConnections": "至少2（實測不同connection ID）",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "E01",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:85",
+      "layer": "U/H/B",
+      "originalScenario": "同SKU最低配對／交錯最低／單一／同價／全缺貨",
+      "originalExpected": "起價／區間正確，不回假0元、不把不同SKU價格假配對",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "同SKU最低配對／交錯最低／單一／同價／全缺貨；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "起價／區間正確，不回假0元、不把不同SKU價格假配對"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E01/case.json",
+        "<RUN_DIR>/cases/E01/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E01/expected-actual.json",
+        "<RUN_DIR>/cases/E01/before-after.json"
+      ],
+      "original65": [
+        "E01"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "原項非I層級；保留NOT RUN，R2交接另附當次U/H/B回歸，不能冒充SQL證據"
+    },
+    {
+      "id": "E02",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:86",
+      "layer": "H/B",
+      "originalScenario": "容量／圖片／stock／數量／小計切換，失效與讀錯",
+      "originalExpected": "不保留超量，錯誤非空資料，庫存不足不可加入；舊詳情URL仍選原SKU",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "容量／圖片／stock／數量／小計切換，失效與讀錯；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不保留超量，錯誤非空資料，庫存不足不可加入；舊詳情URL仍選原SKU"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E02/case.json",
+        "<RUN_DIR>/cases/E02/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E02/expected-actual.json",
+        "<RUN_DIR>/cases/E02/before-after.json"
+      ],
+      "original65": [
+        "E02"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "原項非I層級；保留NOT RUN，R2交接另附當次U/H/B回歸，不能冒充SQL證據"
+    },
+    {
+      "id": "E03",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:87",
+      "layer": "H/B",
+      "originalScenario": "三業務／搜尋／排序／分頁／返回與refresh",
+      "originalExpected": "SQL先family聚合再分頁，無重複卡或遺漏；Header／Hover／ViewProduct保留",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "三業務／搜尋／排序／分頁／返回與refresh；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "SQL先family聚合再分頁，無重複卡或遺漏；Header／Hover／ViewProduct保留"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E03/case.json",
+        "<RUN_DIR>/cases/E03/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E03/expected-actual.json",
+        "<RUN_DIR>/cases/E03/before-after.json"
+      ],
+      "original65": [
+        "E03"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "原項非I層級；保留NOT RUN，R2交接另附當次U/H/B回歸，不能冒充SQL證據"
+    },
+    {
+      "id": "E04",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:88",
+      "layer": "B",
+      "originalScenario": "1440／1024／768／390／360、鍵盤、長規格／SKU碼",
+      "originalExpected": "無整頁溢出、局部表格可操作、Focus清楚、數量小計合理排版",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "1440／1024／768／390／360、鍵盤、長規格／SKU碼；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "無整頁溢出、局部表格可操作、Focus清楚、數量小計合理排版"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E04/case.json",
+        "<RUN_DIR>/cases/E04/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E04/expected-actual.json",
+        "<RUN_DIR>/cases/E04/before-after.json"
+      ],
+      "original65": [
+        "E04"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "原項非I層級；保留NOT RUN，R2交接另附當次U/H/B回歸，不能冒充SQL證據"
+    },
+    {
+      "id": "E05",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:89",
+      "layer": "H/B",
+      "originalScenario": "production以query／localStorage／角色假值開Demo",
+      "originalExpected": "無Demo adapter／fixtures／交易模擬寫入；正式權限不繞過",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "production以query／localStorage／角色假值開Demo；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "無Demo adapter／fixtures／交易模擬寫入；正式權限不繞過"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E05/case.json",
+        "<RUN_DIR>/cases/E05/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E05/expected-actual.json",
+        "<RUN_DIR>/cases/E05/before-after.json"
+      ],
+      "original65": [
+        "E05"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "原項非I層級；保留NOT RUN，R2交接另附當次U/H/B回歸，不能冒充SQL證據"
+    },
+    {
+      "id": "E06",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:90",
+      "layer": "H/I",
+      "originalScenario": "catalog read/admin write/stock/cash/points capability逐一關閉",
+      "originalExpected": "讀取不連帶啟用發點／交易；POST503與各kill switch有後端驗證",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "catalog read/admin write/stock/cash/points capability逐一關閉；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "讀取不連帶啟用發點／交易；POST503與各kill switch有後端驗證"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E06/case.json",
+        "<RUN_DIR>/cases/E06/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E06/expected-actual.json",
+        "<RUN_DIR>/cases/E06/before-after.json"
+      ],
+      "original65": [
+        "E06"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "E07",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:91",
+      "layer": "I",
+      "originalScenario": "family聚合／SKU查碼／cart／snapshot詳情／admin篩選EXPLAIN",
+      "originalExpected": "無不合理大型ALL scan；合理range/filesort需成本解釋，不FORCE INDEX掩蓋",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "family聚合／SKU查碼／cart／snapshot詳情／admin篩選EXPLAIN；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "無不合理大型ALL scan；合理range/filesort需成本解釋，不FORCE INDEX掩蓋"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E07/case.json",
+        "<RUN_DIR>/cases/E07/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E07/expected-actual.json",
+        "<RUN_DIR>/cases/E07/before-after.json"
+      ],
+      "original65": [
+        "E07"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "E08",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:92",
+      "layer": "I",
+      "originalScenario": "同分布索引前後儲存、INSERT、metadata/stock UPDATE、多次觀測",
+      "originalExpected": "中位數／範圍／cache影響及索引維護成本；與013現有訂單成本分開保存",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "同分布索引前後儲存、INSERT、metadata/stock UPDATE、多次觀測；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "中位數／範圍／cache影響及索引維護成本；與013現有訂單成本分開保存"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E08/case.json",
+        "<RUN_DIR>/cases/E08/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E08/expected-actual.json",
+        "<RUN_DIR>/cases/E08/before-after.json"
+      ],
+      "original65": [
+        "E08"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "E09",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:93",
+      "layer": "I",
+      "originalScenario": "深頁／相同日期或價格／BIGINT family游標",
+      "originalExpected": "keyset穩定，舊OFFSET API不擅改；COUNT與清單條件一致",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "深頁／相同日期或價格／BIGINT family游標；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "keyset穩定，舊OFFSET API不擅改；COUNT與清單條件一致"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E09/case.json",
+        "<RUN_DIR>/cases/E09/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E09/expected-actual.json",
+        "<RUN_DIR>/cases/E09/before-after.json"
+      ],
+      "original65": [
+        "E09"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    },
+    {
+      "id": "E10",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:94",
+      "layer": "U/H/B",
+      "originalScenario": "後端完整、Angular、Dev／Demo／Prod與必要browser回歸",
+      "originalExpected": "真正修改程式後重新驗證，不能引用Demo基線當正式SKU測試",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "後端完整、Angular、Dev／Demo／Prod與必要browser回歸；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "真正修改程式後重新驗證，不能引用Demo基線當正式SKU測試"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E10/case.json",
+        "<RUN_DIR>/cases/E10/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E10/expected-actual.json",
+        "<RUN_DIR>/cases/E10/before-after.json"
+      ],
+      "original65": [
+        "E10"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "原項非I層級；保留NOT RUN，R2交接另附當次U/H/B回歸，不能冒充SQL證據"
+    },
+    {
+      "id": "E11",
+      "source": "SKU_PHASE2_TRANSACTION_ACCEPTANCE_MATRIX.md:95",
+      "layer": "I/演練",
+      "originalScenario": "部分DDL成功、未知提交累積、停寫／還原決策",
+      "originalExpected": "不盲目重跑Migration或舊binary；保存新快照與已提交單，值班角色明確",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2單次Run與case manifest已核准；R1型別／權限／純Schema已review",
+        "所有前置case PASS；獨立fixture與期望值先記錄，禁止依賴前case留下資料"
+      ],
+      "syntheticData": "READ_PERF＋CASH＋POINTS；獨立合成分布與五尺寸Mock，所有sender用stub",
+      "testAccounts": "CATALOG_READ_MIN／APP_TXN_MIN；DDL演練另用SCHEMA_REVIEW",
+      "steps": [
+        "按合成manifest為本case建立且核對來源/版本；記DB連線身份與起始不變量",
+        "部分DDL成功、未知提交累積、停寫／還原決策；使用既有repository／HTTP測試入口，不能改掛正式POST",
+        "執行指定單連線／HTTP／UI檢查；不讓driver自動重試",
+        "逐項檢查原期待條件與前後不變量，保存結果後才進下一case"
+      ],
+      "expected": [
+        "不盲目重跑Migration或舊binary；保存新快照與已提交單，值班角色明確"
+      ],
+      "stopConditions": [
+        "非預期SQL/權限/斷言/runner/身份錯誤立即停止本Run",
+        "預先列出的負向拒絕／注入錯誤須精確match code、SQLSTATE及rollback；不匹配就是FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/E11/case.json",
+        "<RUN_DIR>/cases/E11/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/E11/expected-actual.json",
+        "<RUN_DIR>/cases/E11/before-after.json"
+      ],
+      "original65": [
+        "E11"
+      ],
+      "independentConnections": "依原層級；不預設需雙連線",
+      "invariants": [
+        "正式capability與503不變；無真訊息；計畫/回傳/分頁一致；效能結論有多次觀測，DDL失敗不盲重跑"
+      ],
+      "applicability": "待核准真DB/混合層級案例"
+    }
+  ],
+  "incremental": [
+    {
+      "id": "DBE01",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "兩容量分別40/80點，Family ID>2^53；同一Offer product_id＝精確SKU",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "分別讀兩容量並確認；以錯family/sku或服務型SKU驗拒絕",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "回正確SKU成本/version；Family不經Number，無規格或價格借用"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE01/case.json",
+        "<RUN_DIR>/cases/DBE01/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE01/expected-actual.json",
+        "<RUN_DIR>/cases/DBE01/before-after.json"
+      ],
+      "original65": [
+        "P01",
+        "S07"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE02",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "同會員有效lot40+80、較早到期先；本次80點",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "同c呼叫真postRedemptionDebit；查ledger、allocation及cache",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "分配40+40，不改原FEFO；account available下降80，sidecar/item/stock同提交"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE02/case.json",
+        "<RUN_DIR>/cases/DBE02/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE02/expected-actual.json",
+        "<RUN_DIR>/cases/DBE02/before-after.json",
+        "<RUN_DIR>/cases/DBE02/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P02"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE03",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "points_only同SKU stock=1，A/B各足夠點數、獨立request",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "兩連線barrier先A鎖SKU再B等鎖，另以獨立子fixture反向先後",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "恰一單，stock=0；失敗方無debit／notice／result部分成功"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE03/case.json",
+        "<RUN_DIR>/cases/DBE03/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE03/expected-actual.json",
+        "<RUN_DIR>/cases/DBE03/before-after.json",
+        "<RUN_DIR>/cases/DBE03/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C05",
+        "P03"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE04",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "同會員120點，兩筆各80點，SKU庫存足夠",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "兩獨立連線不同key在account鎖交會",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "僅一筆扣80；另一不足；無透支與cache偏差"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE04/case.json",
+        "<RUN_DIR>/cases/DBE04/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE04/expected-actual.json",
+        "<RUN_DIR>/cases/DBE04/before-after.json",
+        "<RUN_DIR>/cases/DBE04/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P02",
+        "P03"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE05",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "顯式合成sku_lifetime／requests=1；含既有已提交sidecar",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "同會員兩request並行；改Offer version後再試；B會員對照",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "A只一次，改版不歸零；B不吃A額度；計數以提交sidecar為準"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE05/case.json",
+        "<RUN_DIR>/cases/DBE05/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE05/expected-actual.json",
+        "<RUN_DIR>/cases/DBE05/before-after.json",
+        "<RUN_DIR>/cases/DBE05/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P01",
+        "P04"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE06",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "units=2的合成政策；另設三欄NULL、不限明確設定的對照fixture",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "一筆2件後再兌1件，並驗NULL/無效scope拒絕",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "超額拒絕；NULL不是unlimited；Offer版變動不改候選lifetime語意"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE06/case.json",
+        "<RUN_DIR>/cases/DBE06/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE06/expected-actual.json",
+        "<RUN_DIR>/cases/DBE06/before-after.json",
+        "<RUN_DIR>/cases/DBE06/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P01",
+        "P04"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE07",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "已取得version1確認；管理員改點數／期間或paused到v2",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "兩連線以SKU/Offer鎖barrier控制；舊token重送新key",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "版本/內容漂移409，無扣點；已提交原key仍回原結果"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE07/case.json",
+        "<RUN_DIR>/cases/DBE07/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE07/expected-actual.json",
+        "<RUN_DIR>/cases/DBE07/before-after.json",
+        "<RUN_DIR>/cases/DBE07/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P01",
+        "P04"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE08",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "確認後另一連線改地址version、SKU狀態、Family分類或metadata version",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "逐一子fixture等待同資源後改版；記hints與鎖後讀取",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "安全拒絕或要求重新確認；不倒退補另一Family鎖"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE08/case.json",
+        "<RUN_DIR>/cases/DBE08/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE08/expected-actual.json",
+        "<RUN_DIR>/cases/DBE08/before-after.json",
+        "<RUN_DIR>/cases/DBE08/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P04",
+        "C08",
+        "C09"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE09",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "同一精確SKU先public取cash確認，再於合成fixture階段改points_only；stock=1",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "兩連線送舊cash與points；若換通路非可用管理契約，fixture變動只能在case開始前經審setup進行",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "cash重驗通路拒絕，points最多一單；不是雙通路成功競爭，也不替代P08/P09"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE09/case.json",
+        "<RUN_DIR>/cases/DBE09/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE09/expected-actual.json",
+        "<RUN_DIR>/cases/DBE09/before-after.json",
+        "<RUN_DIR>/cases/DBE09/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P07",
+        "C05"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE10",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "已到期lot20、待生效30、有效40+80；取T0前後邊界",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "expiry/account鎖barrier；核對地址等待後重取clock與FEFO條件",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "已過期/未生效均不支應；不足完整回滾；用真UTC時間資料"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE10/case.json",
+        "<RUN_DIR>/cases/DBE10/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE10/expected-actual.json",
+        "<RUN_DIR>/cases/DBE10/before-after.json",
+        "<RUN_DIR>/cases/DBE10/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P03",
+        "P12"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE11",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 INSERT order_requests 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE11/case.json",
+        "<RUN_DIR>/cases/DBE11/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE11/expected-actual.json",
+        "<RUN_DIR>/cases/DBE11/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE12",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 INSERT orders 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE12/case.json",
+        "<RUN_DIR>/cases/DBE12/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE12/expected-actual.json",
+        "<RUN_DIR>/cases/DBE12/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE13",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 INSERT order_items 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE13/case.json",
+        "<RUN_DIR>/cases/DBE13/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE13/expected-actual.json",
+        "<RUN_DIR>/cases/DBE13/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE14",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 INSERT points_transactions 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE14/case.json",
+        "<RUN_DIR>/cases/DBE14/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE14/expected-actual.json",
+        "<RUN_DIR>/cases/DBE14/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE15",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 INSERT points_allocations 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE15/case.json",
+        "<RUN_DIR>/cases/DBE15/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE15/expected-actual.json",
+        "<RUN_DIR>/cases/DBE15/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE16",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 UPDATE points_accounts available_points 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE16/case.json",
+        "<RUN_DIR>/cases/DBE16/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE16/expected-actual.json",
+        "<RUN_DIR>/cases/DBE16/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE17",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 UPDATE products stock/stock_version 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE17/case.json",
+        "<RUN_DIR>/cases/DBE17/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE17/expected-actual.json",
+        "<RUN_DIR>/cases/DBE17/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE18",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 INSERT sku_inventory_movements 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE18/case.json",
+        "<RUN_DIR>/cases/DBE18/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE18/expected-actual.json",
+        "<RUN_DIR>/cases/DBE18/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE19",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 INSERT points_redemption_orders 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE19/case.json",
+        "<RUN_DIR>/cases/DBE19/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE19/expected-actual.json",
+        "<RUN_DIR>/cases/DBE19/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE20",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 INSERT member_notifications 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE20/case.json",
+        "<RUN_DIR>/cases/DBE20/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE20/expected-actual.json",
+        "<RUN_DIR>/cases/DBE20/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE21",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "有效Offer、庫存8、會員120點，準備兌80點；完整起始指紋",
+      "testAccounts": "POINTS_TXN_MIN＋HTTP會員A；注入器只在test composition存在",
+      "steps": [
+        "僅在 UPDATE order_requests result_json 的指定執行序號由reviewed test proxy注入預定錯誤（allocation逐筆另驗），caller rollback",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "除可有auto_increment間隙外，request/order/item/ledger/allocation/cache/stock/version/movement/sidecar/notice前後差異全部0；無commit"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE21/case.json",
+        "<RUN_DIR>/cases/DBE21/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE21/expected-actual.json",
+        "<RUN_DIR>/cases/DBE21/before-after.json"
+      ],
+      "original65": [
+        "P05",
+        "C10"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "rollback所有表/stock/version/cache差異=0；auto_increment間隙不當資料殘留",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE22",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "真022-C；不同訂單或SKU的item對照；一筆舊NULL快照",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "成功單後改目前商品；用不匹配item/order/product做預期FK負向",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "新快照保持原價/規格/Offer；三欄錯配拒絕；舊容量unknown不回填"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE22/case.json",
+        "<RUN_DIR>/cases/DBE22/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE22/expected-actual.json",
+        "<RUN_DIR>/cases/DBE22/before-after.json"
+      ],
+      "original65": [
+        "P01",
+        "P05",
+        "C18",
+        "S05"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE23",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "原key/token；可信primary；對照commit前rollback、已commit ACK丟失、查詢失敗",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "用本機測試fault proxy在commit已返回但回client前丟ACK；另隔離子fixture模擬未提交；A/B查原key",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "unknown無自動retry、換key或清cart；本人committed有原單；not_found/unresolved/查詢錯誤不推定rollback"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE23/case.json",
+        "<RUN_DIR>/cases/DBE23/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE23/expected-actual.json",
+        "<RUN_DIR>/cases/DBE23/before-after.json",
+        "<RUN_DIR>/cases/DBE23/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P06",
+        "C12",
+        "C13",
+        "C14",
+        "C15"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE24",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "僅合成schema帳號APP_TXN_MIN/POINTS_TXN_MIN/CATALOG_MIN及拒絕角色",
+      "testAccounts": "SCHEMA_REVIEW（僅合成DDL）／APP_TXN_MIN（正負向）",
+      "steps": [
+        "逐SQL執行真FOR SHARE/UPDATE/INSERT/核准欄位UPDATE；對禁止DELETE/DDL/跨庫/GRANT驗精確拒絕",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "所需操作成功，不需全表UPDATE或LOCK TABLES擴權；若實際需要額外權限即BLOCKED重新審查"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE24/case.json",
+        "<RUN_DIR>/cases/DBE24/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE24/expected-actual.json",
+        "<RUN_DIR>/cases/DBE24/before-after.json",
+        "<RUN_DIR>/cases/DBE24/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "S08",
+        "S09",
+        "M07",
+        "E06"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE25",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "可重現合成分布manifest；small與large兩組、固定seed與索引指紋",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "同SQL/params各多次觀測，保存EXPLAIN與適用的唯讀SELECT ANALYZE、回傳/排序；INSERT/UPDATE用獨立等量fixture比較",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "無不合理大ALL；合理range/filesort/COUNT要解釋；報中位數/範圍/cache，非possible_keys即PASS"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE25/case.json",
+        "<RUN_DIR>/cases/DBE25/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE25/expected-actual.json",
+        "<RUN_DIR>/cases/DBE25/before-after.json",
+        "<RUN_DIR>/cases/DBE25/explain-analyze-observations.json"
+      ],
+      "original65": [
+        "E07",
+        "E08",
+        "E09"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE26",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "原D2-D unpaid cash單含兩SKU；points單與已付款/已出貨/舊無快照對照",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "兩連線重複取消cash；停售後取消；points與未核准退款走拒絕",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "cash原SKU回補一次且version/movement一致、不自動上架/退款；points不返點或返額度"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE26/case.json",
+        "<RUN_DIR>/cases/DBE26/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE26/expected-actual.json",
+        "<RUN_DIR>/cases/DBE26/before-after.json",
+        "<RUN_DIR>/cases/DBE26/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "C16",
+        "C17"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE27",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "mapped cohort與legacy P3 cohort分開；多Family cash、points、grant/expire、Offer writer、庫存調整",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "有向barrier交叉排程並反向；記request→user/account→parent→SKU→Offer/lot等實際鎖與FK等待",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "無超賣/重扣；任何deadlock/timeout記FAIL停止，先最小修正，不用Mock mutex或自動retry假通過"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE27/case.json",
+        "<RUN_DIR>/cases/DBE27/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE27/expected-actual.json",
+        "<RUN_DIR>/cases/DBE27/before-after.json",
+        "<RUN_DIR>/cases/DBE27/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P12",
+        "C07",
+        "C16",
+        "S10"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE28",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "同key大小寫、同內容/異數量、舊v1 namespace既有結果",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "同key並行；改Offer/過期token後只重放已提交原請求；跨owner查詢",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "一單一次ledger/stock；異內容409；v1/v2不碰撞；不查到別人結果"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE28/case.json",
+        "<RUN_DIR>/cases/DBE28/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE28/expected-actual.json",
+        "<RUN_DIR>/cases/DBE28/before-after.json",
+        "<RUN_DIR>/cases/DBE28/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "P06",
+        "C11",
+        "C14"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE29",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "points20、debt>0、stock0、期限結束、restricted或缺policy profile子fixture",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "以各有效確認或已變更確認提出操作並檢查全部資料表",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "拒絕原因明確；free以外配送仍blocked，不以0運費或paid偽造成單"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE29/case.json",
+        "<RUN_DIR>/cases/DBE29/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE29/expected-actual.json",
+        "<RUN_DIR>/cases/DBE29/before-after.json"
+      ],
+      "original65": [
+        "P03",
+        "P10",
+        "C20"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE30",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "staged、attached但draft、公開引用三組資產；service/package；mapped SKU",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "匿名讀asset；管理/會員權限及CSRF負向；舊catalog/PUT/toggle嘗試mapped SKU",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "私有圖不公開；service/package不進points；mapped writer拒絕；不刪共用資產"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE30/case.json",
+        "<RUN_DIR>/cases/DBE30/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE30/expected-actual.json",
+        "<RUN_DIR>/cases/DBE30/before-after.json"
+      ],
+      "original65": [
+        "M08",
+        "M09",
+        "M12",
+        "S10",
+        "P07"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE31",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "舊metadata畫面stock8；另一連線已售1或調庫存；sku_version/stock_version分開",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "兩連線儲存metadata與sale/adjustment交錯；舊PUT絕對stock重送",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "stock保留最新7/正確值；metadata不覆stock；所有movement與version可對帳"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE31/case.json",
+        "<RUN_DIR>/cases/DBE31/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE31/expected-actual.json",
+        "<RUN_DIR>/cases/DBE31/before-after.json",
+        "<RUN_DIR>/cases/DBE31/connections-barriers-locks.json"
+      ],
+      "original65": [
+        "M03",
+        "M04",
+        "M05",
+        "S10"
+      ],
+      "independentConnections": "至少2個不同CONNECTION_ID、雙向barrier",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    },
+    {
+      "id": "DBE32",
+      "status": "NOT RUN",
+      "preconditions": [
+        "R2明確授權；實際021/022-C/024與runtime契約符合",
+        "本case獨立資料namespace、起始帳本/庫存/地址/版本指紋已確認",
+        "參照的公司政策只能用明確標示的合成fixture值，不能視為正式核准"
+      ],
+      "syntheticData": "正式server mount維持false approvals；測試sender為stub；HTTP真JWT/CSRF",
+      "testAccounts": "POINTS_TXN_MIN；HTTP會員A/B；Offer修改用CATALOG_MIN＋ADM_A",
+      "steps": [
+        "嘗試query/storage/角色假值、舊/新公開兌換POST；僅內部合成caller驗事件去重",
+        "執行前保存SQL/綁定值與CONNECTION_ID；之後用受控只讀observer對帳，不以應用回傳取代DB證據"
+      ],
+      "expected": [
+        "兩個公開POST保留503（外層auth/CSRF可先拒絕）；無LINE/Email/Worker；不啟用服務"
+      ],
+      "stopConditions": [
+        "真實非預期SQL、權限、斷言、runner或身份錯誤立即停止整Run",
+        "預期負向/故障注入只限事前核准code/SQLSTATE/步驟；任何不匹配立即FAIL"
+      ],
+      "evidenceFiles": [
+        "<RUN_DIR>/cases/DBE32/case.json",
+        "<RUN_DIR>/cases/DBE32/sql-and-bindings.synthetic.json",
+        "<RUN_DIR>/cases/DBE32/expected-actual.json",
+        "<RUN_DIR>/cases/DBE32/before-after.json"
+      ],
+      "original65": [
+        "E05",
+        "E06",
+        "P10",
+        "P11"
+      ],
+      "independentConnections": "主交易1＋對帳observer；不宣稱雙連線競爭",
+      "invariants": [
+        "原FEFO/ledger/allocations/account對帳；SKU庫存與order/item/sidecar/notice/result同交易；服務與雙通路仍拒絕",
+        "沒有正式資料、外部訊息、第二庫存真相或未核准雙通路；原算法與歷史證據不改"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "dataset": "https://data.gov.tw/dataset/14718",
+  "publisher": "行政院人事行政總處",
+  "title": "中華民國政府行政機關辦公日曆表",
+  "license": "政府資料開放授權條款-第1版",
+  "semantics": "是否放假: 0 = 上班日, 2 = 放假日",
+  "downloadedAt": "2026-11-20T12:45:55.220Z",
+  "years": [
+    {
+      "year": 2026,
+      "rocYear": 115,
+      "file": "raw/2026-115-dgpa.csv",
+      "sourceUrl": "https://www.dgpa.gov.tw/FileConversion?filename=dgpa/files/202506/a52331bd-a189-466b-b0f0-cae3062bbf74.csv&nfix=&name=115%e5%b9%b4%e4%b8%ad%e8%8f%af%e6%b0%91%e5%9c%8b%e6%94%bf%e5%ba%9c%e8%a1%8c%e6%94%bf%e6%a9%9f%e9%97%9c%e8%be%a6%e5%85%ac%e6%97%a5%e6%9b%86%e8%a1%a8.csv",
+      "encoding": "UTF-8 with BOM",
+      "rawSha256": "0edd80d368626eb73caa05b6c33400ec9d87691b46834d03936efb91e6a0f00d",
+      "sourceDigest": "0edd80d368626eb73caa05b6c33400ec9d87691b46834d03936efb91e6a0f00d",
+      "calendarDigest": "bbc9b5a23b24552c04644a7995a1a505a70358219901d043412dd15a89507348",
+      "days": 365,
+      "workdays": 245,
+      "offDays": 120
+    },
+    {
+      "year": 2027,
+      "rocYear": 116,
+      "file": "raw/2027-116-dgpa.csv",
+      "sourceUrl": "https://www.dgpa.gov.tw/FileConversion?filename=dgpa/files/202607/f538b1ff-ba60-4c63-9477-10db8e6612d1.csv&nfix=&name=116%e5%b9%b4%e4%b8%ad%e8%8f%af%e6%b0%91%e5%9c%8b%e6%94%bf%e5%ba%9c%e8%a1%8c%e6%94%bf%e6%a9%9f%e9%97%9c%e8%be%a6%e5%85%ac%e6%97%a5%e6%9b%86%e8%a1%a8_utf8bom.csv",
+      "encoding": "UTF-8 with BOM",
+      "rawSha256": "e30df188649bf5347db3ec43fa989af2cc8d93d793fbe5c9891601e6cce4acf3",
+      "sourceDigest": "e30df188649bf5347db3ec43fa989af2cc8d93d793fbe5c9891601e6cce4acf3",
+      "calendarDigest": "bb4b42ba96360ae53b20cdda6dc96df36a3d51a4bcae971a84e702f12cf56b04",
+      "days": 365,
+      "workdays": 244,
+      "offDays": 121
+    }
+  ],
+  "crossYearCheck": {
+    "submittedAt": "2026-12-31T01:00:00.000Z",
+    "reviewDeadline": "2027-01-05T15:59:59.000Z"
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "note": "A human reviewer compares the files with the official publication before any DB import. Approval in the DB is a separate, explicit operation."
+  }
+}

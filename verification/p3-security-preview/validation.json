@@ -1,0 +1,16 @@
+{
+  "configurationReady": false,
+  "operationalReady": false,
+  "requiresLiveReadOnlyChecks": true,
+  "reasons": [
+    "baseline_approval_required",
+    "new_synthetic_member_required",
+    "approved_https_and_callback_required",
+    "console_association_confirmation_required",
+    "new_private_directories_required",
+    "history_isolation_and_runtime_guard_required",
+    "existing_runtime_not_integrated"
+  ],
+  "networkCalled": false,
+  "databaseConnected": false
+}

@@ -1,0 +1,140 @@
+<div class="points-container">
+  <app-member-page-header title="我的點數" description="讓每一次照顧，累積成下一份專屬禮遇。" eyebrow="MEMBER / POINTS"><a class="member-button" href="#points-history">查看點數紀錄</a></app-member-page-header>
+  @if(releaseUI){<p class="meta">購物依商品折扣後的實付金額累積點數（運費不列入）。訂單完成後第 8 天生效，且須確認沒有退款，效期為生效日起 1 年。若有待補扣的點數，會先從餘額扣除。</p>}
+
+  <section aria-labelledby="overview-title">
+    <h2 id="overview-title">點數總覽</h2>
+    @switch (summary().state) {
+      @case ('loading') {
+        <div class="member-state" role="status">正在載入點數…</div>
+      }
+      @case ('error') {
+        <p role="alert" class="error">{{ message($any(summary()).why) }}</p>
+        <button type="button" (click)="refresh()">重新載入</button>
+      }
+      @case ('ok') {
+        @let s = $any(summary()).data;
+        <p class="meta">即將到期點數已包含在可使用點數內；7 天內到期亦包含在 30 天內，請勿重複加總。</p>
+        <dl class="balances">
+          <div class="primary-balance">
+            <dt>可使用點數</dt>
+            <dd>{{ s.available | number }}</dd>
+          </div>
+          <div>
+            <dt>待生效點數</dt>
+            <dd>{{ s.pending | number }}</dd>
+          </div>
+          <div>
+            <dt>30 天內到期</dt>
+            <dd>{{ s.expiring.within30 | number }}</dd>
+          </div>
+          <div>
+            <dt>7 天內到期</dt>
+            <dd>{{ s.expiring.within7 | number }}</dd>
+          </div>
+        </dl>
+        @if (s.expiring.nextExpiryAt) {
+          <p>最近到期時間：{{ s.expiring.nextExpiryAt | date:'yyyy/MM/dd HH:mm:ss':'+0800' }}（台北；此時間起不可使用）</p>
+        } @else if (s.expiring.nextExpiryDate) {
+          <p>最近一批最後可使用日期：{{ s.expiring.nextExpiryDate }}（台北，實際截止時間請查看批次）</p>
+        }
+        @if (s.debt > 0) {
+          <p class="notice" role="status">
+            帳戶有 {{ s.debt | number }} 點待補點數，處理前暫時無法兌換。新版訂單後續生效點數會優先抵扣，詳情請聯絡客服。
+          </p>
+        }
+        @if (s.expiredAwaitingWriteOff > 0) {
+          <p class="notice" role="status">
+            有 {{ s.expiredAwaitingWriteOff | number }} 點已過期，正在等待系統入帳結算，不列入可使用點數。
+          </p>
+        }
+        <p class="meta">
+          累計兌換 {{ s.lifetime.redeemed | number }} 點、到期 {{ s.lifetime.expired | number }} 點。
+        </p>
+      }
+    }
+    <p><a class="member-link" routerLink="/member/points/redemptions">查看點數兌換歷史與訂單 →</a></p>
+  </section>
+
+  @if(releaseUI){<section aria-labelledby="pending-title"><h2 id="pending-title">待生效批次</h2>
+    @switch(pendingLots().state){
+      @case('loading'){<p role="status">正在載入待生效批次…</p>}
+      @case('error'){<p class="error" role="alert">{{message($any(pendingLots()).why)}}</p>}
+      @case('ok'){
+        @if(!$any(pendingLots()).data.length){<p>目前沒有待生效批次。</p>}
+        <ul class="lots">@for(lot of $any(pendingLots()).data;track lot.lotId){<li><strong>{{lot.remaining | number}} 點待生效</strong><span>預計生效：{{lot.maturesAt | date:'yyyy/MM/dd HH:mm:ss':'+0800'}}（台北）</span>@if(lot.awaitingActivation){<span>已達預計時間，仍待系統核對訂單、退款與入帳條件，尚不可使用。</span>}</li>}</ul>
+        @if(pendingHasMore()){<p class="meta">目前列出最早 100 筆待生效批次；點數總覽仍包含全部餘額。</p>}
+      }
+    }
+  </section>}
+
+  <section aria-labelledby="expiring-title">
+    <h2 id="expiring-title">即將到期（30 天內）</h2>
+    @switch (expiring().state) {
+      @case ('loading') {
+        <div class="member-state" role="status">正在載入…</div>
+      }
+      @case ('error') {
+        <p role="alert" class="error">{{ message($any(expiring()).why) }}</p>
+      }
+      @case ('ok') {
+        @if (!$any(expiring()).data.length) {
+          <p class="empty">30 天內沒有即將到期的點數。</p>
+        } @else {
+          <ul class="lots">
+            @for (lot of $any(expiring()).data; track lot.lotId) {
+              <li [class.urgent]="lot.noticeWindow === 7">
+                <strong>{{ lot.remaining | number }} 點</strong>
+                @if(lot.expiresAt){<span>到期時間：{{lot.expiresAt | date:'yyyy/MM/dd HH:mm:ss':'+0800'}}（台北；此時間起不可使用）</span>}@else{<span>最後可使用日期：{{lot.lastValidDate}}（截止時分秒尚未提供）</span>}
+                @if (lot.noticeWindow === 7) {
+                  <span class="tag">7 天內到期</span>
+                } @else if (lot.noticeWindow === 30) {
+                  <span class="tag">30 天內到期</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  </section>
+
+  <section id="points-history" aria-labelledby="history-title">
+    <h2 id="history-title">點數紀錄</h2>
+    @switch (history().state) {
+      @case ('loading') {
+        <div class="member-state" role="status">正在載入紀錄…</div>
+      }
+      @case ('error') {
+        <p role="alert" class="error">{{ message($any(history()).why) }}</p>
+      }
+      @case ('ok') {
+        @if (!$any(history()).data.length) {
+          <p class="empty">目前沒有點數紀錄。</p>
+        } @else {
+          <ul class="history">
+            @for (t of $any(history()).data; track t.id) {
+              <li>
+                <div>
+                  <strong>{{ labels[t.type] || '點數異動' }}</strong>
+                  <time [attr.datetime]="t.createdAt">{{
+                    t.createdAt | date: 'yyyy/MM/dd HH:mm' : '+0800'
+                  }}</time>
+                </div>
+                <span class="amount" [class.minus]="t.availableDelta < 0 || t.pendingDelta < 0 || t.debtDelta > 0">{{ change(t) }}</span>
+              </li>
+            }
+          </ul>
+          @if (moreError()) {
+            <p role="alert" class="error">{{ moreError() }}</p>
+          }
+          @if (next()) {
+            <button type="button" (click)="loadMore()" [disabled]="more()">
+              {{ more() ? '載入中…' : '載入更多' }}
+            </button>
+          }
+        }
+      }
+    }
+  </section>
+</div>

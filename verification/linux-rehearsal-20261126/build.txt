@@ -1,0 +1,60 @@
+
+> cosmetic@0.0.0 build
+> npm run sitemap && ng build
+
+
+> cosmetic@0.0.0 sitemap
+> node scripts/generate-sitemap.js
+
+SITEMAP_API_BASE_URL is not set; keeping the existing sitemap.xml.
+❯ Building...
+✔ Building...
+Initial chunk files | Names               |  Raw size | Estimated transfer size
+chunk-CE3Z4IHI.js   | -                   | 164.12 kB |                48.59 kB
+chunk-C3oHYZmW.js   | -                   |  96.37 kB |                24.54 kB
+styles-QGOKRSHG.css | styles              |  46.54 kB |                 7.31 kB
+chunk-C1d9MPvz.js   | -                   |  22.95 kB |                 7.43 kB
+chunk-CwKb8Hl7.js   | -                   |  21.68 kB |                 6.41 kB
+main-CLVAOIFP.js    | main                |  12.98 kB |                 3.37 kB
+chunk-BXQenwFJ.js   | -                   |   9.57 kB |                 2.65 kB
+chunk-Q1-YO7C4.js   | -                   |   5.85 kB |                 2.27 kB
+chunk-wv80AAC_.js   | -                   |   3.65 kB |                 1.36 kB
+chunk-CEduQ7px.js   | -                   |   3.11 kB |                 1.19 kB
+chunk-B5vsnM7G.js   | -                   |   2.25 kB |               731 bytes
+chunk-DHPrc3nk.js   | -                   |   1.30 kB |               530 bytes
+chunk-C3xvZW5C.js   | -                   |   1.04 kB |               434 bytes
+chunk-B7hvOrvO.js   | -                   | 861 bytes |               861 bytes
+chunk-CvkK9y3l.js   | -                   | 303 bytes |               303 bytes
+chunk-BQ-CiUoG.js   | -                   | 288 bytes |               288 bytes
+chunk-CXMeCZ9-.js   | -                   | 249 bytes |               249 bytes
+
+                    | Initial total       | 393.12 kB |               108.52 kB
+
+Lazy chunk files    | Names               |  Raw size | Estimated transfer size
+chunk-B9ZVcqgM.js   | -                   | 103.36 kB |                30.82 kB
+chunk-DSkUsY1B.js   | member-booking-page |  67.52 kB |                14.93 kB
+chunk-DhcFw7YO.js   | admin-orders        |  65.19 kB |                14.48 kB
+chunk-BYCubtWI.js   | catalog-entry       |  63.52 kB |                12.47 kB
+chunk-BTfW35U8.js   | -                   |  59.55 kB |                13.51 kB
+chunk-DqhGaNw6.js   | -                   |  58.06 kB |                11.85 kB
+chunk-CBZnmK9n.js   | sku-cart-page       |  56.96 kB |                13.32 kB
+chunk-DzpiYITL.js   | checkout-page       |  51.34 kB |                12.63 kB
+chunk-CVZ93Kq-.js   | member              |  41.81 kB |                 9.30 kB
+chunk-Cp4q3_Cc.js   | product-edit        |  40.95 kB |                10.12 kB
+chunk-G-iPKE5M.js   | -                   |  34.17 kB |                 8.31 kB
+chunk-VPRigq7r.js   | main-layout         |  33.89 kB |                 8.10 kB
+chunk-BBJUTTlV.js   | -                   |  27.06 kB |                 4.40 kB
+chunk-XjWjwWDK.js   | points              |  26.09 kB |                 7.75 kB
+chunk-5BZFvtUk.js   | analysis            |  25.36 kB |                 6.93 kB
+...and 73 more lazy chunks files. Use "--verbose" to show all the files.
+
+Application bundle generation complete. [10.862 seconds] - 2026-11-26T13:50:53.856Z
+
+▲ [WARNING] src/app/commerce/member-booking-page.css exceeded maximum budget. Budget 11.00 kB was not met by 10.43 kB with a total of 21.43 kB.
+
+
+▲ [WARNING] src/app/admin/orders/admin-orders.css exceeded maximum budget. Budget 11.00 kB was not met by 3.10 kB with a total of 14.10 kB.
+
+
+Output location: /srv/release/dist/cosmetic
+

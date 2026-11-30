@@ -47,12 +47,12 @@
               <article class="product-card">
 
                 <a
-                  [routerLink]="['/product', product.id]"
+                  [routerLink]="product.link"
                   class="product-image"
                 >
 
                   <img
-                    [src]="productService.getImageUrl(product.image)"
+                    [src]="product.imageUrl"
                     [alt]="product.name"
                   >
 
@@ -70,11 +70,11 @@
                   </h3>
 
                   <p class="product-price">
-                    NT$ {{ product.price }}
+                    {{ product.price }}
                   </p>
 
                   <a
-                    [routerLink]="['/product', product.id]"
+                    [routerLink]="product.link"
                     class="view-product"
                   >
                     查看商品

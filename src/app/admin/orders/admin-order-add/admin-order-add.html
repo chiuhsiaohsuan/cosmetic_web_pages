@@ -1,16 +1,17 @@
 <div class="admin-order-add-container">
-  <h2>新增訂單</h2>
+  <header class="page-header admin-form-page-header"><h2>新增訂單</h2><a class="admin-back-link" routerLink="/admin/orders">返回訂單管理</a></header>
 
   @if (errorMessage()) {
     <div class="error">{{ errorMessage() }}</div>
   }
 
   <form [formGroup]="orderForm">
-    <label>會員（可空）</label>
-    <select formControlName="user_id">
+    <label for="member-search">查找會員（編號／姓名／Email）</label><input id="member-search" type="search" [value]="memberSearch()" (input)="memberSearch.set($any($event.target).value)" />
+    <label for="order-member">會員（可空）</label>
+    <select id="order-member" formControlName="user_id">
       <option value="">不指定會員（訪客訂單）</option>
-      @for (user of users(); track user.id) {
-        <option value="{{ user.id }}">{{ user.name }} ({{ user.email }})</option>
+      @for (user of filteredUsers(); track user.id) {
+        <option value="{{ user.id }}">#{{user.id}} {{ user.name }} ({{ user.email }})</option>
       }
     </select>
 
@@ -21,17 +22,25 @@
     <input type="text" formControlName="receiver_phone" placeholder="收件人電話" />
 
     <label>收件人電子郵件</label>
-    <input type="text" formControlName="receiver_email" placeholder="收件人電子郵件" />
+    <input type="email" maxlength="254" formControlName="receiver_email" placeholder="收件人電子郵件" />
 
-    <label>收件地址</label>
-    <input type="text" formControlName="receiver_address" placeholder="收件地址" />
+    <div class="address-grid"><label for="order-county">縣市<select id="order-county" [value]="county()" (change)="changeCounty($any($event.target).value)"><option value="">請選擇縣市</option>@for(c of counties;track c){<option [value]="c">{{c}}</option>}</select></label><label for="order-district">鄉鎮市區<select id="order-district" [value]="district()" [disabled]="!county()" (change)="district.set($any($event.target).value)"><option value="">請選擇鄉鎮市區</option>@for(d of districts();track d.district){<option [value]="d.district">{{d.district}}</option>}</select></label></div>
+    <label for="order-address">詳細地址</label>
+    <input id="order-address" type="text" formControlName="receiver_address" placeholder="路名、段、巷弄、門牌與樓層" />
 
+    <label for="admin-payment-method">付款方式</label>
+    <select id="admin-payment-method" formControlName="payment_method">
+      <option value="bank_transfer">銀行匯款</option>
+      <option value="cash_on_delivery">貨到付款（現金）</option>
+    </select>
     <label>新增商品</label>
+    <div class="address-grid"><label>母分類<select aria-label="篩選母分類" [value]="groupFilter()" (change)="changeProductFilter('group',$any($event.target).value)"><option value="">全部母分類</option>@for(g of groups();track g.id){<option [value]="g.id">{{g.name}}</option>}</select></label><label>商品分類<select aria-label="篩選商品分類" [value]="categoryFilter()" (change)="changeProductFilter('category',$any($event.target).value)"><option value="">全部商品分類</option>@for(c of filteredCategories();track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label></div>
+    <label>商品名稱或編號<input aria-label="查找訂單商品" type="search" [value]="productSearch()" (input)="changeProductFilter('search',$any($event.target).value)" /></label>
     <div class="product-row">
-      <select formControlName="selectedProductId">
+      <select aria-label="選擇訂單商品" formControlName="selectedProductId">
         <option value="">請選擇商品</option>
-        @for (product of products(); track product.id) {
-          <option value="{{ product.id }}">{{ product.name }} - ${{ product.price }}</option>
+        @for (product of filteredProducts(); track product.id) {
+          <option value="{{ product.id }}">#{{product.id}} {{ product.name }} - ${{ product.price }} · 庫存 {{product.stock}}</option>
         }
       </select>
       <input type="number" formControlName="selectedQuantity" min="1" />
@@ -67,7 +76,7 @@
       </div>
     }
 
-    <button type="button" (click)="createOrder()" [disabled]="loading()">
+    <button type="button" class="action-success" (click)="createOrder()" [disabled]="loading()">
       {{ loading() ? '建立中...' : '建立訂單' }}
     </button>
   </form>

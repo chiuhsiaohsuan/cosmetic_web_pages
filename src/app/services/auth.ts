@@ -1,14 +1,13 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, EMPTY } from 'rxjs';
+import { BehaviorSubject, EMPTY, throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import { ApiService } from './api';
 import { Router } from '@angular/router';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class AuthService {
-
   // 判斷目前是否登入
   private loginStatus = new BehaviorSubject<boolean>(false);
 
@@ -19,22 +18,27 @@ export class AuthService {
 
   constructor(
     private api: ApiService,
-    private router: Router
+    private router: Router,
   ) {}
 
   checkLogin() {
-    this.api.getMe().pipe(
+    this.restoreSession()
+      .pipe(catchError(() => EMPTY))
+      .subscribe();
+  }
+
+  // Guards must await the Cookie-backed session instead of reading the initial false value.
+  restoreSession() {
+    return this.api.getMe().pipe(
       tap((response: any) => {
         this.currentUser = response.user;
         this.loginStatus.next(true);
       }),
-      catchError(() => {
-        this.currentUser = null;
-        this.loginStatus.next(false);
-
-        return EMPTY;
-      })
-    ).subscribe();
+      catchError((error) => {
+        this.clearLoginState();
+        return throwError(() => error);
+      }),
+    );
   }
 
   // 設定目前登入的使用者
@@ -54,7 +58,7 @@ export class AuthService {
       error: () => {
         this.currentUser = null;
         this.loginStatus.next(false);
-      }
+      },
     });
   }
 
@@ -68,7 +72,7 @@ export class AuthService {
         // 即使後端登出失敗
         // 前端也直接視為登出
         this.clearLoginState();
-      }
+      },
     });
   }
 
@@ -87,8 +91,6 @@ export class AuthService {
   }
 
   getUserName() {
-    return this.currentUser
-      ? this.currentUser.name
-      : '';
+    return this.currentUser ? this.currentUser.name : '';
   }
 }

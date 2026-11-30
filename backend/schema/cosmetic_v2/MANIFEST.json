@@ -1,0 +1,75 @@
+{
+  "version": "cosmetic_v2-baseline-6",
+  "schema": "cosmetic_v2",
+  "host": "localhost",
+  "appHost": "127.0.0.1",
+  "hostNote": "Final app host pending Ubuntu read-only check (skip_name_resolve, socket).",
+  "source": {
+    "file": "create-and-import.sql (accepted isolated Phase 4 structure)",
+    "sha256": "18f0622cc83e0ac58cdc3f59efb5ef883a99c3599aa3d0738b29741ee3f103cc"
+  },
+  "expect": {
+    "tables": 89,
+    "foreignKeys": 182,
+    "checks": 109,
+    "triggers": 55,
+    "views": 1,
+    "routines": 1,
+    "crossForeignKeys": 0,
+    "dataRows": 0
+  },
+  "accounts": {
+    "definer": "cosmetic_v2_definer (ACCOUNT LOCK)",
+    "mall": "cosmetic_v2_mall",
+    "site": "cosmetic_v2_app"
+  },
+  "grants": {
+    "definer": 29,
+    "mallTables": 52,
+    "siteTables": 90,
+    "siteWriteTables": 58,
+    "siteLockGrants": {
+      "order_items": "UPDATE (`id`)",
+      "commerce_refund_items": "UPDATE (`refund_id`)",
+      "service_schedule_resources": "UPDATE"
+    }
+  },
+  "order": [
+    "010-database-and-definer.sql",
+    "020-schema.sql",
+    "030-definer-grants.sql",
+    "035-audit-metadata-view.sql",
+    "040-application-accounts.sql",
+    "050-shipping-methods.sql",
+    "051-mixed-checkout-links.sql",
+    "900-verify-readonly.sql",
+    "901-site-account-readonly.sql"
+  ],
+  "excludedFromSite": [
+    "points_redemption_orders INSERT",
+    "points_mall_* writes",
+    "products DELETE (physical delete disabled: PRODUCT_DELETE_DISABLED)",
+    "table-level UPDATE on order_items / commerce_refund_items (column-level only, for FOR UPDATE)",
+    "TRIGGER / EXECUTE / DDL / GRANT OPTION"
+  ],
+  "notes": [
+    "Initial baseline; later changes ship as versioned migrations on top of this baseline.",
+    "037 refund-case structures exist (accepted schema) but no 037 route is mounted.",
+    "No data rows, synthetic members, orders, points, products, calendars or passwords are included.",
+    "027 audit view uses the definer-function form (rehearsal-verified); the definer gains EXECUTE on that function only.",
+    "Post-build: 900 as the DBA, then 901 as the site account (auditRows=2, no TRIGGER/EXECUTE/DDL).",
+    "baseline-5 (2026-11-26): 050-shipping-methods.sql adds the admin-managed shipping_methods table (+1 table, +3 CHECK) and its grants (site SELECT/INSERT/UPDATE, mall SELECT). 010-040 and 900/901 are unchanged; 900 output must show tables 88, checks 108.",
+    "baseline-6 (2026-11-27): 051-mixed-checkout-links.sql adds points_mall_order_links (+1 table, +3 FK, +1 CHECK), the linked_hold/linked_released redemption states (payment_state CHECK replaced, same name) and grants (mall SELECT/INSERT, site SELECT). 900 output must show tables 89, fk 182, checks 109."
+  ],
+  "files": {
+    "010-database-and-definer.sql": "579b66f666df1d2fff6fbe9ee193b052b5f6fd010b19195ff73f8cadc64c1264",
+    "020-schema.sql": "9541d93059ea699443cb2e824a7240ef33fe557603b245ba992c06be1453fd83",
+    "030-definer-grants.sql": "e112a5f0c841d02f19646990a305a834483cbe21b3f2b4f07e16360b9141a5fa",
+    "035-audit-metadata-view.sql": "990b34c4f919ef9c1d8211f86d8c007116df88e55e0b986a0fc400692229fc26",
+    "040-application-accounts.sql": "f7b304485c87be7072b629ed3a0f3053bc4d5f520a9364b9c2db2273908a7c0b",
+    "050-shipping-methods.sql": "6c4311f9e0a9e0e430ea7674f10529ae8d6cfa2d34f273aa7969190b9b92e8e7",
+    "051-mixed-checkout-links.sql": "f41e396c632ca61f934d6430ce4fd9c45c060ed2ad3c35a87d2ea0f2289cdd65",
+    "900-verify-readonly.sql": "51fda5268e30884da2c2b7c11188e96ffac33ca2b53e905d253b9d15a55aa702",
+    "901-site-account-readonly.sql": "bfd378a2006b2a790247f4e95a0a568c8654482748b9e6f39f6158e9bc13d6a0"
+  }
+}

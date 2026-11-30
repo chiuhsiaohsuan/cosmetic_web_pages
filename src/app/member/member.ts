@@ -1,305 +1,205 @@
-import { Component, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { MemberPageHeader } from './member-page-header';
+import { DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, HostListener, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../enviroments/enviroment';
-import { RouterLink } from '@angular/router';
-
+import { AuthService } from '../services/auth';
+import { LineBinding } from './line-binding';
+import { AddressBook } from './address-book';
+import { EmailChange } from './email-change';
+import { MemberApi } from './member-api';
+import { phoneValid } from './address-fields';
+import { Router } from '@angular/router';
 @Component({
   selector: 'app-member',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [MemberPageHeader, FormsModule, LineBinding, AddressBook, EmailChange],
   templateUrl: './member.html',
   styleUrl: './member.css',
 })
 export class Member {
-
+  private destroyRef = inject(DestroyRef);
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+  readonly api = inject(MemberApi);
+  private router = inject(Router);
+  @ViewChild(AddressBook) addressBook?: AddressBook;
+  @ViewChild(EmailChange) emailChange?: EmailChange;
+  @ViewChild(LineBinding) lineBinding?: LineBinding;
+  section = signal<'account' | 'security' | 'addresses' | 'line'>('account');
   user = signal({
     name: '',
     email: '',
     phone: '',
     oldPassword: '',
     newPassword: '',
-    confirmPassword: ''
+    confirmPassword: '',
   });
-  showOldPassword = false;
-  showNewPassword = false;
-  showConfirmPassword = false;
-  skinRecords = signal<any[]>([]);
-  constructor(
-    private http: HttpClient
-  ) {}
-  getAgeText(value: string): string {
-
-    const map: Record<string, string> = {
-
-      A: '25 歲以下',
-
-      B: '26–35 歲',
-
-      C: '36–45 歲',
-
-      D: '46 歲以上'
-
-    };
-
-
-    return map[value] ?? value;
-
-  }
-
-  getFeelText(value: string): string {
-
-    const map: Record<string, string> = {
-
-      A: '無特別不適感',
-
-      B: 'T 字部位出油',
-
-      C: '容易緊繃乾燥',
-
-      D: '全臉容易出油',
-
-      E: '容易泛紅或刺癢'
-
-    };
-
-
-    return map[value] ?? value;
-
-  }
-
-  getProblemText(value: string): string {
-
-    const map: Record<string, string> = {
-
-      A: '乾燥缺水／粗糙',
-
-      B: '出油／毛孔明顯',
-
-      C: '暗沉／膚色不均',
-
-      D: '細紋／彈性下降',
-
-      E: '敏感泛紅／不穩定'
-
-    };
-
-
-    return map[value] ?? value;
-
-  }
-
-  getRoutineText(value: string): string {
-
-    const map: Record<string, string> = {
-
-      A: '卸妝產品',
-
-      B: '化妝水',
-
-      C: '乳霜',
-
-      D: '防曬產品',
-
-      E: '潔顏產品',
-
-      F: '乳液',
-
-      G: '面膜',
-
-      H: '精華液'
-
-    };
-
-
-    return map[value] ?? value;
-
-  }
+  loading = signal(true);
+  loadError = signal('');
+  profileBusy = signal(false);
+  passwordBusy = signal(false);
+  profileMessage = signal('');
+  profileError = signal('');
+  passwordMessage = signal('');
+  passwordError = signal('');
+  private initialProfile = '';
+  private memberId?: number;
+  private emailUpdated = false;
   ngOnInit() {
-    this.loadUser();
-    this.loadSkinRecords();
-  }
-
-  // 取得會員資料
-  loadUser() {
-
-    this.http.get(
-      `${environment.apiUrl}/me`,
-      {
-        withCredentials: true
-      }
-    )
-    .subscribe({
-
-      next: (res: any) => {
-
+    const user = this.auth.getUser();
+    if (!user) {
+      this.loadError.set('請先登入會員。');
+      this.loading.set(false);
+      return;
+    }
+    this.memberId = user.id;
+    this.user.update((u) => ({
+      ...u,
+      name: user.name || '',
+      email: user.email || '',
+      phone: user.phone || '',
+    }));
+    this.initialProfile = this.profileSnapshot();
+    this.loading.set(false);
+    this.auth.loginStatus$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((loggedIn) => {
+      if (!loggedIn) {
         this.user.set({
-          name: res.user.name,
-          email: res.user.email,
-          phone: res.user.phone,
-
+          name: '',
+          email: '',
+          phone: '',
           oldPassword: '',
           newPassword: '',
-          confirmPassword: ''
+          confirmPassword: '',
         });
-
-      },
-
-      error: (err) => {
-
-        console.log(err);
-
+        this.initialProfile = this.profileSnapshot();
+        this.loadError.set('登入已失效，請重新登入。');
+        this.router.navigate(
+          ['/login'],
+          this.emailUpdated ? { queryParams: { reason: 'email_changed' } } : {},
+        );
       }
-
     });
-
+    if (
+      ['linked', 'friendship_failed', 'failed'].includes(
+        new URLSearchParams(location.search).get('line') || '',
+      ) ||
+      location.hash === '#line'
+    )
+      this.section.set('line');
+    else if (location.hash === '#addresses') this.section.set('addresses');
   }
-  loadSkinRecords() {
-
-  this.http.get<any[]>(
-    `${environment.apiUrl}/skin-analysis`,
-    {
-      withCredentials: true
-    }
-  )
-  .subscribe({
-
-    next: (records) => {
-
-      console.log('肌膚檢測紀錄：', records);
-
-      this.skinRecords.set(records);
-
-    },
-
-    error: (err) => {
-
-      console.error(
-        '取得肌膚檢測紀錄失敗：',
-        err
-      );
-
-      this.skinRecords.set([]);
-
-    }
-
-  });
-
+  private profileSnapshot() {
+    return JSON.stringify({ name: this.user().name, phone: this.user().phone });
   }
-  // 修改會員資料
+  dirty() {
+    return (
+      this.initialProfile !== this.profileSnapshot() ||
+      !!this.user().oldPassword ||
+      !!this.user().newPassword ||
+      !!this.user().confirmPassword ||
+      !!this.emailChange?.dirty()
+    );
+  }
+  canLeave() {
+    if (!this.auth.getUser()) return true;
+    if (
+      this.profileBusy() ||
+      this.passwordBusy() ||
+      this.emailChange?.busy() ||
+      this.lineBinding?.busy()
+    )
+      return false;
+    if (this.addressBook && !this.addressBook.canLeave()) return false;
+    return !this.dirty() || confirm('個人資料或帳號安全表單尚未完成，確定離開？');
+  }
+  select(section: 'account' | 'security' | 'addresses' | 'line') {
+    if (this.section() === section) return;
+    if (!this.canLeave()) return;
+    this.section.set(section);
+  }
+  @HostListener('window:beforeunload', ['$event']) beforeUnload(e: BeforeUnloadEvent) {
+    if (this.dirty() || this.profileBusy() || this.passwordBusy()) e.preventDefault();
+  }
   updateUser() {
-
-    const data = {
-      name: this.user().name,
-      email: this.user().email,
-      phone: this.user().phone
-    };
-
-    this.http.put(
-      `${environment.apiUrl}/user/update`,
-      data,
-      {
-        withCredentials: true
-      }
-    )
-    .subscribe({
-
-      next: (res: any) => {
-
-        alert('會員資料修改成功');
-
-      },
-
-      error: (err) => {
-
-        console.log(err);
-
-        alert(
-          err.error?.message ||
-          '會員資料修改失敗'
-        );
-
-      }
-
-    });
-
+    if (this.profileBusy()) return;
+    this.profileError.set('');
+    this.profileMessage.set('');
+    const name = this.user().name.trim(),
+      phone = this.user().phone.trim();
+    if (!name || name.length > 50 || !phoneValid(phone)) {
+      this.profileError.set('請填寫 1～50 字姓名與有效的台灣電話。');
+      return;
+    }
+    this.profileBusy.set(true);
+    this.api
+      .profile(name, phone)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (r) => {
+          this.profileBusy.set(false);
+          if (this.auth.getUser()?.id !== this.memberId) return;
+          this.user.update((u) => ({ ...u, name: r.name, phone: r.phone }));
+          this.auth.setUser({ ...this.auth.getUser(), name: r.name, phone: r.phone });
+          this.initialProfile = this.profileSnapshot();
+          this.profileMessage.set('基本資料已由伺服器儲存。');
+        },
+        error: () => {
+          this.profileBusy.set(false);
+          this.profileError.set('基本資料尚未儲存。新版 API 未開放或回應失敗，請稍後再試。');
+        },
+      });
   }
-
-  // 修改密碼
+  emailChanged(email: string) {
+    if (this.auth.getUser()?.id !== this.memberId) return;
+    this.user.update((u) => ({ ...u, email }));
+    this.auth.setUser({ ...this.auth.getUser(), email });
+  }
+  emailSessionExpired() {
+    this.emailUpdated = true;
+    this.auth.clearLoginState();
+  }
   changePassword() {
-
-    const oldPassword = this.user().oldPassword;
-    const newPassword = this.user().newPassword;
-    const confirmPassword = this.user().confirmPassword;
-
-    // 檢查是否有輸入
-    if (!oldPassword || !newPassword || !confirmPassword) {
-
-      alert('請輸入完整密碼資料');
-
+    if (this.passwordBusy()) return;
+    this.passwordError.set('');
+    this.passwordMessage.set('');
+    const { oldPassword, newPassword, confirmPassword } = this.user();
+    if (
+      !oldPassword ||
+      newPassword.length < 8 ||
+      newPassword.length > 72 ||
+      newPassword !== confirmPassword ||
+      oldPassword === newPassword
+    ) {
+      this.passwordError.set('請輸入目前密碼及 8～72 字的新密碼，兩次新密碼須一致且與原密碼不同。');
       return;
-
     }
-
-    // 檢查新密碼與確認密碼
-    if (newPassword !== confirmPassword) {
-
-      alert('兩次輸入的新密碼不一致');
-
-      return;
-
-    }
-
-    // 避免新舊密碼一樣
-    if (oldPassword === newPassword) {
-
-      alert('新密碼不能與舊密碼相同');
-
-      return;
-
-    }
-
-    const data = {
-      oldPassword: oldPassword,
-      newPassword: newPassword
-    };
-
-    this.http.put(
-      `${environment.apiUrl}/user/password`,
-      data,
-      {
-        withCredentials: true
-      }
-    )
-    .subscribe({
-
-      next: (res: any) => {
-
-        alert('密碼修改成功');
-
-        // 清空密碼欄位
-        this.user.update(user => ({
-          ...user,
-          oldPassword: '',
-          newPassword: '',
-          confirmPassword: ''
-        }));
-
-      },
-
-      error: (err) => {
-
-        console.log(err);
-
-        alert(
-          err.error?.message ||
-          '密碼修改失敗'
-        );
-
-      }
-
-    });
-
+    this.passwordBusy.set(true);
+    this.http
+      .put(
+        environment.apiUrl + '/user/password',
+        { oldPassword, newPassword },
+        { withCredentials: true },
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.passwordBusy.set(false);
+          this.clearPasswords();
+          this.passwordMessage.set('密碼已修改。');
+        },
+        error: () => {
+          this.passwordBusy.set(false);
+          this.clearPasswords();
+          this.passwordError.set('密碼未確認修改成功，請確認目前密碼；結果不明時請先重新登入。');
+        },
+      });
   }
-
+  private clearPasswords() {
+    this.user.update((u) => ({ ...u, oldPassword: '', newPassword: '', confirmPassword: '' }));
+  }
+  ngOnDestroy() {
+    this.clearPasswords();
+  }
 }

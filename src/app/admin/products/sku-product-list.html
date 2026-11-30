@@ -1,0 +1,93 @@
+<section class="admin-workspace">
+  <header class="page-header">
+    <div><h1>商品管理</h1></div>
+    <div class="header-actions">
+      <a class="admin-secondary-link" routerLink="/admin/product-categories">商品分類</a>
+      @if (isService()) {
+        <a class="admin-primary-link" routerLink="/admin/services/new">＋ 新增療程</a>
+      } @else {
+        <a class="admin-primary-link" routerLink="/admin/products/families/add">＋ 新增商品</a>
+      }
+    </div>
+  </header>
+
+  <nav class="product-tabs" aria-label="商品類別">
+    @for (t of tabs(); track t.key) {
+      <button type="button" [class.on]="tab() === t.key" [attr.aria-pressed]="tab() === t.key" (click)="choose(t.key)">{{ t.label }}</button>
+    }
+  </nav>
+
+  <form class="filters admin-form-card" (ngSubmit)="applyFilters()">
+    <label>搜尋<input name="q" [(ngModel)]="search" [placeholder]="isService() ? '療程名稱' : '商品名稱或商品編號'" maxlength="100" /></label>
+    <label>分類
+      <select name="category" [(ngModel)]="categoryId" (ngModelChange)="applyFilters()">
+        <option value="">全部</option>
+        @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.label }}</option> }
+      </select>
+    </label>
+    @if (!isService()) {
+    <label>狀態
+      <select name="status" [(ngModel)]="status" (ngModelChange)="applyFilters()">
+        <option value="">全部</option>
+        <option value="active">販售中</option>
+        <option value="draft">尚未上架</option>
+        <option value="inactive">已下架</option>
+      </select>
+    </label>
+    }
+    <div class="filter-actions">
+      <button type="submit">搜尋</button>
+      @if (hasFilters()) { <button type="button" class="secondary" (click)="clearFilters()">清除</button> }
+    </div>
+  </form>
+
+  @if (error()) { <p class="admin-notice error" role="alert">{{ error() }} <button type="button" class="secondary" (click)="load()">重新載入</button></p> }
+
+  <section class="admin-list-card">
+    <header class="admin-list-header"><h2>{{ isService() ? '療程列表' : '商品列表' }}</h2><span>共 {{ total() }} 項</span></header>
+    @if (loading()) {
+      <p class="empty" role="status">正在載入…</p>
+    } @else if (!items().length) {
+      <div class="empty">
+        @if (hasFilters()) { <p>沒有符合條件的{{ isService() ? '療程' : '商品' }}。</p> }
+        @else if (isService()) { <p>還沒有療程。</p><a class="admin-primary-link" routerLink="/admin/services/new">＋ 新增療程</a> }
+        @else { <p>這個事業部還沒有商品。</p><a class="admin-primary-link" routerLink="/admin/products/families/add">＋ 新增商品</a> }
+      </div>
+    } @else {
+      <div class="product-head" [class.services]="isService()" aria-hidden="true">
+        <span class="col-name">{{ isService() ? '療程' : '商品' }}</span>
+        <span class="col-category">分類</span>
+        @if (!isService()) { <span class="col-variants">規格</span> }
+        <span class="col-price">{{ isService() ? '售價' : '價格' }}</span>
+        @if (!isService()) { <span class="col-stock">庫存</span> }
+        <span class="col-status">狀態</span>
+        <span class="col-edit"></span>
+      </div>
+      <ul class="product-rows" [class.services]="isService()">
+        @for (f of items(); track f.familyId) {
+          <li>
+            <a class="row-link" [routerLink]="['/admin/products/families', f.familyId]">
+              <span class="col-name">
+                @if (image(f)) { <img [src]="image(f)" alt="" loading="lazy" /> } @else { <span class="no-image"></span> }
+                <strong>{{ f.name }}</strong>
+              </span>
+              <span class="col-category">{{ categoryName(f) }}</span>
+              @if (!isService()) { <span class="col-variants">{{ f.skus.length }} 種<small>{{ selling(f) }} 種販售中</small></span> }
+              <span class="col-price">{{ priceRange(f) }}</span>
+              @if (!isService()) { <span class="col-stock" [class.low]="stock(f) === 0">{{ stock(f) | number }}</span> }
+              <span class="col-status"><span class="status" [attr.data-state]="state(f)">{{ statusLabel(f) }}</span></span>
+              <span class="col-edit" aria-hidden="true">編輯 ›</span>
+            </a>
+          </li>
+        }
+      </ul>
+      @if (pages() > 1) {
+        <nav class="pager" aria-label="商品分頁">
+          <button type="button" class="secondary" (click)="go(page() - 1)" [disabled]="page() === 1">上一頁</button>
+          <span>第 {{ page() }} / {{ pages() }} 頁</span>
+          <button type="button" class="secondary" (click)="go(page() + 1)" [disabled]="page() === pages()">下一頁</button>
+        </nav>
+      }
+    }
+  </section>
+</section>

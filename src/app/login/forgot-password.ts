@@ -1,7 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timeout } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../services/api';
+import { normalizeEmail } from '../services/email-policy';
 
 @Component({
   selector: 'app-forgot-password',
@@ -12,26 +15,33 @@ import { ApiService } from '../services/api';
 })
 export class ForgotPassword {
   email = '';
+  busy=false;accepted=false;unknown=false;message='';error='';
+  private destroy=inject(DestroyRef);
 
   constructor(
-    private api: ApiService,
-    private router: Router
+    private api: ApiService
   ) {}
 
   sendResetEmail() {
-    if (!this.email.trim()) {
-      alert('請輸入 Email');
+    if(this.busy||this.accepted||this.unknown)return;this.error='';this.message='';
+    const email = normalizeEmail(this.email);
+    if (!email) {
+      this.error='請輸入有效的 Email（最多 254 字元）';
       return;
     }
+    this.email = email;
+    this.busy=true;
 
     this.api.forgotPassword(this.email)
-      .subscribe({
+      .pipe(timeout(15000),takeUntilDestroyed(this.destroy)).subscribe({
         next: (res: any) => {
-          alert(res.message || '重設密碼信件已寄出，請檢查信箱。');
-          this.router.navigate(['/login']);
+          this.busy=false;
+          if(res?.accepted!==true){this.unknown=true;this.error='申請結果尚未確認，請先查收信箱，不要重複送出。';return;}
+          this.accepted=true;this.message='申請已受理。若信箱符合資格，請檢查信箱及垃圾信件匣；這不代表郵件已送達。';
         },
         error: (err) => {
-          alert(err.error?.message || '發送失敗，請稍後再試。');
+          this.busy=false;this.unknown=err.status==null||err.status===0||err.status>=500;
+          this.error=this.unknown?'申請結果尚未確認，請先查收信箱，不要重複送出。':err.error?.message||'申請未完成，請確認 Email。';
         }
       });
   }

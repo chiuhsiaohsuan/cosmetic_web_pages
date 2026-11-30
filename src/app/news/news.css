@@ -119,7 +119,7 @@
 
 
 .news-item:hover h3 {
-    color: #687969;
+    color: var(--color-brand-strong);
 }
 
 
@@ -180,9 +180,9 @@
 /* Active */
 
 .pagination button.active {
-    border-color: #778878;
+    border-color: var(--color-brand);
 
-    background: #778878;
+    background: var(--color-brand);
 
     color: #ffffff;
 
@@ -333,4 +333,9 @@
         min-width: 34px;
         height: 34px;
     }
+}
+.news-empty {
+    padding: 48px 0;
+    text-align: center;
+    color: var(--color-muted);
 }

@@ -1,329 +1,245 @@
-import { Component, inject, signal, computed } from '@angular/core';
-import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
-
+import { MemberPageHeader } from '../member/member-page-header';
+import { pointsOrderLabel } from '../shared/points-order-label';
 import {
-  OrderService,
-  Order
-} from '../services/order';
-
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+  ViewChild,
+  ElementRef,
+} from '@angular/core';
+import { CurrencyPipe, DatePipe, DOCUMENT } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink, ActivatedRoute } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { finalize, Subscription } from 'rxjs';
+import { OrderService, Order } from '../services/order';
+import { ORDER_CATEGORIES, OrderCategory, categoryFor } from './order-category';
 
 @Component({
   selector: 'app-orders',
-
-  imports: [DatePipe, RouterLink, FormsModule],
-
+  imports: [MemberPageHeader, DatePipe, CurrencyPipe, RouterLink, FormsModule],
   templateUrl: './orders.html',
-  styleUrl: './orders.css'
+  styleUrl: './orders.css',
 })
 export class Orders {
-
-  private orderService = inject(OrderService);
-
-
+  readonly pointsOrderLabel = pointsOrderLabel;
+  private service = inject(OrderService);
+  private route=inject(ActivatedRoute);
+  private linkedOrderOpened=false;
+  private destroy = inject(DestroyRef);
+  private document = inject(DOCUMENT);
+  private previousOverflow: string | null = null;
+  private listRequest?: Subscription;
+  private detailRequest?: Subscription;
+  @ViewChild('cancelDialog') cancelDialog?: ElementRef<HTMLDialogElement>;
+  readonly categories = ORDER_CATEGORIES;
+  category = signal<OrderCategory>('all');
   orders = signal<Order[]>([]);
-
   loading = signal(true);
-
   errorMessage = signal('');
-
+  actionMessage = signal('');
+  search = signal('');
+  page = signal(1);
+  readonly pageSize = 8;
+  filteredOrders = computed(() =>
+    this.orders().filter(
+      (o) =>
+        !this.search().trim() ||
+        String(o.id).includes(this.search().trim()) ||
+        o.items.some((i) =>
+          i.product_name?.toLowerCase().includes(this.search().trim().toLowerCase()),
+        ),
+    ),
+  );
+  totalPages = computed(() => Math.max(1, Math.ceil(this.filteredOrders().length / this.pageSize)));
+  visibleOrders = computed(() =>
+    this.filteredOrders().slice((this.page() - 1) * this.pageSize, this.page() * this.pageSize),
+  );
   selectedOrder = signal<Order | null>(null);
-
-  showStatusModal = signal(false);
-
-  statusTimeline = signal<{ title: string; description: string; time: string | null; active: boolean }[]>([]);
-
-  activeOrders = computed(() =>
-    this.orders().filter(order =>
-      !['已完成', '已取消'].includes(order.order_status)
-    )
-  );
-
-  historyOrders = computed(() =>
-    this.orders().filter(order =>
-      ['已完成', '已取消'].includes(order.order_status)
-    )
-  );
-
-  showHistory = signal(false);
-  completedOrders = computed(() =>
-    this.orders().filter(order =>
-      order.order_status === '已完成'
-    )
-  );
-
-  cancelledOrders = computed(() =>
-    this.orders().filter(order =>
-      order.order_status === '已取消'
-    )
-  );
-    ngOnInit() {
-
+  detailId = signal<number | null>(null);
+  detailLoading = signal(false);
+  detailError = signal('');
+  mutating = signal(false);
+  selectedCancelOrder = signal<Order | null>(null);
+  cancelReason = '';
+  otherReason = '';
+  constructor() {
+    this.destroy.onDestroy(() => {
+      this.listRequest?.unsubscribe();
+      this.detailRequest?.unsubscribe();
+      this.unlockScroll();
+    });
+  }
+  ngOnInit() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params=>{
+      this.linkedOrderOpened=false;
+      if(params.has('orderId')){this.category.set('all');this.search.set('');this.page.set(1);}
+      if(params.get('created')==='1') this.actionMessage.set('訂單已建立，請核對以下訂單明細。');
+      this.loadOrders();
+    });
+  }
+  selectCategory(value: OrderCategory) {
+    this.category.set(value);
+    this.page.set(1);
     this.loadOrders();
-
   }
-
-
+  setSearch(value: string) {
+    this.search.set(value);
+    this.page.set(1);
+  }
   loadOrders() {
-
+    this.listRequest?.unsubscribe();
+    this.detailRequest?.unsubscribe();
     this.loading.set(true);
-
-    this.orderService.getMyOrders().subscribe({
-
-      next: (data) => {
-
-        this.orders.set(data);
-
+    this.errorMessage.set('');
+    this.orders.set([]);
+    this.detailId.set(null);
+    this.selectedOrder.set(null);
+    this.detailLoading.set(false);
+    this.listRequest = this.service.getMyOrders(this.category()).subscribe({
+      next: (rows) => {
+        this.orders.set(rows);
+        const linked=this.route.snapshot.queryParamMap.get('orderId');
+        if(!this.linkedOrderOpened&&linked&&/^[1-9][0-9]{0,14}$/.test(linked)){
+          this.linkedOrderOpened=true;const target=rows.find(o=>String(o.id)===linked);
+          if(target){this.page.set(Math.floor(rows.indexOf(target)/this.pageSize)+1);this.toggleDetails(target);}
+          else this.actionMessage.set('找不到此筆本人訂單，請確認訂單紀錄。');
+        }
+        this.page.set(Math.min(this.page(), this.totalPages()));
         this.loading.set(false);
-
       },
-
-      error: (error) => {
-
-        console.error('取得訂單失敗:', error);
-
-        this.errorMessage.set('無法取得訂單');
-
+      error: (err) => {
+        this.orders.set([]);
         this.loading.set(false);
-
-      }
-
-    });
-
-  }
-  expandedOrders = signal<Set<number>>(new Set());
-
-  toggleItems(orderId: number) {
-    this.expandedOrders.update(set => {
-      const newSet = new Set(set);
-
-      if (newSet.has(orderId)) {
-        newSet.delete(orderId);
-      } else {
-        newSet.add(orderId);
-      }
-
-      return newSet;
+        this.errorMessage.set(
+          err.status === 401 ? '登入已逾時，請重新登入。' : '無法載入訂單，請稍後重新整理。',
+        );
+      },
     });
   }
-
-  isItemsExpanded(orderId: number): boolean {
-    return this.expandedOrders().has(orderId);
+  toggleDetails(order: Order) {
+    this.detailRequest?.unsubscribe();
+    if (this.detailId() === order.id) {
+      this.detailId.set(null);
+      this.selectedOrder.set(null);
+      return;
+    }
+    this.detailId.set(order.id);
+    this.selectedOrder.set(null);
+    this.detailError.set('');
+    this.detailLoading.set(true);
+    this.detailRequest = this.service.getOrder(order.id).subscribe({
+      next: (fresh) => {
+        this.selectedOrder.set(fresh);
+        this.detailLoading.set(false);
+      },
+      error: () => {
+        this.detailLoading.set(false);
+        this.detailError.set('無法讀取訂單詳情，請重新整理後再試。');
+      },
+    });
+  }
+  categoryLabel(order: Order) {
+    return this.categories.find((c) => c.id === categoryFor(order))?.label ?? '狀態待確認';
+  }
+  canPay(order: Order) {
+    return (
+      (order.payment_method ?? 'bank_transfer') === 'bank_transfer' &&
+      order.order_status === '待付款' &&
+      order.payment_status === '未付款'
+    );
+  }
+  canCancel(order: Order) {
+    return order.payment_method !== 'points' && ['待付款', '已成立'].includes(order.order_status);
+  }
+  paymentMethod(order: Order) {
+    if (order.payment_method === 'points') return '點數兌換';
+    return order.payment_method === 'cash_on_delivery' ? '貨到付款' : '銀行匯款';
+  }
+  trackingLink(value: string): string {
+    // Exact carrier-host allowlisting is enforced by the member API.
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password && !url.port
+        ? url.href
+        : '';
+    } catch {
+      return '';
+    }
   }
   completeOrder(order: Order) {
-
-      if (order.order_status !== '已出貨') {
-          return;
-      }
-
-      this.orderService
-          .updateStatus(order.id, '已完成')
-          .subscribe({
-
-              next: () => {
-
-                  alert('訂單已完成');
-
-                  this.loadOrders();
-
-              },
-
-              error: (err) => {
-
-                  console.error(
-                      '完成訂單失敗:',
-                      err
-                  );
-
-                  alert(
-                      err.error?.message ||
-                      '完成訂單失敗'
-                  );
-
-              }
-
-          });
+    if (
+      this.mutating() ||
+      order.order_status !== '已出貨' ||
+      !window.confirm('請確認您已實際收到商品。確認後將完成此訂單。')
+    )
+      return;
+    this.mutate(() => this.service.updateStatus(order.id, '已完成'), '已記錄您確認收貨。');
   }
-  showCancelModal = signal(false);
-
-  selectedCancelOrder = signal<Order | null>(null);
-
-  cancelReason = '';
-
-  otherReason = '';
   openCancelModal(order: Order) {
-
+    if (this.mutating() || !this.canCancel(order)) return;
     this.selectedCancelOrder.set(order);
-
     this.cancelReason = '';
-
     this.otherReason = '';
-
-    this.showCancelModal.set(true);
-
+    this.cancelDialog?.nativeElement.showModal();
+    this.previousOverflow = this.document.body.style.overflow;
+    this.document.body.style.overflow = 'hidden';
+  }
+  private unlockScroll() {
+    if (this.previousOverflow !== null) {
+      this.document.body.style.overflow = this.previousOverflow;
+      this.previousOverflow = null;
+    }
   }
   closeCancelModal() {
-
-    this.showCancelModal.set(false);
-
+    if (this.mutating()) return;
+    this.cancelDialog?.nativeElement.close();
+    this.unlockScroll();
     this.selectedCancelOrder.set(null);
-
-    this.cancelReason = '';
-
-    this.otherReason = '';
-
   }
   confirmCancel() {
-
-    if (!this.selectedCancelOrder()) {
+    const order = this.selectedCancelOrder(),
+      reason = this.cancelReason === '其他' ? this.otherReason.trim() : this.cancelReason;
+    if (this.mutating() || !order || !this.canCancel(order) || !reason || reason.length > 255)
       return;
-    }
-
-    if (!this.cancelReason) {
-      return;
-    }
-
-    let reason = this.cancelReason;
-
-    if (this.cancelReason === '其他') {
-
-      if (!this.otherReason.trim()) {
-        alert('請輸入取消原因');
-        return;
-      }
-
-      reason = this.otherReason.trim();
-    }
-
-    const order = this.selectedCancelOrder();
-
-    this.orderService
-      .cancelOrder(order!.id, reason)
+    this.mutate(
+      () => order.items.some(item => item.snapshot_status === 'captured' || !!item.sku_snapshot)
+        ? this.service.cancelOrder(order.id, reason, true)
+        : this.service.cancelOrder(order.id, reason),
+      '訂單已取消；若已付款，退款仍需另行聯絡客服確認。',
+    );
+  }
+  private mutate(send: () => ReturnType<OrderService['updateStatus']>, success: string) {
+    this.mutating.set(true);
+    this.actionMessage.set('');
+    send()
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.mutating.set(false)),
+      )
       .subscribe({
-
         next: () => {
-
-          alert('訂單已取消');
-
-          this.closeCancelModal();
-
+          this.cancelDialog?.nativeElement.close();
+          this.unlockScroll();
+          this.selectedCancelOrder.set(null);
+          this.actionMessage.set(success);
           this.loadOrders();
-
         },
-
         error: (err) => {
-
-          console.error(
-            '取消訂單失敗',
-            err
+          this.cancelDialog?.nativeElement.close();
+          this.unlockScroll();
+          this.selectedCancelOrder.set(null);
+          this.actionMessage.set(
+            err.status === 0 || err.status >= 500 || err.name === 'TimeoutError'
+              ? '操作結果尚未確認，正在重新查詢訂單。請核對狀態，系統不會自動重送。'
+              : err.status === 409
+                ? '訂單狀態已變更，請重新核對。'
+                : '操作未完成，請重新核對訂單或聯絡客服。',
           );
-
-          alert(
-            err.error?.message ||
-            '取消訂單失敗'
-          );
-
-        }
-
+          this.loadOrders();
+        },
       });
   }
-  openStatusModal(order: Order) {
-
-    this.selectedOrder.set(order);
-
-    const isPaid =
-      order.payment_status === '已付款';
-
-    const isShipped =
-      order.order_status === '已出貨' ||
-      order.order_status === '已完成';
-
-    const isCompleted =
-      order.order_status === '已完成';
-
-    const isCancelled =
-      order.order_status === '已取消';
-
-
-    const timeline = [
-
-      {
-        title: '訂單建立',
-        description: '已建立訂單',
-        time: order.created_at,
-        active: true
-      },
-
-      {
-        title: '付款完成',
-        description:
-          isPaid
-            ? '付款已完成'
-            : '等待付款',
-
-        time:
-          isPaid
-            ? order.paid_at
-            : null,
-
-        active: isPaid
-      },
-
-      {
-        title: '出貨處理',
-
-        description:
-          isCancelled
-            ? '未進入出貨流程'
-            : isShipped
-              ? '商品已出貨'
-              : '等待出貨',
-
-        time:
-          isShipped
-            ? order.shipped_at
-            : null,
-
-        active: isShipped
-      },
-
-      {
-        title:
-          isCancelled
-            ? '訂單取消'
-            : '訂單完成',
-
-        description:
-          isCancelled
-            ? `取消原因：${order.cancel_reason ?? '未提供'}`
-            : isCompleted
-              ? '訂單已完成'
-              : '等待完成',
-
-        time:
-          isCancelled
-            ? order.cancelled_at
-            : isCompleted
-              ? order.completed_at
-              : null,
-
-        active:
-          isCancelled ||
-          isCompleted
-      }
-
-    ];
-
-
-    this.statusTimeline.set(timeline);
-    this.showStatusModal.set(true);
-  }
-
-  closeStatusModal() {
-    this.showStatusModal.set(false);
-    this.selectedOrder.set(null);
-    this.statusTimeline.set([]);
-  }
-
 }

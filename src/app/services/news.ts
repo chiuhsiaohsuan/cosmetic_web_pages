@@ -19,7 +19,7 @@ export class NewsService {
   private apiUrl = `${environment.adminApiUrl}/news`;
 
   getNews(): Observable<News[]> {
-    return this.http.get<News[]>(this.apiUrl);
+    return this.http.get<News[]>(`${environment.apiUrl}/news`);
   }
 
   createNews(data: {

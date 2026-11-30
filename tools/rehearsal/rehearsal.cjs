@@ -1,0 +1,341 @@
+#!/usr/bin/env node
+'use strict';
+// Laptop rehearsal of the production cutover: cosmetic_v2 on MySQL 8.4.13, the backend under PM2 with
+// NODE_ENV=production on Ubuntu 26.04, Mailpit as the SMTP sink, and the release front end served same-origin.
+// Nothing here touches the existing UAT containers, the production server or any real LINE/mail account.
+//
+//   node tools/rehearsal/rehearsal.cjs up [--skip-web]      build everything from the current git HEAD
+//   node tools/rehearsal/rehearsal.cjs promote-admin <email>  DBA step: verified member -> admin
+//   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
+//   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
+//   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
+//   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
+//   node tools/rehearsal/rehearsal.cjs app                    redeploy backend code from git HEAD (keeps the database)
+//   node tools/rehearsal/rehearsal.cjs status | logs | web | down
+const { spawnSync, spawn } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+
+const ROOT = path.resolve(__dirname, '../..');
+const STATE = path.join(ROOT, '.tmp', 'rehearsal');
+const NAME = { db: 'cosmetic-rh-db', mail: 'cosmetic-rh-mail', app: 'cosmetic-rh-app' };
+const IMAGE = { node: 'cosmetic-rh-node:24.18.0', mysql: 'mysql:8.4.13', mail: 'axllent/mailpit:latest' };
+const PORT = { api: 3390, mailUi: 8125, web: 4300 };
+const API = `http://127.0.0.1:${PORT.api}`;
+const SCHEMA_DIR = path.join(ROOT, 'backend', 'schema', 'cosmetic_v2');
+const ENV_FILE = '/etc/cosmetic/cosmetic.env';
+const RELEASE = '/srv/release';
+
+// ---------- process helpers (no shell; secrets travel only through stdin) ----------
+function run(cmd, args, { input, allowFail = false, quiet = false } = {}) {
+  const r = spawnSync(cmd, args, { input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+  if (r.error) throw r.error;
+  if (r.status !== 0 && !allowFail) {
+    const detail = quiet ? '' : `\n${(r.stderr || r.stdout || '').trim().split('\n').slice(-8).join('\n')}`;
+    throw Error(`${cmd} ${args.slice(0, 3).join(' ')} … failed (exit ${r.status})${detail}`);
+  }
+  return r;
+}
+const docker = (args, opts) => run('docker', args, opts);
+const exec = (container, script, { user, input, allowFail, quiet } = {}) =>
+  docker(['exec', '-i', ...(user ? ['-u', user] : []), container, 'bash', '-c', script], { input, allowFail, quiet });
+const asApp = (script, opts = {}) => exec(NAME.app, script, { user: 'cosmetic', ...opts });
+const rootSql = (sql, { db = '', allowFail } = {}) =>
+  exec(NAME.db, `mysql --default-character-set=utf8mb4 -N -B ${db}`,
+    { input: sql, allowFail }).stdout.trim();
+const exists = (name) => docker(['container', 'inspect', name], { allowFail: true, quiet: true }).status === 0;
+const step = (msg) => console.log(`\n== ${msg}`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function ensureImage(tag, build) {
+  if (docker(['image', 'inspect', tag], { allowFail: true, quiet: true }).status === 0) return;
+  if (build) { step(`build ${tag} (first time only)`); docker(['build', '-t', tag, '-f', build, path.dirname(build)]); }
+  else { step(`pull ${tag}`); docker(['pull', tag]); }
+}
+
+// ---------- up ----------
+async function up(flags) {
+  const present = Object.values(NAME).filter(exists);
+  if (present.length) throw Error(`Rehearsal containers already exist (${present.join(', ')}). Run "down" first.`);
+  fs.mkdirSync(STATE, { recursive: true });
+  const dirty = run('git', ['-C', ROOT, 'status', '--porcelain']).stdout.trim();
+  const head = run('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).stdout.trim();
+  if (dirty) console.log(`! Working tree has uncommitted changes; the rehearsal uses committed HEAD ${head} only.`);
+
+  ensureImage(IMAGE.node, path.join(__dirname, 'node.Dockerfile'));
+  ensureImage(IMAGE.mysql);
+  ensureImage(IMAGE.mail);
+
+  step('MySQL 8.4.13 (cosmetic-rh-db)');
+  verifyManifest();
+  const rootPassword = crypto.randomBytes(24).toString('base64url');
+  docker(['run', '-d', '--name', NAME.db, '-e', `MYSQL_ROOT_PASSWORD=${rootPassword}`,
+    '-p', `127.0.0.1:${PORT.api}:${PORT.api}`, '-p', `127.0.0.1:${PORT.mailUi}:8025`, IMAGE.mysql]);
+  await waitFor('MySQL ready', 180, () => /ready for connections.*port: 3306/s.test(docker(['logs', NAME.db], { allowFail: true }).stderr));
+  exec(NAME.db, 'umask 077; printf "[client]\nuser=root\npassword=%s\n" "$MYSQL_ROOT_PASSWORD" > /root/.my.cnf');
+  const [version, logBin, trust, uuid] = rootSql('SELECT VERSION(), @@log_bin, @@log_bin_trust_function_creators, @@server_uuid').split('\t');
+  if (version !== '8.4.13' || logBin !== '1' || trust !== '0') throw Error(`Unexpected MySQL: ${version} log_bin=${logBin} trust=${trust}`);
+  console.log(`MySQL ${version}, log_bin=ON, trust_function_creators=OFF, server_uuid=${uuid}`);
+
+  step('cosmetic_v2 in MANIFEST order, then 900');
+  docker(['cp', SCHEMA_DIR, `${NAME.db}:/tmp/cosmetic_v2`]);
+  for (const f of ['010-database-and-definer.sql', '020-schema.sql', '030-definer-grants.sql', '035-audit-metadata-view.sql'])
+    exec(NAME.db, `mysql --default-character-set=utf8mb4 < /tmp/cosmetic_v2/${f}`);
+  exec(NAME.db, 'umask 077; mysql --default-character-set=utf8mb4 --raw < /tmp/cosmetic_v2/040-application-accounts.sql > /root/accounts.out 2>/dev/null');
+  // Later numbered files (e.g. 050) run in MANIFEST order after the accounts exist; 9xx are verification only.
+  for (const f of JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, 'MANIFEST.json'), 'utf8')).order.filter((x) => /^0[5-8][0-9]-/.test(x)))
+    exec(NAME.db, `mysql --default-character-set=utf8mb4 < /tmp/cosmetic_v2/${f}`);
+  const verify = exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/cosmetic_v2/900-verify-readonly.sql | head -1').stdout.trim();
+  const expect = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, 'MANIFEST.json'), 'utf8')).expect;
+  const got = JSON.parse(verify);
+  for (const [k, v] of Object.entries({ tables: expect.tables, fk: expect.foreignKeys, checks: expect.checks, triggers: expect.triggers, rows: 0 }))
+    if (got[k] !== v) throw Error(`900 mismatch: ${k}=${got[k]} expected ${v}`);
+  console.log(`900 OK: tables ${got.tables}, fk ${got.fk}, checks ${got.checks}, triggers ${got.triggers}, rows ${got.rows}`);
+
+  step('Mailpit (SMTP sink)');
+  docker(['run', '-d', '--name', NAME.mail, '--network', `container:${NAME.db}`,
+    '-e', 'MP_SMTP_AUTH_ACCEPT_ANY=1', '-e', 'MP_SMTP_AUTH_ALLOW_INSECURE=1', IMAGE.mail]);
+
+  step(`App container: release from git HEAD ${head}`);
+  docker(['run', '-d', '--name', NAME.app, '--network', `container:${NAME.db}`, IMAGE.node]);
+  const tar = path.join(STATE, 'release.tar');
+  run('git', ['-C', ROOT, 'archive', '--format=tar', '-o', tar, 'HEAD']);
+  docker(['cp', tar, `${NAME.app}:/tmp/release.tar`]);
+  exec(NAME.app, `chmod 644 /tmp/release.tar && su cosmetic -c "tar -xf /tmp/release.tar -C ${RELEASE}"`);
+  console.log('npm ci (backend, --omit=dev) …');
+  asApp(`cd ${RELEASE}/backend && npm ci --omit=dev --include=optional --no-audit --no-fund >/tmp/npm-ci.log 2>&1`);
+
+  step('Production configuration (synthetic secrets, files 0600 outside the release)');
+  writeConfig(uuid);
+
+  step('PM2: cosmetic-api + cosmetic-commerce-worker');
+  asApp(`cd ${RELEASE}/backend && COSMETIC_ENV_FILE=${ENV_FILE} pm2 start ecosystem.config.cjs >/dev/null && pm2 save >/dev/null`);
+  await waitFor('API listening', 60, async () => (await get('/api/commerce/capabilities').catch(() => null))?.status === 200);
+  const cap = await (await get('/api/commerce/capabilities')).json();
+  if (cap.enabled !== true) throw Error('COMMERCE capabilities not enabled: ' + JSON.stringify(cap));
+  console.log('API OK: /api/commerce/capabilities enabled=true');
+  console.log(asApp(`cd ${RELEASE}/backend && COSMETIC_ENV_FILE=${ENV_FILE} NODE_ENV=production node workers/commerce.cjs --check 2>&1 | grep commerce_worker`).stdout.trim());
+
+  if (!flags.includes('--skip-web')) await web();
+  printNext();
+}
+
+function verifyManifest() {
+  const m = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, 'MANIFEST.json'), 'utf8'));
+  for (const [file, hash] of Object.entries(m.files)) {
+    const actual = crypto.createHash('sha256').update(fs.readFileSync(path.join(SCHEMA_DIR, file))).digest('hex');
+    if (actual !== hash) throw Error(`MANIFEST hash mismatch: ${file}`);
+  }
+  console.log(`MANIFEST ${m.version}: ${Object.keys(m.files).length} files OK`);
+}
+
+function accountPassword(account) {
+  const out = exec(NAME.db, `awk -F'\\t' '$1=="${account}"{print $3}' /root/accounts.out`).stdout.trim();
+  if (!out) throw Error(`No generated password for ${account}`);
+  return out;
+}
+
+function writeConfig(uuid) {
+  const areas = require(path.join(ROOT, 'backend/services/data/taiwan-postal-areas.json')).areas;
+  const approval = {
+    version: 1, approvalId: 'REHEARSAL-' + new Date().toISOString().slice(0, 10),
+    expiresAt: new Date(Date.now() + 30 * 864e5).toISOString(),
+    target: { host: '127.0.0.1', port: 3306, schema: 'cosmetic_v2' },
+    scopes: ['publicRead', 'adminRead', 'adminWrite', 'stock', 'activation', 'cart', 'quote', 'checkout', 'orderLookup', 'orderCancel'],
+    policy: { version: 'rehearsal-v1', ttlSeconds: 300, maxQuantity: 10, shippingMode: 'methods',
+      shippingRegions: areas.map((a) => `${a.county}|${a.district}`), paymentMethods: ['bank_transfer'] },
+  };
+  const values = {
+    PORT: String(PORT.api), FRONTEND_URL: `http://localhost:${PORT.web}`, UPLOAD_ROOT: '/var/lib/cosmetic/uploads',
+    DB_PASSWORD: accountPassword('cosmetic_v2_app'),
+    JWT_SECRET: crypto.randomBytes(48).toString('base64'),
+    MEMBER_EMAIL_HMAC_KEY: crypto.randomBytes(32).toString('base64'),
+    MEMBER_MAIL_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64'),
+    MAIL_HOST: '127.0.0.1', MAIL_PORT: '1025', MAIL_USER: 'rehearsal', MAIL_PASS: 'rehearsal',
+    MAIL_FROM: 'no-reply@rehearsal.invalid', MAIL_FROM_NAME: '承檍演練站',
+    COMMERCE_BANK_TRANSFER_INSTRUCTIONS: '【演練站】請勿實際匯款。銀行：演練銀行（000） 帳號：0000-0000-0000',
+    LINE_BOOKING_URL: 'https://lin.ee/rehearsal', TRUSTED_CARRIER_HOSTS: 'www.t-cat.com.tw,www.e-can.com.tw,postserv.post.gov.tw',
+    SKU_PROD_APPROVAL_FILE: '/etc/cosmetic/sku-approval.json', SKU_PROD_QUOTE_KEY_FILE: '/etc/cosmetic/sku-quote.key',
+    POINTS_MALL_CHECKOUT_ENABLED: 'false', POINTS_MALL_CHECKOUT_DB_PASSWORD: accountPassword('cosmetic_v2_mall'),
+    DB_SERVER_UUID: uuid, LINE_BINDING_ENABLED: 'false',
+    // LINE stays closed in the rehearsal (no real channel); LIFF/LINE are accepted on the real domain later.
+    ...Object.fromEntries(['LINE_LOGIN_CHANNEL_ID', 'LINE_LOGIN_CHANNEL_SECRET', 'LINE_CALLBACK_URL', 'LINE_SITE_URL',
+      'LINE_MESSAGING_CHANNEL_SECRET', 'LINE_BOT_USER_ID', 'LINE_LIFF_ID', 'LINE_LIFF_CHANNEL_ID', 'LINE_LIFF_LOGIN_ENABLED', 'LINE_LIFF_MEMBER_ID'].map((k) => [k, ''])),
+  };
+  const missing = new Set();
+  let env = fs.readFileSync(path.join(ROOT, 'backend/deploy/production.env.template'), 'utf8')
+    .replace(/\{\{([A-Z0-9_]+)\}\}/g, (_, k) => { if (!(k in values)) missing.add(k); return values[k] ?? ''; });
+  if (missing.size) throw Error('Template placeholders without a value: ' + [...missing].join(', '));
+  const write = (file, content) => asApp(`umask 077; cat > ${file}; chmod 600 ${file}`, { input: content });
+  write(ENV_FILE, env);
+  write('/etc/cosmetic/sku-approval.json', JSON.stringify(approval, null, 2));
+  write('/etc/cosmetic/sku-quote.key', crypto.randomBytes(32).toString('base64'));
+  env = null; values.DB_PASSWORD = values.POINTS_MALL_CHECKOUT_DB_PASSWORD = values.JWT_SECRET = null;
+  console.log(asApp('stat -c "%a %U %n" /etc/cosmetic /etc/cosmetic/*').stdout.trim());
+}
+
+// ---------- DBA steps ----------
+function adminRow(email) {
+  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email || '')) throw Error('A valid email is required');
+  const row = rootSql(`SELECT id, role, auth_version, email_verified_at IS NOT NULL FROM users WHERE email_canonical=LOWER(TRIM('${email}')) AND is_deleted=0`, { db: 'cosmetic_v2' });
+  if (!row) throw Error(`No member with email ${email} (register on the site first)`);
+  const [id, role, authVersion, verified] = row.split('\t');
+  return { id, role, authVersion, verified: verified === '1' };
+}
+function promoteAdmin(email) {
+  // Registration itself requires the emailed code, so every registered account has proven its address
+  // (the register route does not fill users.email_verified_at).
+  const u = adminRow(email);
+  if (u.role === 'admin') { console.log(`Already admin: id=${u.id}`); return; }
+  rootSql(`UPDATE users SET role='admin', auth_version=auth_version+1 WHERE id=${Number(u.id)} AND role='${u.role}' AND auth_version=${Number(u.authVersion)}`, { db: 'cosmetic_v2' });
+  const after = adminRow(email);
+  if (after.role !== 'admin') throw Error('Promotion was not applied');
+  console.log(`Promoted id=${after.id} to admin (auth_version ${u.authVersion} → ${after.authVersion}). Log in again to get an admin session.`);
+}
+function calendarTool(op, args) {
+  const pw = exec(NAME.db, 'printf %s "$MYSQL_ROOT_PASSWORD"').stdout;
+  const cmd = `node tools/points-mall-calendar-init.cjs ${op} ${args}`;
+  // script(1) gives the tool the interactive terminal it insists on. Answers (host, port, operator account,
+  // password) are typed one prompt at a time; the password sits in a 0600 file only for this call.
+  const r = asApp(`set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; cat > "$f"; cd ${RELEASE}/backend
+    { sleep 1; echo 127.0.0.1; sleep 0.5; echo 3306; sleep 0.5; echo root; sleep 1; cat "$f"; echo; sleep 6; } | script -qec ${JSON.stringify(cmd)} /dev/null`,
+    { input: pw, allowFail: true });
+  const text = (r.stdout || '').replace(/\r/g, '');
+  const start = text.search(/^\{$/m);
+  if (r.status !== 0 || start < 0) throw Error(`calendar ${op} failed: ${(text.split('\n').filter((l) => !l.includes(pw)).slice(-3).join(' | '))}`);
+  return JSON.parse(text.slice(start, text.lastIndexOf('}') + 1));
+}
+function calendar(email) {
+  const u = adminRow(email);
+  if (u.role !== 'admin') throw Error('Promote the account to admin first');
+  const uuid = rootSql('SELECT @@server_uuid');
+  const target = `--target cosmetic_v2@${uuid} --actor-id ${u.id} --actor-auth-version ${u.authVersion}`;
+  for (const year of [2026, 2027]) {
+    const imported = calendarTool('import', `--year ${year} ${target}`).result;
+    calendarTool('approve', `--version-id ${imported.versionId} --source-confirmed ${target}`);
+    const selected = calendarTool('select', `--version-id ${imported.versionId} --expected-revision 0 ${target}`).result;
+    console.log(`${year}: version ${imported.versionId} imported → approved → selected (revision ${selected.revision})`);
+  }
+}
+
+// ---------- points mall ----------
+async function mallOn() {
+  asApp(`sed -i 's/^POINTS_MALL_CHECKOUT_ENABLED=.*/POINTS_MALL_CHECKOUT_ENABLED=true/' ${ENV_FILE} && pm2 restart cosmetic-api >/dev/null`);
+  await waitFor('API restarted', 60, async () => (await get('/api/points-mall/checkout-capabilities').catch(() => null))?.status === 200);
+  await sleep(3000); // the checkout preflight runs right after start-up
+  const cap = await (await get('/api/points-mall/checkout-capabilities')).json();
+  console.log('checkout-capabilities:', JSON.stringify(cap).slice(0, 120) + '…');
+  if (cap.enabled !== true) {
+    // Configuration reasons are not logged by the server; evaluate them with the same env file.
+    const reasons = asApp(`cd ${RELEASE}/backend && node -e 'require("dotenv").config({path:"${ENV_FILE}",quiet:true});console.log(require("./services/points-mall-checkout-production").config(process.env).reasons.join(","))'`, { allowFail: true }).stdout.trim();
+    const preflight = asApp('grep -h "points mall checkout stays closed" ~/.pm2/logs/cosmetic-api-*.log 2>/dev/null | tail -1', { allowFail: true }).stdout.trim();
+    throw Error(`Points mall checkout is still closed. Config reasons: ${reasons || 'none'}. ${preflight}`);
+  }
+  console.log('Points mall redemption checkout is OPEN.');
+}
+// Rehearsal shortcut only: real points come from completed orders and mature after 8 days, and the schema pins
+// matures_at. This writes one already-effective admin_grant lot with its balance and ledger row in one transaction.
+function grantPoints(email, points) {
+  const n = Number(points);
+  if (!Number.isSafeInteger(n) || n < 1 || n > 100000) throw Error('Points must be 1-100000');
+  const u = adminRow(email);
+  const ref = 'rehearsal:' + crypto.randomUUID();
+  const key = crypto.createHash('sha256').update('rehearsal-grant:' + ref).digest('hex');
+  rootSql(`START TRANSACTION;
+INSERT INTO points_accounts(user_id,pending_points,available_points,debt_points,version,updated_at) VALUES(${Number(u.id)},0,0,0,0,UTC_TIMESTAMP(3))
+  ON DUPLICATE KEY UPDATE user_id=user_id;
+INSERT INTO points_lots(user_id,source_type,source_ref,points,matures_at,effective_at,expires_at,created_at)
+  VALUES(${Number(u.id)},'admin_grant','${ref}',${n},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)+INTERVAL 365 DAY,UTC_TIMESTAMP(3));
+INSERT INTO points_transactions(user_id,type,pending_delta,available_delta,debt_delta,lot_id,idem_key,request_hash,reason,created_at)
+  VALUES(${Number(u.id)},'adjust',0,${n},0,LAST_INSERT_ID(),'${key}','${key}','Rehearsal grant (not a production feature)',UTC_TIMESTAMP(3));
+UPDATE points_accounts SET available_points=available_points+${n},version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE user_id=${Number(u.id)};
+COMMIT;`, { db: 'cosmetic_v2' });
+  console.log(`Granted ${n} effective points to ${email} (user ${u.id}): ` +
+    rootSql(`SELECT CONCAT('available=',available_points,' pending=',pending_points) FROM points_accounts WHERE user_id=${Number(u.id)}`, { db: 'cosmetic_v2' }));
+}
+function expireOrder(id) {
+  if (!/^[1-9]\d*$/.test(id || '')) throw Error('Order id required');
+  const n = rootSql(`UPDATE commerce_order_terms SET payment_due_at=UTC_TIMESTAMP(3)-INTERVAL 1 MINUTE WHERE order_id=${Number(id)} AND reported_at IS NULL; SELECT ROW_COUNT();`, { db: 'cosmetic_v2' });
+  console.log(n.trim().endsWith('1') ? `Order ${id}: payment deadline moved into the past; the worker cancels it within 60 s.` : `Order ${id}: no unpaid commerce order changed.`);
+}
+
+// ---------- web front end ----------
+async function web() {
+  step(`Front end (release-local build) on http://localhost:${PORT.web}`);
+  const out = path.join(STATE, 'web');
+  const ng = path.join(ROOT, 'node_modules', '@angular', 'cli', 'bin', 'ng.js');
+  const b = spawnSync(process.execPath, [ng, 'build', '--configuration', 'release-local', '--output-path', out], { cwd: ROOT, encoding: 'utf8', windowsHide: true });
+  if (b.status !== 0) throw Error('Front-end build failed:\n' + (b.stdout + b.stderr).split('\n').slice(-15).join('\n'));
+  stopWeb();
+  const log = fs.openSync(path.join(STATE, 'web.log'), 'a');
+  const child = spawn(process.execPath, [path.join(__dirname, 'web-server.cjs'), path.join(out, 'browser'), String(PORT.web), API],
+    { detached: true, stdio: ['ignore', log, log], windowsHide: true });
+  fs.writeFileSync(path.join(STATE, 'web.pid'), String(child.pid));
+  child.unref();
+  await waitFor('web server', 20, async () => (await fetch(`http://127.0.0.1:${PORT.web}/`).catch(() => null))?.ok);
+}
+function stopWeb() {
+  const pidFile = path.join(STATE, 'web.pid');
+  if (!fs.existsSync(pidFile)) return;
+  try { process.kill(Number(fs.readFileSync(pidFile, 'utf8')), 'SIGTERM'); } catch { /* already stopped */ }
+  fs.rmSync(pidFile, { force: true });
+}
+
+// ---------- status / logs / down ----------
+async function status() {
+  for (const n of Object.values(NAME)) console.log(`${n}: ${exists(n) ? docker(['inspect', '-f', '{{.State.Status}}', n]).stdout.trim() : 'absent'}`);
+  if (!exists(NAME.app)) return;
+  const apps = JSON.parse(asApp('pm2 jlist').stdout || '[]');
+  for (const p of apps) console.log(`${p.name}: ${p.pm2_env.status} (restarts ${p.pm2_env.restart_time})`);
+  for (const p of ['/api/commerce/capabilities', '/api/points-mall/checkout-capabilities']) {
+    const r = await get(p).catch((e) => ({ status: e.message }));
+    console.log(`${p}: ${r.status} ${r.json ? JSON.stringify(await r.json()).slice(0, 160) : ''}`);
+  }
+}
+function logs() { console.log(asApp('pm2 logs --nostream --lines 40 2>&1 | tail -80').stdout); }
+function down() {
+  stopWeb();
+  for (const n of [NAME.app, NAME.mail, NAME.db]) if (exists(n)) { docker(['rm', '-f', n]); console.log(`removed ${n}`); }
+}
+
+function printNext() {
+  console.log(`
+Rehearsal is up.
+  Site        http://localhost:${PORT.web}
+  Mailpit     http://localhost:${PORT.mailUi}   (all outgoing mail lands here)
+Next (maintenance-window step 5):
+  1. Register on the site, verify the email from Mailpit.
+  2. node tools/rehearsal/rehearsal.cjs promote-admin <email>
+  3. node tools/rehearsal/rehearsal.cjs calendar <email>
+  4. node tools/rehearsal/rehearsal.cjs mall-on`);
+}
+
+// Code-only redeploy: replace the release with git HEAD and restart PM2. The database and config stay;
+// schema changes still need a fresh "down" + "up".
+async function app() {
+  if (!exists(NAME.app)) throw Error('Rehearsal is not running. Run "up" first.');
+  const head = run('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).stdout.trim();
+  if (run('git', ['-C', ROOT, 'status', '--porcelain']).stdout.trim()) console.log(`! Working tree has uncommitted changes; deploying committed HEAD ${head} only.`);
+  step(`Backend: redeploy release from git HEAD ${head}`);
+  const tar = path.join(STATE, 'release.tar');
+  run('git', ['-C', ROOT, 'archive', '--format=tar', '-o', tar, 'HEAD']);
+  docker(['cp', tar, `${NAME.app}:/tmp/release.tar`]);
+  exec(NAME.app, `chmod 644 /tmp/release.tar && su cosmetic -c "tar -xf /tmp/release.tar -C ${RELEASE}"`);
+  asApp(`cd ${RELEASE}/backend && npm ci --omit=dev --include=optional --no-audit --no-fund >/tmp/npm-ci.log 2>&1`);
+  asApp(`cd ${RELEASE}/backend && COSMETIC_ENV_FILE=${ENV_FILE} pm2 restart ecosystem.config.cjs --update-env >/dev/null`);
+  await sleep(2000);
+  await waitFor('API restarted', 60, async () => (await get('/api/commerce/capabilities').catch(() => null))?.status === 200);
+  console.log('API OK after redeploy.');
+}
+async function get(p) { return fetch(API + p, { signal: AbortSignal.timeout(5000) }); }
+async function waitFor(label, seconds, check) {
+  for (let i = 0; i < seconds; i++) { if (await check()) return; await sleep(1000); }
+  throw Error(`Timed out waiting for ${label}`);
+}
+
+async function main([cmd, ...rest]) {
+  const commands = { up: () => up(rest), 'promote-admin': () => promoteAdmin(rest[0]), calendar: () => calendar(rest[0]),
+    'mall-on': mallOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app, status, logs, web, down };
+  if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(5, 14).join('\n')); process.exitCode = 1; return; }
+  await commands[cmd]();
+}
+main(process.argv.slice(2)).catch((e) => { console.error('\nERROR: ' + e.message); process.exitCode = 1; });

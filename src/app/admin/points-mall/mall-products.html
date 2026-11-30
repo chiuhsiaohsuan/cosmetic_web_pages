@@ -1,0 +1,94 @@
+<section class="admin-workspace commerce-admin">
+  <header class="page-header">
+    <div><h1>點數商城</h1></div>
+    <div class="header-actions">
+      @if (ordersUI) { <a class="admin-secondary-link" routerLink="/admin/points-mall/orders">兌換訂單</a> }
+      <a class="admin-secondary-link" routerLink="/points-mall" target="_blank">前台商城 ↗</a>
+      @if (!adding()) { <button type="button" (click)="startAdding()">＋ 新增兌換商品</button> }
+    </div>
+  </header>
+
+  @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="admin-notice success" role="status">{{ notice() }}</p> }
+
+  @if (adding()) {
+    <form class="admin-form-card mall-form" (ngSubmit)="create()">
+      <h2>新增兌換商品</h2>
+      <div class="form-grid">
+        <div class="image-slot">
+          @if (preview()) { <img [src]="preview()" alt="商品圖片預覽" /> } @else { <div class="placeholder">商品圖片</div> }
+          <label class="file-button">{{ preview() ? '更換圖片' : '上傳圖片' }}<input type="file" accept="image/png,image/jpeg,image/webp" (change)="setImage($event)" /></label>
+        </div>
+        <div class="fields">
+          <label class="wide">商品名稱<input name="name" [(ngModel)]="form.name" maxlength="100" placeholder="例如：玫瑰護手霜 30ml" /></label>
+          <label class="wide">分類
+            <select name="category" [(ngModel)]="form.categoryId">
+              <option value="">請選擇</option>
+              @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.label }}</option> }
+            </select>
+          </label>
+          @if (!categories().length) { <p class="muted wide">尚無顯示在前台選單的分類，請先到 <a routerLink="/admin/product-categories">商品分類</a> 建立。</p> }
+          <label>所需點數<input name="points" type="number" min="1" step="1" [(ngModel)]="form.pointsCost" /></label>
+          <label>每筆最多兌換（件）<input name="limit" type="number" min="1" max="99" step="1" [(ngModel)]="form.perOrderLimit" /></label>
+          <label>商城庫存（件）<input name="stock" type="number" min="0" step="1" [(ngModel)]="form.stock" /></label>
+          <label class="check"><input type="checkbox" name="active" [(ngModel)]="form.active" /> 建立後立即開放兌換</label>
+          <label class="wide">商品介紹<textarea name="description" [(ngModel)]="form.description" maxlength="5000" rows="4"></textarea></label>
+        </div>
+      </div>
+      <p class="muted">商城庫存與一般商品分開計算；運費依會員選擇的配送方式收取。</p>
+      <div class="form-actions">
+        <button type="submit" [disabled]="busy()">{{ busy() ? '建立中…' : '建立' }}</button>
+        <button type="button" class="secondary" (click)="cancelAdding()" [disabled]="busy()">取消</button>
+      </div>
+    </form>
+  }
+
+  <section class="admin-list-card">
+    <header class="admin-list-header"><h2>兌換商品</h2>@if (!loading()) { <span>共 {{ items().length }} 項</span> }</header>
+    @if (loading()) {
+      <p class="empty" role="status">正在載入…</p>
+    } @else if (!items().length) {
+      <p class="empty">還沒有兌換商品，按右上角「新增兌換商品」開始建立。</p>
+    } @else {
+      <div class="mall-head" aria-hidden="true">
+        <span class="col-name">商品</span><span>所需點數</span><span>每筆上限</span><span>庫存</span><span>狀態</span><span>操作</span>
+      </div>
+      <ul class="rows">
+        @for (p of items(); track p.skuId) {
+          <li [class.open]="editing() === p.skuId">
+            <div class="mall-row">
+              <span class="col-name">
+                @if (imageUrl(p)) { <img [src]="imageUrl(p)" alt="" loading="lazy" /> } @else { <span class="no-image"></span> }
+                <strong>{{ p.name }}</strong>
+              </span>
+              <span class="col-points"><strong>{{ p.pointsCost | number }}</strong> 點</span>
+              <span class="col-limit">{{ p.perOrderLimit }} 件</span>
+              <span class="col-stock" [class.low]="p.stock === 0">{{ p.stock | number }}</span>
+              <span class="col-status"><span class="pill" [class.on]="selling(p)">{{ selling(p) ? '開放兌換' : '未開放' }}</span></span>
+              <span class="row-actions">
+                <button type="button" class="secondary" (click)="open(p)" [attr.aria-expanded]="editing() === p.skuId">{{ editing() === p.skuId ? '收合' : '點數與庫存' }}</button>
+                <a class="admin-secondary-link" [routerLink]="['/admin/products/families', p.familyId]">介紹</a>
+              </span>
+            </div>
+            @if (editing() === p.skuId) {
+              <form class="row-body" (ngSubmit)="save(p)">
+                <div class="edit-grid">
+                  <label>所需點數<input name="ep" type="number" min="1" step="1" [(ngModel)]="edit.pointsCost" /></label>
+                  <label>每筆最多（件）<input name="el" type="number" min="1" max="99" step="1" [(ngModel)]="edit.perOrderLimit" /></label>
+                  <label>庫存增減<input name="ed" type="number" step="1" [(ngModel)]="edit.delta" placeholder="進貨填正數，扣除填負數" /></label>
+                  <label>調整原因（選填）<input name="er" [(ngModel)]="edit.reason" maxlength="200" /></label>
+                </div>
+                <div class="edit-actions">
+                  <label class="check"><input type="checkbox" name="ea" [(ngModel)]="edit.active" /> 開放兌換</label>
+                  <span class="spacer"></span>
+                  <button type="button" class="secondary" (click)="open(p)">取消</button>
+                  <button type="submit" [disabled]="busy()">{{ busy() ? '儲存中…' : '儲存' }}</button>
+                </div>
+              </form>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</section>

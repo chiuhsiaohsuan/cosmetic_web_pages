@@ -1,3 +1,4 @@
+@if (slides().length) {
 <section
     class="hero-carousel"
     (pointerdown)="onCarouselPointerDown($event)"
@@ -9,7 +10,7 @@
         class="carousel-track"
         [style.transform]="'translateX(-' + currentSlide() * 100 + '%)'">
 
-        @for (slide of slides; track slide.src) {
+        @for (slide of slides(); track slide.id) {
 
             <div class="carousel-slide">
 
@@ -29,8 +30,8 @@
         aria-label="Carousel pages">
 
         @for (
-            slide of slides;
-            track slide.src;
+            slide of slides();
+            track slide.id;
             let index = $index
         ) {
 
@@ -47,7 +48,9 @@
     </div>
 
 </section>
+}
 
+@if (families().length || hotProducts().length) {
 <section class="hot-products">
 
     <div class="section-intro">
@@ -57,17 +60,58 @@
         </p>
 
         <h2>
-           熱銷商品
+           {{ families().length ? '熱門商品' : '熱銷商品' }}
         </h2>
 
         <p class="section-description">
-            Discover the products our customers love most.
+            為日常保養挑選的人氣好物
         </p>
 
     </div>
 
 
     <div class="product-grid">
+
+        @for (family of families(); track family.familyId) {
+
+        <article class="product-card">
+
+            <a
+                [routerLink]="['/products/family', family.familyId]"
+                [attr.aria-label]="'查看 ' + family.name">
+
+                <div class="product-image">
+
+                    <img
+                        [src]="catalogImage(family.imageUrl)"
+                        [alt]="family.name"
+                        loading="lazy">
+
+                    <span class="product-view">
+                        查看商品
+                    </span>
+
+                </div>
+
+                <div class="product-info">
+
+                    <h3>
+                        {{ family.name }}
+                    </h3>
+
+                    <div class="product-bottom">
+
+                        <app-product-price [summary]="price(family)" [compact]="true" [catalogMode]="true" />
+
+                    </div>
+
+                </div>
+
+            </a>
+
+        </article>
+
+        }
 
         @for(product of hotProducts(); track product.id) {
 
@@ -84,7 +128,7 @@
                         [alt]="product.name">
 
                     <span class="product-view">
-                        View Product
+                        查看商品
                     </span>
 
                 </div>
@@ -97,9 +141,7 @@
 
                     <div class="product-bottom">
 
-                        <strong class="product-price">
-                            NT$ {{ product.price }}
-                        </strong>
+                        <app-product-price [product]="product" />
 
                     </div>
 
@@ -116,6 +158,14 @@
 
     <div class="more">
 
+        @if (families().length) {
+        <a routerLink="/products">
+
+            查看全部商品
+            <span>→</span>
+
+        </a>
+        } @else {
         <a
             routerLink="/product"
             [queryParams]="{category: 'hot'}">
@@ -124,11 +174,14 @@
             <span>→</span>
 
         </a>
+        }
 
     </div>
 
 </section>
+}
 
+@if (latestNews().length) {
 <section class="news">
 
     <div class="news-heading">
@@ -178,3 +231,4 @@
     </div>
 
 </section>
+}

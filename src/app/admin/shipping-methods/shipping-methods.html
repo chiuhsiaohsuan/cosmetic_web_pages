@@ -1,0 +1,101 @@
+<section class="shipping-admin">
+  <header class="page-header">
+    <div><h1>配送方式</h1></div>
+    <button type="button" (click)="startCreate()" [disabled]="saving()">＋ 新增配送方式</button>
+  </header>
+
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="load()">重新載入</button></p>
+  }
+  @if (message()) {
+    <p class="notice success" role="status">{{ message() }}</p>
+  }
+
+
+  @if (formOpen()) {
+    <form class="method-form" (ngSubmit)="save()" aria-labelledby="method-form-title">
+      <header class="form-head">
+        <h3 id="method-form-title">{{ editing() ? '編輯「' + editing()!.label + '」' : '新增配送方式' }}</h3>
+        @if (editing(); as e) {
+          <span class="fact">{{ e.destination === 'store' ? '超商取貨' : '寄送到地址' }}</span>
+          <span class="fact">代碼 {{ e.code }}</span>
+        }
+      </header>
+      <div class="form-grid">
+        <label>名稱（會員看到的文字）
+          <input name="label" [(ngModel)]="draft.label" maxlength="50" required />
+        </label>
+        <label>運費（新台幣，整數）
+          <input name="fee" type="number" min="0" max="100000" step="1" [(ngModel)]="draft.fee" required />
+        </label>
+        @if (!editing()) {
+          <label>代碼（建立後不可修改）
+            <input name="code" [(ngModel)]="draft.code" maxlength="32" placeholder="例如 home_delivery" autocomplete="off" />
+          </label>
+          <label>送貨方式（建立後不可修改）
+            <select name="destination" [(ngModel)]="draft.destination">
+              <option value="address">寄送到地址</option>
+              <option value="store">超商取貨（會員填寫門市）</option>
+            </select>
+          </label>
+        }
+        <label>排序（數字小的排前面）
+          <input name="sortOrder" type="number" min="0" max="9999" step="1" [(ngModel)]="draft.sortOrder" />
+        </label>
+      </div>
+      <fieldset class="toggles">
+        <legend>適用範圍與狀態</legend>
+        <label><input type="checkbox" name="forGeneral" [(ngModel)]="draft.forGeneral" /> 一般商品結帳</label>
+        <label><input type="checkbox" name="forPointsMall" [(ngModel)]="draft.forPointsMall" /> 點數商城兌換</label>
+        <label><input type="checkbox" name="active" [(ngModel)]="draft.active" /> 開放使用</label>
+      </fieldset>
+      @if (draft.fee === 0) {
+        <p class="hint">運費為 0 時，點數商城兌換視為免運，不需匯款運費。</p>
+      }
+      @if (formError()) {
+        <p class="notice error" role="alert">{{ formError() }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="secondary" (click)="cancel()" [disabled]="saving()">取消</button>
+        <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? '儲存中…' : '儲存' }}</button>
+      </div>
+    </form>
+  }
+
+  @if (loading()) {
+    <p role="status">正在載入…</p>
+  } @else if (!rows().length) {
+    <div class="empty">
+      <p>尚未建立任何配送方式，會員目前無法結帳。</p>
+      <button type="button" class="primary" (click)="createSuggested()" [disabled]="saving()">
+        建立預設通路（7-11、全家 60、郵局 80、宅配 130）
+      </button>
+    </div>
+  } @else {
+    <section class="admin-list-card">
+      <header class="admin-list-header"><h2>配送通路</h2><span>修改只影響之後的結帳；不再提供的通路請關閉 · 共 {{ rows().length }} 種</span></header>
+      <div class="admin-table-scroll" tabindex="0">
+        <table class="method-table">
+          <thead>
+            <tr><th>名稱</th><th>運費</th><th>適用範圍</th><th>狀態</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (m of rows(); track m.code) {
+              <tr [class.inactive]="!m.active">
+                <td><strong>{{ m.label }}</strong><small>{{ m.destination === 'store' ? '超商取貨' : '寄送到地址' }}</small></td>
+                <td class="fee">{{ feeLabel(m.fee) }}</td>
+                <td>
+                  @if (m.forGeneral) { <span class="scope">一般商品</span> }
+                  @if (m.forPointsMall) { <span class="scope">點數商城</span> }
+                  @if (!m.forGeneral && !m.forPointsMall) { <span class="muted">未開放</span> }
+                </td>
+                <td><span class="admin-status" [attr.data-state]="m.active ? 'active' : 'disabled'">{{ m.active ? '開放' : '已關閉' }}</span></td>
+                <td class="ops"><button type="button" class="secondary" (click)="startEdit(m)" [disabled]="saving()">編輯</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>

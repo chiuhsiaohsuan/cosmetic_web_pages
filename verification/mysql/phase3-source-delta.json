@@ -1,0 +1,333 @@
+{
+  "proposedReleaseId": "family-sku-178e4eed-869d-466f-aa43-82f43e19f0e0",
+  "status": "PROPOSED ONLY; NOT PACKAGED; NOT DEPLOYABLE",
+  "baselineReleaseId": "family-sku-dd3f973b-3a8a-4bd5-ae8b-d0baf806d245",
+  "baselineArchiveSha256": "a30064973757cafc4579638a44561f587f50b3108b785c7c513f4b54c9ee4b4a",
+  "scope": "Local task source/test/tool delta. Not a new release manifest; generated dist and this report are not included. Pre-existing unrelated worktree changes are excluded.",
+  "entries": [
+    {
+      "path": "backend/routes/payment.js",
+      "kind": "modified",
+      "beforeSha256": "0555f4d1f0f5873b001f3099fd14d58964abf4aad5f907b60bcb948397abfaa8",
+      "afterSha256": "e612586fe54b5b6cc196073351ec44cf11a3518a9c979a58ad37b56dc33329a5"
+    },
+    {
+      "path": "backend/schema/fresh-install-001.sql",
+      "kind": "modified",
+      "beforeSha256": "39595d8c908fb26774929aade34a1e044f495c943df19ca913336cf16e8291b2",
+      "afterSha256": "4522680e8fe6a0de037d9780346015ec7bb6298b5c2f79ca40d977f3acb8d568"
+    },
+    {
+      "path": "backend/server.js",
+      "kind": "modified",
+      "beforeSha256": "fdb9546c2389203a5d2c4a555a1703adc91c407f059279107c436331d2169d7f",
+      "afterSha256": "533c6ab635db082757dbddc777981c5152acb268c0979eeec80b999aab7af1b3"
+    },
+    {
+      "path": "backend/services/money.js",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "d101d74765d55dd3009526e15dca5f57c09724e6e875ed4b388bcc49d0030c2b"
+    },
+    {
+      "path": "backend/services/orders.js",
+      "kind": "modified",
+      "beforeSha256": "3481b080f1fb62aa1f35c92cfa024274ac9038d03971e9ff3850f73de6b3b3b9",
+      "afterSha256": "28572c3862f807b6d6b81e9a11c010de5d023c55de24dc47179719d83ba2cf08"
+    },
+    {
+      "path": "backend/services/payment-money.js",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "96ced0a31988cf509b4c813f723f862890f7b90c1bf1bdbe4479934f84469316"
+    },
+    {
+      "path": "backend/services/points-earn-policy.js",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "854fb73b2e5c22eb4d6ba968dec54ec280a888e6634c7c54751a70e2e6114c55"
+    },
+    {
+      "path": "backend/services/points-lifecycle.js",
+      "kind": "modified",
+      "beforeSha256": "3069f7c7c2e300d9f84941a68f659ddc8ae255f66ed4e12abe5e6fab9dc76bb5",
+      "afterSha256": "cdf0b6782c2c9b158c47c51c0166f001341f43c70127cddbc7b8d75bf8a1c257"
+    },
+    {
+      "path": "backend/services/points-redemption.js",
+      "kind": "modified",
+      "beforeSha256": "d0c2943e5cb69101c8077e82d9a3aaf57f5772893aa38c300c9d546cd75a74a7",
+      "afterSha256": "980586efe07ae643f5b119a8c8714b53bddacc2d35ecfb93982c64b8355c8ccd"
+    },
+    {
+      "path": "backend/services/points-rules.js",
+      "kind": "modified",
+      "beforeSha256": "7a15a15060399ca9bd59151eb9b6d32fc4ce69a365888a2a5f7c4a4ce647a218",
+      "afterSha256": "f2e8454bee5f8e641e5ca921d5d4b1a6da87fca44418c4505a2080da9147d532"
+    },
+    {
+      "path": "backend/services/product-pricing.js",
+      "kind": "modified",
+      "beforeSha256": "c302669b8bb4c32f506c62ec352e880c884554306453cb8d3c214b78986f07b4",
+      "afterSha256": "42dbe947b8b5ee600688c527b766cfa691fb88e4f700cc15ba875c2a7e7b71bf"
+    },
+    {
+      "path": "backend/services/shipment-schema.js",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "f2fc657065649ec0e00cdfacbc3abcbcd8afa275e75c86cc0df090943be4293d"
+    },
+    {
+      "path": "backend/services/sku-cart.js",
+      "kind": "modified",
+      "beforeSha256": "7e4aacaf5d6f897fea4af98faa8d4c23dea9557aa812df2471a706e1dff20110",
+      "afterSha256": "c01f4b2f77312df86612f5ca75920b24f960f8bb46850a46753b94a335c8d533"
+    },
+    {
+      "path": "backend/services/sku-orders.js",
+      "kind": "modified",
+      "beforeSha256": "c1a33503cf3db72c8192b27d57b0e17eab6bb2450c1c523594ca4c7790b11baf",
+      "afterSha256": "07244ff3956d80ddcfbdb0a58b66cdc1bfb6c75aacf8aa57676c39bf3dafb239"
+    },
+    {
+      "path": "backend/services/sku-points-contract.js",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "a2932d709dad473a0f0e89d38b2f5f0c6eba341ec4ad1162af3730b261889c82"
+    },
+    {
+      "path": "backend/services/sku-points-schema.js",
+      "kind": "modified",
+      "beforeSha256": "26952fbb8469c06c48c91aae90c645f93743242ab1c5774a642af4e1dd901060",
+      "afterSha256": "db9b6e2948fb10671c82140f663f363b3eaac9c86e3b342b3e452fb1c8ffc680"
+    },
+    {
+      "path": "backend/services/sku-quote.js",
+      "kind": "modified",
+      "beforeSha256": "4b1dac5421a80e1d9076d51f09b2b2d829b131b2a1f634293b98aa98cfb8c229",
+      "afterSha256": "49401aa3c60a818da3331e61e63c9abf76744775edaa535eb712f42cb5591c57"
+    },
+    {
+      "path": "backend/services/sku-validation.js",
+      "kind": "modified",
+      "beforeSha256": "47ca2b2dacedd1979d23be265cde42f4424fbd3afe1c22ecc23c5b0745d4d92a",
+      "afterSha256": "c5230f83b1cc7efcceb22401441bac6b173acdf4857dfb9867dc3f7233c02ceb"
+    },
+    {
+      "path": "backend/test/isolated-schema-guard.test.js",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "50472d7658a0b03324a91925e4509ea4f1656347986e33fae1629461d6bce6a7"
+    },
+    {
+      "path": "backend/test/money-precision.test.js",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "71eb7dfaf65ef2bf66c1f5a7406ee86baf7d3a6c729ee44ea5d897cfb619ecda"
+    },
+    {
+      "path": "backend/test/orders.test.js",
+      "kind": "modified",
+      "beforeSha256": "6e75152c62fdda86d1c581242624a7fa1b843ef744d8fac6dc0ff7ddebed8cc3",
+      "afterSha256": "bffe040883d049aa07215022bb9dd7e324df7a729c19377ced61bd8f06013c2e"
+    },
+    {
+      "path": "backend/test/points-lifecycle.test.js",
+      "kind": "modified",
+      "beforeSha256": "0ae7e0368059f0e3c73cc2a6b6ce29ca376cd46f97115103da63096394bb2250",
+      "afterSha256": "5d09546276fb02c0ae498ae9d53962bc7292118c1f3faeb0d8f1f77ad3348699"
+    },
+    {
+      "path": "backend/test/schema-remediation.test.js",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "576df54969813142630ff83d6e62b71e9e69564d339942184de2bd8069e7b834"
+    },
+    {
+      "path": "backend/test/sku-money-checkout.test.js",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "c9fd5af55c0181cdc921603add0b3c45ce4a294152a38eb731a492a681ec14a5"
+    },
+    {
+      "path": "backend/test/sku-orders-memory.cjs",
+      "kind": "modified",
+      "beforeSha256": "4fe79678c1bf6526a5dd1d70abb6fb242b43454c696cf60345105db82fd8b2af",
+      "afterSha256": "9ebce130de8bbc066641b5d980c7af77f08cd6f380d25bb2dbd9e326109fde87"
+    },
+    {
+      "path": "backend/test/sku-points-memory.cjs",
+      "kind": "modified",
+      "beforeSha256": "9847bf8645140bccce9ea169cddc3b5a698a5a1a2c696c7971c0ddb5e722ba90",
+      "afterSha256": "3e546630473bee13a27c82876c331fbd3ca8e7ef0c434a3cdd0fd9ac02675871"
+    },
+    {
+      "path": "shared/money-vectors.json",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "6f5d1be282c8478b434ed4a081e89f57741ee72316f9251a3d87b78375f34538"
+    },
+    {
+      "path": "src/app/admin/orders/admin-order-add/admin-order-add.ts",
+      "kind": "modified",
+      "beforeSha256": "df57ef4cc012a90e189a43fca49e86bc3aaa9ea56b985f725cea875cd0586be5",
+      "afterSha256": "34aefbcb7665738caab2bebb0adcc7f0cf173bc9f90453846f954cfd077222c6"
+    },
+    {
+      "path": "src/app/admin/orders/admin-orders.html",
+      "kind": "modified",
+      "beforeSha256": "e908c12725d1b8712f8cad83f8f54bb201dab65b117ca1ad37de79ed6ef64887",
+      "afterSha256": "e0a81dac93b76f4244f705022ba27c2539f810cbdd227426108f9f6cae195f78"
+    },
+    {
+      "path": "src/app/admin/orders/admin-orders.ts",
+      "kind": "modified",
+      "beforeSha256": "dac7ea7c6f512048df4dbf8927440e7c82385cc8ed1f0e3209ddb688549e1e7c",
+      "afterSha256": "f7cffe4542e41a5f5268f9503d2da803ce65a500d4e95818c96c89eeb11acb45"
+    },
+    {
+      "path": "src/app/cart/cart.html",
+      "kind": "modified",
+      "beforeSha256": "9770b7945a4e74527df07b77866afe3b41225e960d53a66791591dc78121ec88",
+      "afterSha256": "1b60127fdb8e3ecc737fd9daa1cd977663cf448fef445e2a0cf49ecd066f87e5"
+    },
+    {
+      "path": "src/app/catalog/catalog-api.ts",
+      "kind": "modified",
+      "beforeSha256": "577d90be3a11600050bcc70f4442145e6023c1f0ba171923a7404fc115eb6dcd",
+      "afterSha256": "311cb2574446027d6f83b48770774eb058a18fe716500d8fbe7b320fcfeb5f44"
+    },
+    {
+      "path": "src/app/catalog/family-detail.html",
+      "kind": "modified",
+      "beforeSha256": "1cd07e1b287ddff396af97eb62d1cf63347c299c33e02b02c9f4794e0e10bfd6",
+      "afterSha256": "82299f884456d2b034c301defef03eaec26f251514bd3c24eebb7492ab83e9fe"
+    },
+    {
+      "path": "src/app/catalog/family-detail.ts",
+      "kind": "modified",
+      "beforeSha256": "a765ae7c3dfd2c480adc50c1c544476e5e06d93fcc50b7da5b3ee11f7ceb44e8",
+      "afterSha256": "e281ede4ecaed6908b1e03b271cfe5030b0c5c63614be592a99051f9dc91b61c"
+    },
+    {
+      "path": "src/app/catalog/sku-cart-page.html",
+      "kind": "modified",
+      "beforeSha256": "55c979509f957819291087eb2f76efdf99de1260b9621e777881a30276b080d4",
+      "afterSha256": "4e6ad7a3d5fae047cfac5b0295edafdd90902d37ac05a0bb42cc5d6b31366d01"
+    },
+    {
+      "path": "src/app/catalog/sku-cart-page.ts",
+      "kind": "modified",
+      "beforeSha256": "82359ee92789304e96b108fa0a5a3b87c9dbd695d912ba034c7d64cc45e0716a",
+      "afterSha256": "fa1c75adc92e4f7053a38106b0b8982ba2802a147f35c30adfdb5714be83b462"
+    },
+    {
+      "path": "src/app/catalog/sku-cart.spec.ts",
+      "kind": "modified",
+      "beforeSha256": "45563faea87572fe8fe5ff9490f76f7f4e6d304b6a9f978329b64b064623fb84",
+      "afterSha256": "05a391a89f0f280cc1d6dae6c1806e6f70bd16d95811df4b5a3d94169db85e75"
+    },
+    {
+      "path": "src/app/catalog/sku-cart.ts",
+      "kind": "modified",
+      "beforeSha256": "295675dcabd4042cfa37f323e36303da023d5df1be73d64b63a3b832e2d58d1e",
+      "afterSha256": "f19f94d96e3e5a47a7b7cb632f4ef967df7bb32167a9d9774cda471ae8f7b17b"
+    },
+    {
+      "path": "src/app/catalog/sku-order-preview.ts",
+      "kind": "modified",
+      "beforeSha256": "3731fcdea0ece10098b8ada96c372c748ed369721a51faf19c1c0885e7ad1394",
+      "afterSha256": "24ac96e6f8c16daa60a01e17412b0d50e310b256feb847ee37bd1cd3656ca843"
+    },
+    {
+      "path": "src/app/checkout/checkout.html",
+      "kind": "modified",
+      "beforeSha256": "1445d74516013482bf07fcb1a7fd1265c3715d8d2c436ef84631783e0746dece",
+      "afterSha256": "ec13bda65f4b26f13cfa9387d4c681b77d9664791ac675d1b0c9d8d4e92b675d"
+    },
+    {
+      "path": "src/app/orders/orders.html",
+      "kind": "modified",
+      "beforeSha256": "1cd58fc77e31226f74d246d30d8ecfe5be0d315cb41ff7573bb18130e9006f6f",
+      "afterSha256": "83866e51bfb7750fda1767969af4ddb8298d9e4aebfd5c25f49267845420fb94"
+    },
+    {
+      "path": "src/app/payment/payment.html",
+      "kind": "modified",
+      "beforeSha256": "ad505edb33194c27c7f70a4ec395185ab1a3d09fb418392470436132408ca721",
+      "afterSha256": "a955116932c5f25bd636827cad297c0eec9fa8e872f95a87c449d0435652c92c"
+    },
+    {
+      "path": "src/app/payment/payment.ts",
+      "kind": "modified",
+      "beforeSha256": "cbf79ad48569064aff09c4e01757c65a173cb0eee8ce093a137544644724393c",
+      "afterSha256": "f8c66e3ac316ba4743efd2148eaacff499e615c658d6f0f67f160f83e0278d18"
+    },
+    {
+      "path": "src/app/product-detail/product-detail.ts",
+      "kind": "modified",
+      "beforeSha256": "74e3949bd8f8e42aa6dfe8535b5ae63272b810b473881a82bac061dd4e52f0b3",
+      "afterSha256": "35292f174ae7bb0e5eb6b9ef760f1fde0fccb15634e95ac7679eb48c0a57e819"
+    },
+    {
+      "path": "src/app/services/cart-pricing.spec.ts",
+      "kind": "modified",
+      "beforeSha256": "078329a3c2dc17bbd0c001dcf92534ca1eb57ca5f33c12a9677ed2796491a912",
+      "afterSha256": "8ba5358bae9c26490c443d2f5757b3e45b0912ef5f2675e175b22bf369b371b4"
+    },
+    {
+      "path": "src/app/services/cart.ts",
+      "kind": "modified",
+      "beforeSha256": "4124bf20063dbbbf3e716795ca7586b38dcc348a902f77d92bd20186ae427678",
+      "afterSha256": "2575c04f2d4e660a2ec71a401d9d7c7e8d7aefdca5a2da37c9cd7d1957eb49b9"
+    },
+    {
+      "path": "src/app/services/points-policy.spec.ts",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "66f1199fc1f0af5b712315e406f161493dc178aa85eb06ef9d0eaf0c9aa9b662"
+    },
+    {
+      "path": "src/app/services/points.ts",
+      "kind": "modified",
+      "beforeSha256": "79f2ff1cc8f29194dc095ab9e3299018515435a8b3dd3f2fb3959bd2b4a97dc7",
+      "afterSha256": "c6e0d24c4be444bd069f5f94e781035dc3da10430598f97c039536f42b21a777"
+    },
+    {
+      "path": "src/app/shared/catalog-price.ts",
+      "kind": "modified",
+      "beforeSha256": "6e68ffc676beb0aecf75bb4bb635cbbbc4fe56ea39af2e0eeff180c9bd136a54",
+      "afterSha256": "c0291dc3117ef90d1a2cc77d9bbbec9ba3fae5a141bf41b30e64cecd9f4dfa5c"
+    },
+    {
+      "path": "src/app/shared/money.spec.ts",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "2bab08085b5fef215f381d6f369e747e1c7352027d5542757a7dfab4f7de7216"
+    },
+    {
+      "path": "src/app/shared/money.ts",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "abe126d163cf171dffd258847013e83ab489e988eb448d8cbeff22fb66baec4f"
+    },
+    {
+      "path": "src/app/shared/product-price.ts",
+      "kind": "modified",
+      "beforeSha256": "53ab28bdb72e79321870e5e0c5a8112a60d337633b18eae4abc8d49660a1c695",
+      "afterSha256": "30830ab9c3d5a8966a1ffa8445b0deb002f1c8bc9fdfb05f068ff23b65539d8b"
+    },
+    {
+      "path": "src/app/shared/product-pricing.ts",
+      "kind": "modified",
+      "beforeSha256": "d531529762355037e24ac43809a302f28fb5e40d77ca1ee37e00ac3b50c45d40",
+      "afterSha256": "e8128cc2166fe6b7eeebf3f79579264f3b43e81b7f0aff376128b5153a62f15f"
+    },
+    {
+      "path": "verification/mysql/inspect-isolated-schema.cjs",
+      "kind": "new",
+      "beforeSha256": null,
+      "afterSha256": "3720e24306449741bbbbd11cdaefd0b5cce7b96ab4e417336dc2424d3b9b70a6"
+    }
+  ]
+}

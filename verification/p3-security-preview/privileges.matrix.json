@@ -1,0 +1,98 @@
+{
+  "users": {
+    "readonly": [
+      "SELECT"
+    ],
+    "service": [
+      "SELECT",
+      "UPDATE"
+    ],
+    "why": "member authentication/eligibility; UPDATE required by current FOR UPDATE (not member provisioning)"
+  },
+  "orders": {
+    "readonly": [
+      "SELECT"
+    ],
+    "service": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "why": "eligibility, real prepare and deidentifying cleanup"
+  },
+  "shipments": {
+    "readonly": [
+      "SELECT"
+    ],
+    "service": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "why": "prepare; UPDATE required by current FOR UPDATE, no explicit shipment UPDATE"
+  },
+  "line_bindings": {
+    "readonly": [
+      "SELECT"
+    ],
+    "service": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "why": "binding start/complete/status and consent/version checks"
+  },
+  "line_link_requests": {
+    "readonly": [
+      "SELECT"
+    ],
+    "service": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE"
+    ],
+    "why": "new member OAuth state lifecycle; readonly aggregate privacy inspection"
+  },
+  "line_binding_audit": {
+    "readonly": [
+      "SELECT"
+    ],
+    "service": [
+      "INSERT"
+    ],
+    "why": "immutable binding audit insert; readonly aggregate provenance inspection"
+  },
+  "notification_outbox": {
+    "readonly": [
+      "SELECT"
+    ],
+    "service": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "why": "exact-run prepare/claim/finalize/verify/cleanup"
+  },
+  "notification_attempts": {
+    "readonly": [
+      "SELECT"
+    ],
+    "service": [
+      "SELECT",
+      "INSERT",
+      "UPDATE"
+    ],
+    "why": "claim, phase and finalize audit"
+  },
+  "notification_send_reservations": {
+    "readonly": [
+      "SELECT"
+    ],
+    "service": [
+      "SELECT",
+      "INSERT"
+    ],
+    "why": "permanent unique reservation; never UPDATE or DELETE"
+  }
+}

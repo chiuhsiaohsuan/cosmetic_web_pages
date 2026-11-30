@@ -1,0 +1,20 @@
+'use strict';
+// SQL double only: no connection, actual DDL or application data.
+const test=require('node:test'),assert=require('node:assert/strict'),M=require('./apply-points-mall.cjs');
+const T=require('./points-mall-preflight.cjs'),old=require('./apply-migrations.cjs'),fs=require('node:fs'),path=require('node:path');
+const columns=[['orders','id','int'],['points_redemption_orders','order_id','int'],['users','id','int'],['points_transactions','id','bigint unsigned'],['points_lots','id','bigint unsigned']].map(([TABLE_NAME,COLUMN_NAME,COLUMN_TYPE])=>({TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE:'NO',COLUMN_KEY:'PRI'}));
+function file(){const sql=T.render(fs.readFileSync(path.resolve(__dirname,'../../backend/migrations/032_points_mall_shipping.proposed.sql'),'utf8'),columns),statements=old.split(sql);statements.shift();return {file:'synthetic-032',sha256:'offline',statements};}
+function fake({warnAt=0,failAt=0,lostAt=0,existing=false,wrongAfter=-1}={}){const state={ddl:[],calls:[],events:[],warning:false};return {state,emit:e=>state.events.push(e),c:{async query(input){const sql=typeof input==='string'?input:input.sql;state.calls.push(sql);
+ if(sql==='SHOW WARNINGS'){const rows=state.warning?[{Level:'Warning',Code:1265}]:[];state.warning=false;return [rows];}
+ if(sql.startsWith('SELECT VERSION()'))return [[{version:'8.4.13',uuid:'8264d309-dad9-11f1-8f2b-bcfce7f2591c',port:33386,bindAddress:state.ddl.length===wrongAfter?'0.0.0.0':'127.0.0.1',db:'cosmetic_e2e_phase4_20261108',account:'cosmetic_phase4_migrator@127.0.0.1',activeRole:'NONE',mode:'STRICT_TRANS_TABLES',fk:1,partialRevokes:0,logBin:0}]];
+ if(sql==='SHOW GRANTS')return [[{g:'GRANT USAGE ON *.* TO `cosmetic_phase4_migrator`@`127.0.0.1`'},{g:'GRANT SELECT, CREATE, REFERENCES, ALTER, CREATE VIEW, SHOW VIEW, TRIGGER ON `cosmetic\\_e2e\\_phase4\\_20261108`.* TO `cosmetic_phase4_migrator`@`127.0.0.1`'}]];
+ if(sql.startsWith('SELECT (SELECT COUNT(*)')){const after=state.ddl.length===4;return [[{tables_count:after?63:59,views_count:1,triggers_count:9,pk:after?63:59,fk:after?101:91,checks_count:after?73:66,enforced:after?73:66}]];}
+ if(sql.startsWith('SELECT TABLE_NAME FROM'))return [existing?[{TABLE_NAME:'points_mall_fulfillment'}]:[]];
+ if(sql.startsWith('SELECT TABLE_NAME,COLUMN_NAME'))return [columns];
+ if(sql.startsWith('CREATE TABLE')){const n=state.ddl.length+1;if(n===failAt)throw Object.assign(Error('Synthetic'),{code:'ER_CANT_CREATE_TABLE'});state.ddl.push(sql);if(n===lostAt)throw Object.assign(Error('Synthetic'),{code:'PROTOCOL_CONNECTION_LOST'});state.warning=n===warnAt;return [{warningStatus:state.warning?1:0}];}
+ throw Error('Unexpected SQL');
+ }}};}
+test('four CREATE statements execute in reviewed order; original guard and template remain untouched',async()=>{const f=fake(),p=file(),r=await M.apply(f.c,p,f.emit);assert.deepEqual(f.state.ddl,p.statements);assert.equal(r.acknowledged.length,4);assert.equal(r.metadata.fk,101);assert.equal(r.metadata.enforced,73);assert.equal(f.state.events.at(-1).redemptionEnabled,false);assert.ok(f.state.calls.every(s=>/^(SELECT|SHOW|CREATE TABLE)\b/.test(s)));});
+test('read-only preflight stops on existing objects or incorrect target',async()=>{for(const options of [{existing:true},{wrongAfter:0}]){const f=fake(options);await assert.rejects(M.preflight(f.c));assert.equal(f.state.ddl.length,0);}});
+for(const [key,outcome,length]of [['warnAt','ACK_WITH_WARNING',1],['failAt','SERVER_ERROR',0],['lostAt','UNKNOWN',1]])test(key+' immediately stops without retry, rollback or cleanup',async()=>{const f=fake({[key]:1});await assert.rejects(M.apply(f.c,file(),f.emit));const event=f.state.events.at(-1);assert.equal(event.ddlOutcome,outcome);assert.equal(f.state.ddl.length,length);assert.equal(event.retryAllowed,false);assert.equal(event.cleanup,false);});
+test('target is rechecked between DDL statements',async()=>{const f=fake({wrongAfter:1});await assert.rejects(M.apply(f.c,file(),f.emit),{code:'MIGRATION_IDENTITY_MISMATCH'});assert.equal(f.state.ddl.length,1);});

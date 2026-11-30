@@ -1,0 +1,164 @@
+<section class="points-admin admin-workspace points-workspace">
+  <header class="page-header">
+    <div>
+      <h1>點數與活動管理</h1>
+    </div>
+    <a class="admin-primary-link" routerLink="/admin/points-mall">管理點數商城</a>
+  </header>
+  <nav class="admin-tabs" aria-label="點數管理分頁">
+    <button
+      type="button"
+      [class.secondary]="tab() !== 'campaigns'"
+      [attr.aria-pressed]="tab() === 'campaigns'"
+      (click)="tab.set('campaigns')"
+    >
+      活動草稿</button
+    ><button
+      type="button"
+      [class.secondary]="tab() !== 'rules'"
+      [attr.aria-pressed]="tab() === 'rules'"
+      (click)="tab.set('rules')"
+    >
+      發點規則</button
+    ><button
+      type="button"
+      [class.secondary]="tab() !== 'audit'"
+      [attr.aria-pressed]="tab() === 'audit'"
+      (click)="tab.set('audit')"
+    >
+      會員點數對帳
+    </button>
+  </nav>
+  <div [hidden]="tab() !== 'campaigns'"><app-campaign-drafts /></div>
+  <section [hidden]="tab() !== 'rules'" class="admin-list-card">
+    <header class="admin-list-header">
+      <h2>發點規則版本</h2>
+      <button type="button" class="secondary" (click)="load()" [disabled]="ruleBusy() || ruleUnknown() || ruleIdentityChanged()">重新載入設定</button>
+    </header>
+    <div class="points-section-body">
+      @if (ruleError()) {
+        <p role="alert">{{ ruleError() }}</p>
+      } @else if (rules(); as rows) {
+        <div class="rule-grid">
+          @for (r of rows; track r.id) {
+            <article class="rule-card">
+              <h3>
+                {{ r.name }}
+                <span class="admin-status" [attr.data-state]="r.status">{{
+                  statuses[r.status] || r.status
+                }}</span>
+              </h3>
+              <p>版本 #{{ r.id }}</p>
+              <dl class="rule-values">
+                <div>
+                  <dt>回饋</dt>
+                  <dd>每 NT$ {{ r.perAmount | number }} 發 {{ r.earnPoints | number }} 點</dd>
+                </div>
+                <div>
+                  <dt>最低消費</dt>
+                  <dd>NT$ {{ r.minOrderAmount | number }}</dd>
+                </div>
+                <div>
+                  <dt>發點時機</dt>
+                  <dd>{{ r.grantEvent === 'payment_confirmed' ? '付款確認' : '訂單完成' }}</dd>
+                </div>
+                <div>
+                  <dt>生效等待</dt>
+                  <dd>{{ r.maturityDays }} 天</dd>
+                </div>
+              </dl>
+              @if (canSelectRule(r)) {
+                <button type="button" class="secondary" (click)="selectedRule.set(r.id)">準備啟用</button>
+              }
+            </article>
+          } @empty {
+            <p role="status">尚無規則版本。</p>
+          }
+        </div>
+      } @else {
+        <p role="status">正在讀取規則…</p>
+      }
+      @if (ruleNotice()) { <p role="status">{{ ruleNotice() }}</p> }
+      @if (activationEnabled() && !ruleUnknown() && !ruleIdentityChanged()) {
+        <div>
+          <label>新規則名稱 <input [(ngModel)]="draftName" maxlength="100" [disabled]="ruleBusy()" /></label>
+          <button type="button" class="secondary" (click)="createApprovedDraft()" [disabled]="ruleBusy()">建立核准規則草稿</button>
+          <p class="admin-field-help">草稿固定為每 NT$1 發 1 點，訂單完成後第 8 個台北日 00:00 生效；建立後仍須另行啟用。</p>
+        </div>
+      }
+      @if (ruleUnknown() && pendingRule) {
+        <p role="alert">請求鍵：{{ pendingRule.key }}。請記錄此鍵；不要重送或切換身分。</p>
+        <button type="button" (click)="lookupActivation()" [disabled]="ruleBusy() || ruleIdentityChanged()">查詢原請求結果</button>
+      }
+      @if (selectedRule() && activeRule() && !ruleUnknown()) {
+        <p>確認啟用草稿 #{{ selectedRule() }}，並同時退役目前規則 #{{ activeRule()?.id }}？</p>
+        <button type="button" (click)="activateRule()" [disabled]="ruleBusy()">確認替換規則</button>
+        <button type="button" class="secondary" (click)="selectedRule.set(null)" [disabled]="ruleBusy()">取消</button>
+      }
+      @if (!activationEnabled()) {
+        <p class="admin-field-help">規則啟用與退役尚未開放。</p>
+      } @else {
+        <p class="admin-field-help">僅可啟用已核准規則；舊規則在同一交易退役。</p>
+        @if (rules() && !hasApprovedActiveRule()) {
+          <p role="alert">目前沒有唯一且符合核准政策的啟用規則，請先人工覆核。</p>
+        }
+      }
+    </div>
+  </section>
+  <section [hidden]="tab() !== 'audit'" class="admin-list-card">
+    <header class="admin-list-header">
+      <h2>會員點數對帳</h2>
+      <span>唯讀</span>
+    </header>
+    <div class="points-section-body">
+      <div class="audit-toolbar">
+        <label
+          >會員編號<input
+            inputmode="numeric"
+            [ngModel]="memberId()"
+            (ngModelChange)="changeMember($event)" /></label
+        ><button type="button" (click)="reconcile()" [disabled]="busy()">
+          {{ busy() ? '查詢中…' : '查詢對帳' }}
+        </button>
+      </div>
+      @if (auditError()) {
+        <p role="alert">{{ auditError() }}</p>
+      }
+      @if (result(); as r) {
+        <article>
+          <h3>會員 #{{ queriedId() }} · {{ r.ok ? '帳本核對一致' : '發現對帳異常' }}</h3>
+          <dl class="audit-metrics">
+            <div>
+              <dt>帳本待生效</dt>
+              <dd>{{ r.ledger.pending | number }}</dd>
+            </div>
+            <div>
+              <dt>帳本可用欄合計</dt>
+              <dd>{{ r.ledger.available | number }}</dd>
+            </div>
+            <div>
+              <dt>帳本負債</dt>
+              <dd>{{ r.ledger.debt | number }}</dd>
+            </div>
+            <div>
+              <dt>已過期待沖銷</dt>
+              <dd>{{ r.expiredBacklog | number }}</dd>
+            </div>
+          </dl>
+          @for (issue of r.issues; track $index) {
+            <details class="admin-help">
+              <summary>{{ issueNames[issue.code] || '其他對帳異常' }}</summary>
+              <pre>{{ issue | json }}</pre>
+            </details>
+          }
+        </article>
+      }
+      <details class="admin-help">
+        <summary>對帳注意事項</summary>
+        <p>
+          先在會員管理確認編號；全零不代表帳號存在。帳本合計不等於可兌換報價，異常交由負責人核對，本頁不修改餘額。
+        </p>
+      </details>
+    </div>
+  </section>
+</section>

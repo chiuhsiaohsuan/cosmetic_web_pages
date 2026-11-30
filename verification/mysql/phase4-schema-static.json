@@ -1,0 +1,2832 @@
+{
+  "scope": "Static text inspection only; no MySQL executed",
+  "baselineSha256": "4522680e8fe6a0de037d9780346015ec7bb6298b5c2f79ca40d977f3acb8d568",
+  "counts": {
+    "tables": 48,
+    "columns": 450,
+    "foreignKeys": 68,
+    "checks": 48,
+    "primaryKeys": 48,
+    "uniqueKeys": 36,
+    "ordinaryKeys": 54,
+    "triggers": 7
+  },
+  "dependencyIssues": [],
+  "phase3DeltaEntries": 54,
+  "phase3HashDrift": [],
+  "tables": [
+    {
+      "order": 1,
+      "name": "users",
+      "line": 6,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "name": "VARCHAR(100) NOT NULL",
+        "email": "VARCHAR(254) NOT NULL",
+        "email_canonical": "VARCHAR(254) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (LOWER(TRIM(email))) STORED",
+        "password": "VARCHAR(255) NOT NULL",
+        "phone": "VARCHAR(30) NULL",
+        "birthday": "DATE NULL",
+        "role": "VARCHAR(20) NOT NULL DEFAULT 'user'",
+        "status": "VARCHAR(20) NOT NULL DEFAULT 'active'",
+        "is_deleted": "TINYINT(1) NOT NULL DEFAULT 0",
+        "reset_token": "VARCHAR(255) NULL",
+        "reset_token_expiry": "DATETIME NULL",
+        "email_verified_at": "DATETIME(3) NULL",
+        "auth_version": "INT UNSIGNED NOT NULL DEFAULT 0"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_users_email",
+          "columns": [
+            "email"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_users_email_canonical",
+          "columns": [
+            "email_canonical"
+          ]
+        },
+        {
+          "kind": "KEY idx_users_reset_token",
+          "columns": [
+            "reset_token"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "checks": [
+        "chk_users_email_nonblank"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 2,
+      "name": "business_divisions",
+      "line": 28,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "code": "VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "name": "VARCHAR(100) NOT NULL",
+        "sort_order": "INT NOT NULL DEFAULT 0",
+        "is_active": "TINYINT(1) NOT NULL DEFAULT 0",
+        "show_in_nav": "TINYINT(1) NOT NULL DEFAULT 0",
+        "version": "BIGINT UNSIGNED NOT NULL DEFAULT 1",
+        "updated_by": "INT NULL",
+        "created_at": "DATETIME(3) NOT NULL",
+        "updated_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_division_code",
+          "columns": [
+            "code"
+          ]
+        },
+        {
+          "kind": "KEY idx_sku_division_display",
+          "columns": [
+            "is_active",
+            "sort_order",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_sku_division_actor",
+          "columns": [
+            "updated_by"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_sku_division_flags",
+        "chk_sku_division_values"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 3,
+      "name": "product_category_groups",
+      "line": 47,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "division_id": "BIGINT UNSIGNED NULL",
+        "name": "VARCHAR(50) NOT NULL",
+        "slug": "VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "sort_order": "INT NOT NULL DEFAULT 0",
+        "is_active": "TINYINT(1) NOT NULL DEFAULT 1",
+        "show_in_nav": "TINYINT(1) NOT NULL DEFAULT 1",
+        "version": "BIGINT UNSIGNED NOT NULL DEFAULT 1",
+        "created_at": "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP",
+        "updated_at": "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_category_groups_name",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_category_groups_slug",
+          "columns": [
+            "slug"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_group_division_id",
+          "columns": [
+            "division_id",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_category_groups_display",
+          "columns": [
+            "is_active",
+            "sort_order",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_sku_group_division",
+          "columns": [
+            "division_id"
+          ],
+          "parent": "business_divisions",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_category_groups_version",
+        "chk_category_groups_sort",
+        "chk_category_groups_active",
+        "chk_category_groups_nav"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+    },
+    {
+      "order": 4,
+      "name": "product_categories",
+      "line": 70,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "division_id": "BIGINT UNSIGNED NULL",
+        "group_id": "BIGINT UNSIGNED NULL",
+        "name": "VARCHAR(100) NOT NULL",
+        "slug": "VARCHAR(120) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "sort_order": "INT NOT NULL DEFAULT 0",
+        "is_active": "TINYINT(1) NOT NULL DEFAULT 1",
+        "show_in_nav": "TINYINT(1) NOT NULL DEFAULT 1",
+        "version": "BIGINT UNSIGNED NOT NULL DEFAULT 1",
+        "created_at": "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP",
+        "updated_at": "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_product_categories_name",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_product_categories_slug",
+          "columns": [
+            "slug"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_category_division_id",
+          "columns": [
+            "division_id",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_product_categories_group",
+          "columns": [
+            "group_id",
+            "sort_order",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_product_categories_division",
+          "columns": [
+            "division_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_product_categories_group",
+          "columns": [
+            "group_id"
+          ],
+          "parent": "product_category_groups",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_category_division",
+          "columns": [
+            "division_id"
+          ],
+          "parent": "business_divisions",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_category_group_division",
+          "columns": [
+            "division_id",
+            "group_id"
+          ],
+          "parent": "product_category_groups",
+          "parentColumns": [
+            "division_id",
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_product_categories_values",
+        "chk_product_categories_version"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+    },
+    {
+      "order": 5,
+      "name": "product_media_assets",
+      "line": 95,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "stored_path": "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL",
+        "mime": "VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "byte_size": "INT UNSIGNED NOT NULL",
+        "sha256": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "status": "ENUM('staged','attached','retired') NOT NULL DEFAULT 'staged'",
+        "created_by": "INT NOT NULL",
+        "upload_request_key": "VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL",
+        "attached_at": "DATETIME(3) NULL",
+        "retire_after": "DATETIME(3) NULL",
+        "version": "BIGINT UNSIGNED NOT NULL DEFAULT 1"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_asset_path",
+          "columns": [
+            "stored_path"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_asset_request",
+          "columns": [
+            "created_by",
+            "upload_request_key"
+          ]
+        },
+        {
+          "kind": "KEY idx_sku_asset_retire",
+          "columns": [
+            "status",
+            "retire_after",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_sku_asset_actor",
+          "columns": [
+            "created_by"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_sku_asset_values",
+        "chk_sku_asset_mime"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 6,
+      "name": "product_families",
+      "line": 117,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "division_id": "BIGINT UNSIGNED NULL",
+        "category_id": "BIGINT UNSIGNED NULL",
+        "name": "VARCHAR(100) NOT NULL",
+        "description": "TEXT NOT NULL",
+        "slug": "VARCHAR(120) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "main_asset_id": "BIGINT UNSIGNED NULL",
+        "content_layout": "JSON NULL",
+        "product_kind": "VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'manual_review'",
+        "fulfillment_profile": "JSON NULL",
+        "status": "ENUM('draft','active','inactive') NOT NULL DEFAULT 'draft'",
+        "version": "BIGINT UNSIGNED NOT NULL DEFAULT 1",
+        "created_by": "INT NOT NULL",
+        "updated_by": "INT NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL",
+        "updated_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_family_slug",
+          "columns": [
+            "slug"
+          ]
+        },
+        {
+          "kind": "KEY idx_sku_family_catalog",
+          "columns": [
+            "division_id",
+            "status",
+            "category_id",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_sku_family_category_division",
+          "columns": [
+            "division_id",
+            "category_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_sku_family_division",
+          "columns": [
+            "division_id"
+          ],
+          "parent": "business_divisions",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_family_category",
+          "columns": [
+            "category_id"
+          ],
+          "parent": "product_categories",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_family_category_division",
+          "columns": [
+            "division_id",
+            "category_id"
+          ],
+          "parent": "product_categories",
+          "parentColumns": [
+            "division_id",
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_family_main_asset",
+          "columns": [
+            "main_asset_id"
+          ],
+          "parent": "product_media_assets",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_family_creator",
+          "columns": [
+            "created_by"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_family_actor",
+          "columns": [
+            "updated_by"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_sku_family_kind",
+        "chk_sku_family_version",
+        "chk_sku_family_active",
+        "chk_sku_family_profile"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 7,
+      "name": "products",
+      "line": 150,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "name": "VARCHAR(100) NOT NULL",
+        "price": "DECIMAL(12,2) NOT NULL",
+        "member_price": "DECIMAL(12,2) NULL",
+        "stock": "INT NOT NULL DEFAULT 0",
+        "image": "VARCHAR(255) NOT NULL DEFAULT ''",
+        "category": "VARCHAR(100) NOT NULL",
+        "category_id": "BIGINT UNSIGNED NULL",
+        "isHot": "TINYINT(1) NOT NULL DEFAULT 0",
+        "specification": "TEXT NULL",
+        "storage": "TEXT NULL",
+        "usage": "TEXT NULL",
+        "notice": "TEXT NULL",
+        "status": "VARCHAR(20) NOT NULL DEFAULT 'active'",
+        "catalog_visibility": "ENUM('public','points_only') NOT NULL DEFAULT 'public'",
+        "fulfillment_type": "ENUM('physical','manual_review') NOT NULL DEFAULT 'physical'",
+        "content_layout": "JSON NULL",
+        "product_code": "VARCHAR(64) CHARACTER SET ascii COLLATE ascii_general_ci NULL",
+        "variant_group": "VARCHAR(64) CHARACTER SET ascii COLLATE ascii_general_ci NULL",
+        "variant_label": "VARCHAR(80) NULL",
+        "family_id": "BIGINT UNSIGNED NULL",
+        "options_json": "JSON NULL",
+        "spec_key": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL",
+        "variant_asset_id": "BIGINT UNSIGNED NULL",
+        "sort_order": "INT NOT NULL DEFAULT 0",
+        "sku_version": "BIGINT UNSIGNED NOT NULL DEFAULT 0",
+        "stock_version": "BIGINT UNSIGNED NOT NULL DEFAULT 0",
+        "sku_updated_at": "DATETIME(3) NULL",
+        "created_at": "DATETIME NULL DEFAULT CURRENT_TIMESTAMP",
+        "updated_at": "DATETIME NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_products_product_code",
+          "columns": [
+            "product_code"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_products_variant",
+          "columns": [
+            "variant_group",
+            "category_id",
+            "variant_label"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_family_spec",
+          "columns": [
+            "family_id",
+            "spec_key"
+          ]
+        },
+        {
+          "kind": "KEY idx_products_category",
+          "columns": [
+            "category_id"
+          ]
+        },
+        {
+          "kind": "KEY idx_sku_family_options",
+          "columns": [
+            "family_id",
+            "status",
+            "sort_order",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_products_category",
+          "columns": [
+            "category_id"
+          ],
+          "parent": "product_categories",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_product_family",
+          "columns": [
+            "family_id"
+          ],
+          "parent": "product_families",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_product_asset",
+          "columns": [
+            "variant_asset_id"
+          ],
+          "parent": "product_media_assets",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_products_member_price",
+        "chk_products_variant_pair",
+        "chk_sku_product_sort",
+        "chk_sku_product_options",
+        "chk_sku_product_mapped",
+        "chk_sku_inventory_values",
+        "chk_product_manual_channel"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 8,
+      "name": "product_family_media",
+      "line": 199,
+      "columns": {
+        "family_id": "BIGINT UNSIGNED NOT NULL",
+        "asset_id": "BIGINT UNSIGNED NOT NULL",
+        "kind": "VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'detail'",
+        "sort_order": "INT NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "family_id",
+            "asset_id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_family_media_order",
+          "columns": [
+            "family_id",
+            "kind",
+            "sort_order"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_sku_media_family",
+          "columns": [
+            "family_id"
+          ],
+          "parent": "product_families",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_media_asset",
+          "columns": [
+            "asset_id"
+          ],
+          "parent": "product_media_assets",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_sku_media_order"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 9,
+      "name": "product_detail_images",
+      "line": 211,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "product_id": "INT NOT NULL",
+        "image": "VARCHAR(255) NOT NULL",
+        "sort_order": "INT NOT NULL DEFAULT 0"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_product_detail_images_order",
+          "columns": [
+            "product_id",
+            "sort_order",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_product_detail_images_product",
+          "columns": [
+            "product_id"
+          ],
+          "parent": "products",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 10,
+      "name": "skin_types",
+      "line": 221,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "name": "VARCHAR(100) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_skin_types_name",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 11,
+      "name": "product_skin_types",
+      "line": 228,
+      "columns": {
+        "product_id": "INT NOT NULL",
+        "skin_type_id": "INT NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "product_id",
+            "skin_type_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_product_skin_product",
+          "columns": [
+            "product_id"
+          ],
+          "parent": "products",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_product_skin_type",
+          "columns": [
+            "skin_type_id"
+          ],
+          "parent": "skin_types",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 12,
+      "name": "cart_item",
+      "line": 236,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "user_id": "INT NOT NULL",
+        "product_id": "INT NOT NULL",
+        "quantity": "INT NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_cart_user",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "kind": "KEY idx_cart_product",
+          "columns": [
+            "product_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_cart_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_cart_product",
+          "columns": [
+            "product_id"
+          ],
+          "parent": "products",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_cart_quantity"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 13,
+      "name": "orders",
+      "line": 249,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "user_id": "INT NULL",
+        "receiver_name": "VARCHAR(50) NOT NULL",
+        "receiver_phone": "VARCHAR(20) NOT NULL",
+        "receiver_email": "VARCHAR(254) NOT NULL DEFAULT ''",
+        "receiver_address": "VARCHAR(255) NOT NULL",
+        "receiver_county": "VARCHAR(12) NULL",
+        "receiver_district": "VARCHAR(12) NULL",
+        "receiver_postal_code": "CHAR(3) NULL",
+        "receiver_address_detail": "VARCHAR(150) NULL",
+        "receiver_address_data_version": "VARCHAR(64) NULL",
+        "total_amount": "DECIMAL(12,2) NOT NULL",
+        "points_earn_policy": "JSON NULL",
+        "payment_method": "ENUM('bank_transfer','cash_on_delivery','points') NOT NULL DEFAULT 'bank_transfer'",
+        "order_status": "VARCHAR(30) NOT NULL",
+        "payment_status": "VARCHAR(30) NOT NULL",
+        "cancel_reason": "VARCHAR(255) NULL",
+        "created_at": "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP",
+        "paid_at": "DATETIME NULL",
+        "cancelled_at": "DATETIME NULL",
+        "completed_at": "DATETIME NULL",
+        "customer_received_at": "DATETIME NULL",
+        "shipped_at": "DATETIME(3) NULL DEFAULT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_orders_user_created",
+          "columns": [
+            "user_id",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_orders_created",
+          "columns": [
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_orders_payment_created",
+          "columns": [
+            "payment_method",
+            "created_at",
+            "id",
+            "order_status"
+          ]
+        },
+        {
+          "kind": "KEY idx_orders_created_filter",
+          "columns": [
+            "created_at",
+            "id",
+            "payment_method",
+            "order_status"
+          ]
+        },
+        {
+          "kind": "KEY idx_orders_status_created",
+          "columns": [
+            "order_status",
+            "created_at",
+            "id",
+            "payment_method"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_orders_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_orders_total",
+        "chk_order_earn_policy"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 14,
+      "name": "order_items",
+      "line": 284,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "order_id": "INT NOT NULL",
+        "product_id": "INT NOT NULL",
+        "quantity": "INT NOT NULL",
+        "price": "DECIMAL(12,2) NOT NULL",
+        "snapshot_version": "SMALLINT UNSIGNED NULL",
+        "family_id_snapshot": "BIGINT UNSIGNED NULL",
+        "product_name_snapshot": "VARCHAR(100) NULL",
+        "sku_code_snapshot": "VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL",
+        "sku_label_snapshot": "VARCHAR(80) NULL",
+        "family_version_snapshot": "BIGINT UNSIGNED NULL",
+        "sku_version_snapshot": "BIGINT UNSIGNED NULL",
+        "regular_price_snapshot": "DECIMAL(12,2) NULL",
+        "member_price_snapshot": "DECIMAL(12,2) NULL",
+        "price_basis": "VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NULL",
+        "product_snapshot": "JSON NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_order_items_order",
+          "columns": [
+            "order_id"
+          ]
+        },
+        {
+          "kind": "KEY idx_order_items_product",
+          "columns": [
+            "product_id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_order_item_identity",
+          "columns": [
+            "id",
+            "order_id",
+            "product_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_order_items_order",
+          "columns": [
+            "order_id"
+          ],
+          "parent": "orders",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_order_items_product",
+          "columns": [
+            "product_id"
+          ],
+          "parent": "products",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_order_items_values",
+        "chk_sku_order_snapshot"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 15,
+      "name": "order_requests",
+      "line": 311,
+      "columns": {
+        "scope": "VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "request_key": "VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "payload_hash": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "result_json": "JSON NULL",
+        "created_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "scope",
+            "request_key"
+          ]
+        },
+        {
+          "kind": "KEY idx_order_requests_created",
+          "columns": [
+            "created_at"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 16,
+      "name": "payments",
+      "line": 321,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "order_id": "INT NOT NULL",
+        "payer_name": "VARCHAR(200) NOT NULL",
+        "account_last5": "CHAR(5) NOT NULL",
+        "amount": "DECIMAL(12,2) NOT NULL",
+        "status": "VARCHAR(30) NOT NULL",
+        "submitted_at": "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP",
+        "confirmed_at": "DATETIME NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_payments_order",
+          "columns": [
+            "order_id",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_payments_order",
+          "columns": [
+            "order_id"
+          ],
+          "parent": "orders",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_payments_amount"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 17,
+      "name": "shipments",
+      "line": 336,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "order_id": "INT NOT NULL",
+        "carrier_name": "VARCHAR(200) NULL",
+        "carrier_code": "VARCHAR(200) NULL",
+        "tracking_number": "VARCHAR(200) NULL",
+        "tracking_url": "VARCHAR(2048) NULL",
+        "source": "VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL",
+        "status_updated_at": "DATETIME(3) NULL DEFAULT NULL",
+        "logistics_status": "VARCHAR(30) NOT NULL DEFAULT '待交寄'",
+        "shipped_at": "DATETIME(3) NULL",
+        "delivered_at": "DATETIME(3) NULL",
+        "created_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)",
+        "updated_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_shipments_order",
+          "columns": [
+            "order_id",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_shipments_tracking",
+          "columns": [
+            "tracking_number"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_shipments_order",
+          "columns": [
+            "order_id"
+          ],
+          "parent": "orders",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 18,
+      "name": "catalog_admin_audit",
+      "line": 356,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "actor_user_id": "INT NOT NULL",
+        "action": "VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "family_id": "BIGINT UNSIGNED NULL",
+        "product_id": "INT NULL",
+        "request_key": "VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "before_version": "BIGINT UNSIGNED NULL",
+        "after_version": "BIGINT UNSIGNED NULL",
+        "before_hash": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL",
+        "after_hash": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL",
+        "reason": "VARCHAR(200) NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_sku_catalog_audit_family",
+          "columns": [
+            "family_id",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_sku_catalog_audit_product",
+          "columns": [
+            "product_id",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_sku_catalog_audit_actor",
+          "columns": [
+            "actor_user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_catalog_audit_family",
+          "columns": [
+            "family_id"
+          ],
+          "parent": "product_families",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_catalog_audit_product",
+          "columns": [
+            "product_id"
+          ],
+          "parent": "products",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 19,
+      "name": "sku_inventory_movements",
+      "line": 377,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "product_id": "INT NOT NULL",
+        "movement_type": "VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "delta": "INT NOT NULL",
+        "stock_before": "INT NOT NULL",
+        "stock_after": "INT NOT NULL",
+        "stock_version_after": "BIGINT UNSIGNED NOT NULL",
+        "order_item_id": "INT NULL",
+        "event_key": "VARCHAR(191) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "request_hash": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "actor_user_id": "INT NULL",
+        "reason": "VARCHAR(200) NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_inventory_event",
+          "columns": [
+            "event_key"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_inventory_version",
+          "columns": [
+            "product_id",
+            "stock_version_after"
+          ]
+        },
+        {
+          "kind": "KEY idx_sku_inventory_order_item",
+          "columns": [
+            "order_item_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_sku_inventory_product",
+          "columns": [
+            "product_id"
+          ],
+          "parent": "products",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_inventory_item",
+          "columns": [
+            "order_item_id"
+          ],
+          "parent": "order_items",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_inventory_actor",
+          "columns": [
+            "actor_user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_sku_inventory_movement_values",
+        "chk_sku_inventory_kind"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 20,
+      "name": "product_content_templates",
+      "line": 402,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "name": "VARCHAR(80) NOT NULL",
+        "layout": "JSON NOT NULL",
+        "created_by": "INT NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_product_content_template_name",
+          "columns": [
+            "name"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_product_content_template_actor",
+          "columns": [
+            "created_by"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 21,
+      "name": "home_banners",
+      "line": 413,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "image_path": "VARCHAR(255) NOT NULL",
+        "alt_text": "VARCHAR(150) NOT NULL",
+        "sort_order": "INT UNSIGNED NOT NULL DEFAULT 0",
+        "is_active": "TINYINT(1) NOT NULL DEFAULT 0",
+        "version": "INT UNSIGNED NOT NULL DEFAULT 1",
+        "updated_by": "INT NULL",
+        "created_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)",
+        "updated_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_home_banners_public",
+          "columns": [
+            "is_active",
+            "sort_order",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_home_banners_actor",
+          "columns": [
+            "updated_by"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_home_banner_active"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 22,
+      "name": "articles",
+      "line": 429,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "date": "DATE NOT NULL",
+        "title": "VARCHAR(200) NOT NULL",
+        "description": "TEXT NULL",
+        "context": "LONGTEXT NULL",
+        "category": "VARCHAR(100) NULL",
+        "image": "VARCHAR(255) NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_articles_date",
+          "columns": [
+            "date",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 23,
+      "name": "news",
+      "line": 441,
+      "columns": {
+        "id": "INT NOT NULL AUTO_INCREMENT",
+        "date": "DATE NOT NULL",
+        "title": "VARCHAR(200) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_news_date",
+          "columns": [
+            "date",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 24,
+      "name": "skin_analysis_records",
+      "line": 449,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "user_id": "INT NOT NULL",
+        "age": "VARCHAR(20) NOT NULL",
+        "feel": "VARCHAR(100) NOT NULL",
+        "problem": "JSON NOT NULL",
+        "routine": "JSON NOT NULL",
+        "skin_type": "VARCHAR(100) NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_skin_analysis_user",
+          "columns": [
+            "user_id",
+            "created_at"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_skin_analysis_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 25,
+      "name": "member_addresses",
+      "line": 463,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "user_id": "INT NOT NULL",
+        "recipient_name": "VARCHAR(50) NOT NULL",
+        "phone": "VARCHAR(24) NOT NULL",
+        "county": "VARCHAR(12) NOT NULL",
+        "district": "VARCHAR(12) NOT NULL",
+        "address_detail": "VARCHAR(150) NOT NULL",
+        "postal_code": "CHAR(3) NOT NULL",
+        "address_data_version": "VARCHAR(64) NOT NULL",
+        "version": "BIGINT UNSIGNED NOT NULL DEFAULT 1",
+        "created_at": "DATETIME(3) NOT NULL",
+        "updated_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_member_address_owner",
+          "columns": [
+            "user_id",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_member_address_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_member_address_version"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 26,
+      "name": "member_address_defaults",
+      "line": 482,
+      "columns": {
+        "user_id": "INT NOT NULL",
+        "address_id": "BIGINT UNSIGNED NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_member_address_default_owner",
+          "columns": [
+            "user_id",
+            "address_id"
+          ],
+          "parent": "member_addresses",
+          "parentColumns": [
+            "user_id",
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 27,
+      "name": "member_address_requests",
+      "line": 489,
+      "columns": {
+        "user_id": "INT NOT NULL",
+        "request_key": "VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "payload_hash": "CHAR(64) CHARACTER SET ascii NOT NULL",
+        "result_json": "JSON NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "user_id",
+            "request_key"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_member_address_request_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 28,
+      "name": "member_email_change_requests",
+      "line": 499,
+      "columns": {
+        "id": "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "user_id": "INT NOT NULL",
+        "purpose": "ENUM('email_change') NOT NULL",
+        "previous_email": "VARCHAR(254) NOT NULL",
+        "new_email_canonical": "VARCHAR(254) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL",
+        "code_hmac": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "auth_version": "INT UNSIGNED NOT NULL",
+        "failed_attempts": "SMALLINT UNSIGNED NOT NULL DEFAULT 0",
+        "expires_at": "DATETIME(3) NOT NULL",
+        "resend_after": "DATETIME(3) NOT NULL",
+        "reauthenticated_at": "DATETIME(3) NOT NULL",
+        "consumed_at": "DATETIME(3) NULL",
+        "invalidated_at": "DATETIME(3) NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_email_change_user",
+          "columns": [
+            "user_id",
+            "created_at",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_email_change_expiry",
+          "columns": [
+            "expires_at"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_email_change_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 29,
+      "name": "member_security_rates",
+      "line": 520,
+      "columns": {
+        "scope_hash": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "window_start": "DATETIME(3) NOT NULL",
+        "attempts": "INT UNSIGNED NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "scope_hash",
+            "window_start"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 30,
+      "name": "member_security_audit",
+      "line": 527,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "user_id": "INT NOT NULL",
+        "action": "VARCHAR(60) NOT NULL",
+        "reference_id": "CHAR(36) NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_member_audit",
+          "columns": [
+            "user_id",
+            "created_at"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_member_audit_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 31,
+      "name": "member_mail_jobs",
+      "line": 538,
+      "columns": {
+        "id": "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "user_id": "INT NOT NULL",
+        "event_key": "VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "kind": "ENUM('email_change_code','email_changed_notice') NOT NULL",
+        "challenge_id": "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL",
+        "payload_cipher": "TEXT NULL",
+        "status": "ENUM('queued','processing','sent','suppressed','uncertain') NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_member_mail_event",
+          "columns": [
+            "event_key"
+          ]
+        },
+        {
+          "kind": "KEY idx_member_mail",
+          "columns": [
+            "status",
+            "created_at"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_member_mail_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_member_mail_challenge",
+          "columns": [
+            "challenge_id"
+          ],
+          "parent": "member_email_change_requests",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 32,
+      "name": "member_notifications",
+      "line": 554,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "user_id": "INT NOT NULL",
+        "event_key": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "kind": "VARCHAR(40) NOT NULL",
+        "category": "VARCHAR(20) NOT NULL",
+        "reference_id": "VARCHAR(64) NOT NULL",
+        "title": "VARCHAR(100) NOT NULL",
+        "summary": "VARCHAR(300) NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL",
+        "read_at": "DATETIME(3) NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_member_notification_event",
+          "columns": [
+            "user_id",
+            "event_key"
+          ]
+        },
+        {
+          "kind": "KEY idx_member_notification_unread",
+          "columns": [
+            "user_id",
+            "read_at",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_member_notification_list",
+          "columns": [
+            "user_id",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_member_notification_category",
+          "columns": [
+            "user_id",
+            "category",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_member_notification_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_member_notification_category"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 33,
+      "name": "line_bindings",
+      "line": 574,
+      "columns": {
+        "user_id": "INT NOT NULL",
+        "line_user_id": "VARCHAR(33) CHARACTER SET ascii COLLATE ascii_bin NULL",
+        "binding_version": "CHAR(36) CHARACTER SET ascii NOT NULL",
+        "notifications_enabled": "TINYINT(1) NOT NULL DEFAULT 0",
+        "consent_at": "DATETIME(3) NULL",
+        "consent_version": "VARCHAR(40) NULL",
+        "bound_at": "DATETIME(3) NULL",
+        "blocked": "TINYINT(1) NOT NULL DEFAULT 0",
+        "friendship_confirmed_at": "DATETIME(3) NULL",
+        "updated_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "user_id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_line_user_id",
+          "columns": [
+            "line_user_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_line_binding_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 34,
+      "name": "line_link_requests",
+      "line": 590,
+      "columns": {
+        "state_hash": "CHAR(64) CHARACTER SET ascii NOT NULL",
+        "user_id": "INT NOT NULL",
+        "session_hash": "CHAR(64) CHARACTER SET ascii NOT NULL",
+        "nonce": "VARCHAR(64) CHARACTER SET ascii NOT NULL",
+        "code_verifier": "VARCHAR(128) CHARACTER SET ascii NOT NULL",
+        "expected_version": "CHAR(36) CHARACTER SET ascii NOT NULL",
+        "expires_at": "DATETIME(3) NOT NULL",
+        "consumed_at": "DATETIME(3) NULL",
+        "created_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "state_hash"
+          ]
+        },
+        {
+          "kind": "KEY idx_line_link_expiry",
+          "columns": [
+            "expires_at"
+          ]
+        },
+        {
+          "kind": "KEY idx_line_link_user",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_line_link_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 35,
+      "name": "line_binding_audit",
+      "line": 606,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "user_id": "INT NOT NULL",
+        "binding_version": "CHAR(36) CHARACTER SET ascii NOT NULL",
+        "action": "VARCHAR(30) NOT NULL",
+        "consent_version": "VARCHAR(40) NULL",
+        "created_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_binding_audit",
+          "columns": [
+            "user_id",
+            "created_at"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 36,
+      "name": "notification_outbox",
+      "line": 617,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "event_key": "VARCHAR(120) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "order_id": "INT NOT NULL",
+        "user_id": "INT NULL",
+        "recipient_id": "VARCHAR(33) CHARACTER SET ascii COLLATE ascii_bin NULL",
+        "binding_version": "CHAR(36) CHARACTER SET ascii NULL",
+        "payload": "JSON NOT NULL",
+        "sender_mode": "ENUM('mock','line') NOT NULL DEFAULT 'mock'",
+        "status": "ENUM('pending','processing','retry','simulated','accepted','cancelled','dead','uncertain') NOT NULL",
+        "retry_key": "CHAR(36) CHARACTER SET ascii NOT NULL",
+        "attempts": "INT UNSIGNED NOT NULL DEFAULT 0",
+        "available_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)",
+        "lease_token": "CHAR(36) CHARACTER SET ascii NULL",
+        "lease_until": "DATETIME(3) NULL",
+        "first_attempt_at": "DATETIME(3) NULL",
+        "finished_at": "DATETIME(3) NULL",
+        "last_result": "VARCHAR(80) NULL",
+        "created_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_notification_event_key",
+          "columns": [
+            "event_key"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_notification_retry_key",
+          "columns": [
+            "retry_key"
+          ]
+        },
+        {
+          "kind": "KEY idx_outbox_ready",
+          "columns": [
+            "status",
+            "available_at",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_outbox_lease",
+          "columns": [
+            "status",
+            "lease_until"
+          ]
+        },
+        {
+          "kind": "KEY idx_outbox_user",
+          "columns": [
+            "user_id",
+            "status"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_outbox_order",
+          "columns": [
+            "order_id"
+          ],
+          "parent": "orders",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_outbox_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 37,
+      "name": "notification_attempts",
+      "line": 646,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "outbox_id": "BIGINT UNSIGNED NOT NULL",
+        "lease_token": "CHAR(36) CHARACTER SET ascii NOT NULL",
+        "sender_mode": "ENUM('mock','line') NOT NULL",
+        "outcome": "VARCHAR(40) NOT NULL DEFAULT 'started'",
+        "http_status": "INT NULL",
+        "request_id": "VARCHAR(100) NULL",
+        "started_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)",
+        "finished_at": "DATETIME(3) NULL",
+        "phase": "VARCHAR(24) NOT NULL DEFAULT 'claimed'",
+        "retry_key": "CHAR(36) CHARACTER SET ascii NULL",
+        "error_class": "VARCHAR(40) NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_notification_attempt_lease",
+          "columns": [
+            "lease_token"
+          ]
+        },
+        {
+          "kind": "KEY idx_attempt_event",
+          "columns": [
+            "outbox_id",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_notification_attempt_outbox",
+          "columns": [
+            "outbox_id"
+          ],
+          "parent": "notification_outbox",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 38,
+      "name": "notification_send_reservations",
+      "line": 665,
+      "columns": {
+        "retry_key": "CHAR(36) CHARACTER SET ascii NOT NULL",
+        "outbox_id": "BIGINT UNSIGNED NOT NULL",
+        "lease_token": "CHAR(36) CHARACTER SET ascii NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "retry_key"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_notification_reservation_outbox",
+          "columns": [
+            "outbox_id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_notification_reservation_lease",
+          "columns": [
+            "lease_token"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_notification_reservation_outbox",
+          "columns": [
+            "outbox_id"
+          ],
+          "parent": "notification_outbox",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 39,
+      "name": "line_webhook_receipts",
+      "line": 676,
+      "columns": {
+        "event_id": "VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "received_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "event_id"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 40,
+      "name": "notification_mock_receipts",
+      "line": 682,
+      "columns": {
+        "retry_key": "CHAR(36) CHARACTER SET ascii NOT NULL",
+        "request_hash": "CHAR(64) CHARACTER SET ascii NOT NULL",
+        "request_id": "CHAR(36) CHARACTER SET ascii NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "retry_key"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 41,
+      "name": "points_rules",
+      "line": 691,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "name": "VARCHAR(100) NOT NULL",
+        "status": "ENUM('draft','active','retired') NOT NULL DEFAULT 'draft'",
+        "earn_points": "INT UNSIGNED NOT NULL",
+        "per_amount": "INT UNSIGNED NOT NULL",
+        "min_order_amount": "INT UNSIGNED NOT NULL DEFAULT 0",
+        "grant_event": "ENUM('payment_confirmed','order_completed') NOT NULL",
+        "maturity_days": "SMALLINT UNSIGNED NOT NULL DEFAULT 0",
+        "created_by": "INT NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL",
+        "activated_at": "DATETIME(3) NULL",
+        "retired_at": "DATETIME(3) NULL",
+        "active_slot": "TINYINT GENERATED ALWAYS AS (IF(status='active',1,NULL)) STORED"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_points_rule_active",
+          "columns": [
+            "active_slot"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_points_rule_actor",
+          "columns": [
+            "created_by"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_points_rule_values"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 42,
+      "name": "points_lots",
+      "line": 711,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "user_id": "INT NOT NULL",
+        "source_type": "ENUM('order_earn','admin_grant') NOT NULL",
+        "source_ref": "VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "rule_id": "BIGINT UNSIGNED NULL",
+        "points": "INT UNSIGNED NOT NULL",
+        "matures_at": "DATETIME(3) NOT NULL",
+        "effective_at": "DATETIME(3) NULL",
+        "expires_at": "DATETIME(3) NULL",
+        "voided_at": "DATETIME(3) NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_points_lot_source",
+          "columns": [
+            "source_type",
+            "source_ref"
+          ]
+        },
+        {
+          "kind": "KEY idx_points_lot_fefo",
+          "columns": [
+            "user_id",
+            "expires_at",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_points_lot_due",
+          "columns": [
+            "effective_at",
+            "matures_at"
+          ]
+        },
+        {
+          "kind": "KEY idx_points_lot_expiry",
+          "columns": [
+            "expires_at",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_points_lot_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_points_lot_rule",
+          "columns": [
+            "rule_id"
+          ],
+          "parent": "points_rules",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_points_lot_values"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 43,
+      "name": "points_transactions",
+      "line": 733,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "user_id": "INT NOT NULL",
+        "type": "ENUM('earn','activate','redeem','expire','revoke','adjust','reversal') NOT NULL",
+        "pending_delta": "INT NOT NULL DEFAULT 0",
+        "available_delta": "INT NOT NULL DEFAULT 0",
+        "debt_delta": "INT NOT NULL DEFAULT 0",
+        "lot_id": "BIGINT UNSIGNED NULL",
+        "order_id": "INT NULL",
+        "idem_key": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "request_hash": "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+        "reason": "VARCHAR(200) NULL",
+        "actor_user_id": "INT NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_points_txn_idem",
+          "columns": [
+            "idem_key"
+          ]
+        },
+        {
+          "kind": "KEY idx_points_txn_user",
+          "columns": [
+            "user_id",
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_points_txn_order",
+          "columns": [
+            "order_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_points_txn_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_points_txn_lot",
+          "columns": [
+            "lot_id"
+          ],
+          "parent": "points_lots",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_points_txn_order",
+          "columns": [
+            "order_id"
+          ],
+          "parent": "orders",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_points_txn_actor",
+          "columns": [
+            "actor_user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_points_txn_earn",
+        "chk_points_txn_activate",
+        "chk_points_txn_redeem",
+        "chk_points_txn_expire"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 44,
+      "name": "points_allocations",
+      "line": 761,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "txn_id": "BIGINT UNSIGNED NOT NULL",
+        "lot_id": "BIGINT UNSIGNED NOT NULL",
+        "points": "INT NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_points_alloc",
+          "columns": [
+            "txn_id",
+            "lot_id"
+          ]
+        },
+        {
+          "kind": "KEY idx_points_alloc_lot",
+          "columns": [
+            "lot_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_points_alloc_txn",
+          "columns": [
+            "txn_id"
+          ],
+          "parent": "points_transactions",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_points_alloc_lot",
+          "columns": [
+            "lot_id"
+          ],
+          "parent": "points_lots",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_points_alloc_nonzero"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 45,
+      "name": "points_accounts",
+      "line": 775,
+      "columns": {
+        "user_id": "INT NOT NULL",
+        "pending_points": "INT UNSIGNED NOT NULL DEFAULT 0",
+        "available_points": "INT UNSIGNED NOT NULL DEFAULT 0",
+        "debt_points": "INT UNSIGNED NOT NULL DEFAULT 0",
+        "version": "BIGINT UNSIGNED NOT NULL DEFAULT 0",
+        "updated_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "user_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_points_account_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 46,
+      "name": "points_redemption_items",
+      "line": 786,
+      "columns": {
+        "product_id": "INT NOT NULL",
+        "points_cost": "INT UNSIGNED NOT NULL",
+        "status": "ENUM('draft','active','paused') NOT NULL DEFAULT 'draft'",
+        "per_order_limit": "SMALLINT UNSIGNED NOT NULL DEFAULT 1",
+        "shipping_mode": "ENUM('free','fixed','threshold_free','restricted') NOT NULL DEFAULT 'restricted'",
+        "shipping_fee": "INT UNSIGNED NULL",
+        "free_shipping_min_points": "INT UNSIGNED NULL",
+        "starts_at": "DATETIME(3) NULL",
+        "ends_at": "DATETIME(3) NULL",
+        "updated_by": "INT NOT NULL",
+        "updated_at": "DATETIME(3) NOT NULL",
+        "offer_version": "BIGINT UNSIGNED NOT NULL DEFAULT 0",
+        "member_limit_unit": "VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL",
+        "per_member_limit": "INT UNSIGNED NULL DEFAULT NULL",
+        "member_limit_scope": "VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "product_id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_points_item_product",
+          "columns": [
+            "product_id"
+          ],
+          "parent": "products",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_points_item_actor",
+          "columns": [
+            "updated_by"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_sku_offer_member_limit",
+        "chk_points_item_values",
+        "chk_points_item_shipping_fee",
+        "chk_points_item_free_min",
+        "chk_points_item_dates"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 47,
+      "name": "points_redemption_orders",
+      "line": 818,
+      "columns": {
+        "order_id": "INT NOT NULL",
+        "user_id": "INT NOT NULL",
+        "product_id": "INT NOT NULL",
+        "product_name_snapshot": "VARCHAR(255) NULL",
+        "quantity": "INT NOT NULL",
+        "points_each": "INT UNSIGNED NOT NULL",
+        "points_spent": "INT UNSIGNED NOT NULL",
+        "shipping_mode": "ENUM('free','fixed','threshold_free') NOT NULL",
+        "shipping_fee": "INT UNSIGNED NOT NULL",
+        "shipping_payment_status": "ENUM('not_required','unpaid','paid') NOT NULL",
+        "debit_txn_id": "BIGINT UNSIGNED NOT NULL",
+        "created_at": "DATETIME(3) NOT NULL",
+        "order_item_id": "INT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "order_id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_points_redemption_debit",
+          "columns": [
+            "debit_txn_id"
+          ]
+        },
+        {
+          "kind": "UNIQUE KEY uq_sku_redemption_order_item",
+          "columns": [
+            "order_item_id"
+          ]
+        },
+        {
+          "kind": "KEY idx_points_redemption_user",
+          "columns": [
+            "user_id",
+            "order_id"
+          ]
+        },
+        {
+          "kind": "KEY idx_sku_redemption_member_limit",
+          "columns": [
+            "user_id",
+            "product_id",
+            "quantity"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_points_redemption_order",
+          "columns": [
+            "order_id"
+          ],
+          "parent": "orders",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_points_redemption_user",
+          "columns": [
+            "user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_points_redemption_product",
+          "columns": [
+            "product_id"
+          ],
+          "parent": "products",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_points_redemption_txn",
+          "columns": [
+            "debit_txn_id"
+          ],
+          "parent": "points_transactions",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        },
+        {
+          "name": "fk_sku_redemption_item_identity",
+          "columns": [
+            "order_item_id",
+            "order_id",
+            "product_id"
+          ],
+          "parent": "order_items",
+          "parentColumns": [
+            "id",
+            "order_id",
+            "product_id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [
+        "chk_points_redemption_values",
+        "chk_points_redemption_shipping"
+      ],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "order": 48,
+      "name": "points_admin_audit",
+      "line": 846,
+      "columns": {
+        "id": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT",
+        "actor_user_id": "INT NOT NULL",
+        "action": "VARCHAR(40) NOT NULL",
+        "target_type": "VARCHAR(30) NOT NULL",
+        "target_ref": "VARCHAR(64) NOT NULL",
+        "before_hash": "CHAR(64) NULL",
+        "after_hash": "CHAR(64) NULL",
+        "reason": "VARCHAR(200) NULL",
+        "created_at": "DATETIME(3) NOT NULL"
+      },
+      "keys": [
+        {
+          "kind": "PRIMARY KEY",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "kind": "KEY idx_points_audit_target",
+          "columns": [
+            "target_type",
+            "target_ref",
+            "id"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "fk_points_audit_actor",
+          "columns": [
+            "actor_user_id"
+          ],
+          "parent": "users",
+          "parentColumns": [
+            "id"
+          ],
+          "actions": "ON DELETE RESTRICT"
+        }
+      ],
+      "checks": [],
+      "engine": "InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    }
+  ],
+  "triggers": [
+    "trg_points_lot_pin",
+    "trg_points_txn_no_update",
+    "trg_points_txn_no_delete",
+    "trg_points_alloc_no_update",
+    "trg_points_alloc_no_delete",
+    "trg_points_audit_no_update",
+    "trg_points_audit_no_delete"
+  ]
+}

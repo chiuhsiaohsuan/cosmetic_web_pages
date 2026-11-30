@@ -1,0 +1,75 @@
+'use strict';
+const express=require('express'),P=require('../services/commerce-policy'),S=require('../services/commerce-store'),O=require('../services/commerce-orders'),Services=require('../services/commerce-services'),Q=require('../services/sku-quote'),V=require('../services/sku-validation'),Completion=require('../services/points-completion-policy');
+function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quoteKey,shippingPolicy,now=()=>new Date()}){
+ const router=express.Router(),tokens=Buffer.isBuffer(quoteKey)&&quoteKey.length===32?Q.codec(quoteKey,()=>now().getTime()):null;
+ const discountBps=env.COMMERCE_DISCOUNT_BPS===undefined?0:Number(env.COMMERCE_DISCOUNT_BPS);
+ P.pricing([],'0.00',discountBps);
+ const work=fn=>async(req,res)=>{try{res.json(await S.transaction(pool,c=>fn(c,req)));}catch(e){res.status(e.status||503).json({code:e.code||'COMMERCE_UNAVAILABLE',message:e.status?e.message:'操作未確認完成，請保留原請求鍵並停止操作',outcome:e.outcome,retryAllowed:false});}};
+ const actor=req=>({id:req.user.id,role:req.user.role,auth_version:req.user.auth_version||0});
+ router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
+ router.get('/capabilities',async(_req,res)=>{
+  if(!P.enabled(env))return res.json({enabled:false,policyVersion:P.VERSION});
+  try{P.assertConfiguration(env,quoteKey);await S.transaction(pool,async()=>{});res.json({enabled:true,policyVersion:P.VERSION,integerPrices:true,maturityDays:Completion.POLICY.maturityDays,expiryMonths:Completion.POLICY.expiryMonths,paymentMethods:['bank_transfer'],emailChange:env.MEMBER_EMAIL_CHANGE_ENABLED==='true',profile:env.MEMBER_PROFILE_ENABLED==='true',addresses:env.MEMBER_ADDRESSES_ENABLED==='true',lineBookingUrl:lineBookingUrl(env.LINE_BOOKING_URL),bankTransferInstructions:P.transferInstructions(env)});}catch{res.status(503).json({enabled:false,code:'COMMERCE_NOT_READY'});}
+ });
+ router.use((_req,res,next)=>P.enabled(env)?next():res.status(503).json({code:'COMMERCE_DISABLED'}));
+ router.use((_req,res,next)=>{try{P.assertConfiguration(env,quoteKey);next();}catch(e){res.status(503).json({code:e.code||'COMMERCE_NOT_READY',message:'上線功能設定尚未完成'});}});
+ router.get('/services',work(async c=>({items:await Services.publicCatalog(c)})));
+ router.use(verifyToken);
+ router.use('/booking-requests',require('./service-booking-requests').createRouter({pool,env,now}));
+ router.use('/booking',require('./service-schedule').createRouter({pool,verifyAdmin,env,now}));
+ router.get('/requests/:key',work(async(c,req)=>{const [rows]=await c.query('SELECT scope,result_json FROM order_requests WHERE request_key=? AND scope LIKE ? LIMIT 2',[P.key(req.params.key),'commerce:%:'+V.id(String(req.user.id),'actor')]);if(rows.length>1)P.fail('REQUEST_SCOPE_AMBIGUOUS','請求識別不唯一，請人工查核',409);const row=rows[0];return !row?{status:'not_found',retryAllowed:false}:!row.result_json?{status:'unresolved',retryAllowed:false}:{status:'committed',result:typeof row.result_json==='string'?JSON.parse(row.result_json):row.result_json,retryAllowed:false};}));
+ router.get('/orders',work(async(c,req)=>{
+  const admin=req.user.role==='admin';const [rows]=await c.query('SELECT o.id,o.order_status,o.payment_status,o.total_amount,o.receiver_name,t.*,CAST(a.id AS CHAR) AS appointment_id,CAST(a.version AS CHAR) AS appointment_version,a.status AS appointment_status'+S.dateColumns('t',['created_at','payment_due_at','reported_at','bank_received_at','completed_at'])+S.dateColumns('a',['starts_at','ends_at'])+' FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id LEFT JOIN service_appointments a ON a.order_id=o.id'+(admin?'':' WHERE o.user_id=?')+' ORDER BY o.id DESC LIMIT 100',admin?[]:[req.user.id]);return {items:rows.map(serialize)};
+ }));
+ router.get('/orders/:id',work(async(c,req)=>{
+  const {order,terms}=await S.locked(c,req.params.id,actor(req));
+  const [refunds]=await c.query('SELECT CAST(r.id AS CHAR) AS id,r.goods_amount,r.shipping_amount,r.reason,r.status,r.refund_reference'+S.dateColumns('r',['created_at'])+' FROM commerce_refunds r WHERE order_id=? ORDER BY id',[order.id]);
+  const refundItems=await loadRefundItems(c,refunds);
+  const [items]=await c.query("SELECT CAST(i.id AS CHAR) AS id,i.product_name_snapshot,i.quantity,i.price,i.goods_paid_snapshot,i.product_snapshot,COALESCE((SELECT SUM(ri.quantity) FROM commerce_refund_items ri JOIN commerce_refunds rf ON rf.id=ri.refund_id AND rf.status='approved' WHERE ri.order_id=i.order_id AND ri.order_item_id=i.id),0) AS refunded_quantity FROM order_items i WHERE i.order_id=? ORDER BY i.id",[order.id]);
+  const [payments]=await c.query('SELECT id,payer_name,account_last5,amount,status FROM payments WHERE order_id=? ORDER BY id',[order.id]);
+  return {order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
+ }));
+ router.post('/services/:id/quote',work(async(c,req)=>{if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);return Services.quote(c,actor(req),req.params.id,{tokens,discountBps});}));
+ router.post('/service-orders',work((c,req)=>{V.fields(req.body,['name','phone','email','quoteToken']);if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);return Services.createOrder(c,actor(req),req.body,req.get('Idempotency-Key'),{tokens,discountBps,now:now()});}));
+ router.post('/orders/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-payment',req.get('Idempotency-Key'),{orderId:req.params.id,...req.body},()=>O.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
+ router.post('/orders/:id/refunds',work((c,req)=>{V.fields(req.body,['items','goodsAmount','shippingAmount','reason']);return O.requestRefund(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
+ router.post('/orders/:id/complete',work((c,req)=>O.complete(c,actor(req),req.params.id,now())));
+ router.post('/orders/:id/cancel',work((c,req)=>{V.fields(req.body,['reason']);return O.cancel(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
+ router.use('/admin',verifyAdmin);
+ router.get('/admin/services',work(async c=>({items:await Services.catalog(c,{admin:true})})));
+ router.get('/admin/refunds',work(async c=>{
+  const [rows]=await c.query('SELECT r.*,CAST(r.id AS CHAR) AS id,o.receiver_name'+S.dateColumns('r',['created_at','decided_at'])+' FROM commerce_refunds r JOIN orders o ON o.id=r.order_id ORDER BY r.id DESC LIMIT 100');
+  const refundItems=await loadRefundItems(c,rows);
+  return {items:rows.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]}))};
+ }));
+ router.get('/admin/notifications',work(async c=>({items:(await require('../services/commerce-notification-log').list(c,env)).map(serialize)})));
+ router.post('/admin/orders/:id/confirm-payment',work((c,req)=>{V.fields(req.body,['bankReceivedAt']);return S.idempotent(c,actor(req),'confirm-payment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>O.confirmPayment(c,actor(req),req.params.id,req.body,now()));}));
+ router.post('/admin/orders/:id/reject-payment',work((c,req)=>{V.fields(req.body,['reason']);return S.idempotent(c,actor(req),'reject-payment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>O.rejectReport(c,actor(req),req.params.id,req.body.reason,now()));}));
+ router.post('/admin/orders/:id/complete-service',work((c,req)=>O.complete(c,actor(req),req.params.id,now(),{service:true})));
+ router.post('/admin/orders/:id/appointment',work((c,req)=>{V.fields(req.body,['expectedVersion','startsAt','endsAt','cancel','slotId']);return S.idempotent(c,actor(req),'appointment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>Services.appointment(c,actor(req),req.params.id,req.body,now(),{slotsEnabled:env.SERVICE_SLOTS_ENABLED==='true',holdsEnabled:env.SERVICE_BOOKING_REQUESTS_ENABLED==='true',clock:now}));}));
+ router.post('/admin/refunds/:id/decision',work((c,req)=>{V.fields(req.body,['approved','refundReference']);return O.decideRefund(c,actor(req),req.params.id,req.body,now());}));
+ router.post('/admin/services',work((c,req)=>{V.fields(req.body,['name','description','code','categoryId','mainAssetId','price','memberPrice']);return S.idempotent(c,actor(req),'create-service',req.get('Idempotency-Key'),req.body,async()=>{const result=await Services.createCatalog(c,actor(req),req.body,now());await S.audit(c,actor(req),null,'create_service',result);return result;});}));
+ router.patch('/admin/services/:id/price',work(async(c,req)=>{V.fields(req.body,['price','memberPrice','expectedVersion']);const result=await Services.updatePrice(c,actor(req),req.params.id,req.body);await S.audit(c,actor(req),null,'service_price',result);return result;}));
+ router.patch('/admin/services/:id/status',work(async(c,req)=>{
+  V.fields(req.body,['status','expectedVersion']);if(!['active','inactive'].includes(req.body.status))P.fail('STATUS_INVALID','狀態不正確');
+  const [[p]]=await c.query("SELECT p.id,CAST(p.sku_version AS CHAR) AS sku_version FROM products p JOIN product_families f ON f.id=p.family_id WHERE p.id=? AND f.product_kind='service' FOR UPDATE",[req.params.id]);if(!p||String(p.sku_version)!==String(req.body.expectedVersion))P.fail('SERVICE_VERSION_CONFLICT','療程資料已變更',409);
+  await c.query('UPDATE products SET status=?,sku_version=sku_version+1,sku_updated_at=UTC_TIMESTAMP(3) WHERE id=?',[req.body.status,p.id]);await S.audit(c,actor(req),null,'service_status',{productId:String(p.id),status:req.body.status});return {productId:String(p.id),version:String(BigInt(p.sku_version)+1n)};
+ }));
+ router.post('/admin/families/:id/delivery',work(async(c,req)=>{
+  V.fields(req.body,['expectedVersion']);if(!shippingPolicy)P.fail('DELIVERY_POLICY_REQUIRED','配送政策尚未核准',503);Q.policy(shippingPolicy);
+  const [[f]]=await c.query('SELECT product_kind,CAST(version AS CHAR) AS version FROM product_families WHERE id=? FOR UPDATE',[req.params.id]);if(!f||f.product_kind!=='fixed_physical'||String(f.version)!==String(req.body.expectedVersion))P.fail('FAMILY_VERSION_CONFLICT','主檔版本或類型不符',409);
+  await c.query('UPDATE product_families SET fulfillment_profile=?,version=version+1,updated_by=?,updated_at=UTC_TIMESTAMP(3) WHERE id=?',[JSON.stringify({kind:'shipping',temperature:'ambient',policyVersion:shippingPolicy.version}),req.user.id,req.params.id]);await S.audit(c,actor(req),null,'approve_delivery',{familyId:req.params.id,policyVersion:shippingPolicy.version});return {familyId:req.params.id,version:String(BigInt(f.version)+1n)};
+ }));
+ return router;
+}
+async function loadRefundItems(c,refunds){
+ const ids=refunds.map(row=>String(row.id));
+ if(!ids.length)return new Map();
+ const [rows]=await c.query('SELECT CAST(ri.refund_id AS CHAR) AS refund_id,CAST(ri.order_item_id AS CHAR) AS order_item_id,ri.quantity,ri.goods_amount,oi.product_name_snapshot FROM commerce_refund_items ri JOIN order_items oi ON oi.id=ri.order_item_id AND oi.order_id=ri.order_id WHERE ri.refund_id IN ('+ids.map(()=>'?').join(',')+') ORDER BY ri.refund_id,ri.order_item_id',ids);
+ const items=new Map();
+ for(const row of rows){const refundId=String(row.refund_id);if(!items.has(refundId))items.set(refundId,[]);items.get(refundId).push(row);}
+ return items;
+}
+const lineBookingUrl=P.bookingUrl;
+function serialize(row){const result={...row};for(const [key,value]of Object.entries(result)){if((key.endsWith('_at')||key==='starts_at'||key==='ends_at')&&value)result[key]=P.fromSql(value);else if(['order_id','appointment_id','appointment_version'].includes(key)&&value!=null)result[key]=String(value);}return result;}
+module.exports={createCommerceRouter,lineBookingUrl,serialize};

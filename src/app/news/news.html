@@ -21,11 +21,18 @@
 
             </article>
 
+        } @empty {
+
+            <p class="news-empty" [attr.role]="state() === 'failed' ? 'alert' : 'status'">
+                {{ state() === 'loading' ? '正在載入消息…' : state() === 'failed' ? '消息暫時無法載入，請稍後再試。' : '目前沒有最新消息，歡迎稍後再來看看。' }}
+            </p>
+
         }
 
     </div>
 
 
+    @if (pages().length > 1) {
     <div class="pagination">
 
         <!-- 上一頁 -->
@@ -62,5 +69,6 @@
         </button>
 
     </div>
+    }
 
 </section>

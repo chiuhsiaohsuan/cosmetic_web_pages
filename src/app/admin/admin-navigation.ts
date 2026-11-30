@@ -1,0 +1,155 @@
+import { AdminIconName } from './admin-icon';
+export interface AdminEntry {
+  label: string;
+  path: string;
+  icon: AdminIconName;
+  description: string;
+}
+export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }> = [
+  {
+    label: '工作區',
+    items: [
+      {
+        label: '工作總覽',
+        path: '/admin/overview',
+        icon: 'overview',
+        description: '常用入口與操作指引',
+      },
+    ],
+  },
+  {
+    label: '日常營運',
+    items: [
+      {
+        label: '商品與庫存',
+        path: '/admin/products',
+        icon: 'products',
+        description: '管理商品、規格、庫存與上下架',
+      },
+      {
+        label: '訂單與出貨',
+        path: '/admin/orders',
+        icon: 'orders',
+        description: '查詢訂單、核對收款與配送進度',
+      },
+      {
+        label: '付款核對',
+        path: '/admin/payments',
+        icon: 'check',
+        description: '確認會員匯款或退回申報',
+      },
+      {
+        label: '退款審核',
+        path: '/admin/refunds',
+        icon: 'orders',
+        description: '登錄已完成的退款或拒絕申請',
+      },
+      {
+        label: '療程時段與預約',
+        path: '/admin/service-schedule',
+        icon: 'readiness',
+        description: '開放時段、確認預約與完成療程',
+      },
+      {
+        label: '會員管理',
+        path: '/admin/members',
+        icon: 'members',
+        description: '會員資料、帳號狀態與服務紀錄',
+      },
+      {
+        label: '點數管理',
+        path: '/admin/points',
+        icon: 'points',
+        description: '點數回饋規則與會員點數查詢',
+      },
+      {
+        label: '點數商城',
+        path: '/admin/points-mall',
+        icon: 'mall',
+        description: '兌換商品、所需點數與庫存',
+      },
+    ],
+  },
+  {
+    label: '網站內容',
+    items: [
+      {
+        label: '首頁視覺',
+        path: '/admin/home-banners',
+        icon: 'banners',
+        description: '首頁輪播、圖片與展示順序',
+      },
+      {
+        label: '專欄文章',
+        path: '/admin/articles',
+        icon: 'articles',
+        description: '撰寫文章與維護專欄內容',
+      },
+      { label: '最新消息', path: '/admin/news', icon: 'news', description: '管理公告與最新資訊' },
+    ],
+  },
+  {
+    label: '設定與準備',
+    items: [
+      {
+        label: '商品分類',
+        path: '/admin/product-categories',
+        icon: 'categories',
+        description: '事業部、母分類與商品分類',
+      },
+      {
+        label: '配送方式',
+        path: '/admin/shipping-methods',
+        icon: 'orders',
+        description: '結帳可選的配送通路與運費',
+      },
+      {
+        label: '通知紀錄',
+        path: '/admin/notifications',
+        icon: 'news',
+        description: '系統寄給會員的通知與寄送結果',
+      },
+    ],
+  },
+];
+const PREPARATION_ROUTES = [
+  '/admin/products/variants',
+];
+export interface AdminContext { group: string; label: string; activePath: string; preparation: boolean; parent?: { label: string; path: string }; }
+export function adminContext(url: string): AdminContext {
+  const path = url.split(/[?#]/)[0];
+  if (PREPARATION_ROUTES.some((prefix) => path === prefix || path.startsWith(prefix + '/')))
+    return {
+      group: '設定與準備',
+      label: '進階功能工作區',
+      activePath: '/admin/readiness',
+      preparation: true,
+    };
+  // Pages under a sidebar entry get one more crumb (e.g. 點數商城 › 兌換訂單).
+  const sub = SUB_PAGES.find((p) => p.match.test(path));
+  if (sub)
+    for (const group of ADMIN_GROUPS)
+      for (const item of group.items)
+        if (item.path === sub.parent)
+          return { group: group.label, label: sub.label, activePath: item.path, preparation: false, parent: { label: item.label, path: item.path } };
+  for (const group of ADMIN_GROUPS)
+    for (const item of group.items)
+      if (path === item.path || path.startsWith(item.path + '/'))
+        return {
+          group: group.label,
+          label: item.label,
+          activePath: item.path,
+          preparation: item.path === '/admin/readiness',
+        };
+  return { group: '工作區', label: '管理後台', activePath: '', preparation: false };
+}
+/** Sub-pages shown as "parent › page" in the breadcrumb. */
+const SUB_PAGES: { match: RegExp; label: string; parent: string }[] = [
+  { match: /^\/admin\/points-mall\/orders(\/|$)/, label: '兌換訂單', parent: '/admin/points-mall' },
+  { match: /^\/admin\/products\/families\/add$/, label: '新增商品', parent: '/admin/products' },
+  { match: /^\/admin\/products\/families\/[^/]+$/, label: '編輯商品', parent: '/admin/products' },
+  { match: /^\/admin\/services\/new$/, label: '新增療程', parent: '/admin/products' },
+  { match: /^\/admin\/articles\/add$/, label: '新增文章', parent: '/admin/articles' },
+  { match: /^\/admin\/articles\/edit\/[^/]+$/, label: '編輯文章', parent: '/admin/articles' },
+  { match: /^\/admin\/orders\/add$/, label: '新增人工訂單', parent: '/admin/orders' },
+];

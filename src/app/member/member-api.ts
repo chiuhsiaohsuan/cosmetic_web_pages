@@ -1,0 +1,120 @@
+import { Injectable, InjectionToken, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { throwError } from 'rxjs';
+import { environment } from '../../enviroments/enviroment';
+
+// Enable each capability only after the corresponding authenticated backend is deployed.
+// Tests replace this token and HttpClient; production never falls back to fake persistence.
+export const MEMBER_FEATURES = new InjectionToken('MEMBER_FEATURES', {
+  providedIn: 'root',
+  factory: () => ({ profile: false, addresses: false, emailChange: false, orderSnapshots: false }),
+});
+export interface RecipientAddress {
+  id?: number;
+  version?: number;
+  isDefault?: boolean;
+  recipientName: string;
+  phone: string;
+  county: string;
+  district: string;
+  detail: string;
+  postalCode: string;
+  dataVersion: string;
+}
+export interface EmailChallenge {
+  challengeId: string;
+  expiresAt: string;
+  resendAt: string;
+  deliveryStatus?: 'sent' | 'uncertain' | 'suppressed';
+}
+@Injectable({ providedIn: 'root' })
+export class MemberApi {
+  readonly features = inject(MEMBER_FEATURES);
+  private http = inject(HttpClient);
+  private url = environment.apiUrl + '/member';
+  private unavailable() {
+    return throwError(() => ({ status: 503, error: { code: 'NOT_AVAILABLE' } }));
+  }
+  profile(name: string, phone: string) {
+    return this.features.profile
+      ? this.http.patch<{ name: string; phone: string }>(
+          this.url + '/profile',
+          { name, phone },
+          { withCredentials: true },
+        )
+      : this.unavailable();
+  }
+  addresses() {
+    return this.features.addresses
+      ? this.http.get<RecipientAddress[]>(this.url + '/addresses', { withCredentials: true })
+      : this.unavailable();
+  }
+  saveAddress(address: RecipientAddress, requestKey = crypto.randomUUID()) {
+    if (!this.features.addresses) return this.unavailable();
+    const { id, version, isDefault, ...fields } = address;
+    return address.id
+      ? this.http.put<RecipientAddress>(
+          this.url + '/addresses/' + address.id,
+          { ...fields, expectedVersion: version },
+          {
+            withCredentials: true,
+          },
+        )
+      : this.http.post<RecipientAddress>(this.url + '/addresses', fields, {
+          withCredentials: true,
+          headers: { 'Idempotency-Key': requestKey },
+        });
+  }
+  addressRequest(key: string) {
+    return this.features.addresses
+      ? this.http.get<{ status: 'committed' | 'not_found'; address?: RecipientAddress }>(
+          this.url + '/addresses/by-request/' + encodeURIComponent(key),
+          { withCredentials: true },
+        )
+      : this.unavailable();
+  }
+  deleteAddress(address: RecipientAddress) {
+    return this.features.addresses
+      ? this.http.delete(this.url + '/addresses/' + address.id, {
+          body: { expectedVersion: address.version },
+          withCredentials: true,
+        })
+      : this.unavailable();
+  }
+  setDefault(address: RecipientAddress) {
+    return this.features.addresses
+      ? this.http.put(
+          this.url + '/addresses/' + address.id + '/default',
+          { expectedVersion: address.version },
+          { withCredentials: true },
+        )
+      : this.unavailable();
+  }
+  startEmail(newEmail: string, password: string) {
+    return this.features.emailChange
+      ? this.http.post<EmailChallenge>(
+          this.url + '/email-change',
+          { newEmail, password },
+          { withCredentials: true },
+        )
+      : this.unavailable();
+  }
+  resendEmail(challengeId: string) {
+    return this.features.emailChange
+      ? this.http.post<EmailChallenge>(
+          this.url + '/email-change/' + encodeURIComponent(challengeId) + '/resend',
+          {},
+          { withCredentials: true },
+        )
+      : this.unavailable();
+  }
+  verifyEmail(challengeId: string, code: string) {
+    return this.features.emailChange
+      ? this.http.post<{ verified: boolean; email: string; sessionInvalidated: boolean }>(
+          this.url + '/email-change/' + encodeURIComponent(challengeId) + '/verify',
+          { code },
+          { withCredentials: true },
+        )
+      : this.unavailable();
+  }
+}

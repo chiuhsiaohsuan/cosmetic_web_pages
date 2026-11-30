@@ -1,6 +1,6 @@
 export const environment = {
 
-  production:false,
+  production:true,
 
   apiUrl:
   'https://api.chengyi-group.com.tw/api',

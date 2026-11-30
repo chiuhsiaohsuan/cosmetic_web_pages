@@ -1,0 +1,415 @@
+import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
+import { DecimalPipe } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
+import { SkuCartStore, QuoteRecipient } from './sku-cart';
+import { BUSINESS_DEMO } from '../shared/business-divisions';
+import { environment } from '../../enviroments/enviroment';
+import { MallCartStore } from '../points-mall/mall-cart';
+@Component({
+  selector: 'app-sku-order-preview',
+  imports: [FormsModule, DecimalPipe, RouterLink],
+  template: `
+    @if (enabled()) {
+      <section class="order-preview">
+        <h3>{{ demo ? 'D2-D 訂單模擬' : '付款與聯絡資料' }}</h3>
+        @if (demo) {
+          <p>模擬資料／非真實交易。僅示範銀行轉帳待付款，不會核款或發訊息。</p>
+        }
+        @if (!result() && !pending()) {
+          <label
+            >聯絡 Email<input type="email" aria-label="訂單聯絡 Email" [(ngModel)]="email" required
+          /></label>
+          @if (email && !validEmail()) { <p role="alert">請填寫有效的聯絡 Email。</p> }
+          <label>付款方式<select aria-label="付款方式" [(ngModel)]="paymentMethod">
+            @for (method of paymentMethods(); track method) {
+              <option [value]="method">{{ method === 'bank_transfer' ? '銀行轉帳' : '貨到付款' }}</option>
+            }
+          </select></label>
+          <button
+            (click)="submit()"
+            [disabled]="busy() || !cart.quote()?.quoteToken || cart.quote()?.quoteToken === rejectedQuoteToken || !!cart.quote()?.blockers?.length || !validEmail() || !paymentMethods().includes(paymentMethod)"
+          >
+            {{ demo ? '模擬建立 SKU 訂單' : '送出訂單' }}
+          </button>
+        }
+        @if (busy()) { <p role="status" aria-live="polite">正在處理訂單，請勿重複送出…</p> }
+        @if (pending() && !busy()) {
+          <p role="status">
+            {{ pending() === 'create' ? '訂單' : '取消' }}結果不明，請保留原請求鍵
+            {{ pending() === 'create' ? key : cancelKey }}。不會自動重送。
+          </p>
+          <button (click)="lookup()" [disabled]="busy()">查詢訂單處理結果</button>
+        }
+        @if (error()) {
+          <p role="alert">{{ error() }}</p>
+        }
+        @if (mallError()) { <p role="alert" class="mall-error">{{ mallError() }} <a [routerLink]="['/orders']">查看我的訂單</a></p> }
+        @if (result(); as r) {
+          <div class="order-result">
+            <h4>訂單 #{{ r.orderId }}</h4>
+            <p>
+              {{ details()?.order_status || r.orderStatus }} ·
+              {{ details()?.payment_status || r.paymentStatus }} · NT$
+              {{ r.total | number: '1.2-2' }}
+            </p>
+            @if (r.paymentDueAt) {
+              <p>請於當日付款期限前匯款。<a routerLink="/member/commerce">查看付款期限、申報匯款與退款</a></p>
+            } @else { <p>取消不代表退款完成；舊版訂單退款請聯繫客服。</p> }
+            @for (i of details()?.items || []; track i.orderItemId) {
+              <div class="snapshot">
+                <strong>{{ i.snapshot?.name || '歷史商品' }}</strong>
+                <p>
+                  {{ i.snapshot?.label || '規格未記錄' }} · {{ i.quantity }} 件
+                  · 單價 NT$ {{ i.unitPrice | number: '1.2-2' }}
+                </p>
+              </div>
+            }
+            @if (demo) {
+              <button (click)="replay()" [disabled]="busy() || !!pending()">
+                重送相同請求（驗證冪等）
+              </button>
+            }
+            @if (!cancelled()) {
+              <label>取消原因<input aria-label="訂單取消原因" [(ngModel)]="reason" /></label
+              ><button (click)="cancel()" [disabled]="busy() || !reason || !!pending()">
+                {{ demo ? '模擬取消並回補原 SKU' : '取消未付款訂單' }}
+              </button>
+            } @else {
+              <p role="status">訂單已取消。如已付款，請聯絡客服確認退款。</p>
+            }
+          </div>
+        }
+      </section>
+    } @else {
+      <button disabled>正式下單尚未開放</button>
+    }
+  `,
+  styles: [
+    `
+      .order-preview {
+        margin-top: 24px;
+        border-top: 1px solid #dbe1d5;
+        padding-top: 20px;
+        overflow-wrap: anywhere;
+      }
+      label {
+        display: grid;
+        gap: 8px;
+        margin: 16px 0;
+      }
+      input, select {
+        min-height: 44px;
+        padding: 10px;
+        border: 1px solid #cbd5c6;
+        border-radius: 6px;
+        font: inherit;
+        box-sizing: border-box;
+        max-width: 100%;
+        width: 100%;
+      }
+      button {
+        min-height: 44px;
+        padding: 10px 18px;
+        border: 1px solid #cbd5c6;
+        border-radius: 6px;
+        background: #35563f;
+        color: #fff;
+        font: inherit;
+        margin: 8px 12px 8px 0;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid #4c6f50;
+        outline-offset: 3px;
+      }
+      .snapshot {
+        padding: 12px 0;
+        border-bottom: 1px solid #e2e7dd;
+      }
+      [role='alert'] {
+        color: #93463e;
+      }
+    `,
+  ],
+})
+export class SkuOrderPreview {
+  cart = inject(SkuCartStore);
+  private http = inject(HttpClient);
+  private router = inject(Router);
+  demo = inject(BUSINESS_DEMO);
+  recipient = input<QuoteRecipient | null>(null);
+  // Methods mode only: the admin-managed shipping method chosen at quote time.
+  deliveryCode = input<string | null>(null);
+  /** Mixed cart: recipient in the points-mall format; the cart's points items are redeemed with this order. */
+  mallDestination = input<Record<string, unknown> | null>(null);
+  private mall = inject(MallCartStore);
+  readonly mallResult = signal<{ orderId: string } | null>(null);
+  readonly mallError = signal('');
+  /** After the general order: create the linked redemption (points held until this order is paid). */
+  private async afterCreate(orderId: string) {
+    const destination = this.mallDestination(), code = this.deliveryCode();
+    if (destination && code && this.mall.items().length && !this.demo) {
+      try {
+        const r = await this.mall.redeem(code, destination, orderId);
+        this.mallResult.set({ orderId: r.orderId });
+      } catch (e) {
+        const reason = (e as { error?: { code?: string } })?.error?.code || '';
+        this.mallError.set('一般商品訂單 #' + orderId + ' 已成立，但兌換商品未能一起送出' + (reason ? '（' + reason + '）' : '') +
+          '。兌換商品仍在購物車，可稍後單獨兌換。');
+        return;
+      }
+    }
+    if (!this.demo) this.router.navigate(['/orders'], { queryParams: { orderId, created: '1', ...(this.mallResult() ? { mallOrderId: this.mallResult()!.orderId } : {}) } });
+  }
+  enabled = signal(false);
+  busy = signal(false);
+  error = signal('');
+  pending = signal<'create' | 'cancel' | null>(null);
+  result = signal<any>(null);
+  details = signal<any>(null);
+  cancelled = signal(false);
+  email = '';
+  paymentMethods = signal<string[]>([]);
+  paymentMethod = 'bank_transfer';
+  validEmail() { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim()); }
+  reason = '';
+  key = crypto.randomUUID();
+  cancelKey = crypto.randomUUID();
+  private body: any = null;
+  rejectedQuoteToken: string | null = null;
+  private epoch = 0;
+  private base = environment.apiUrl + '/v2';
+  private identity = this.cart.identityEpoch();
+  private save() {
+    if (this.identity !== this.cart.identityEpoch()) return;
+    this.cart.orderMemory = {
+      identity: this.identity,
+      key: this.key,
+      cancelKey: this.cancelKey,
+      body: this.body,
+      pending: this.pending(),
+      result: this.result(),
+      details: this.details(),
+      cancelled: this.cancelled(),
+      email: this.email,
+      reason: this.reason,
+    };
+  }
+  constructor() {
+    const memory = this.cart.orderMemory;
+    if (memory && memory.identity === this.identity &&
+      (memory.pending || memory.body?.quoteToken === this.cart.quote()?.quoteToken)) {
+      this.key = memory.key;
+      this.cancelKey = memory.cancelKey;
+      this.body = memory.body;
+      this.pending.set(memory.pending);
+      this.result.set(memory.result);
+      this.details.set(memory.details);
+      this.cancelled.set(memory.cancelled);
+      this.email = memory.email;
+      this.reason = memory.reason;
+    }
+    inject(DestroyRef).onDestroy(() => {
+      this.save();
+      this.epoch++;
+    });
+    this.http.get<any>(this.base + '/orders/capabilities').subscribe({
+      next: (c) => {
+        this.enabled.set(c.checkoutEnabled === true && c.serviceCheckoutEnabled === false);
+        const methods = Array.isArray(c.paymentMethods) ? c.paymentMethods : (this.demo ? ['bank_transfer'] : []);
+        this.paymentMethods.set(methods.filter((x: string) => ['bank_transfer', 'cash_on_delivery'].includes(x)));
+        if (!this.paymentMethods().includes(this.paymentMethod)) this.paymentMethod = this.paymentMethods()[0] || '';
+      },
+      error: () => this.enabled.set(false),
+    });
+    effect(() => {
+      const identity = this.cart.identityEpoch();
+      if (identity === this.identity) return;
+      this.identity = identity;
+      this.epoch++;
+      this.pending.set(null);
+      this.result.set(null);
+      this.details.set(null);
+      this.cancelled.set(false);
+      this.error.set('');
+      this.busy.set(false);
+      this.email = '';
+      this.reason = '';
+      this.body = null;
+      this.key = crypto.randomUUID();
+      this.cancelKey = crypto.randomUUID();
+    });
+  }
+  submit() {
+    if (
+      !this.enabled() ||
+      this.busy() ||
+      this.pending() ||
+      this.result() ||
+      !this.validEmail() ||
+      !this.paymentMethods().includes(this.paymentMethod) ||
+      !this.recipient() ||
+      !this.cart.quote()?.quoteToken ||
+      this.cart.quote()?.quoteToken === this.rejectedQuoteToken ||
+      this.cart.quote()?.blockers?.length
+    )
+      return;
+    this.body = {
+      items: this.cart.quote()!.lines.map((i) => ({ skuId: i.skuId, quantity: i.quantity })),
+      quoteToken: this.cart.quote()!.quoteToken,
+      recipient: this.recipient(),
+      ...(this.deliveryCode() ? { deliveryCode: this.deliveryCode() } : {}),
+      paymentMethod: this.paymentMethod,
+      receiverEmail: this.email.trim(),
+    };
+    this.send();
+  }
+  private send() {
+    const e = this.epoch;
+    this.busy.set(true);
+    this.pending.set('create');
+    this.cart.orderPending.set(true);
+    this.save();
+    this.error.set('');
+    this.http
+      .post<any>(this.base + '/orders', this.body, { headers: { 'Idempotency-Key': this.key } })
+      .subscribe({
+        next: (r) => {
+          if (e !== this.epoch) return;
+          this.busy.set(false);
+          if (typeof r.orderId !== 'string' || r.paymentStatus !== '未付款') {
+            this.pending.set('create');
+            this.cart.orderPending.set(true);
+            this.error.set('結果無法驗證，請依原請求鍵查詢');
+            this.save();
+            return;
+          }
+          this.result.set(r);
+          this.pending.set(null);
+          this.cart.orderPending.set(false);
+          this.save();
+          this.read();
+          void this.afterCreate(r.orderId);
+        },
+        error: (err) => {
+          if (e !== this.epoch) return;
+          this.busy.set(false);
+          if (err.status === 0 || err.status >= 500 || err.error?.outcome === 'unknown') {
+            this.pending.set('create');
+            this.cart.orderPending.set(true);
+          } else {
+            this.pending.set(null);
+            this.cart.orderPending.set(false);
+            if (err.status === 409) this.rejectedQuoteToken = this.body.quoteToken;
+            // A definite rejection ends this attempt; a revised order needs its own key.
+            this.key = crypto.randomUUID();
+          }
+          this.error.set(err.error?.message || '訂單未能確認，請查詢原請求鍵');
+          this.save();
+        },
+      });
+  }
+  replay() {
+    if (this.demo && this.body && this.result() && !this.pending() && !this.busy()) this.send();
+  }
+  private read() {
+    const e = this.epoch;
+    this.http.get<any>(this.base + '/orders/' + this.result().orderId).subscribe({
+      next: (d) => {
+        if (e !== this.epoch) return;
+        this.details.set(d);
+        this.cancelled.set(d.order_status === '已取消');
+        this.save();
+      },
+      error: () => {
+        if (e === this.epoch) this.error.set('訂單明細讀取失敗，請保留原請求鍵');
+      },
+    });
+  }
+  lookup() {
+    const kind = this.pending(),
+      e = this.epoch;
+    if (!kind || this.busy()) return;
+    this.busy.set(true);
+    this.http
+      .get<any>(
+        this.base +
+          '/orders/' +
+          (kind === 'cancel' ? 'cancellations/' : '') +
+          'by-request/' +
+          (kind === 'cancel' ? this.cancelKey : this.key),
+      )
+      .subscribe({
+        next: (r) => {
+          if (e !== this.epoch) return;
+          this.busy.set(false);
+          if (r.status !== 'committed') {
+            this.error.set('原請求尚無可確認結果，保持未知；請交客服查核');
+            return;
+          }
+          if (!r.result || typeof r.result.orderId !== 'string') {
+            this.error.set('原請求結果無法驗證，保持未知');
+            return;
+          }
+          this.pending.set(null);
+          this.cart.orderPending.set(false);
+          this.error.set('');
+          if (kind === 'create') this.result.set(r.result);
+          else this.cancelled.set(true);
+          this.save();
+          this.read();
+          if (kind === 'create') void this.afterCreate(r.result.orderId);
+        },
+        error: () => {
+          if (e === this.epoch) {
+            this.busy.set(false);
+            this.error.set('查詢失敗，保持未知；不會自動重送');
+          }
+        },
+      });
+  }
+  cancel() {
+    if (!this.enabled() || this.busy() || this.pending() || !this.result() || !this.reason) return;
+    const e = this.epoch;
+    this.busy.set(true);
+    this.pending.set('cancel');
+    this.cart.orderPending.set(true);
+    this.save();
+    this.http
+      .post<any>(
+        this.base + '/orders/' + this.result().orderId + '/cancel',
+        { reason: this.reason },
+        { headers: { 'Idempotency-Key': this.cancelKey } },
+      )
+      .subscribe({
+        next: () => {
+          if (e === this.epoch) {
+            this.busy.set(false);
+            this.cancelled.set(true);
+            this.pending.set(null);
+            this.cart.orderPending.set(false);
+            this.save();
+            this.read();
+          }
+        },
+        error: (err) => {
+          if (e !== this.epoch) return;
+          this.busy.set(false);
+          if (err.status === 0 || err.error?.outcome === 'unknown') this.pending.set('cancel');
+          else {
+            this.pending.set(null);
+            this.cart.orderPending.set(false);
+          }
+          this.error.set(err.error?.message || '取消未能確認，請查詢原請求鍵');
+          this.save();
+        },
+      });
+  }
+}

@@ -1,0 +1,165 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.banner-thumb {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  aspect-ratio: 16/7;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--admin-soft);
+}
+.banner-editor {
+  box-sizing: border-box;
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--admin-border);
+  border-radius: 16px;
+  color: var(--admin-ink);
+  background: white;
+}
+.banner-editor::backdrop {
+  background: #17251f99;
+}
+.banner-editor form,
+.banner-editor fieldset {
+  display: grid;
+  gap: 18px;
+}
+.banner-editor fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.banner-editor label {
+  display: grid;
+  gap: 8px;
+}
+.banner-editor input {
+  width: 100%;
+}
+.banner-editor small {
+  font-size: 13px;
+  color: var(--admin-muted);
+}
+.banner-preview {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  background: var(--admin-soft);
+  border-radius: 8px;
+}
+.banner-editor label.banner-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+.banner-check input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+}
+.form-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+.banner-editor [role='alert'] {
+  color: var(--admin-danger);
+}
+.banner-order {
+  width: 100px;
+}
+.order-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.banner-table button.drag-handle {
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  background: transparent !important;
+  border-color: var(--admin-border) !important;
+  color: var(--admin-primary) !important;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.drag-handle svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.banner-table .is-dragging {
+  opacity: 0.55;
+}
+.banner-table .is-dragging .drag-handle {
+  cursor: grabbing;
+}
+.banner-table .is-drop-target td {
+  background: var(--admin-soft) !important;
+  box-shadow: inset 0 3px var(--admin-primary);
+}
+.banner-table button.drag-handle:disabled {
+  cursor: not-allowed;
+}
+.sort-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  color: var(--admin-danger);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .banner-editor {
+    padding: 18px;
+  }
+  .banner-table {
+    overflow: auto;
+  }
+  .banner-table table {
+    min-width: 650px;
+  }
+}
+
+/* ---- Tidy list and editor ---- */
+.banner-thumb { width: 260px; }
+.banner-table td { vertical-align: middle; }
+.banner-table :is(th, td):nth-child(4) { text-align: center; }
+.banner-table :is(th, td):nth-child(5) { text-align: right; }
+.banner-table .row-actions { justify-content: flex-end; }
+.image-field { display: grid; gap: 10px; }
+.field-title { font-weight: 500; }
+.image-frame { display: grid; place-items: center; aspect-ratio: 16 / 7; overflow: hidden; border: 1px dashed var(--admin-border, #c9d1cc); border-radius: 10px; background: var(--admin-soft, #f3f5f2); }
+.image-frame .banner-preview { width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 0; }
+.image-frame .placeholder { color: var(--admin-muted, #8a958d); font-size: 14px; }
+.image-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.banner-editor label.file-button { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid #b3c4a7; border-radius: 8px; background: #fff; color: #2f4b3c; font-weight: 500; cursor: pointer; }
+.banner-editor label.file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.banner-editor label small { font-weight: 400; }
+.banner-table th:nth-child(1) { width: 110px; }
+.banner-table th:nth-child(2) { width: 290px; }
+.banner-table th:nth-child(4) { width: 120px; }
+.banner-table th:nth-child(5) { width: 180px; }
+.banner-table :is(th, td):nth-child(2) { text-align: left; }

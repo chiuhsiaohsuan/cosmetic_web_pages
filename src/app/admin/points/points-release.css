@@ -1,0 +1,34 @@
+.points-release { display: grid; gap: 20px; }
+.points-release .admin-list-card { margin: 0; }
+.admin-list-header span { color: #59655d; font-size: 13px; }
+.card-body { padding: 20px 24px 24px; }
+.hint { margin: 14px 0 0; color: #59655d; font-size: 13px; line-height: 1.7; }
+.footnote { margin: 0; padding: 12px 24px 18px; }
+.points-release form.lookup { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.points-release .lookup label { display: grid; gap: 6px; flex: 1 1 280px; width: auto; max-width: 480px; font-size: 14px; font-weight: 500; }
+.points-release .lookup button { flex: none; min-height: 42px; }
+.result { margin-top: 20px; padding-top: 20px; border-top: 1px solid #e3e8e4; }
+.result-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.result-head h3 { margin: 0; font-size: 16px; }
+.state { padding: 3px 10px; border-radius: 999px; font-size: 12px; }
+.state.ok { background: #e3efe4; color: #2f6b43; }
+.state.bad { background: #f6ebe9; color: #8b3d35; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid #e3e8e4; border-radius: 10px; overflow: hidden; }
+.metrics div { padding: 14px 18px; }
+.metrics div + div { border-left: 1px solid #e3e8e4; }
+.metrics div.main { background: #f2f7f1; }
+.metrics dt { color: #59655d; font-size: 13px; }
+.metrics dd { margin: 4px 0 0; font-size: 22px; font-weight: 600; color: #263c34; font-variant-numeric: tabular-nums; }
+.issues { margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: #fbefe9; color: #8a3b1f; font-size: 14px; }
+.issues p { margin: 0 0 6px; }
+.issues ul { margin: 0; padding-left: 20px; }
+.policy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 8px 24px 0; column-gap: 32px; }
+.policy div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid #eef0ec; font-size: 14px; }
+.policy dt { color: #59655d; }
+.policy dd { margin: 0; color: #263c34; }
+@media (max-width: 720px) {
+  .policy { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metrics div:nth-child(3) { border-left: 0; }
+  .metrics div:nth-child(n + 3) { border-top: 1px solid #e3e8e4; }
+}

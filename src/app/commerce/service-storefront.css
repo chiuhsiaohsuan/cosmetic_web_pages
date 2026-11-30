@@ -1,0 +1,71 @@
+.service-storefront { --care-green:#3e5f4b; --care-muted:#738075; --care-line:#dce3d8; max-width:1160px; padding:48px 28px 64px; margin:0 auto; color:#283e35; }
+.service-storefront .service-hero { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(270px,1fr); gap:64px; align-items:center; padding:20px 0 42px; }
+.service-storefront .service-eyebrow { font-size:10px; letter-spacing:.2em; color:#75866c; margin:0 0 18px; }
+.service-storefront h1 { font-family:var(--font-heading); font-size:clamp(30px,4vw,46px); font-weight:500; letter-spacing:.07em; margin:0 0 20px; }
+.service-storefront .service-intro { font-family:var(--font-heading); font-size:clamp(21px,2.5vw,29px); line-height:1.65; letter-spacing:.04em; margin:0 0 20px; }
+.service-storefront .service-lead { color:var(--care-muted); max-width:480px; font-size:14px; line-height:1.95; margin-bottom:24px; }
+.service-storefront .service-primary { display:inline-flex; align-items:center; justify-content:space-between; gap:24px; background:var(--care-green); border:1px solid var(--care-green); color:#fffefa; text-decoration:none; padding:13px 20px; min-height:48px; border-radius:8px; margin:0; font:inherit; font-size:14px; cursor:pointer; }
+.service-storefront .service-primary:hover:not(:disabled) { background:#304d3b; }
+.service-storefront .service-primary:focus-visible { outline:2px solid #718c60; outline-offset:4px; }
+.service-storefront .service-return-card { background:#edf1e7; border:1px solid #dce4d3; border-radius:20px; padding:32px; }
+.service-storefront .service-card-symbol { display:block; font-size:32px; color:#7e956b; margin-bottom:22px; }
+.service-storefront .service-return-card h2 { font-family:var(--font-heading); font-size:23px; font-weight:500; margin:0 0 12px; }
+.service-storefront .service-return-card > p:not(.service-eyebrow) { color:#68775f; font-size:14px; line-height:1.9; margin:0 0 24px; }
+.service-storefront .service-return-card small { display:block; font-size:12px; line-height:1.8; color:#68775f; margin-top:14px; }
+.service-storefront .service-journey { list-style:none; padding:24px 0; margin:0 0 44px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-top:1px solid var(--care-line); border-bottom:1px solid var(--care-line); gap:28px; }
+.service-storefront .service-journey li { display:flex; gap:14px; align-items:flex-start; }
+.service-storefront .service-journey li > span { color:#8b9b7d; font-size:12px; padding-top:3px; }
+.service-storefront .service-journey strong { font-size:14px; font-weight:500; }
+.service-storefront .service-journey p { margin:6px 0 0; color:var(--care-muted); line-height:1.8; font-size:12px; }
+.service-storefront #commerce-services-panel { scroll-margin-top:100px; }
+.service-storefront .service-list-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; margin-bottom:24px; }
+.service-storefront .service-list-heading .service-eyebrow { margin-bottom:10px; }
+.service-storefront .service-list-heading h2 { font-family:var(--font-heading); font-size:25px; font-weight:500; margin:0; }
+.service-storefront .service-list-heading > span { font-size:12px; color:var(--care-muted); }
+.service-storefront .cards { grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:22px; }
+.service-storefront .service-product-card { display:grid; grid-template-columns:112px minmax(0,1fr); margin:0; padding:0; background:#fffefa; border:1px solid var(--care-line); border-radius:16px; overflow:hidden; }
+.service-storefront .service-card-accent { padding:22px 14px; background:#e9eee3; display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:32px; color:#809773; }
+.service-storefront .service-card-accent > span { writing-mode:vertical-rl; font-size:10px; letter-spacing:.22em; }
+.service-storefront .service-card-accent svg { width:62px; height:62px; }
+.service-storefront .service-card-content { padding:28px; }
+.service-storefront .service-card-content h3 { font-size:20px; line-height:1.7; font-weight:500; margin:0 0 12px; }
+.service-storefront .service-description { color:var(--care-muted); font-size:14px; line-height:1.9; margin:0 0 24px; white-space:pre-line; }
+.service-storefront .service-price { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 12px; padding:20px 0; border-top:1px solid var(--care-line); }
+.service-storefront .service-price > span { font-size:12px; color:var(--care-muted); }
+.service-storefront .service-price strong { font-size:24px; font-weight:500; color:var(--care-green); }
+.service-storefront .service-price small { font-size:12px; color:var(--care-muted); }
+.service-storefront .service-purchase-note { display:block; font-size:11px; color:var(--care-muted); line-height:1.8; margin-top:12px; }
+.service-storefront .service-login-note { padding:16px 20px; background:#f0f2e9; border-radius:10px; font-size:13px; line-height:1.8; }
+.service-storefront .service-quote { background:#fffefa; border:1px solid var(--care-line); padding:28px; border-radius:16px; margin-top:28px; scroll-margin-top:100px; }
+.service-storefront .service-quote > p { line-height:1.9; }
+.service-storefront .service-quote label { font-size:14px; margin:18px 0; }
+.service-storefront .service-breadcrumb { display:flex; gap:12px; font-size:12px; color:var(--care-muted); margin-bottom:32px; }
+.service-storefront .service-detail-layout { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr); gap:32px; align-items:start; }
+.service-storefront .service-detail-layout section { border:0; border-bottom:1px solid var(--care-line); border-radius:0; padding:20px 0 28px; margin:0 0 20px; }
+.service-storefront .service-detail-layout h2 { font-family:var(--font-heading); font-size:24px; font-weight:500; }
+.service-storefront .service-main-image { display:block; width:100%; max-height:420px; object-fit:cover; border-radius:var(--radius-card, 12px); margin:4px 0 20px; }
+.service-storefront .service-detail-layout app-product-content { margin-top:28px; }
+.service-storefront .service-detail-layout .service-full-description { white-space:pre-wrap; font-size:15px; line-height:2.1; color:#627366; }
+.service-storefront .service-detail-layout li { padding:10px 0 10px 8px; font-size:14px; line-height:1.8; }
+.service-storefront .service-detail-layout li p { color:var(--care-muted); margin:8px 0; }
+.service-storefront .service-detail-purchase { position:sticky; top:100px; padding:28px; border:1px solid var(--care-line); border-radius:18px; background:#edf1e7; }
+.service-storefront .service-detail-purchase .service-price { border-top:0; }
+.service-storefront .service-detail-purchase > p { line-height:1.9; font-size:13px; color:#64755f; }
+.service-storefront .service-detail-purchase .service-primary { width:100%; }
+.service-storefront .service-detail-purchase > a:not(.service-primary) { display:block; margin-top:20px; font-size:13px; }
+@media(max-width:760px){.service-storefront .service-detail-layout { grid-template-columns:1fr; gap:12px; }.service-storefront .service-detail-purchase { position:static; padding:24px; }}
+@media(max-width:760px){
+ .service-storefront { padding:32px 20px 44px; }
+ .service-storefront .service-hero { grid-template-columns:1fr; gap:28px; padding:12px 0 28px; }
+ .service-storefront .service-return-card { padding:24px; }
+ .service-storefront .service-card-symbol { display:none; }
+ .service-storefront .service-journey { grid-template-columns:1fr; gap:20px; margin-bottom:32px; }
+ .service-storefront .service-list-heading { align-items:flex-start; flex-direction:column; gap:12px; }
+ .service-storefront .service-product-card { grid-template-columns:60px minmax(0,1fr); }
+ .service-storefront .service-card-accent { padding:22px 8px; }
+ .service-storefront .service-card-accent svg { width:42px; height:42px; }
+ .service-storefront .service-card-content { padding:22px 18px; }
+ .service-storefront .service-card-content h3 { font-size:18px; }
+ .service-storefront .service-card-content .service-primary { width:100%; gap:8px; font-size:13px; padding:12px; }
+ .service-storefront .service-quote { padding:22px 18px; }
+}

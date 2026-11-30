@@ -1,0 +1,125 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.flexible-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.template-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin: 20px 0;
+}
+.template-tools > div,
+label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.skin-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+}
+.skin-toggle input {
+  width: 20px;
+  height: 20px;
+}
+.fields-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.fields-heading h4,
+.fields-heading p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.fields-heading p,
+.template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+.template-save {
+  padding: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  background: var(--admin-soft);
+}
+.template-save > label {
+  margin-bottom: 12px;
+}
+.template-error {
+  color: var(--admin-danger);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.field-note {
+  color: var(--admin-muted);
+  line-height: 1.7;
+}
+.attribute-row,
+.content-field {
+  padding: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  margin: 0 0 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.attribute-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.attribute-row .field-actions {
+  grid-column: 1/-1;
+}
+.field-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.field-actions button {
+  min-height: 44px;
+  margin: 0;
+}
+textarea {
+  resize: vertical;
+  line-height: 1.8;
+}
+.field-note {
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .attribute-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .template-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .field-actions {
+    justify-content: flex-start;
+  }
+  .content-field {
+    padding: 12px;
+  }
+}

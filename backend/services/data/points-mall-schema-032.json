@@ -1,0 +1,686 @@
+{
+  "version": "points-mall-schema-032-v1",
+  "columns": [
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "COLUMN_NAME": "order_id",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_TYPE": "int",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "COLUMN_NAME": "lot_id",
+      "ORDINAL_POSITION": "2",
+      "COLUMN_TYPE": "bigint unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "COLUMN_NAME": "original_debit_txn_id",
+      "ORDINAL_POSITION": "3",
+      "COLUMN_TYPE": "bigint unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "COLUMN_NAME": "original_points",
+      "ORDINAL_POSITION": "4",
+      "COLUMN_TYPE": "int unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "COLUMN_NAME": "restored_points",
+      "ORDINAL_POSITION": "5",
+      "COLUMN_TYPE": "int unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "COLUMN_NAME": "expired_points",
+      "ORDINAL_POSITION": "6",
+      "COLUMN_TYPE": "int unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "COLUMN_NAME": "original_expires_at",
+      "ORDINAL_POSITION": "7",
+      "COLUMN_TYPE": "datetime(3)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "COLUMN_NAME": "reversal_txn_id",
+      "ORDINAL_POSITION": "8",
+      "COLUMN_TYPE": "bigint unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "COLUMN_NAME": "expiry_txn_id",
+      "ORDINAL_POSITION": "9",
+      "COLUMN_TYPE": "bigint unsigned",
+      "IS_NULLABLE": "YES",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "COLUMN_NAME": "order_id",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_TYPE": "int",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "COLUMN_NAME": "debit_txn_id",
+      "ORDINAL_POSITION": "2",
+      "COLUMN_TYPE": "bigint unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "COLUMN_NAME": "actor_id",
+      "ORDINAL_POSITION": "3",
+      "COLUMN_TYPE": "int",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "COLUMN_NAME": "reason",
+      "ORDINAL_POSITION": "4",
+      "COLUMN_TYPE": "varchar(200)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": "utf8mb4",
+      "COLLATION_NAME": "utf8mb4_0900_ai_ci"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "COLUMN_NAME": "restored_points",
+      "ORDINAL_POSITION": "5",
+      "COLUMN_TYPE": "int unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "COLUMN_NAME": "expired_points",
+      "ORDINAL_POSITION": "6",
+      "COLUMN_TYPE": "int unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "COLUMN_NAME": "cancelled_at",
+      "ORDINAL_POSITION": "7",
+      "COLUMN_TYPE": "datetime(3)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "order_id",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_TYPE": "int",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "policy_version",
+      "ORDINAL_POSITION": "2",
+      "COLUMN_TYPE": "varchar(40)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": "ascii",
+      "COLLATION_NAME": "ascii_bin"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "delivery_code",
+      "ORDINAL_POSITION": "3",
+      "COLUMN_TYPE": "varchar(16)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": "ascii",
+      "COLLATION_NAME": "ascii_bin"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "envelope",
+      "ORDINAL_POSITION": "4",
+      "COLUMN_TYPE": "json",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "shipping_fee",
+      "ORDINAL_POSITION": "5",
+      "COLUMN_TYPE": "int unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "fulfillment_status",
+      "ORDINAL_POSITION": "6",
+      "COLUMN_TYPE": "enum('pending','shipped','cancelled')",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": "pending",
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": "utf8mb4",
+      "COLLATION_NAME": "utf8mb4_0900_ai_ci"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "version",
+      "ORDINAL_POSITION": "7",
+      "COLUMN_TYPE": "bigint unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": "1",
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "created_at",
+      "ORDINAL_POSITION": "8",
+      "COLUMN_TYPE": "datetime(3)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "updated_at",
+      "ORDINAL_POSITION": "9",
+      "COLUMN_TYPE": "datetime(3)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "COLUMN_NAME": "cancelled_at",
+      "ORDINAL_POSITION": "10",
+      "COLUMN_TYPE": "datetime(3)",
+      "IS_NULLABLE": "YES",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "COLUMN_NAME": "order_id",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_TYPE": "int",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "COLUMN_NAME": "amount",
+      "ORDINAL_POSITION": "2",
+      "COLUMN_TYPE": "int unsigned",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "COLUMN_NAME": "reference",
+      "ORDINAL_POSITION": "3",
+      "COLUMN_TYPE": "varchar(100)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": "utf8mb4",
+      "COLLATION_NAME": "utf8mb4_0900_ai_ci"
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "COLUMN_NAME": "confirmed_by",
+      "ORDINAL_POSITION": "4",
+      "COLUMN_TYPE": "int",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "COLUMN_NAME": "bank_received_at",
+      "ORDINAL_POSITION": "5",
+      "COLUMN_TYPE": "datetime(3)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "COLUMN_NAME": "confirmed_at",
+      "ORDINAL_POSITION": "6",
+      "COLUMN_TYPE": "datetime(3)",
+      "IS_NULLABLE": "NO",
+      "COLUMN_DEFAULT": null,
+      "EXTRA": "",
+      "CHARACTER_SET_NAME": null,
+      "COLLATION_NAME": null
+    }
+  ],
+  "foreignKeys": [
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "CONSTRAINT_NAME": "fk_points_mall_cancel_expiry",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "expiry_txn_id",
+      "REFERENCED_TABLE_NAME": "points_transactions",
+      "REFERENCED_COLUMN_NAME": "id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "CONSTRAINT_NAME": "fk_points_mall_cancel_lot",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "lot_id",
+      "REFERENCED_TABLE_NAME": "points_lots",
+      "REFERENCED_COLUMN_NAME": "id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "CONSTRAINT_NAME": "fk_points_mall_cancel_lot_parent",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "order_id",
+      "REFERENCED_TABLE_NAME": "points_mall_cancellations",
+      "REFERENCED_COLUMN_NAME": "order_id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "CONSTRAINT_NAME": "fk_points_mall_cancel_lot_parent",
+      "ORDINAL_POSITION": "2",
+      "COLUMN_NAME": "original_debit_txn_id",
+      "REFERENCED_TABLE_NAME": "points_mall_cancellations",
+      "REFERENCED_COLUMN_NAME": "debit_txn_id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "CONSTRAINT_NAME": "fk_points_mall_cancel_reversal",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "reversal_txn_id",
+      "REFERENCED_TABLE_NAME": "points_transactions",
+      "REFERENCED_COLUMN_NAME": "id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "CONSTRAINT_NAME": "fk_points_mall_cancel_actor",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "actor_id",
+      "REFERENCED_TABLE_NAME": "users",
+      "REFERENCED_COLUMN_NAME": "id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "CONSTRAINT_NAME": "fk_points_mall_cancel_debit",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "debit_txn_id",
+      "REFERENCED_TABLE_NAME": "points_transactions",
+      "REFERENCED_COLUMN_NAME": "id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "CONSTRAINT_NAME": "fk_points_mall_cancel_order",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "order_id",
+      "REFERENCED_TABLE_NAME": "points_mall_fulfillment",
+      "REFERENCED_COLUMN_NAME": "order_id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "CONSTRAINT_NAME": "fk_points_mall_fulfillment_order",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "order_id",
+      "REFERENCED_TABLE_NAME": "points_redemption_orders",
+      "REFERENCED_COLUMN_NAME": "order_id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "CONSTRAINT_NAME": "fk_points_mall_receipt_actor",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "confirmed_by",
+      "REFERENCED_TABLE_NAME": "users",
+      "REFERENCED_COLUMN_NAME": "id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "CONSTRAINT_NAME": "fk_points_mall_receipt_order",
+      "ORDINAL_POSITION": "1",
+      "COLUMN_NAME": "order_id",
+      "REFERENCED_TABLE_NAME": "points_mall_fulfillment",
+      "REFERENCED_COLUMN_NAME": "order_id",
+      "UPDATE_RULE": "NO ACTION",
+      "DELETE_RULE": "RESTRICT"
+    }
+  ],
+  "checks": [
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "CONSTRAINT_NAME": "chk_points_mall_cancel_lot",
+      "ENFORCED": "YES",
+      "CHECK_CLAUSE": "((`original_points` > 0) and (((`restored_points` = `original_points`) and (`expired_points` = 0) and (`expiry_txn_id` is null)) or ((`restored_points` = 0) and (`expired_points` = `original_points`) and (`expiry_txn_id` is not null))))"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "CONSTRAINT_NAME": "chk_points_mall_cancel",
+      "ENFORCED": "YES",
+      "CHECK_CLAUSE": "((char_length(trim(`reason`)) > 0) and ((`restored_points` + `expired_points`) > 0))"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "CONSTRAINT_NAME": "chk_points_mall_delivery_fee",
+      "ENFORCED": "YES",
+      "CHECK_CLAUSE": "(((`delivery_code` = _utf8mb4\\'pelican\\') and (`shipping_fee` = 125)) or ((`delivery_code` = _utf8mb4\\'post\\') and (`shipping_fee` = 80)) or ((`delivery_code` in (_utf8mb4\\'seven_eleven\\',_utf8mb4\\'family_mart\\')) and (`shipping_fee` = 60)))"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "CONSTRAINT_NAME": "chk_points_mall_envelope",
+      "ENFORCED": "YES",
+      "CHECK_CLAUSE": "((json_type(`envelope`) = _utf8mb4\\'OBJECT\\') and (json_contains_path(`envelope`,_utf8mb4\\'all\\',_utf8mb4\\'$.canonicalVersion\\',_utf8mb4\\'$.mode\\',_utf8mb4\\'$.policyVersion\\',_utf8mb4\\'$.deliveryCode\\',_utf8mb4\\'$.shippingFee\\',_utf8mb4\\'$.destination.kind\\') = 1) and (json_type(json_extract(`envelope`,_utf8mb4\\'$.canonicalVersion\\')) = _utf8mb4\\'INTEGER\\') and (json_type(json_extract(`envelope`,_utf8mb4\\'$.mode\\')) = _utf8mb4\\'STRING\\') and (json_type(json_extract(`envelope`,_utf8mb4\\'$.policyVersion\\')) = _utf8mb4\\'STRING\\') and (json_type(json_extract(`envelope`,_utf8mb4\\'$.deliveryCode\\')) = _utf8mb4\\'STRING\\') and (json_type(json_extract(`envelope`,_utf8mb4\\'$.shippingFee\\')) = _utf8mb4\\'STRING\\') and (json_type(json_extract(`envelope`,_utf8mb4\\'$.destination.kind\\')) = _utf8mb4\\'STRING\\') and (json_extract(`envelope`,_utf8mb4\\'$.canonicalVersion\\') = 1) and (json_unquote(json_extract(`envelope`,_utf8mb4\\'$.mode\\')) = _utf8mb4\\'points-mall-shipping-confirmation\\') and (json_unquote(json_extract(`envelope`,_utf8mb4\\'$.policyVersion\\')) = `policy_version`) and (json_unquote(json_extract(`envelope`,_utf8mb4\\'$.deliveryCode\\')) = `delivery_code`) and (json_unquote(json_extract(`envelope`,_utf8mb4\\'$.shippingFee\\')) = concat(`shipping_fee`,_utf8mb4\\'.00\\')) and (((`delivery_code` in (_utf8mb4\\'pelican\\',_utf8mb4\\'post\\')) and (json_unquote(json_extract(`envelope`,_utf8mb4\\'$.destination.kind\\')) = _utf8mb4\\'address\\')) or ((`delivery_code` in (_utf8mb4\\'seven_eleven\\',_utf8mb4\\'family_mart\\')) and (json_unquote(json_extract(`envelope`,_utf8mb4\\'$.destination.kind\\')) = _utf8mb4\\'store\\'))))"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "CONSTRAINT_NAME": "chk_points_mall_policy",
+      "ENFORCED": "YES",
+      "CHECK_CLAUSE": "(`policy_version` = _utf8mb4\\'points-mall-shipping-bank-v1\\')"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "CONSTRAINT_NAME": "chk_points_mall_state",
+      "ENFORCED": "YES",
+      "CHECK_CLAUSE": "((`version` > 0) and (`updated_at` >= `created_at`) and (((`fulfillment_status` = _utf8mb4\\'cancelled\\') and (`cancelled_at` is not null) and (`cancelled_at` >= `created_at`)) or ((`fulfillment_status` in (_utf8mb4\\'pending\\',_utf8mb4\\'shipped\\')) and (`cancelled_at` is null))))"
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "CONSTRAINT_NAME": "chk_points_mall_receipt",
+      "ENFORCED": "YES",
+      "CHECK_CLAUSE": "((`amount` > 0) and (char_length(trim(`reference`)) > 0) and (`bank_received_at` <= `confirmed_at`))"
+    }
+  ],
+  "indexes": [
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "INDEX_NAME": "fk_points_mall_cancel_lot",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "lot_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "INDEX_NAME": "fk_points_mall_cancel_lot_parent",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "order_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "INDEX_NAME": "fk_points_mall_cancel_lot_parent",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "2",
+      "COLUMN_NAME": "original_debit_txn_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": "0",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "order_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": "0",
+      "SEQ_IN_INDEX": "2",
+      "COLUMN_NAME": "lot_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "INDEX_NAME": "uq_points_mall_cancel_expiry",
+      "NON_UNIQUE": "0",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "expiry_txn_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellation_lots",
+      "INDEX_NAME": "uq_points_mall_cancel_reversal",
+      "NON_UNIQUE": "0",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "reversal_txn_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "INDEX_NAME": "fk_points_mall_cancel_actor",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "actor_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "INDEX_NAME": "fk_points_mall_cancel_debit",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "debit_txn_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": "0",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "order_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "INDEX_NAME": "uq_points_mall_cancel_identity",
+      "NON_UNIQUE": "0",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "order_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_cancellations",
+      "INDEX_NAME": "uq_points_mall_cancel_identity",
+      "NON_UNIQUE": "0",
+      "SEQ_IN_INDEX": "2",
+      "COLUMN_NAME": "debit_txn_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "INDEX_NAME": "idx_points_mall_fulfillment_state",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "fulfillment_status",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "INDEX_NAME": "idx_points_mall_fulfillment_state",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "2",
+      "COLUMN_NAME": "order_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_fulfillment",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": "0",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "order_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "INDEX_NAME": "idx_points_mall_receipt_actor",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "confirmed_by",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "INDEX_NAME": "idx_points_mall_receipt_actor",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "2",
+      "COLUMN_NAME": "confirmed_at",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "INDEX_NAME": "idx_points_mall_receipt_actor",
+      "NON_UNIQUE": "1",
+      "SEQ_IN_INDEX": "3",
+      "COLUMN_NAME": "order_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    },
+    {
+      "TABLE_NAME": "points_mall_shipping_receipts",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": "0",
+      "SEQ_IN_INDEX": "1",
+      "COLUMN_NAME": "order_id",
+      "INDEX_TYPE": "BTREE",
+      "IS_VISIBLE": "YES"
+    }
+  ]
+}

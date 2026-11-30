@@ -1,0 +1,154 @@
+# cosmetic_v2 正式部署前檢查清單（baseline-6）
+
+對象：負責 Ubuntu 部署的你與本機 DBA。每一項都要有「誰確認、何時、證據檔」才算完成。
+任何一項未完成：不部署、不啟用正式商城。
+現有線上資料皆為測試資料，首發直接以全新 `cosmetic_v2` 上線，**不遷移、不保留舊資料**；舊 `cosmetic` 僅在切換穩定前保留為程式回退點（見 F）。
+
+部署路徑：開發 repo（本 repo）→ 已審查 commit → 正式 repo `chiuhsiaohsuan/cosmetic_web_pages`（本機 `C:\Users\user\Desktop\網頁\cosmetic`）→ 公司 Ubuntu 建置後端與資料庫。
+
+## A. 建置包與演練
+
+- [ ] Windows rehearsal4（`.tmp/cosmetic_e2e_v2b4_rehearsal/build-and-verify-b4.ps1`）6 步全 PASS，留存 `evidence-b4-*.json`。
+- [ ] rehearsal4 最小 smoke test S1 PASS（README 所列；S2 視核准）。
+- [ ] Ubuntu 上傳的 `backend/schema/cosmetic_v2/` 逐檔 `sha256sum` 與 MANIFEST 相同
+      （010 `579b66f6…c1264`、020 `9541d930…fd83`、030 `e112a5f0…a5fa`、035 `990b34c4…fc26`、040 `f7b30448…7c0b`、050 `6c4311f9…e8e7`、051 `f41e396c…dd65`、900 `51fda526…a702`、901 `bfd378a2…d6a0`、MANIFEST `2b97e0fc…23c4`）。
+- [ ] 部署的程式碼來自已審查、已 commit 的版本：以 `fix/phase4-npm-security` 同步當下的最新 commit 為候選版本，同步前確認 `git status` 沒有未 commit 變更（2026-11-27 起工作樹已無未 commit 變更）。
+- [ ] 同一候選 commit 同步至正式 repo `cosmetic_web_pages`：記錄開發 repo commit hash 與正式 repo commit hash 的對應；不帶入 `.env`、`.tmp/`、測試資料匯出、UAT 設定。須包含日曆原始檔 `backend/data/points-mall-calendars/` 與 `backend/tools/points-mall-calendar-init.cjs`（點數商城需要）。
+- [ ] 前端正式建置一律使用 `npm run build`（預設 `production` 設定，入口 `main.release.ts`，API 指向 `https://api.chengyi-group.com.tw`）；不使用 `release-local`／`feature-local`／`demo`／`https-test`。
+- [ ] 建庫只用 `backend/schema/cosmetic_v2/`（baseline-6，89 tables；依 MANIFEST order 執行 010→051）；**不使用** `backend/schema/fresh-install-001.sql`（2026-11-06 舊空庫方案，48 tables）。
+- [ ] Linux 非正式隔離驗證（Windows 測試不能替代，`UBUNTU_DEPLOYMENT.md` 記錄為 NOT TESTED）：核對 `uname -m`、glibc、Node／npm 版本後 `npm ci --include=optional` 與 `npm ci --prefix backend --omit=dev --include=optional`（不可複製 Windows `node_modules`）；Sharp PNG／JPEG／WebP 編解碼；以服務帳號權限實測上傳讀寫（禁止 777）。
+      → 2026-11-26 開發筆電 Docker（ubuntu:26.04、glibc 2.43、Node 24.18.0／npm 11.16.0）演練 PASS，見 `verification/linux-rehearsal-20261126/`；正式主機仍需實際執行一次。
+- [ ] 正式 CORS 來源與實際前端網域一致，並以實際網域驗證 LIFF 預約 preflight（`X-Booking-Client`、`X-Line-Id-Token`）。
+      → 2026-11-26 確認：正式網址只有 `https://chengyi-group.com.tw`（Firebase Hosting；http 會 301 導向 https）。`www.chengyi-group.com.tw` 沒有 DNS 紀錄，因此 CORS **不加 www**。程式中的 canonical、sitemap、robots.txt、隱私權政策也都只用不含 www 的網址。若日後要讓 www 可用，應在 Firebase 設成「導向」不含 www 的網址，CORS 仍不需更動。
+
+## B. Ubuntu MySQL 建置權限（root@localhost，本機 DBA 執行；不擴充 chengyi）
+
+- [ ] 識別：`@@server_uuid = 79d759e3-84d7-11f1-9681-000c29897e75`、MySQL 8.4.13、`bind_address = 127.0.0.1`（不開放 3306、不改防火牆）。
+- [ ] 目標不存在：`cosmetic_v2` Schema、`cosmetic_v2_definer/mall/app` 帳號皆不存在；存在即 STOP。
+- [ ] root 具備 CREATE、CREATE USER、CREATE VIEW、CREATE ROUTINE、TRIGGER、GRANT OPTION、SET_ANY_DEFINER（觸發器／View／函式使用其他 DEFINER）。
+- [ ] Binary logging：`log_bin = ON`、`log_bin_trust_function_creators = OFF` → 035 的 `CREATE FUNCTION` 需要 root 具 SUPER（已宣告 `READS SQL DATA`）。不更改這兩個系統變數。
+- [ ] DEFINER `cosmetic_v2_definer@localhost` 為 ACCOUNT LOCK；`cosmetic_v2_mall`／`cosmetic_v2_app` 為 `@127.0.0.1`、RANDOM PASSWORD（只顯示一次，私下保存，不貼到對話或檔案）。
+- [ ] 建置後執行 900（root）與 901（以 `cosmetic_v2_app` 執行）：tables 89、fk 182、checks 109（含 050、051）、triggers 55、views 1、routines 1、auditView 2、rows 0；站台帳號 auditRows 2，SHOW GRANTS 無 TRIGGER/EXECUTE/DDL/GRANT OPTION。
+- [ ] 三個鎖定讀取 GRANT 已存在且精確：`order_items UPDATE(id)`、`commerce_refund_items UPDATE(refund_id)`、`service_schedule_resources UPDATE`。
+- [ ] 050（root 執行）：建立 `shipping_methods`，站台帳號 SELECT/INSERT/UPDATE、商城帳號 SELECT。
+- [ ] 051（root 執行，接在 050 之後）：混合結帳。建立 `points_mall_order_links`（商城帳號 SELECT/INSERT、站台帳號 SELECT），兌換單新增 `linked_hold`／`linked_released` 狀態（同名 CHECK 置換）。執行後 900 須為 tables 89、fk 182、checks 109。
+- 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
+
+## C. 正式環境設定與金鑰（只確認「已設定」，不在對話中輸出值）
+
+- [ ] `DB_HOST=127.0.0.1`（帳號 host 為 127.0.0.1，必須走 TCP，不可用 socket／`localhost`）、`DB_NAME=cosmetic_v2`、`DB_USER=cosmetic_v2_app`。
+- [ ] **點數商城兌換（2026-11-26 決定首發包含）** 的設定：
+      - `POINTS_MALL_CHECKOUT_DB_USER=cosmetic_v2_mall` 與其密碼（040 產生；不可等於 `DB_USER`、不可為 root）、`POINTS_MALL_CHECKOUT_DB_UUID=<@@server_uuid>`；並**明確設定** `POINTS_MALL_CHECKOUT_DB_NAME=cosmetic_v2`（不會沿用 `DB_NAME`，漏設時結帳以 `DB_TARGET_REQUIRED` 保持關閉且不寫日誌，2026-11-26 演練發現）。完整設定以 `backend/deploy/production.env.template` 為準。
+      - `POINTS_MALL_SHIPPING_RULE`：`fixed`（固定運費）、`free`（免運）或 `threshold_free:<點數門檻>`，由營運決定。非 `free` 時必須有 `COMMERCE_BANK_TRANSFER_INSTRUCTIONS`，且資料庫中須有**已核准並選用的日曆**（D 節），否則結帳啟動檢查失敗、維持關閉。
+      - `POINTS_MALL_FULFILLMENT_ENABLED=true`（兌換商品需走出貨流程時）。
+      - `POINTS_MALL_CHECKOUT_ENABLED=true`：**在維護窗口內完成日曆匯入後才設定**（見 H 節第 5 步）。啟動檢查失敗時結帳會自動保持關閉，原因記錄在 API 日誌「points mall checkout stays closed」。
+- [ ] `MEMBER_SECURITY_ENABLED`、JWT secret（新產生，不沿用測試值）、Cookie 安全屬性（HTTPS）、CSRF。
+- [ ] `COMMERCE_BANK_TRANSFER_INSTRUCTIONS`（正式匯款資訊經人工核對）、`POINTS_MALL_SHIPPING_RULE`、SMTP 正式寄件設定、LINE 相關設定（未啟用者保持關閉）。
+- [ ] **LINE 會員專區（2026-11-27 決定首發包含）**，需在 LINE Developers 與官方帳號後台準備：
+      - LINE Login channel（與官方帳號同一個 Provider，否則 LINE 使用者 ID 對不上綁定）：`LINE_LOGIN_CHANNEL_ID`／`SECRET`、`LINE_CALLBACK_URL=https://<API 網域>/api/line/callback`、`LINE_SITE_URL=https://<網站網域>/`、`LINE_BINDING_ENABLED=true`；Messaging API 的 `LINE_MESSAGING_CHANNEL_SECRET`、`LINE_BOT_USER_ID`（綁定時查核好友）。
+      - 在同一個 LINE Login channel 新增 LIFF app：Endpoint `https://<網站網域>/liff/member`、Scope 含 `openid`、Size Full。填入 `LINE_LIFF_MEMBER_ID`（LIFF ID）、`LINE_LIFF_CHANNEL_ID`（該 channel ID，須等於 LIFF ID 的前段）、`LINE_LIFF_LOGIN_ENABLED=true`。
+      - 官方帳號圖文選單新增「會員專區」，連結 `https://liff.line.me/<LINE_LIFF_MEMBER_ID>`。
+      - 實機驗收（正式網域、手機 LINE）：未綁定 → 以 Email 登入 → 在會員專區綁定 LINE → 回到會員專區；關閉後再從圖文選單開啟應自動登入。管理員帳號不能用 LINE 登入（設計如此）。
+      - LINE 推播（出貨／預約提醒）仍維持 `COMMERCE_LINE_SEND_APPROVED=false`。
+- [ ] `.env` 權限僅限執行帳號讀取；未進版控。
+- [ ] `NODE_ENV=production`、`COSMETIC_ENV_FILE` 指向 release 目錄外的環境檔（0600 或受控 0640）；production 不得出現任何非空 `SKU_TEST_*`（否則拒絕啟動）。
+- [ ] `UPLOAD_ROOT` 為 release 目錄外的持久絕對路徑，同層 `${UPLOAD_ROOT}.sku-private` 由服務帳號可讀寫、不經 Nginx 對外；兩者都納入備份。
+- [ ] `SKU_PROD_*` 旗標首次啟動**全部 false**（僅用於 H 節的後端連線確認，之後於維護窗口內改為全開）；`SKU_PROD_APPROVAL_FILE`（核准範圍、期限、精確 DB host/port/schema）與 `SKU_PROD_QUOTE_KEY_FILE`（獨立 32-byte、canonical base64，不可等於 JWT_SECRET）放在 release 外、0600／受控 0640、父目錄不可 group/world-write。
+- [ ] 新 `JWT_SECRET` 生效時，所有 API 程序同步切換（避免舊程序以舊 key 接受請求）；新舊會員 ID 可能重用，切換後所有使用者必須重新登入。
+
+## D. 日曆（人工審閱與核准）
+
+**首發包含點數商城兌換，本節為上線阻擋項目。** 運費匯款的核帳期限（提交後第 2 個工作日 23:59:59）依此日曆計算；沒有已核准的日曆，兌換結帳無法開啟（運費規則為 `free` 時除外）。
+
+- [ ] 2026（115 年，245 工作日／120 休假日，raw sha `0edd80d3…`）與 2027（116 年，244／121，raw sha `e30df188…`）由負責人逐日比對 DGPA 公告，簽核 `REVIEW-CHECKLIST.md`。
+- [ ] 匯入／核准／選用由專責流程執行；日曆寫入權限不授予站台或商城帳號。目前狀態：pending。
+- [ ] `REVIEW-CHECKLIST.md` B 節的公司規則已確認：只依政府辦公日曆、補假與小年夜為非工作日、颱風停班的人工處理方式、每年更新 2028 年日曆的負責人（2027 年 12 月下旬前須完成）、匯入／核准／選用是否由不同管理員執行。
+- [ ] 日曆操作需要正式環境的管理員 ID，因此在維護窗口內、建立第一位管理員之後，由 DBA 以 `backend/tools/points-mall-calendar-init.cjs` 對 2026、2027 各執行 `import` → `approve --source-confirmed` → `select`（見 H 節第 5 步）。事前在本機執行 `verify` 確認原始檔雜湊。
+
+## E. 管理員與營運資料初始化（全新 Schema 為空）
+
+- [ ] 第一位管理員的建立程序（註冊 → Email 驗證 → 由 DBA 以一次性、可稽核的方式升級角色）已書面化並核准。
+- [ ] 事業部（`is_active=1` 且 `show_in_nav=1` 才會公開）、分類（名稱全域唯一）、商品／SKU、圖片。
+- [ ] 點數發放**不需設定**：正式版採固定政策 `commerce-completion-8d-v2`（商品實付每 NT$1 累積 1 點、不含運費、訂單完成後第 8 天生效、有效 12 個月），正式版訂單發點不使用 `points_rules`，該表保持空白即可，不必在後台建立或啟用點數規則（2026-11-27 決定維持固定）。
+- [ ] 配送政策（`fulfillment_profile`、核准的配送區域 `縣市|區`）。
+- [ ] 點數商城：可兌換的商品／SKU、所需點數、兌換上限與庫存；決定運費規則（C 節 `POINTS_MALL_SHIPPING_RULE`）。
+- [ ] **配送通路與運費（2026-11-26 決定，功能已完成）：** 一般商品與點數商城都依配送通路收費，由後台「配送方式」管理（新增、運費、適用範圍、開放／關閉；不可刪除）。訂單保存下單當時的通路名稱、送貨方式與運費，之後修改不影響既有訂單。初始通路：超商 7-11／全家 60、郵局 80、宅配（黑貓／宅配通）130（空清單時頁面有「建立預設通路」按鈕）。運費 0 元的通路在點數商城視為免運。
+- [ ] 核准檔 `policy.shippingMode` 必須為 `"methods"`（不再填 `shippingFee`）；`shippingRegions` 仍限制「寄送到地址」的可配送區域，超商取貨不受區域限制。
+- 日曆後台管理功能：決定上線後再做（2027 年 117 年日曆公布前完成）；首發由 DBA 以工具匯入 2026、2027。
+- [ ] 點數商城每日作業（**沒有自動排程**）：逾期未付運費的兌換單不會自動取消，被保留的點數與庫存會一直佔用。須指定管理員每個工作日到後台點數商城按「檢查逾期與核帳提醒」，確認後批次逾期處理，並處理逾期未核帳的匯款。
+- [ ] 療程：時長規則、資源資格、排班。
+- [ ] 文章、新聞、Banner、網站設定與圖片：空庫不會自動帶回，逐類決定由誰重建。
+- [ ] 商城功能的開啟方式（已決定，2026-11-26）：新版前端（`main.release.ts`）只有在 `COMMERCE_RELEASE_ENABLED=true` 時才會顯示網站，而它要求 10 個 `SKU_PROD_*` 全部開啟，並且郵件、匯款說明、LINE 預約連結都已就緒。因此**不對外逐步開放**，改為在 H 節的維護窗口內一次全開，由公司 IP 完成資料建立與驗收後才對外開放。
+- [ ] `public/sitemap.xml`：開發 repo 已提交僅含 14 個靜態頁面的版本（`npm run sitemap:static`），同步後取代正式 repo 中 28 個舊測試商品網址。商品、療程、文章上架後，本機執行 `SITEMAP_API_BASE_URL=https://api.chengyi-group.com.tw/api npm run sitemap`，確認內容不含測試資料後 commit（GitHub Actions 建置不會連 API，只沿用已提交的檔案）。
+
+## G. 主機、程序與代理（資訊來自 2026-11-07 開發者提供，未實地核對）
+
+- [ ] 重新核對：Ubuntu 26.04 LTS x86_64、glibc 2.43、Node 24.18.0、npm 11.16.0（本機鎖檔以 npm 11.18.0 建立，需實測 `npm ci`）、Nginx 1.28.3、PM2 程序 `cosmetic-api`。
+- [ ] 目前後端執行目錄為 `/home/chengyi/cosmetic_web_pages/backend`（正式 repo 的 clone）。新版**不在原目錄就地覆蓋**：另開新目錄取得同一候選 tag、安裝、驗證後，再把 PM2 指向新目錄；舊目錄保留作為回退。
+- [ ] Nginx：`/api` 與 `/uploads` 代理至 Express；API 的 404／錯誤不可被改成 SPA `index.html`；TLS 有效；上傳 body limit 足夠多圖上傳；API port 不直接對外。
+- [ ] 背景排程 worker（2026-11-26 盤點）：
+      - **首發必須常駐：`workers/commerce.cjs`**（PM2 名稱 `cosmetic-commerce-worker`）。每 60 秒執行：逾期未付款訂單取消（實體商品回補庫存）、點數到期生效、點數失效、到期提醒。沒有它，逾期訂單會一直佔住庫存，會員點數也永遠不會生效。
+      - 會員 Email 在請求當下直接寄出，不需要 worker。
+      - `workers/commerce-local.cjs`、`workers/line-notifications.cjs` 為本機驗收專用，**不可**在正式環境執行。
+      - `workers/line-official.cjs`（出貨 LINE 通知）僅在 `LINE_OFFICIAL_ENABLED=true` 時需要，首發未啟用。
+- [ ] PM2 使用 `backend/ecosystem.config.cjs`：`COSMETIC_ENV_FILE=<絕對路徑> pm2 start ecosystem.config.cjs`，再 `pm2 save`、`pm2 startup` 讓兩個程序開機自動啟動。
+- [ ] Worker 設定（環境檔）：`COMMERCE_WORKER_ENABLED=true`、`COMMERCE_WORKER_DB_UUID=<目標 DB 的 @@server_uuid>`；上線前先執行 `node workers/commerce.cjs --check`，須回傳 `check_ok`。
+- [ ] Worker 停止時的處理：結束碼 2（交易結果不明或連錯資料庫）與 3（設定錯誤）**不會自動重啟**，須查看 `pm2 logs cosmetic-commerce-worker` 最後一筆 `halted`／`config_error` 紀錄，確認資料狀態後才 `pm2 restart`。PM2 列表此時顯示 `waiting restart`，但重啟次數不會增加，不能用狀態文字判斷；程式崩潰（結束碼 1）會在 30 秒後自動重啟。需安排有人每日查看 worker 狀態與日誌。
+- [ ] 2026-11-26 已在 ubuntu:26.04 + MySQL 8.4.13 的 `cosmetic_v2`（以 `cosmetic_v2_app@127.0.0.1` 連線）實測：逾期未付款訂單被取消並產生站內通知；未到期與已付款訂單不受影響；重複執行不重複處理；DB UUID 錯誤時以結束碼 2 停止；非 production 拒絕啟動；日誌無密碼；PM2 在結束碼 2 時不重啟、崩潰時會重啟。
+- [ ] LINE 推播（`COMMERCE_LINE_SEND_APPROVED`）首發未啟用：此時站內通知照常產生，但**療程預約提醒**（前 24 小時與 2 小時）只會在推播時寫入，因此首發期間會員收不到預約提醒。
+      **已決定（2026-11-26）：首發不提供預約提醒**，日後開啟 LINE 推播時一併提供。網站目前沒有任何文字承諾會發送預約提醒；客服說明、預約須知等營運文案也不可寫成會提醒。日後啟用 LINE 推播前，須先把累積的舊 `pending` 通知標記為不發送，避免一次補發大量過期通知。
+
+## F. 回退與切換
+
+- [ ] 舊 `cosmetic` 為測試資料，不遷移；切換穩定前不 DROP、不 ALTER 舊 Schema 與帳號 `chengyi`，穩定後另案清除（清除前可留一份傾印備查，非必要）。
+- [ ] 回退方式＝把站台設定與程式版本改回舊版並重啟；事先演練一次。
+- [ ] **回退分界：** 只有在新站尚未產生任何真實資料（會員、訂單、付款、庫存、圖片）前，才能直接切回舊版。一旦有新資料，改為關閉新結帳等寫入、保留查詢與取消、向前修復；不得以舊備份覆蓋或 DROP 新資料。
+- [ ] **上線順序：** 正式 repo 合併到 `main` 會由 GitHub Actions 自動部署前端（Firebase `live`），而 `main.release.ts` 啟動時必須取得 `/api/commerce/capabilities`，否則整站只顯示「新版網站尚未準備完成，請稍後再試或聯繫客服」。切換一律依 **H 節維護窗口程序**進行。Firebase PR 預覽網址的網域不在後端 CORS 清單內，無法連正式 API，前端驗收改在 H 節以公司 IP 於正式網域進行。
+- [ ] 回退前端：在 GitHub revert 合併 commit（再次觸發自動部署），或於 Firebase Hosting 主控台回滾至前一版。
+
+## H. 切換當天：維護窗口程序（2026-11-26 決定採用）
+
+原理：維護期間由 Nginx 讓 API 只對公司 IP 開放。一般訪客開啟網站時，新版前端取不到 `/api/commerce/capabilities`，會自動顯示「新版網站尚未準備完成，請稍後再試或聯繫客服」，即為維護畫面；公司 IP 則可看到完整網站，用來建立管理員、上架資料與驗收。
+
+**維護窗口時長：3 天（2026-11-27 決定）。** 確切日期待驗收完成後決定並事先公告。www 導向暫不設定（網址只用不含 www 的正式網域）。
+
+**事前（不影響現有網站）**
+- [ ] A～G 節完成；正式 repo 的發布 PR（`release/v2` → `main`）已建立、CI 建置通過，但**尚未合併**。
+- [ ] 確認公司對外固定 IP；驗收人員須使用公司有線網路的電腦。
+- [ ] 手機驗收（LINE 綁定、LIFF 預約、手機版畫面）：公司沒有 Wi-Fi，行動網路的 IP 也不在白名單內。做法是在接公司有線網路的筆電上開啟 Windows「行動熱點」（設定 → 網路和網際網路 → 行動熱點，分享來源選「乙太網路」），手機連上這個熱點，對外 IP 即為公司 IP。
+      - 事前向公司 IT 確認可以開熱點；開發筆電已確認有 Wi-Fi 網卡（Realtek 8852BE）。
+      - 事前演練一次：手機連熱點後開啟 IP 查詢網站，顯示的 IP 須等於白名單中的公司 IP。
+      - 熱點設定強密碼，驗收完立即關閉。
+      - 備案：若不能開熱點，在驗收當下查詢手機行動網路的 IP，暫時加入白名單，測完立即移除。行動網路 IP 會變動，且可能與其他用戶共用，因此只作短時間使用。
+- [ ] 預先寫好並以 `nginx -t` 檢查維護設定（尚不 reload），例如：
+
+  ```nginx
+  # http 區塊
+  geo $cosmetic_maintenance_allow { default 0; 公司固定IP/32 1; }
+
+  # api.chengyi-group.com.tw 的 server 區塊
+  location = /api/line/webhook { proxy_pass http://後端; }   # LINE 以簽章驗證，不受白名單限制
+  location /api/ {
+      if ($cosmetic_maintenance_allow = 0) { return 503; }
+      proxy_pass http://後端;
+  }
+  ```
+- [ ] 新後端目錄已安裝並驗證（G 節）；`cosmetic_v2` 已建立且 900／901 通過（B 節）；環境檔、核准檔（10 個 scope 全列）、報價金鑰檔已就位（C 節）。
+- [ ] 預先公告維護時段；匯款說明、LINE 預約連結、正式郵件設定已人工核對。
+
+**窗口內（依序執行，每步記錄時間與結果）**
+1. [ ] Nginx 套用維護設定並 `reload`；從非白名單網路確認 API 回 503。
+2. [ ] PM2 指向新後端目錄，以 `SKU_PROD_*` 全關、`COMMERCE_RELEASE_ENABLED` 未設啟動；從公司 IP 以 `curl` 確認 `/api/commerce/capabilities` 回 200、資料庫連線正常。
+3. [ ] 改為正式設定（10 個 `SKU_PROD_*` 全開、`COMMERCE_RELEASE_ENABLED=true`）後重啟；啟動檢查若有任何設定缺漏會拒絕啟動，須修正後才可繼續。從公司 IP 確認 capabilities 回傳 `enabled: true`。
+4. [ ] 合併發布 PR 到 `main`，等待 GitHub Actions 部署完成。從非白名單網路開啟網站，確認顯示「新版網站尚未準備完成」；從公司 IP 開啟，確認是新版完整網站。
+5. [ ] 建立第一位管理員（E 節程序），到後台「配送方式」建立通路並確認運費，上架事業部、分類、商品／SKU、療程、排班、文章、新聞、Banner。
+   - [ ] 點數商城：DBA 以管理員 ID 對 2026、2027 日曆執行 `import` → `approve --source-confirmed` → `select`；在環境檔設定 `POINTS_MALL_CHECKOUT_ENABLED=true` 後 `pm2 restart cosmetic-api`；API 日誌**沒有**「points mall checkout stays closed」，且 `/api/points-mall/checkout-capabilities` 回傳 `enabled: true`。若仍關閉且日誌沒有原因，代表是設定檢查未通過（例如漏設 `POINTS_MALL_CHECKOUT_DB_NAME`），以 `services/points-mall-checkout-production.js` 的 `config()` 對同一份環境檔檢查原因（演練站的 `mall-on` 會自動顯示）。接著上架兌換商品與點數設定。
+6. [ ] 公司 IP 端到端驗收：註冊與 Email 驗證、登入、商品購買→匯款→後台核款→出貨、取消、退款；點數商城兌換（扣點與庫存保留→運費匯款申報→後台核帳→出貨；會員取消返點與回補庫存；後台退款；逾期未付以「檢查逾期」批次處理後返點與回補庫存）；療程預約（含無 LINE 會員）、改期／取消、LINE 綁定與 LIFF 預約；會員與管理員權限隔離。驗收用的訂單與帳號於對外開放前取消或標記，不留下會被誤認為真實交易的資料。
+7. [ ] 產生正式 sitemap（E 節），commit 後經 PR 合併（會再部署一次前端）。
+8. [ ] `pm2 ls` 確認 `cosmetic-api` 與 `cosmetic-commerce-worker` 都在執行；`pm2 logs cosmetic-commerce-worker` 有 `started`，沒有 `halted`／`config_error`。第 6 步驗收時建立一筆未付款訂單並將期限調到過去（或等期限經過），確認 worker 會自動取消並回補庫存。
+9. [ ] 移除 Nginx 維護設定並 `reload`；從非白名單網路與手機行動網路確認網站正常。宣布維護結束。
+
+**窗口內回退（第 9 步之前隨時可用，尚無真實顧客資料）**
+- PM2 指回舊後端目錄並重啟；在 GitHub revert 合併 commit 或於 Firebase 主控台回滾前端；移除 Nginx 維護設定。第 9 步之後改依 F 節「回退分界」。
+- [ ] 新 `cosmetic_v2` 上線後建立每日備份（資料庫＋上傳圖片），並完成一次還原演練。
+- [ ] 點數商城兌換**首發即開放**（2026-11-26 決定）。前提：D 節日曆已審查、管理員已建立、兌換商品與設定已上架、H 節第 6 步兌換流程驗收通過。任一未完成即不對外開放（不得在兌換關閉的狀態下對外上線）。

@@ -11,5 +11,6 @@ Disallow: /payment/
 Disallow: /orders
 Disallow: /reset-password
 Disallow: /admin/
+Disallow: /liff/
 
 Sitemap: https://chengyi-group.com.tw/sitemap.xml

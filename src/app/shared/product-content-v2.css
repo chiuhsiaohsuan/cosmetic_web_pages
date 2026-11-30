@@ -1,0 +1,20 @@
+:host { display: block; margin-top: 48px; }
+.attributes { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; max-width: 720px; margin: 0 auto 40px; padding: 20px 24px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-card); font-size: 14px; }
+.attributes dt { color: var(--color-muted); }
+.attributes dd { margin: 0; color: var(--color-ink); white-space: pre-line; }
+.content-tabs { display: flex; justify-content: center; gap: 8px; border-bottom: 1px solid var(--color-line); overflow-x: auto; scrollbar-width: none; }
+.content-tabs button { flex: none; min-height: 48px; padding: 12px 24px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--color-muted); font: inherit; font-size: 15px; letter-spacing: .06em; cursor: pointer; }
+.content-tabs button:hover { color: var(--color-ink); }
+.content-tabs button.on { border-bottom-color: var(--color-brand); color: var(--color-ink); font-weight: 500; }
+.content-panel { max-width: 800px; margin: 40px auto 0; }
+.content-panel img { display: block; width: 100%; height: auto; }
+.text, .plain { margin: 0; white-space: pre-line; line-height: 2; color: var(--color-text); }
+.plain { max-width: 800px; margin: 0 auto 32px; }
+@media (max-width: 640px) {
+  :host { margin-top: 32px; }
+  .content-tabs { justify-content: flex-start; }
+  .content-tabs button { padding: 10px 14px; font-size: 14px; }
+  .content-panel { margin-top: 24px; }
+  .attributes { grid-template-columns: 1fr; gap: 2px; }
+  .attributes dd { margin-bottom: 8px; }
+}

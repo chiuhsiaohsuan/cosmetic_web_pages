@@ -1,169 +1,76 @@
 <section class="article-edit-page">
-
   <div class="page-header">
-
-    <div>
-      <h1>編輯文章</h1>
-      <p>修改文章內容</p>
-    </div>
-
+    <div><h1>編輯文章</h1></div>
+    <button type="button" class="secondary" (click)="goBack()" [disabled]="submitting()">返回文章列表</button>
   </div>
 
+  @if (loading()) {
+    <app-admin-state kind="loading" title="正在讀取文章" />
+  } @else if (loadError()) {
+    <app-admin-state kind="error" title="無法讀取文章" [detail]="loadError()"
+      [action]="articleId > 0 ? '重新讀取' : ''" (activate)="loadArticle()" />
+  } @else if (loaded()) {
+    <form #articleForm="ngForm" [attr.aria-busy]="submitting()" (ngSubmit)="saveArticle()">
+      <fieldset class="article-fields" [disabled]="submitting() || needsReview()">
+        <div class="article-layout">
+          <section class="article-card">
+            <h2>文章內容</h2>
+            <div class="article-fields">
+              <div class="field">
+                <label for="title">文章標題</label>
+                <input id="title" type="text" [(ngModel)]="article().title" name="title" maxlength="200" required>
+              </div>
+              <div class="field">
+                <label for="description">摘要</label>
+                <small>顯示在文章列表與分享預覽，建議 1～2 句。</small>
+                <textarea id="description" [(ngModel)]="article().description" name="description" rows="3" required></textarea>
+              </div>
+              <div class="field">
+                <label for="context">內文</label>
+                <textarea id="context" class="content" [(ngModel)]="article().context" name="context" required></textarea>
+              </div>
+            </div>
+          </section>
 
-  <div class="form-card">
-
-    <form (ngSubmit)="saveArticle()">
-
-      <!-- 標題 -->
-      <div class="form-group">
-
-        <label for="title">
-          文章標題
-        </label>
-
-        <input
-          id="title"
-          type="text"
-          [(ngModel)]="article().title"
-          name="title"
-          placeholder="請輸入文章標題"
-        >
-
-      </div>
-
-
-      <!-- 描述 -->
-      <div class="form-group">
-
-        <label for="description">
-          文章描述
-        </label>
-
-        <textarea
-          id="description"
-          [(ngModel)]="article().description"
-          name="description"
-          rows="4"
-          placeholder="請輸入文章描述">
-        </textarea>
-
-      </div>
-      <div class="form-group">
-
-        <label for="context">
-          文章內容
-        </label>
-
-        <textarea
-          id="context"
-          [(ngModel)]="article().context"
-          name="context"
-          rows="4"
-          placeholder="請輸入文章內容">
-        </textarea>
-
-      </div>
-
-      <!-- 分類 -->
-      <div class="form-group">
-
-        <label for="category">
-          文章分類
-        </label>
-
-        <select
-          id="category"
-          [(ngModel)]="article().category"
-          name="category">
-
-          <option value="">請選擇分類</option>
-
-          <option value="trend">
-            趨勢話題
-          </option>
-          <option value="share">
-            美麗分享
-          </option>
-
-        </select>
-
-      </div>
-
-
-      <!-- 日期 -->
-      <div class="form-group">
-
-        <label for="date">
-          發布日期
-        </label>
-
-        <input
-          id="date"
-          type="date"
-          [(ngModel)]="article().date"
-          name="date"
-        >
-
-      </div>
-
-
-      <div>
-        <label>文章圖片</label>
-
-        <input
-          type="file"
-          accept="image/*"
-          (change)="onImageSelected($event)"
-        />
-
-        @if (imagePreview) {
-
-          <div>
-            <p>圖片預覽：</p>
-
-            <img
-              [src]="imagePreview"
-              width="300"
-              alt="圖片預覽"
-            />
-          </div>
-
-        } @else if (article().image) {
-
-          <div>
-            <p>目前圖片：</p>
-
-            <img
-              [src]="environment.imageUrl + '/uploads/' + article().image"
-              width="300"
-              alt="目前圖片"
-            />
-          </div>
-
-        }
-      </div>
-
-
-      <!-- 按鈕 -->
-      <div class="form-actions">
-
-        <button
-          type="button"
-          class="cancel-btn"
-          (click)="goBack()">
-          取消
-        </button>
-
-        <button
-          type="submit"
-          class="save-btn">
-          儲存修改
-        </button>
-
-      </div>
-
+          <aside class="article-side">
+            <section class="article-card">
+              <h2>發布設定</h2>
+              <div class="article-fields">
+                <div class="field">
+                  <label for="category">分類</label>
+                  <select id="category" [(ngModel)]="article().category" name="category" required>
+                    <option value="">請選擇分類</option>
+                    <option value="trend">趨勢話題</option>
+                    <option value="share">美麗分享</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="date">發布日期</label>
+                  <input id="date" type="date" [(ngModel)]="article().date" name="date" required>
+                </div>
+                <div class="field">
+                  <label for="article-image">封面圖片</label>
+                  <div class="cover">
+                    @if (imagePreview) { <img [src]="imagePreview" alt="新封面圖片預覽"> }
+                    @else if (article().image) { <img [src]="environment.imageUrl + '/uploads/' + article().image" alt="目前封面圖片"> }
+                    @else { 尚未設定圖片 }
+                  </div>
+                  <label class="file-button">更換圖片<input type="file" id="article-image" aria-describedby="article-image-help"
+                    [attr.aria-invalid]="imageError() ? 'true' : null" accept="image/png,image/jpeg,image/webp" (change)="onImageSelected($event)" /></label>
+                  <small id="article-image-help">PNG、JPEG 或 WebP；不更換時保留原圖。</small>
+                  @if (imageError()) { <p role="alert" class="admin-field-error">{{ imageError() }}原先圖片會保留。</p> }
+                </div>
+              </div>
+            </section>
+            @if (formError()) { <p class="admin-field-error" role="alert">{{ formError() }}</p> }
+            <div class="side-actions">
+              <button type="submit" [disabled]="submitting() || needsReview() || articleForm.invalid" class="save-btn">{{ submitting() ? '儲存中…' : '儲存修改' }}</button>
+              <button type="button" class="secondary cancel-btn" (click)="goBack()">取消</button>
+            </div>
+            @if (needsReview()) { <a class="admin-secondary-link" routerLink="/admin/articles">返回文章管理核對</a> }
+          </aside>
+        </div>
+      </fieldset>
     </form>
-
-  </div>
-
+  }
 </section>

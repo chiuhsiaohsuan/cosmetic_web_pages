@@ -1,5 +1,8 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { catchError, map, of, switchMap } from 'rxjs';
 import { ProductService } from '../services/product';
+import { CatalogApi, PublicFamily } from '../catalog/catalog-api';
+import { skinTypeFromResult } from '../shared/product-content-v2';
 import { RouterLink } from "@angular/router";
 import { SkinAnalysisService } from '../services/skinAnalysis';
 import { AuthService } from '../services/auth';
@@ -11,6 +14,7 @@ interface Option { value: AnswerValue; title: string; description?: string; }
 interface Question { key: QuestionKey; title: string; description: string; multiple?: boolean; options: Option[]; }
 interface Answers { age: AnswerValue | ''; feel: AnswerValue | ''; problem: AnswerValue[];  routine: AnswerValue[]; }
 interface AnalysisResult { type: string; description: string; suggestions: string[]; }
+interface RecommendedProduct { id: string; name: string; category: string; price: string; imageUrl: string; link: unknown[]; }
 
 @Component({
   selector: 'app-analysis',
@@ -20,6 +24,7 @@ interface AnalysisResult { type: string; description: string; suggestions: strin
 })
 
 export class Analysis {
+  private readonly catalog = inject(CatalogApi);
   constructor(
       public productService: ProductService,
       private skinAnalysisService: SkinAnalysisService,
@@ -178,38 +183,29 @@ export class Analysis {
   private emptyAnswers(): Answers {
     return { age: '', feel: '', problem: [],  routine: [], };
   }
+  private priceText(f: PublicFamily): string {
+    const p = f.priceSummary.member ?? f.priceSummary.regular;
+    if (!p) return '目前缺貨';
+    return `NT$ ${Number(p.min).toLocaleString()}${p.min !== p.max ? ' 起' : ''}`;
+  }
   private loadRecommendedProducts(skinType: string): void {
 
-      const productSkinType =
-          this.getSkinTypeForProduct(skinType);
-
-      console.log(
-          '查詢商品膚質：',
-          productSkinType
-      );
-
-      this.productService
-          .getRecommendedProducts(productSkinType)
-          .subscribe({
-
-              next: products => {
-
-                this.recommendedProducts.set(products);
-
-              },
-
-              error: error => {
-
-                  console.error(
-                      '取得推薦商品失敗：',
-                      error
-                  );
-
-                  this.recommendedProducts.set([]);
-
-              }
-
-          });
+      // New catalogue: beauty products whose 適合膚質 includes the result; legacy catalogue: the old recommend list.
+      const code = skinTypeFromResult(skinType);
+      this.catalog.capabilities().pipe(
+          switchMap(c => c.source === 'v2'
+              ? (code ? this.catalog.list({ division: 'beauty', skinType: code, sort: 'default', limit: '8' }) : of({ items: [] as PublicFamily[] })).pipe(
+                  map(page => page.items.map((f): RecommendedProduct => ({
+                      id: f.familyId, name: f.name, category: f.category.name, price: this.priceText(f),
+                      imageUrl: this.catalog.image(f.imageUrl) ?? '', link: ['/products/family', f.familyId],
+                  }))))
+              : this.productService.getRecommendedProducts(this.getSkinTypeForProduct(skinType)).pipe(
+                  map(products => products.map((p: any): RecommendedProduct => ({
+                      id: String(p.id), name: p.name, category: p.category, price: 'NT$ ' + p.price,
+                      imageUrl: this.productService.getImageUrl(p.image), link: ['/product', p.id],
+                  }))))),
+          catchError(() => of([] as RecommendedProduct[])),
+      ).subscribe(products => this.recommendedProducts.set(products));
 
   }
   submitTest(): void {

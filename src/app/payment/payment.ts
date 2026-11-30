@@ -1,3 +1,4 @@
+import { parseMoneyToCents, formatCents } from '../shared/money';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -11,6 +12,7 @@ import { environment } from '../../enviroments/enviroment';
   styleUrl: './payment.css',
 })
 export class Payment {
+  sending = signal(false);
 
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
@@ -18,12 +20,12 @@ export class Payment {
 
   // 訂單資料
   orderId = signal(0);
-  totalAmount = signal(0);
+  totalAmount = signal<string | number>('0.00');
 
   // 付款資料
   payerName = signal('');
   accountLast5 = signal('');
-  amount = signal(0);
+  amount = signal<string | number>('0.00');
 
   // 付款資訊是否已送出
   submitted = signal(false);
@@ -55,7 +57,7 @@ export class Payment {
         console.log('取得訂單', order);
 
         // 確認訂單是否可以付款
-        if (order.payment_status !== '未付款') {
+        if (order.payment_method === 'cash_on_delivery' || order.payment_status !== '未付款' || order.order_status !== '待付款') {
 
           alert('此訂單目前無法付款');
 
@@ -86,6 +88,7 @@ export class Payment {
 
 
   submitPayment() {
+    if (this.sending() || this.submitted()) return;
 
     // 取得 Signal 的值
     const payerName = this.payerName();
@@ -111,7 +114,11 @@ export class Payment {
     }
 
     // 檢查付款金額
-    if (Number(amount) !== Number(totalAmount)) {
+    let canonicalAmount: string;
+    try {
+      canonicalAmount = formatCents(parseMoneyToCents(amount));
+      if (parseMoneyToCents(amount) !== parseMoneyToCents(totalAmount)) throw Error();
+    } catch {
       alert(`匯款金額必須為 ${totalAmount} 元`);
       return;
     }
@@ -120,15 +127,17 @@ export class Payment {
       order_id: orderId,
       payer_name: payerName,
       account_last5: accountLast5,
-      amount: Number(amount)
+      amount: canonicalAmount
     };
 
+    this.sending.set(true);
     this.http.post<any>(
       `${environment.apiUrl}/payments`,
       paymentData
     ).subscribe({
 
       next: (res) => {
+        this.sending.set(false);
 
         console.log('付款資訊送出成功', res);
 
@@ -136,6 +145,7 @@ export class Payment {
       },
 
       error: (err) => {
+        this.sending.set(false);
 
         console.error('付款資訊送出失敗', err);
 

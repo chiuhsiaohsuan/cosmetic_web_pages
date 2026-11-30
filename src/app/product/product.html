@@ -1,173 +1,52 @@
-<section class="products">
-
-    <div class="product-heading">
-
-        <p class="eyebrow">
-            Our Products
-        </p>
-
-        <h1>
-            商品
-        </h1>
-
-    </div>
-
-    <div class="product-toolbar">
-
-        <div class="category-wrapper">
-
-            <button
-                class="category-arrow left"
-                type="button"
-                (click)="scrollCategory('left')"
-                aria-label="上一個分類"
-            >
-                ‹
-            </button>
-
-            <div class="category" #categoryScroll>
-
-                @for(category of categories; track category.value) {
-
-                    <button
-                        [class.active]="selectedCategory() === category.value"
-                        (click)="changeCategory(category.value)"
-                    >
-                        {{ category.name }}
-                    </button>
-
-                }
-
-            </div>
-
-            <button
-                class="category-arrow right"
-                type="button"
-                (click)="scrollCategory('right')"
-                aria-label="下一個分類"
-            >
-                ›
-            </button>
-
-        </div>
-
-
-        <!-- Sort -->
-        <div class="sort-control">
-
-            <label for="price-sort">
-                排序:
-            </label>
-
-            <select
-                id="price-sort"
-                [value]="selectedSort()"
-                (change)="changeSort($any($event.target).value)"
-            >
-
-                <option value="default">
-                    預設排序
-                </option>
-
-                <option value="price-asc">
-                    價格由低到高
-                </option>
-
-                <option value="price-desc">
-                    價格由高到低
-                </option>
-
-            </select>
-
-        </div>
-
-    </div>
-
-    <div class="product-count">
-
-        Showing {{ pagedProducts().length }} products
-
-    </div>
-
+<section class="products" [class.business-catalog]="businessPage" [attr.data-division]="divisionSlug">
+  <header class="product-heading" [class.business-hero]="businessPage"><p class="eyebrow">{{businessPage?(division?.eyebrow||'CHENG YI / PRODUCTS & SERVICES'):'Our Products'}}</p><h1>{{pageTitle()}}</h1><p class="heading-note">{{businessPage?(division?.intro||'美妝、飲食與土地，探索承檍的三大業務。'):'為日常挑選一份溫柔，探索適合自己的保養。'}}</p></header>
+  @if(businessPage&&!businessDemo){
+    <div class="catalog-state" role="status"><h2>專區籌備中</h2><p>業務分類與商品資訊尚未正式啟用。</p><a routerLink="/product">瀏覽既有商品</a></div>
+  }@else{
+  <section class="catalog-navigation" aria-label="商品分類導覽">
+    @if(visibleGroups().length){
+      <div class="navigation-row"><span class="navigation-label" id="group-label">{{businessPage?'大分類':'商品類型'}}</span><nav class="catalog-groups" aria-labelledby="group-label">
+        <button type="button" [class.active]="!activeGroup()" [attr.aria-pressed]="!activeGroup()" (click)="changeGroup('')">全部商品</button>
+        @for(group of visibleGroups();track group.id){<button type="button" [class.active]="activeGroup()===group.slug" [attr.aria-pressed]="activeGroup()===group.slug" (click)="changeGroup(group.slug)">{{groupLabel(group)}}</button>}
+      </nav></div>
+    }
+    @if(showCategories()){
+      <div class="navigation-row subcategory-row"><span class="navigation-label" id="subcategory-label">商品分類</span><div class="category-wrapper">
+        @if(categoryOverflow()){<button class="category-arrow" type="button" (click)="scrollCategory('left')" [disabled]="!canScrollLeft()" aria-label="上一個分類">‹</button>}
+        <nav class="category" #categoryScroll (scroll)="categoryScrolled()" aria-labelledby="subcategory-label">
+          <button type="button" [class.active]="selectedCategory()==='all'" [attr.aria-pressed]="selectedCategory()==='all'" (click)="changeGroup(activeGroup())">所有系列</button>
+          @for(category of visibleCategories();track category.id){<button type="button" [class.active]="isSelected(category)" [attr.aria-pressed]="isSelected(category)" (click)="changeCategory(category.slug)"><span class="category-label">{{category.name}}</span></button>}
+        </nav>
+        @if(categoryOverflow()){<button class="category-arrow" type="button" (click)="scrollCategory('right')" [disabled]="!canScrollRight()" aria-label="下一個分類">›</button>}
+      </div></div>
+    }
+  </section>
+  <div class="product-toolbar">
+    <div class="search-control"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><input aria-label="搜尋商品" type="search" [value]="searchDraft()" (input)="queueSearch($any($event.target).value)" placeholder="搜尋商品名稱或關鍵字" [disabled]="isLoading()" />@if(searchDraft()){<button type="button" class="clear-search" aria-label="清除搜尋文字" (click)="clearSearch()">×</button>}</div>
+    <span class="result-count" aria-live="polite">@if(!isLoading() && !loadError() && !unavailable()){共 {{sortedProducts().length}} 件商品}@else if(isLoading()){正在讀取商品…}</span>
+    <div class="sort-control"><label for="price-sort">排序</label><select id="price-sort" [value]="selectedSort()" (change)="changeSort($any($event.target).value)" [disabled]="isLoading()"><option value="default">預設排序</option><option value="price-asc">價格由低到高</option><option value="price-desc">價格由高到低</option></select></div>
+  </div>
+  @if(isLoading()){
+    <div class="catalog-state is-loading" role="status"><span class="loading-ring" aria-hidden="true"></span><h2>正在準備商品</h2><p>請稍候片刻。</p></div>
+  }@else if(loadError()){
+    <div class="catalog-state is-error" role="alert"><h2>無法載入商品</h2><p>{{loadError()}}</p><button type="button" (click)="reload()">重新載入</button></div>
+  }@else if(unavailable()){
+    <div class="catalog-state" role="status"><h2>目前無法瀏覽此分類</h2><p>{{categoryStatus()==='inactive'||groupStatus()==='inactive'?'此分類已停用，歡迎探索其他商品。':'找不到這個分類，請重新選擇。'}}</p><a routerLink="/product">查看全部商品</a></div>
+  }@else if(!sortedProducts().length){
+    <div class="catalog-state" role="status"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M12 16h24l3 25H9l3-25Zm6 0V11a6 6 0 0 1 12 0v5"/></svg><h2>{{hasFilters()?'沒有符合條件的商品':'目前尚無商品'}}</h2><p>{{hasFilters()?'試試其他關鍵字，或重新選擇商品類型。':'新品準備中，歡迎稍後再來逛逛。'}}</p>@if(hasFilters()){<button type="button" (click)="clearFilters()">清除篩選條件</button>}</div>
+  }@else{
     <div class="product-grid">
-
-        @for (item of pagedProducts(); track item.id) {
-
-            <article
-                class="card"
-                (click)="goDetail(item.id)"
-            >
-
-                <div class="image-wrapper">
-
-                    <img
-                        [src]="productService.getImageUrl(item.image)"
-                        [alt]="item.name"
-                    >
-
-                    @if (item.stock === 0) {
-
-                        <span class="sold-out">
-                            售罄
-                        </span>
-
-                    }
-                    @if (item.stock !== 0) {
-
-                        <button
-                            class="view-product"
-                            type="button"
-                            (click)="$event.stopPropagation(); goDetail(item.id)"
-                        >
-                            View Product
-                        </button>
-
-                    }
-
-                </div>
-
-
-                <div class="product-info">
-
-                    <h3>
-                        {{ item.name }}
-                    </h3>
-
-
-                    <div class="product-bottom">
-
-                        <div class="price">
-
-                            NT$ {{ item.price }}
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </article>
-
-        }
-
+      @for(item of pagedProducts();track item.id){
+        <article class="card" [attr.data-division]="item.division_slug" (click)="goDetail(item.id)">
+          <div class="image-wrapper"><img [src]="productImage(item)" [alt]="item.name" (error)="imageFailed($event)" width="300" height="300" loading="lazy" draggable="false" />
+            @if(item.stock===0){<span class="sold-out">售罄</span>}
+            <button class="view-product" type="button" (click)="$event.stopPropagation();goDetail(item.id)" [attr.aria-label]="'查看商品：'+item.name">查看商品</button>
+          </div>
+          <div class="product-info"><h3><a [routerLink]="['/product',item.id]" (click)="$event.stopPropagation()">{{item.name}}</a></h3><div class="product-bottom"><app-product-price [product]="item" [compact]="true" [summary]="item.catalog_price" [catalogMode]="true" /></div></div>
+        </article>
+      }
     </div>
-
-    <!-- Pagination -->
-    <div class="pagination">
-
-        @for(page of pages(); track page) {
-
-            <button
-                [class.active]="currentPage() === page"
-                (click)="changePage(page)"
-            >
-
-                {{ page }}
-
-            </button>
-
-        }
-
-    </div>
-
+    @if(pages().length>1){<nav class="pagination" aria-label="商品分頁"><button type="button" aria-label="上一頁" [disabled]="displayPage()===1" (click)="changePage(displayPage()-1)">‹</button>@for(page of pages();track page){<button type="button" [class.active]="displayPage()===page" [attr.aria-current]="displayPage()===page?'page':null" (click)="changePage(page)">{{page}}</button>}<button type="button" aria-label="下一頁" [disabled]="displayPage()===pages().length" (click)="changePage(displayPage()+1)">›</button></nav>}
+  }
+  }
 </section>

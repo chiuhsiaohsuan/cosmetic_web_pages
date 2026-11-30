@@ -23,11 +23,11 @@ export class ArticleService {
   private apiUrl = `${environment.adminApiUrl}/articles`;
 
   getArticles(): Observable<Article[]> {
-    return this.http.get<Article[]>(this.apiUrl);
+    return this.http.get<Article[]>(`${environment.apiUrl}/articles`);
   }
   getArticle(id: number) {
     return this.http.get<any>(
-      `${this.apiUrl}/${id}`
+      `${environment.apiUrl}/articles/${id}`
     );
   }
   addArticle(

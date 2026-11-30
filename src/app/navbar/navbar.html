@@ -17,6 +17,7 @@
         type="button"
         aria-label="開啟選單"
         (click)="toggleMenu()"
+        [attr.aria-expanded]="isMenuOpen()"
         [class.open]="isMenuOpen()">
 
         <span></span>
@@ -39,7 +40,7 @@
                 class="arrow-btn"
                 type="button"
                 (click)="toggleAbout($event)">
-                ⌄
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </button>
 
             <div
@@ -74,11 +75,20 @@
             最新消息
         </a>
 
-        <a
-            routerLink="/product"
-            (click)="closeMenu()">
-            商品
-        </a>
+        <div class="menu-item product-disclosure" (click)="$event.stopPropagation()" (mouseenter)="openProducts()" (mouseleave)="leaveProducts()" (focusout)="productsFocusOut($event)">
+            <a routerLink="/products" (click)="closeMenu()">商品與服務</a>
+            <button class="arrow-btn product-trigger" type="button" aria-label="展開商品與服務" (click)="toggleProducts($event)" [attr.aria-expanded]="productOpen()" aria-controls="product-navigation">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+            @if(productOpen()){
+                <div id="product-navigation" class="submenu product-links business-links mobile-open">
+                    @for(division of divisions;track division.slug){<a [routerLink]="['/products',division.slug]" (click)="closeMenu()"><strong>{{division.name}}</strong><small>{{division.description}}</small></a>}
+                </div>
+            }
+        </div>
+
+        <a routerLink="/points-mall" (click)="closeMenu()">點數商城</a>
+        @if(releaseUI){<a routerLink="/services" (click)="closeMenu()">療程與預約</a>}
 
         <a
             routerLink="/analysis"
@@ -96,7 +106,7 @@
                 class="arrow-btn"
                 type="button"
                 (click)="toggleBlog($event)">
-                ⌄
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </button>
 
             <div
@@ -127,11 +137,13 @@
 
         @if(isLogin()) {
 
-            <div class="member-menu">
+            <div class="member-menu" (mouseenter)="openMemberMenu()" (mouseleave)="leaveMemberMenu()" (focusout)="memberFocusOut($event)">
 
                 <button
                     class="member-btn"
                     type="button"
+                    [attr.aria-expanded]="showMemberMenu"
+                    aria-controls="member-navigation"
                     (click)="toggleMemberMenu($event)">
 
                     <svg
@@ -143,8 +155,8 @@
                     </svg>
 
                     <span>{{userName}}</span>
-                    <span class="member-arrow">
-                        {{showMemberMenu ? '⌃' : '⌄'}}
+                    <span class="member-arrow" [class.expanded]="showMemberMenu">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                     </span>
 
                 </button>
@@ -152,9 +164,12 @@
                 @if(showMemberMenu) {
 
                     <div
-                        class="member-dropdown"
+                        id="member-navigation" class="member-dropdown"
                         (click)="handleMemberDropdownAction($event)">
 
+                        @if(isAdmin()){
+                          <a routerLink="/admin">前往後台</a>
+                        }@else{
                         <a routerLink="/member">
                             會員中心
                         </a>
@@ -162,6 +177,11 @@
                         <a routerLink="/orders">
                             我的訂單
                         </a>
+
+                        <a routerLink="/member/skin-records">肌膚檢測紀錄</a>
+                        <a routerLink="/member/points">我的點數</a>
+                        <a routerLink="/member/notifications">通知中心</a>
+                        }
 
                         <button
                             class="logout"
@@ -187,6 +207,8 @@
 
         }
 
+        @if(!isAdmin()){
+        <app-notification-bell />
         <a
             class="cart-link"
             routerLink="/cart"
@@ -208,6 +230,7 @@
             }
 
         </a>
+        }
 
     </div>
 

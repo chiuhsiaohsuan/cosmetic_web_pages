@@ -1,0 +1,77 @@
+<main class="liff-member">
+  @if (notice()) { <p class="banner ok" role="status">{{ notice() }}</p> }
+  @if (message()) { <p class="banner warn" role="alert">{{ message() }}</p> }
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="loading" role="status">正在確認會員身分…</p>
+    }
+    @case ('login') {
+      <section class="card welcome">
+        <p class="eyebrow">MEMBER</p>
+        <h1>會員專區</h1>
+        @if (notBound()) {
+          <p>這個 LINE 帳號尚未綁定會員。請先用官網帳號登入，登入後即可在這裡綁定 LINE，之後從 LINE 開啟就會自動登入。</p>
+        } @else {
+          <p>登入會員，查看訂單、點數與療程預約。</p>
+        }
+        <a class="primary" [routerLink]="loginUrl" [queryParams]="returnUrl">登入會員</a>
+        <a class="secondary" routerLink="/register">還不是會員？加入會員</a>
+      </section>
+    }
+    @case ('ready') {
+      @if (member(); as m) {
+        <section class="card profile">
+          <div>
+            <p class="hello">{{ greeting() }}，</p>
+            <h1>{{ m.name }}</h1>
+          </div>
+          <a class="chevron" routerLink="/member/profile" aria-label="會員基本資料">基本資料 ›</a>
+        </section>
+
+        @if (bindingEnabled() && lineLinked() === false) {
+          <section class="card bind">
+            <h2>綁定 LINE，下次免輸入密碼</h2>
+            <p>綁定後從 LINE 官方帳號開啟會員專區就會自動登入，也能收到訂單出貨通知。</p>
+            <label><input type="checkbox" [checked]="consent()" (change)="consent.set($any($event.target).checked)" />我同意綁定 LINE 並接收出貨通知</label>
+            <button type="button" (click)="bindLine()" [disabled]="!consent() || binding()">{{ binding() ? '前往 LINE…' : '綁定 LINE' }}</button>
+          </section>
+        }
+
+        <section class="card orders" aria-label="訂單狀態">
+          <a class="stat" routerLink="/orders"><strong>{{ counts().awaiting_payment }}</strong><span>待付款</span></a>
+          <a class="stat" routerLink="/orders"><strong>{{ counts().awaiting_shipment }}</strong><span>待出貨</span></a>
+          <a class="stat" routerLink="/orders"><strong>{{ counts().shipped }}</strong><span>已出貨</span></a>
+          <a class="primary small" routerLink="/orders">查看訂單</a>
+        </section>
+
+        <section class="card pair">
+          <a routerLink="/member/points">
+            <span>我的點數</span>
+            <strong>{{ pointsSummary() ? (pointsSummary()!.available | number) : '—' }} 點 ›</strong>
+            @if (pointsSummary()?.expiring?.within30) { <small>30 天內到期 {{ pointsSummary()!.expiring.within30 | number }} 點</small> }
+          </a>
+          <a routerLink="/member/booking">
+            <span>我的療程</span>
+            <strong>{{ treatments() ?? '—' }} 項 ›</strong>
+            <small>選擇時段、查看預約</small>
+          </a>
+        </section>
+
+        <section class="card tiles" aria-label="快捷功能">
+          @for (t of tiles; track t.url) {
+            <a [routerLink]="t.url"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="t.icon" /></svg>{{ t.label }}</a>
+          }
+        </section>
+
+        <nav class="card links" aria-label="更多">
+          <a routerLink="/products">逛逛商品 <span aria-hidden="true">›</span></a>
+          <a routerLink="/member/skin-records">肌膚檢測紀錄 <span aria-hidden="true">›</span></a>
+          <a routerLink="/member/profile">修改密碼與帳號安全 <span aria-hidden="true">›</span></a>
+          <a routerLink="/about/location">聯絡我們 <span aria-hidden="true">›</span></a>
+          <button type="button" (click)="logout()">登出 <span aria-hidden="true">›</span></button>
+        </nav>
+      }
+    }
+  }
+</main>

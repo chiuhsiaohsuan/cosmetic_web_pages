@@ -1,0 +1,296 @@
+<main class="pm" [class.pm-admin]="admin" [class.admin-workspace]="admin">
+  <header class="pm-head">
+    @if (!admin) {
+      <nav class="pm-crumbs" aria-label="點數商城導覽">
+        <a routerLink="/points-mall" [class.active]="view === 'catalog'">點數商城</a>
+        <a routerLink="/member/points/redemptions" [class.active]="view !== 'catalog'">我的兌換訂單</a>
+      </nav>
+    }
+    <h1>
+      @if (admin) { 兌換訂單 }
+      @else if (view === 'catalog') { 點數兌換 }
+      @else if (view === 'detail') { 兌換訂單 #{{ orderId }} }
+      @else { 我的兌換訂單 }
+    </h1>
+    @if (admin) { <p>先查看待出貨訂單，再處理運費核帳與退款。</p> }
+  </header>
+
+  <div class="pm-messages" aria-live="polite">
+    @if (error()) { <p class="pm-msg pm-error" role="alert">{{ error() }}</p> }
+    @if (notice()) { <p class="pm-msg pm-ok" role="status">{{ notice() }}</p> }
+    @if (identityChanged()) { <p class="pm-msg pm-error" role="alert">登入身分已變更，請重新載入頁面。</p> }
+    @if (pending(); as p) {
+      <div class="pm-msg pm-warn" role="alert">
+        <p>上一個「{{ p.action === 'redeem' ? '確認兌換' : label(p.action) }}」請求結果尚未確認。為避免重複扣點或重複操作，請先查詢結果。</p>
+        <button type="button" class="pm-btn" [disabled]="busy() || identityChanged()" (click)="recover()">查詢原請求結果</button>
+      </div>
+    }
+  </div>
+
+  @if (loading() && !products().length && !orders().length) { <p class="pm-loading" role="status">讀取中…</p> }
+
+  @if (cap()?.enabled && !identityChanged()) {
+    @if (view === 'catalog') {
+      <div class="pm-checkout">
+        <div class="pm-main">
+          <section class="pm-card" aria-labelledby="pm-products">
+            <h2 id="pm-products">1. 選擇商品</h2>
+            @if (!loading() && !products().length) { <p class="pm-empty">目前沒有可兌換的商品。</p> }
+            <ul class="pm-products">
+              @for (p of products(); track p.skuId) {
+                <li class="pm-product" [class.picked]="(quantities()[p.skuId] ?? 0) > 0">
+                  <div class="pm-product-info">
+                    <h3>{{ p.name }}</h3>
+                    @if (p.label) { <p class="pm-meta">{{ p.label }}</p> }
+                    <p class="pm-points"><strong>{{ p.pointsEach | number }}</strong> 點／件</p>
+                    <p class="pm-meta">@if (max(p) === 0) { 已無庫存 } @else { 每筆最多 {{ max(p) }} 件・提交時重新核對庫存 }</p>
+                  </div>
+                  <div class="pm-stepper" role="group" [attr.aria-label]="p.name + ' 數量'">
+                    <button type="button" aria-label="減少" [disabled]="locked() || !(quantities()[p.skuId] ?? 0)" (click)="setQuantity(p, (quantities()[p.skuId] ?? 0) - 1)">−</button>
+                    <input type="number" inputmode="numeric" min="0" [max]="max(p)" [disabled]="locked() || max(p) === 0"
+                      [ngModel]="quantities()[p.skuId] ?? 0" (ngModelChange)="setQuantity(p, $event)" [attr.aria-label]="p.name + ' 數量'" />
+                    <button type="button" aria-label="增加" [disabled]="locked() || (quantities()[p.skuId] ?? 0) >= max(p)" (click)="setQuantity(p, (quantities()[p.skuId] ?? 0) + 1)">＋</button>
+                  </div>
+                </li>
+              }
+            </ul>
+            @if (nextCatalog()) { <button type="button" class="pm-btn pm-ghost" [disabled]="loading()" (click)="loadCatalog(nextCatalog())">載入更多商品</button> }
+          </section>
+
+          <section class="pm-card" aria-labelledby="pm-delivery">
+            <h2 id="pm-delivery">2. 配送資料</h2>
+            <fieldset [disabled]="locked()">
+              <legend class="pm-sr">配送方式</legend>
+              <div class="pm-chips" role="radiogroup" aria-label="配送方式">
+                @for (d of cap()!.delivery; track d.code) {
+                  <label class="pm-chip" [class.on]="delivery === d.code">
+                    <input type="radio" name="delivery" [value]="d.code" [checked]="delivery === d.code" (change)="changeDelivery(d.code)" />{{ d.label }}
+                  </label>
+                }
+              </div>
+              <p class="pm-meta">運費依核對結果為準（可能適用免運）。</p>
+              @if (addressDelivery()) {
+                <app-address-fields [value]="address" (valueChange)="changeAddress($event)" />
+              } @else {
+                <div class="pm-grid2">
+                  <label>收件人<input autocomplete="name" [(ngModel)]="store.recipientName" (ngModelChange)="touched()" name="sr" /></label>
+                  <label>手機<input autocomplete="tel" inputmode="tel" [(ngModel)]="store.phone" (ngModelChange)="touched()" name="sp" /></label>
+                  <label>門市代碼<input [(ngModel)]="store.storeId" (ngModelChange)="touched()" name="si" /></label>
+                  <label>門市名稱<input [(ngModel)]="store.storeName" (ngModelChange)="touched()" name="sn" /></label>
+                </div>
+                <label>門市地址<input [(ngModel)]="store.storeAddress" (ngModelChange)="touched()" name="sa" /></label>
+              }
+            </fieldset>
+          </section>
+        </div>
+
+        <aside class="pm-card pm-summary" id="pm-summary" aria-labelledby="pm-summary-title">
+          <h2 id="pm-summary-title">3. 核對與確認</h2>
+          @if (!selectedLines().length) { <p class="pm-empty">尚未選擇商品。</p> }
+          <ul class="pm-lines">
+            @for (l of selectedLines(); track l.skuId) { <li><span>{{ l.name }}@if (l.label) { ・{{ l.label }} }</span><span>× {{ l.quantity }}</span></li> }
+          </ul>
+          @if (quote(); as q) {
+            <dl class="pm-totals">
+              <div><dt>使用點數</dt><dd>{{ q.totalPoints | number }} 點</dd></div>
+              <div><dt>運費</dt><dd>{{ q.paymentRequired ? q.shippingFee + ' 元' : '免運' }}</dd></div>
+            </dl>
+            <p class="pm-note">@if (q.paymentRequired) { 成立後先保留點數與庫存，請於訂單頁顯示的 24 小時期限內匯款並提交資料；逾期將自動取消。 } @else { 免運費：確認後立即扣點並成立訂單，不需匯款。 }</p>
+            @if (q.paymentRequired) {
+              <div class="pm-bank"><strong>運費匯款資訊</strong>
+                @if (cap()?.bankTransferInstructions; as b) { <p>{{ b }}</p> } @else { <p>匯款資訊尚未提供，請聯絡客服。</p> }
+              </div>
+            }
+            <button type="button" class="pm-btn pm-primary" [disabled]="locked()" (click)="redeem()">{{ busy() ? '處理中…' : '確認兌換' }}</button>
+            <p class="pm-meta">送出時系統會再次核對點數、庫存與運費。</p>
+          } @else {
+            <p class="pm-meta">點數與運費由系統核對後顯示，尚未保留任何點數或庫存。</p>
+            <button type="button" class="pm-btn pm-primary" [disabled]="locked() || !selectedLines().length" (click)="review()">{{ busy() ? '核對中…' : '核對點數與運費' }}</button>
+          }
+        </aside>
+      </div>
+      @if (selectedUnits() > 0) {
+        <a class="pm-mobile-bar" href="#pm-summary">已選 {{ selectedUnits() }} 件・{{ quote() ? '前往確認兌換' : '前往核對' }}</a>
+      }
+    } @else {
+      @if (admin && view === 'list' && (expiry() || batchResult() || batchPending())) {
+        <section class="pm-card pm-expiry" aria-labelledby="pm-expiry-title">
+          <div class="pm-order-head">
+            <h2 id="pm-expiry-title">逾期待匯款訂單</h2>
+            <button type="button" class="pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="loadExpiry()">重新檢查</button>
+          </div>
+          @if (batchPending(); as b) {
+            <div class="pm-msg pm-warn" role="alert">
+              <p>上一個批次（{{ b.orderIds.length }} 筆）結果尚未確認。</p>
+              <button type="button" class="pm-btn" [disabled]="busy()" (click)="runBatch(true)">以同一批次重新送出</button>
+            </div>
+          }
+          @if (batchResult(); as r) {
+            <div class="pm-msg" [class.pm-ok]="r.complete" [class.pm-warn]="!r.complete" role="status">
+              <p>{{ batchSummary(r) }}</p>
+              @if (!r.complete) {
+                <ul class="pm-batch-list">
+                  @for (x of r.results; track x.orderId) {
+                    @if (x.status !== 'expired') { <li>訂單 #{{ x.orderId }}：{{ x.status === 'skipped' ? '跳過' : x.status === 'failed' ? '失敗' : '未處理' }}@if (x.code) { ・{{ resultReason(x.code) }} }</li> }
+                  }
+                </ul>
+              }
+            </div>
+          }
+          @if (expiry(); as e) {
+            @if (!e.due.length) { <p class="pm-meta">目前沒有已過匯款期限的待匯款訂單。</p> }
+            @else {
+              <p class="pm-meta">僅列出已過匯款期限且仍待匯款的訂單；送出時系統會逐筆重新檢查狀態與期限。</p>
+              <ul class="pm-batch-list">
+                @for (d of e.due; track d.orderId) {
+                  <li><label class="pm-check"><input type="checkbox" [checked]="picked()[d.orderId]" (change)="pick(d.orderId, $any($event.target).checked)" [disabled]="locked()" />
+                    訂單 #{{ d.orderId }}・{{ d.totalPoints | number }} 點・期限 {{ d.paymentDueAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</label></li>
+                }
+              </ul>
+              <button type="button" class="pm-btn pm-primary pm-danger" [disabled]="locked() || !pickedIds().length" (click)="runBatch()">{{ busy() ? '處理中…' : '批次逾期關閉（' + pickedIds().length + ' 筆）' }}</button>
+            }
+            @if (e.reviewOverdue.length) {
+              <div class="pm-msg pm-warn" role="status">
+                <p>以下訂單已提交匯款資料但超過核帳期限，請儘速人工核帳（系統不會自動取消）：</p>
+                <p>@for (x of e.reviewOverdue; track x.orderId) { <span class="pm-tag">#{{ x.orderId }}（期限 {{ x.reviewDueAt | date: 'MM/dd HH:mm' : '+0800' }}）</span> }</p>
+              </div>
+            }
+          }
+        </section>
+      }
+      @if (view === 'list') {
+        <div class="pm-toolbar">
+          <div class="pm-chips" role="tablist" aria-label="訂單狀態篩選">
+            @for (f of filters; track f[0]) {
+              <button type="button" role="tab" class="pm-chip" [class.on]="filter() === f[0]" [attr.aria-selected]="filter() === f[0]" [disabled]="locked()" (click)="setFilter(f[0])">{{ f[1] }}</button>
+            }
+          </div>
+          <div class="pm-toolbar-actions">
+            @if (admin && !expiry()) {
+              <button type="button" class="pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="loadExpiry()"
+                title="列出已過匯款期限的兌換單，可勾選後批次關閉；點數與庫存會退回會員">檢查逾期未匯款</button>
+            }
+            <button type="button" class="pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="reload()">重新整理</button>
+          </div>
+        </div>
+      } @else {
+        <p><a [routerLink]="admin ? '/admin/points-mall/orders' : '/member/points/redemptions'">← 回訂單列表</a></p>
+      }
+      @if (!loading() && !orders().length) { <p class="pm-empty pm-card">沒有符合條件的訂單。</p> }
+      <ul class="pm-orders">
+        @for (o of orders(); track o.orderId) {
+          <li class="pm-card pm-order">
+            <header class="pm-order-head">
+              <h2>
+                @if (view === 'list' && !admin) { <a [routerLink]="['/member/points/mall/orders', o.orderId]">訂單 #{{ o.orderId }}</a> } @else { 訂單 #{{ o.orderId }} }
+              </h2>
+              <span class="pm-head-tags">
+                @if (admin && o.linkedOrderId) {
+                  <a class="pm-tag" routerLink="/admin/orders" [queryParams]="{ orderId: o.linkedOrderId }" [title]="'與一般訂單 #' + o.linkedOrderId + ' 合併寄送，不另收運費'">合併寄送 #{{ o.linkedOrderId }}</a>
+                }
+                <span class="pm-badge" [attr.data-tone]="status(o).tone">{{ status(o).text }}</span>
+              </span>
+            </header>
+            <dl class="pm-facts">
+              @if (admin && recipient(o); as r) { <div><dt>收件人</dt><dd>{{ r }}</dd></div> }
+              <div><dt>點數</dt><dd>{{ o.totalPoints | number }} 點</dd></div>
+              <div><dt>運費</dt><dd>{{ o.shippingFee === '0.00' ? '免運' : o.shippingFee + ' 元' }}</dd></div>
+              @if (o.createdAt) { <div><dt>成立時間</dt><dd>{{ o.createdAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</dd></div> }
+            </dl>
+            @if (o.linkedOrderId && (!admin || o.paymentState === 'linked_hold')) {
+              <p class="pm-linked">與一般訂單 <a [routerLink]="admin ? '/admin/orders' : '/orders'" [queryParams]="{ orderId: o.linkedOrderId }">#{{ o.linkedOrderId }}</a> 合併寄送，不另收運費。{{ o.paymentState === 'linked_hold' ? '一般訂單付款確認後才會扣點。' : '' }}</p>
+            }
+            @if (o.paymentState === 'awaiting_payment' && o.orderStatus === '已成立' && o.paymentDueAt) {
+              <p class="pm-deadline" [class.late]="remaining(o.paymentDueAt) === '已到期'">
+                匯款期限 {{ o.paymentDueAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}（台北時間）・{{ remaining(o.paymentDueAt) }}
+              </p>
+            }
+            @if (!admin && view === 'detail' && o.actions.includes('submit')) {
+              <div class="pm-bank"><strong>運費匯款資訊（{{ o.shippingFee }} 元）</strong>
+                @if (cap()?.bankTransferInstructions; as b) { <p>{{ b }}</p> } @else { <p>匯款資訊尚未提供，請聯絡客服。</p> }
+              </div>
+            }
+            @if (o.paymentState === 'awaiting_review' && o.reviewDueAt) {
+              <p class="pm-meta">已提交匯款資料，預計 {{ o.reviewDueAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} 前完成核帳。</p>
+            }
+            <ul class="pm-items">
+              @for (i of o.items; track i.skuId) { <li><span>{{ i.name }}</span><span>{{ i.pointsEach | number }} 點 × {{ i.quantity }}</span></li> }
+            </ul>
+            @if (o.shipment; as s) {
+              <div class="pm-ship">
+                <strong>物流：</strong>{{ s.logisticsStatus }}
+                @if (s.carrierName) { ・{{ s.carrierName }} }
+                @if (s.trackingNumber) { ・託運單號 {{ s.trackingNumber }} }
+                @if (trackingUrl(s.trackingUrl); as url) { ・<a [href]="url" target="_blank" rel="noopener noreferrer">查件</a> }
+                @if (s.shippedAt) { ・出貨 {{ s.shippedAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} }
+              </div>
+            }
+            @if (view === 'detail' || admin) {
+              @if (o.payments.length) {
+                <details class="pm-payments" [open]="admin && o.paymentState === 'awaiting_review'">
+                  <summary>匯款紀錄（{{ o.payments.length }}）</summary>
+                  <ul>
+                    @for (p of o.payments; track p.paymentId) {
+                      <li>#{{ p.paymentId }}・{{ p.status }}・{{ p.amount }} 元・末五碼 {{ p.accountLast5 }}@if (p.transferredAt) { ・匯款 {{ p.transferredAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} }</li>
+                    }
+                  </ul>
+                </details>
+              }
+            }
+            @if (o.shippingRefundRequired) { <p class="pm-msg pm-warn">點數與庫存已退還；運費現金退款需另行處理，系統未標示為已退款。</p> }
+
+            @if (o.actions.length && (admin || view === 'detail')) {
+              <div class="pm-actions">
+                @for (a of o.actions; track a) {
+                  <button type="button" class="pm-btn" [class.pm-danger]="a === 'cancel' || a === 'refund' || a === 'reject'" [class.pm-primary]="a === 'submit' || a === 'confirm' || a === 'ship'"
+                    [attr.aria-expanded]="isSelected(o, a)" [disabled]="locked()" (click)="select(o, a)">{{ label(a) }}</button>
+                }
+              </div>
+            } @else if (o.actions.length && view === 'list') {
+              <p><a class="pm-btn pm-primary pm-link-btn" [routerLink]="['/member/points/mall/orders', o.orderId]">{{ o.actions.includes('submit') ? '前往提交匯款資訊' : '查看與操作' }}</a></p>
+            }
+
+            @if (selected(); as s) {
+              @if (s.orderId === o.orderId) {
+                <form class="pm-panel" (ngSubmit)="command(o)">
+                  <h3>{{ label(s.action) }}</h3>
+                  <fieldset [disabled]="locked()">
+                    @if (s.action === 'submit' || s.action === 'confirm') {
+                      <div class="pm-grid2">
+                        <label>{{ s.action === 'submit' ? '匯款金額（元）' : '實收金額（元）' }}<input name="amount" inputmode="decimal" [(ngModel)]="amount" required /></label>
+                        <label>{{ s.action === 'submit' ? '匯款時間' : '銀行入帳時間' }}（台北）<input name="bankTime" type="datetime-local" step="1" [min]="minTime" [(ngModel)]="bankTime" required /></label>
+                      </div>
+                    }
+                    @if (s.action === 'submit') { <label>匯款帳號末五碼<input name="last5" inputmode="numeric" maxlength="5" [(ngModel)]="last5" required /></label> }
+                    @if (s.action === 'confirm') { <label>核帳參考碼（銀行流水號等）<input name="reference" maxlength="100" [(ngModel)]="reference" required /></label> }
+                    @if (s.action === 'cancel' || s.action === 'reject' || s.action === 'refund') { <label>原因<input name="reason" maxlength="200" [(ngModel)]="reason" required /></label> }
+                    @if (s.action === 'cancel') { <p class="pm-note">取消後保留的點數與庫存將釋放，無法復原。</p> }
+                    @if (s.action === 'refund') { <p class="pm-note">僅退還未出貨訂單的全部點數與庫存。運費現金退款需另行處理，不會標示為已退款。</p> }
+                    @if (s.action === 'delivery') {
+                      <div class="pm-grid2">
+                        <label>物流公司<input name="carrierName" maxlength="200" [(ngModel)]="carrierName" required /></label>
+                        <label>託運單號<input name="trackingNumber" maxlength="200" [(ngModel)]="trackingNumber" required /></label>
+                        <label>物流代碼（選填）<input name="carrierCode" maxlength="200" [(ngModel)]="carrierCode" /></label>
+                        <label>查件網址（選填，HTTPS）<input name="trackingUrl" type="url" maxlength="2048" [(ngModel)]="trackingUrlInput" /></label>
+                      </div>
+                      <p class="pm-meta">儲存後狀態為「待交寄」，尚未出貨。</p>
+                    }
+                    @if (s.action === 'ship') {
+                      <p class="pm-note">將以「{{ o.shipment?.carrierName }}・{{ o.shipment?.trackingNumber }}」確認出貨。出貨後無法取消或退款。</p>
+                    }
+                    <div class="pm-panel-actions">
+                      @if (notYet(o)) { <p class="pm-meta" role="status">訂單剛成立，請稍候片刻再送出。</p> }
+                      <button type="submit" [disabled]="notYet(o)" class="pm-btn pm-primary" [class.pm-danger]="s.action === 'cancel' || s.action === 'refund' || s.action === 'reject'">{{ busy() ? '處理中…' : submitLabel(s.action) }}</button>
+                      <button type="button" class="pm-btn pm-ghost" (click)="selected.set(null)">返回</button>
+                    </div>
+                  </fieldset>
+                </form>
+              }
+            }
+          </li>
+        }
+      </ul>
+      @if (nextOrders() && view === 'list') { <button type="button" class="pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="reload(nextOrders())">載入更多訂單</button> }
+    }
+  }
+</main>

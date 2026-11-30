@@ -1,0 +1,90 @@
+'use strict';
+const P=require('./commerce-policy'),S=require('./commerce-store'),Points=require('./commerce-points'),V=require('./sku-validation');
+function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userIds=null,notificationIds=null}){
+ if(typeof verifyTarget!=='function')throw Error('Explicit worker identity verifier required');
+ const scope=userIds===null?null:Object.freeze([...userIds]);
+ if(scope&&(!scope.length||scope.length>3||scope.some(id=>typeof id!=='string'||! /^[1-9]\d{0,19}$/.test(id))))throw Error('Explicit bounded worker member scope required');
+ const notices=notificationIds===null?null:Object.freeze([...notificationIds]);
+ if(notices&&(!scope||notices.length!==1||notices.some(id=>typeof id!=='string'||! /^[1-9]\d{0,19}$/.test(id))))throw Error('Explicit single notification scope required');
+ const owned=id=>!scope||scope.includes(String(id));
+ async function scoped(c,sql,args,field){
+  if(!scope)return c.query(sql,args);
+  const notificationScope=notices&&['user_id','n.user_id'].includes(field);
+  const predicate=' AND '+field+' IN ('+scope.map(()=>'?').join(',')+')'+(notificationScope?' AND '+(field.startsWith('n.')?'n.id':'id')+' IN (?)':'');
+  return c.query(sql.includes(' ORDER BY ')?sql.replace(' ORDER BY ',predicate+' ORDER BY '):sql+predicate,[...args,...scope,...(notificationScope?notices:[])]);
+ }
+ let halted=false;
+ const verifiedPool={async getConnection(){const c=await pool.getConnection();try{await verifyTarget(c);return c;}catch(e){c.destroy();throw e;}}};
+ const transaction=async work=>{try{return await S.transaction(verifiedPool,async c=>{const value=await work(c);require('./commerce-local-audit-review').assertActive(c);return value;});}catch(e){if(e.outcome==='unknown')halted=true;throw e;}};
+ async function maintenance(){
+  if(halted)return {status:'halted',retryAllowed:false};if(!P.enabled(env))return {status:'disabled'};const at=now(),result={expiredOrders:[],activated:[],expiredLots:[],reminders:0};
+  const due=await transaction(async c=>(await scoped(c,"SELECT t.order_id FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id WHERE t.payment_due_at<=? AND t.reported_at IS NULL AND o.payment_status='未付款' AND o.order_status='待付款' ORDER BY t.order_id LIMIT 50",[P.sqlDate(at)],'o.user_id'))[0]);
+  for(const row of due){const value=await transaction(async c=>{
+   const {order,terms}=await S.locked(c,row.order_id);if(!owned(order.user_id))throw Error('Worker scope mismatch');if(order.payment_status!=='未付款'||order.order_status!=='待付款'||terms.reported_at||new Date(P.fromSql(terms.payment_due_at))>at)return {skipped:true};
+   if(terms.kind==='physical')await require('./sku-orders').cancel(c,String(order.user_id),String(order.id),{reason:'當日匯款期限已過，未申報付款'},{key:'commerce-expiry-order-'+order.id,systemExpiry:true,expiryAt:at,notificationEnv:{COMMERCE_RELEASE_ENABLED:'true',IN_APP_NOTIFICATIONS_ENABLED:'true'}});
+   else{await c.query("UPDATE orders SET order_status='已取消',cancel_reason='付款逾期',cancelled_at=? WHERE id=?",[P.sqlDate(at),order.id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[order.id]);await require('./commerce-notifications').enqueue(c,{userId:order.user_id,kind:'order_cancelled',eventKey:'order:'+order.id+':cancelled'});}
+   return {orderId:String(order.id)};
+  });result.expiredOrders.push(value);}
+  if(env.POINTS_ENABLED!=='true')return {status:'processed',...result};
+  const lots=await transaction(async c=>(await scoped(c,"SELECT CAST(l.id AS CHAR) AS lotId,l.user_id AS userId FROM points_lots l JOIN commerce_order_terms t ON t.order_id=CAST(l.source_ref AS UNSIGNED) WHERE l.source_type='order_earn' AND l.effective_at IS NULL AND l.voided_at IS NULL AND l.matures_at<=? AND t.refund_state<>'full' AND NOT EXISTS(SELECT 1 FROM commerce_refunds r WHERE r.order_id=t.order_id AND r.status='requested') ORDER BY l.id LIMIT 50",[P.sqlDate(at)],'l.user_id'))[0]);
+  for(const lot of lots){if(!owned(lot.userId))throw Error('Worker scope mismatch');result.activated.push(await transaction(c=>Points.activate(c,lot,{now:at})));}
+  const active=await transaction(async c=>(await scoped(c,"SELECT CAST(l.id AS CHAR) AS lotId,l.user_id AS userId"+S.dateColumns('l',['expires_at'])+" FROM points_lots l JOIN commerce_order_terms t ON t.order_id=CAST(l.source_ref AS UNSIGNED) WHERE l.source_type='order_earn' AND l.effective_at IS NOT NULL AND l.voided_at IS NULL AND l.expires_at<=? AND l.points>COALESCE((SELECT SUM(a.points) FROM points_allocations a WHERE a.lot_id=l.id),0) AND (l.expires_at<=? OR NOT EXISTS(SELECT 1 FROM commerce_notifications n WHERE n.event_key=CONCAT('points:',l.id,':expires:',IF(l.expires_at<=?,'7','30')))) ORDER BY l.id LIMIT 50",[P.sqlDate(new Date(at.getTime()+30*86400000)),P.sqlDate(at),P.sqlDate(new Date(at.getTime()+7*86400000))],'l.user_id'))[0]);
+  for(const lot of active){if(!owned(lot.userId))throw Error('Worker scope mismatch');await transaction(async c=>{
+   const expires=new Date(P.fromSql(lot.expires_at));
+   if(expires<=at){result.expiredLots.push(await require('./points-lifecycle').expireLot(c,lot,{now:at}));return;}
+   const [[remaining]]=await c.query('SELECT l.points-COALESCE(SUM(a.points),0) AS n FROM points_lots l LEFT JOIN points_allocations a ON a.lot_id=l.id WHERE l.id=? GROUP BY l.id',[lot.lotId]);if(!remaining||Number(remaining.n)<=0)return;
+   const days=expires-at<=7*86400000?7:30;await require('./commerce-notifications').enqueue(c,{userId:lot.userId,kind:'points_expiring_'+days,eventKey:'points:'+lot.lotId+':expires:'+days,details:{expiresAt:expires.toISOString()}});result.reminders++;
+  });}
+  return {status:'processed',...result};
+ }
+ async function dispatchOne(){
+  if(halted)return {status:'halted',retryAllowed:false};if(!P.enabled(env))return {status:'disabled'};if(!sender||!['mock','line'].includes(sender.mode))throw Error('Explicit mock or LINE sender required');
+  if(sender.mode==='line'&&env.COMMERCE_LINE_SEND_APPROVED!=='true')throw Error('LINE send not approved');
+  const at=now(),claim=await transaction(async c=>{
+   // A crashed processing job is uncertain, never automatically resent.
+   const [stale]=await scoped(c,"UPDATE commerce_notifications SET status='unknown',finished_at=? WHERE status='processing' AND not_before<?",[P.sqlDate(at),P.sqlDate(new Date(at.getTime()-5*60000))],'user_id');if(stale.affectedRows>0)return {status:'unknown',reason:'stale_processing'};
+   const [[event]]=await scoped(c,"SELECT n.*,CAST(n.id AS CHAR) AS id,CAST(n.appointment_id AS CHAR) AS appointment_id,CAST(n.appointment_version AS CHAR) AS appointment_version FROM commerce_notifications n WHERE status='pending' AND not_before<=? ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED",[P.sqlDate(at)],'n.user_id');if(!event)return null;if(!owned(event.user_id)||notices&&!notices.includes(String(event.id)))throw Error('Worker scope mismatch');
+   const suppress=async reason=>{await c.query("UPDATE commerce_notifications SET status='suppressed',finished_at=? WHERE id=?",[P.sqlDate(at),event.id]);return {status:'suppressed',reason};};
+   const [[u]]=await c.query('SELECT status,is_deleted FROM users WHERE id=?',[event.user_id]);if(!u||u.status!=='active'||Number(u.is_deleted)!==0)return suppress('member_unavailable');
+   if(event.appointment_id){
+    const [[appointment]]=await c.query('SELECT a.*,CAST(a.version AS CHAR) AS version'+S.dateColumns('a',['starts_at','ends_at'])+' FROM service_appointments a WHERE id=?',[event.appointment_id]);
+    const expectedStatus=event.kind==='appointment_cancelled'?'cancelled':'scheduled';
+    if(!appointment||String(appointment.version)!==String(event.appointment_version)||appointment.status!==expectedStatus)return suppress('appointment_changed');
+    if(event.kind==='appointment_reminder'){
+     if(new Date(P.fromSql(appointment.starts_at))<=at)return suppress('appointment_started');
+     const {order,terms}=await S.locked(c,appointment.order_id);if(order.payment_status!=='已付款'||terms.refund_state==='full')return suppress('booking_not_eligible');
+     if(await Points.openRefunds(c,order.id)){await c.query('UPDATE commerce_notifications SET not_before=? WHERE id=?',[P.sqlDate(new Date(at.getTime()+5*60000)),event.id]);return {status:'held_refund'};}
+    }
+   }
+   if(event.kind==='appointment_reminder')await require('./commerce-notifications').recordInApp(c,{userId:event.user_id,kind:event.kind,eventKey:event.event_key,appointmentId:event.appointment_id,details:typeof event.payload==='string'?JSON.parse(event.payload):event.payload});
+   let to=null;
+   if(sender.mode==='line'){
+    const [[binding]]=await c.query('SELECT line_user_id,notifications_enabled,consent_at,blocked,friendship_confirmed_at FROM line_bindings WHERE user_id=?',[event.user_id]);
+    if(!binding||!/^U[a-f0-9]{32}$/.test(binding.line_user_id||'')||!binding.notifications_enabled||!binding.consent_at||binding.blocked||!binding.friendship_confirmed_at)return suppress('line_not_consented_or_not_friend');to=binding.line_user_id;
+   }
+   const [claimed]=await c.query("UPDATE commerce_notifications SET status='processing',not_before=? WHERE id=? AND status='pending'",[P.sqlDate(at),event.id]);
+   if(claimed.affectedRows!==1)throw Object.assign(Error('Notification claim was not confirmed'),{code:'NOTICE_CLAIM_UNCONFIRMED',retryAllowed:false});
+   return {event,to};
+  });
+  if(!claim||!claim.event){if(claim?.status==='unknown')halted=true;return claim||{status:'idle'};}
+  let status=sender.mode==='mock'?'mock_sent':'sent';
+  try{await sender.send({to:claim.to,event:claim.event,payload:typeof claim.event.payload==='string'?JSON.parse(claim.event.payload):claim.event.payload});}catch(e){status=e.definitelyRejected===true?'failed':'unknown';}
+  try{await transaction(async c=>{
+   const [saved]=await c.query('UPDATE commerce_notifications SET status=?,finished_at=? WHERE id=? AND status=\'processing\'',[status,P.sqlDate(now()),claim.event.id]);
+   if(saved.affectedRows!==1)throw Object.assign(Error('Notification delivery status was not confirmed'),{code:'NOTICE_RESULT_UNCONFIRMED'});
+  });}catch(e){halted=true;throw Object.assign(e,{outcome:'unknown',retryAllowed:false});}finally{if(status==='unknown')halted=true;}
+  return {status,id:String(claim.event.id),mode:sender.mode};
+ }
+ return {maintenance,dispatchOne};
+}
+function createLineSender({token,fetchImpl=globalThis.fetch,siteUrl,approved=false}){
+ if(!approved||typeof token!=='string'||!token||typeof fetchImpl!=='function')throw Error('Approved explicit LINE credentials required');
+ const site=new URL(siteUrl);if(site.protocol!=='https:'||site.username||site.password||site.pathname!=='/'||site.search||site.hash)throw Error('Approved HTTPS site required');
+ return {mode:'line',async send({to,event,payload}){
+  const path=event.kind?.startsWith('points_')?'/member/points':event.kind?.startsWith('booking_request_')||event.kind?.startsWith('appointment_')?'/member/booking':event.kind==='email_changed'?'/member/profile':'/orders';
+  const text=String(payload.text)+'\n'+new URL(path,site).href;
+  const response=await fetchImpl('https://api.line.me/v2/bot/message/push',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','X-Line-Retry-Key':event.provider_key},body:JSON.stringify({to,messages:[{type:'text',text}]})});
+  if(!response.ok)throw Object.assign(Error('LINE delivery not acknowledged'),{definitelyRejected:response.status>=400&&response.status<500&&![408,409,429].includes(response.status)});
+ }};
+}
+module.exports={createWorker,createLineSender};

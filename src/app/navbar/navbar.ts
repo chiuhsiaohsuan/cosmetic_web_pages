@@ -1,18 +1,56 @@
-import { Component, HostListener, signal, OnInit, inject } from '@angular/core';
-import { RouterLink, Router } from '@angular/router';
+import {
+  Component,
+  HostListener,
+  signal,
+  OnInit,
+  inject,
+  ElementRef,
+  DestroyRef,
+} from '@angular/core';
+import { RouterLink, Router, NavigationEnd } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BUSINESS_DIVISIONS } from '../shared/business-divisions';
 import { AuthService } from '../services/auth';
 import { CartService } from '../services/cart';
+import { NotificationBell, NotificationStore } from '../member/notifications';
+import { COMMERCE_RELEASE_UI } from '../commerce/commerce-features';
 
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink,NotificationBell],
   templateUrl: './navbar.html',
   styleUrl: './navbar.css',
 })
 export class Navbar implements OnInit {
+  releaseUI=inject(COMMERCE_RELEASE_UI);
+  divisions=BUSINESS_DIVISIONS;
+  private suppressProductHover=false;
+  openProducts(){if(!this.suppressProductHover&&window.innerWidth>1024&&window.matchMedia('(hover:hover)').matches)this.productOpen.set(true);}
+  leaveProducts(){this.suppressProductHover=false;if(window.innerWidth>1024&&!this.host.nativeElement.querySelector('.product-disclosure')?.contains(document.activeElement))this.productOpen.set(false);}
+  productsFocusOut(event:FocusEvent){if(!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node|null))this.productOpen.set(false);}
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private destroy = inject(DestroyRef);
+  productOpen = signal(false);
+  toggleProducts(event: Event) {
+    event.stopPropagation();
+    this.productOpen.update((v) => !v);
+  }
+  @HostListener('document:keydown.escape')
+  escapeProducts() {
+    if (this.showMemberMenu) {
+      this.showMemberMenu = false;
+      this.host.nativeElement.querySelector<HTMLButtonElement>('.member-btn')?.focus();
+    }
+    if (this.productOpen()) {
+      this.suppressProductHover=true;
+      this.productOpen.set(false);
+      this.host.nativeElement.querySelector<HTMLButtonElement>('.product-trigger')?.focus();
+    }
+  }
 
   private cartService = inject(CartService);
+  private notifications = inject(NotificationStore);
   private router = inject(Router);
   cartCount = this.cartService.totalQuantity;
   /** 漢堡選單 */
@@ -24,12 +62,16 @@ export class Navbar implements OnInit {
   /**會員menu */
   showMemberMenu = false;
 
-  toggleMemberMenu(event: MouseEvent){
+  toggleMemberMenu(event: MouseEvent) {
+    event.stopPropagation();
 
-      event.stopPropagation();
+    this.showMemberMenu = window.innerWidth > 1024 ? true : !this.showMemberMenu;
+  }
 
-      this.showMemberMenu = !this.showMemberMenu;
-
+  openMemberMenu() { if (window.innerWidth > 1024) this.showMemberMenu = true; }
+  leaveMemberMenu() { if (window.innerWidth > 1024) this.showMemberMenu = false; }
+  memberFocusOut(event: FocusEvent) {
+    if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) this.showMemberMenu = false;
   }
 
   handleMemberDropdownAction(event?: MouseEvent): void {
@@ -39,11 +81,10 @@ export class Navbar implements OnInit {
   }
 
   @HostListener('document:click')
-    closeMemberMenu(){
-
-        this.showMemberMenu = false;
-
-    }
+  closeMemberMenu() {
+    this.showMemberMenu = false;
+    this.productOpen.set(false);
+  }
 
   /** 開關 Drawer */
   toggleMenu(): void {
@@ -69,29 +110,26 @@ export class Navbar implements OnInit {
 
   /** 關於我們 */
   toggleAbout(event: Event): void {
-
     event.preventDefault();
     event.stopPropagation();
 
-    this.aboutOpen.update(v => !v);
+    this.aboutOpen.update((v) => !v);
 
-      if(this.aboutOpen()){
-          this.blogOpen.set(false);
-      }
-
+    if (this.aboutOpen()) {
+      this.blogOpen.set(false);
+    }
   }
 
   /** 部落格 */
   toggleBlog(event: Event): void {
-
-    if (window.innerWidth > 768) {
+    if (window.innerWidth > 1024) {
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
 
-    this.blogOpen.update(v => !v);
+    this.blogOpen.update((v) => !v);
 
     if (this.blogOpen()) {
       this.aboutOpen.set(false);
@@ -100,6 +138,7 @@ export class Navbar implements OnInit {
 
   /** 收合全部子選單 */
   private closeSubMenus(): void {
+    this.productOpen.set(false);
     this.aboutOpen.set(false);
     this.blogOpen.set(false);
   }
@@ -107,54 +146,51 @@ export class Navbar implements OnInit {
   /** 視窗放大回桌機 */
   @HostListener('window:resize')
   onResize(): void {
-
-    if (window.innerWidth > 768) {
-
+    // Do not leave the mobile drawer covering page content after a viewport change.
+    this.closeMenu();
+    if (window.innerWidth > 1024) {
       this.aboutOpen.set(false);
       this.blogOpen.set(false);
-
-      this.isMenuOpen.set(false);
-
-      document.body.style.overflow = '';
     }
-
   }
   isLogin = signal(false);
+  isAdmin=signal(false);
   userName = '';
   constructor(public auth: AuthService) {}
 
   ngOnInit() {
-    this.auth.loginStatus$
-      .subscribe(status => {
+    this.router.events.pipe(takeUntilDestroyed(this.destroy)).subscribe((event) => {
+      if (event instanceof NavigationEnd) {
+        this.closeMenu();
+      }
+    });
+    this.auth.loginStatus$.pipe(takeUntilDestroyed(this.destroy)).subscribe((status) => {
+      this.isLogin.set(status);
+      this.isAdmin.set(status && this.auth.getUser()?.role==='admin');
 
-        this.isLogin.set(status);
+      if (status) {
+        this.userName = this.auth.getUserName();
 
-        if (status) {
-          this.userName = this.auth.getUserName();
+        const user = this.auth.getUser();
 
-          const user = this.auth.getUser();
-
-          if (user) {
-            this.cartService.loadCart(user.id);
-          }
-
-        } else {
-
-          this.userName = '';
-
-          this.cartService.clearCart();
-
+        if (user && user.role!=='admin') {
+          this.cartService.loadCart(user.id);
+        } else { this.cartService.clearCart();
         }
+      } else {
+        this.userName = '';
 
-      });
+          this.cartService.useGuestCart();
+      }
+    });
   }
 
   logout() {
+    this.notifications.clear();
     this.showMemberMenu = false;
     this.closeMenu();
     this.auth.logout();
     this.cartService.clearCart();
     this.router.navigate(['/']);
   }
-
 }

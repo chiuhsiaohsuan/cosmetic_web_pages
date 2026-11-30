@@ -1,0 +1,254 @@
+﻿<section class="mall-admin admin-workspace">
+  <header class="page-header">
+    <div>
+      <h1>點數商城管理</h1>
+    </div>
+    <button type="button" (click)="open()">＋ 新增商城商品</button>
+  </header>
+  <div class="admin-context-notice" role="status"><strong>兌換狀態</strong><span>正式兌換尚未開放。商品設定與兌換交易分開管理，不會從本頁建立兌換訂單。</span></div>
+  @if (shippingUI) { <p><a routerLink="/admin/points-mall/orders">核對運費、配送與取消紀錄</a></p> }
+  @if (message()) {
+    <p role="status">{{ message() }}</p>
+  }
+  <div class="admin-toolbar admin-filter-panel">
+    <label
+      >搜尋商城商品<input
+        type="search"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+        placeholder="商城商品名稱或編號" /></label
+    ><label
+      >商城狀態<select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+        <option value="">全部狀態</option>
+        <option value="active">商城上架</option>
+        <option value="paused">商城下架</option>
+        <option value="draft">草稿</option>
+      </select></label
+    ><button type="button" class="secondary" (click)="lookupId()">依編號查詢</button
+    ><button type="button" class="secondary" (click)="clearFilters()">清除條件</button>
+  </div>
+  <section class="admin-list-card">
+    <header class="admin-list-header">
+      <h2>商城商品列表</h2>
+      @if (!loading() && !error()) {
+        <span>目前載入範圍：{{ filtered().length }} 筆</span>
+      }
+    </header>
+    @if (loading()) {
+      <app-admin-state kind="loading" title="正在讀取商城商品" />
+    } @else if (error()) {
+      <app-admin-state
+        kind="error"
+        title="無法顯示商城商品"
+        [detail]="error()"
+        action="重新讀取"
+        (activate)="load()"
+      />
+    } @else if (!filtered().length) {
+      <app-admin-state
+        [title]="search() || statusFilter() ? '沒有符合條件的商城商品' : '目前沒有商城商品'"
+        detail="清除條件或新增商城專用商品；不會複製一般商品數量。"
+        action="清除條件"
+        (activate)="clearFilters()"
+      />
+    } @else {
+      <div class="table-scroll admin-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>商品編號</th>
+              <th>商品名稱</th>
+              <th>所需點數</th>
+              <th>商城專屬庫存</th>
+              <th>每單上限</th>
+              <th>開始時間</th>
+              <th>結束時間</th>
+              <th>商城狀態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (i of filtered(); track i.productId) {
+              <tr>
+                <td data-label="商品編號" class="mall-product-id">#{{ i.productId }}</td>
+                <td data-label="商品名稱" class="mall-product-name">{{ i.name }}</td>
+                <td data-label="所需點數">{{ i.pointsCost }} 點</td>
+                <td data-label="商城專屬庫存">{{ i.stock }} 件</td>
+                <td data-label="每單上限">{{ i.perOrderLimit }} 件</td>
+                <td data-label="開始時間（台灣）" class="mall-period">{{ local(i.startsAt).replace('T',' ') || '未限制' }}</td>
+                <td data-label="結束時間（台灣）" class="mall-period">{{ local(i.endsAt).replace('T',' ') || '未限制' }}</td>
+                <td data-label="商城狀態">
+                  <span class="admin-status" [attr.data-state]="i.status">{{
+                    i.status === 'active' ? '商城上架' : i.status === 'paused' ? '商城下架' : '草稿'
+                  }}</span>
+                </td>
+                <td data-label="操作">
+                  <div class="row-actions">
+                    <button type="button" class="secondary" (click)="open(i)">編輯</button
+                    ><button type="button" class="secondary" (click)="changeStatus(i)">
+                      {{ i.status === 'active' ? '下架' : '上架' }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9">{{ loading() ? '載入中…' : '沒有符合的商城商品。' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+  <p>最多顯示 200 筆，可依商城編號查詢其他商品。</p>
+  <details class="notice">
+    <summary>舊版共用庫存設定（唯讀，待整理）</summary>
+    <p>
+      既有訂單與設定保留；一般商品不能再直接兌換。請建立新的商城商品並明確配置庫存，不會自動搬移或複製數量。
+    </p>
+    <button type="button" class="secondary" (click)="loadLegacy()">檢視舊共用設定</button>
+    @if (legacy(); as rows) {
+      @for (row of rows; track row.productId) {
+        <p>#{{ row.productId }} {{ row.name }} · 待建立獨立商城商品</p>
+      } @empty {
+        <p>沒有舊共用設定。</p>
+      }
+    }
+  </details>
+  <p>
+    <a routerLink="/admin/products">一般商品管理</a> ·
+    <a routerLink="/admin/orders" [queryParams]="{ type: 'points_redemption' }">兌換訂單</a>
+  </p>
+</section>
+@if (editor()) {
+  <dialog #mallDialog class="editor" aria-labelledby="mall-editor-title" (cancel)="cancel($event)">
+    <form #form="ngForm" (ngSubmit)="save()">
+      <header class="admin-dialog-header">
+        <h2 id="mall-editor-title">{{ original ? '編輯商城商品' : '新增商城商品' }}</h2>
+        <button
+          type="button"
+          class="close-btn"
+          aria-label="關閉商城商品編輯"
+          (click)="close()"
+          [disabled]="saving()"
+        >
+          ×
+        </button>
+      </header>
+      @if (original) {
+        <p>商城商品 #{{ original.productId }}</p>
+      }
+      <label
+        >商城商品名稱<input name="name" [(ngModel)]="draft.name" required maxlength="100" /></label
+      ><label
+        >商品說明<textarea
+          name="description"
+          [(ngModel)]="draft.description"
+          maxlength="5000"
+          rows="3"
+        ></textarea>
+      </label>
+      <label
+        >商品圖片<input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          (change)="selectImage($event)"
+          [disabled]="saving()"
+      /></label>
+      @if (imagePreview()) {
+        <img class="mall-image-preview" [src]="imagePreview()" alt="商品圖片預覽" />
+      }
+      <small>PNG、JPEG 或 WebP，最多 5 MiB。</small>
+      <label
+        >商城專屬庫存<input
+          name="stock"
+          type="number"
+          [(ngModel)]="draft.stock"
+          required
+          min="0"
+          max="2147483647"
+          step="1" /></label
+      ><label
+        >庫存配置／調整原因<input
+          name="reason"
+          [(ngModel)]="draft.stockReason"
+          maxlength="200"
+          placeholder="例如：已分配至兌換活動的實體數量"
+      /></label>
+      <label
+        >每件所需點數<input
+          name="cost"
+          type="number"
+          [(ngModel)]="draft.pointsCost"
+          required
+          min="1"
+          step="1" /></label
+      ><label
+        >每單最多件數<input
+          name="limit"
+          type="number"
+          [(ngModel)]="draft.perOrderLimit"
+          required
+          min="1"
+          max="99"
+          step="1"
+      /></label>
+      <label
+        >商城狀態<select name="status" [(ngModel)]="draft.status">
+          <option value="draft">草稿</option>
+          <option value="active">商城上架</option>
+          <option value="paused">商城下架</option>
+        </select></label
+      >
+      <label
+        >開始時間（台灣時間，可留空）<input
+          name="start"
+          type="datetime-local"
+          [(ngModel)]="start" /></label
+      ><label
+        >結束時間（台灣時間，可留空）<input name="end" type="datetime-local" [(ngModel)]="end"
+      /></label>
+      <label
+        >運費模式<select name="shipping" [(ngModel)]="draft.shippingMode">
+          <option value="restricted">特殊配送／尚未開放</option>
+          <option value="free">明確配置免運</option>
+          <option value="fixed">固定運費（付款政策未決）</option>
+          <option value="free_over_points">點數門檻免運（政策未決）</option>
+        </select></label
+      >
+      @if (draft.shippingMode === 'fixed' || draft.shippingMode === 'free_over_points') {
+        <label
+          >設定運費（元）<input
+            name="fee"
+            type="number"
+            [(ngModel)]="draft.shippingFee"
+            required
+            min="0"
+            max="1000000"
+            step="1"
+        /></label>
+      }
+      @if (draft.shippingMode === 'free_over_points') {
+        <label
+          >免運門檻點數<input
+            name="threshold"
+            type="number"
+            [(ngModel)]="draft.freeShippingMinPoints"
+            required
+            min="1"
+            step="1"
+        /></label>
+      }
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="secondary" (click)="close()" [disabled]="saving()">返回</button
+        ><button [disabled]="saving() || uncertain() || form.invalid">
+          {{ saving() ? '儲存中…' : '儲存商城商品' }}
+        </button>
+      </div>
+    </form>
+  </dialog>
+}

@@ -89,6 +89,7 @@ router.get("/recommend", (req, res) => {
             ON st.id = pst.skin_type_id
         WHERE st.name = ?
         AND p.status = 'active'
+        AND p.catalog_visibility = 'public' AND p.fulfillment_type = 'physical'
         ORDER BY ${orderBy}
         LIMIT 5
     `;

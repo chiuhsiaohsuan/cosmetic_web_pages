@@ -238,7 +238,7 @@
     border: none;
     border-radius: 4px;
 
-    background: #778878;
+    background: var(--color-brand);
 
     color: #ffffff;
 
@@ -257,7 +257,7 @@
 
 
 .login-form button[type="submit"]:hover {
-    background: #687969;
+    background: var(--color-brand-strong);
 
     transform: translateY(-1px);
 
@@ -281,7 +281,7 @@
 
 
 .register a {
-    color: #778878;
+    color: var(--color-brand);
 
     font-weight: 500;
 

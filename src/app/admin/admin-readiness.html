@@ -1,0 +1,102 @@
+<div class="readiness-workspace">
+  <header class="page-header">
+    <div>
+      <p class="readiness-eyebrow">SETTINGS & WORKFLOWS</p>
+      <h1>進階功能工作區</h1>
+      <p>商品架構、療程與新流程的設定入口，集中管理。</p>
+    </div>
+    <a class="admin-secondary-link" routerLink="/admin/overview">返回工作總覽</a>
+  </header>
+  <div class="readiness-note">
+    <app-admin-icon name="help" />
+    <p>
+      <strong>先確認流程，再開始操作。</strong
+      ><span
+        >此區提供進階設定與核對入口。可用操作以各頁面的權限與開放狀態為準；進入設定頁不代表交易已開放。</span
+      >
+    </p>
+  </div>
+  <div class="readiness-grid">
+    <section class="readiness-card">
+      <div class="readiness-card-top">
+        <span class="readiness-icon"><app-admin-icon name="products" /></span
+        ><span class="readiness-tag">商品設定</span>
+      </div>
+      <h2>商品主檔與規格</h2>
+      <p>共用商品內容，每個規格分別管理價格、圖片與庫存。</p>
+      <div class="readiness-links">
+        <a routerLink="/admin/products/families/add">建立商品主檔 <app-admin-icon name="arrow" /></a
+        ><a routerLink="/admin/product-categories"
+          >設定業務與分類架構 <app-admin-icon name="arrow"
+        /></a>
+      </div>
+    </section>
+    <section class="readiness-card">
+      <div class="readiness-card-top">
+        <span class="readiness-icon"><app-admin-icon name="orders" /></span
+        ><span class="readiness-tag">交易流程</span>
+      </div>
+      <h2>付款、退款與療程</h2>
+      <p>人工核對匯款、處理退款，並管理療程訂單與預約。</p>
+      <div class="readiness-links">
+        <a routerLink="/admin/commerce">進入付款與療程管理 <app-admin-icon name="arrow" /></a
+        ><a routerLink="/admin/service-schedule"
+          >設定療程資源與時段 <app-admin-icon name="arrow"
+        /></a>
+      </div>
+    </section>
+    <section class="readiness-card">
+      <div class="readiness-card-top">
+        <span class="readiness-icon"><app-admin-icon name="mall" /></span
+        ><span class="readiness-tag" [class.is-pending]="!shippingUI">{{
+          shippingUI ? '核對工作區' : '尚未開放'
+        }}</span>
+      </div>
+      <h2>點數商城運費與配送</h2>
+      <p>核對運費入帳、配送草稿與取消紀錄。核對頁面不會直接提交交易。</p>
+      <div class="readiness-links">
+        @if (shippingUI) {
+          <a routerLink="/admin/points-mall/orders"
+            >進入運費與配送核對 <app-admin-icon name="arrow"
+          /></a>
+        } @else {
+          <span class="unavailable-copy">流程準備中，目前不提供操作入口。</span>
+        }
+        <a routerLink="/admin/points-mall">返回兌換商品管理 <app-admin-icon name="arrow" /></a>
+      </div>
+      @if (refundCasesUI) {
+        <div class="readiness-links">
+          <a routerLink="/admin/points-mall/refund-cases"
+            >退款欠點歸屬案件 <app-admin-icon name="arrow"
+          /></a>
+        </div>
+      } @else {
+        <p class="unavailable-copy">退款欠點歸屬工作台尚未開放。</p>
+      }
+    </section>
+    <section class="readiness-card">
+      <div class="readiness-card-top">
+        <span class="readiness-icon"><app-admin-icon name="points" /></span
+        ><span class="readiness-tag">規劃與對帳</span>
+      </div>
+      <h2>點數制度與活動草稿</h2>
+      <p>活動規劃、發點規則與會員點數對帳各自分頁；草稿不會直接變更有效制度。</p>
+      <div class="readiness-links">
+        <a routerLink="/admin/points">進入點數管理 <app-admin-icon name="arrow" /></a>
+      </div>
+    </section>
+  </div>
+  @if (!releaseUI) {
+    <details class="legacy-tools">
+      <summary>
+        <span><app-admin-icon name="categories" /><strong>既有商品格式維護</strong></span
+        ><small>僅供尚未轉換格式的資料使用</small><app-admin-icon name="chevron" />
+      </summary>
+      <div>
+        <p>維護既有資料時，請從原商品清單進入對應編輯頁。新增商品優先使用商品主檔與規格流程。</p>
+        <a class="admin-secondary-link" routerLink="/admin/products/add">新增既有格式商品</a
+        ><a class="admin-secondary-link" routerLink="/admin/product-categories">維護既有商品分類</a>
+      </div>
+    </details>
+  }
+</div>

@@ -1,134 +1,205 @@
-<div class="page-header">
-    <button class="add-btn" routerLink="/admin/products/add">
-        ＋ 新增商品
-    </button>
-</div>
+<section class="admin-workspace">
+  <div class="page-header">
+    <div>
+      <h1>商品管理</h1>
+    </div>
+    <div class="header-actions"><a class="admin-secondary-link" routerLink="/admin/product-categories">管理分類</a><a class="admin-primary-link" routerLink="/admin/products/families/add">＋ 新增商品主檔</a></div>
+  </div>
 
-<div class="filter-box">
+  @if(businessDemo){<nav class="admin-tabs" aria-label="業務商品管理"><button type="button" [class.secondary]="!!selectedDivision()" [attr.aria-pressed]="!selectedDivision()" (click)="changeDivision('')">全部業務</button>@for(d of divisions;track d.slug){<button type="button" [class.secondary]="selectedDivision()!==d.slug" [attr.aria-pressed]="selectedDivision()===d.slug" (click)="changeDivision(d.slug)">{{d.adminName}}</button>}</nav><p class="admin-notice">隔離 Demo · 合成商品，非正式 Family。</p>}
+  @if (categoryError()) {
+    <p role="alert">{{ categoryError() }}</p>
+  }
+
+  <div class="filter-box admin-filter-panel catalog-filters">
+    <div class="search-box">
+      <label for="product-id-search">SKU 代碼</label
+      ><input
+        id="product-id-search"
+        type="search"
+        placeholder="輸入完整 SKU 代碼"
+        [value]="skuCodeSearch()"
+        (change)="searchSku($any($event.target).value)"
+      />
+    </div>
+    <div class="category-box">
+      <label for="product-group">母分類</label
+      ><select id="product-group" [value]="selectedGroup()" (change)="onGroupChange($event)">
+        <option value="">全部母分類</option>
+        @for (group of visibleGroups(); track group.id) {
+          <option [value]="group.id">
+            {{ group.name }}{{ group.is_active ? '' : '（已停用）' }}
+          </option>
+        }
+      </select>
+    </div>
 
     <div class="search-box">
+      <label for="product-search">搜尋商品</label>
 
-        <label for="product-search">搜尋商品</label>
-
-        <input
-            id="product-search"
-            type="text"
-            placeholder="請輸入商品名稱..."
-            [value]="searchKeyword()"
-            (input)="onSearch($event)"
-        >
-
+      <input
+        id="product-search"
+        type="text"
+        placeholder="請輸入商品名稱..."
+        [value]="searchKeyword()"
+        (input)="onSearch($event)"
+      />
     </div>
 
     <div class="category-box">
+      <label for="product-category">商品分類</label>
 
-        <label for="product-category">商品分類</label>
+      <select
+        id="product-category"
+        [value]="selectedCategory()"
+        (change)="onCategoryChange($event)"
+      >
+        <option value="">全部分類</option>
 
-        <select
-            id="product-category"
-            [value]="selectedCategory()"
-            (change)="onCategoryChange($event)"
-        >
-
-            <option value="">全部分類</option>
-
-            @for (category of categories(); track category) {
-
-                <option [value]="category">
-                    {{ category }}
-                </option>
-
-            }
-
-        </select>
-
+        @for (category of filteredCategories(); track category.id) {
+          <option [value]="category.name">
+            {{ category.name }}
+          </option>
+        }
+      </select>
     </div>
 
     <div class="status-box">
+      <label for="product-status">上架狀態</label>
 
-        <label for="product-status">上架狀態</label>
-
-        <select
-            id="product-status"
-            [value]="selectedStatus()"
-            (change)="onStatusChange($event)"
-        >
-
-            <option value="">全部狀態</option>
-            <option value="active">上架中</option>
-            <option value="inactive">已下架</option>
-
-        </select>
-
+      <select id="product-status" [value]="selectedStatus()" (change)="onStatusChange($event)">
+        <option value="">全部狀態</option>
+        <option value="active">上架中</option>
+        <option value="inactive">已下架</option>
+      </select>
     </div>
 
-</div>
+    <div class="filter-controls">
+      <button type="button" class="secondary" (click)="clearFilters()" [disabled]="!hasFilters()">
+        清除條件
+      </button>
+    </div>
+  </div>
+  <section class="admin-list-card">
+    <header class="admin-list-header">
+      <h2>商品列表</h2>
+      @if (!loading() && !productError()) {
+        <span>符合條件 {{ total() }} 筆</span>
+      }
+    </header>
+    @if (loading()) {
+      <app-admin-state kind="loading" title="正在讀取商品" />
+    } @else if (productError()) {
+      <app-admin-state
+        kind="error"
+        title="無法顯示商品"
+        [detail]="productError()"
+        action="重新讀取"
+        (activate)="loadProducts()"
+      />
+    } @else if (!products().length) {
+      <app-admin-state
+        [title]="hasFilters() ? '沒有符合條件的商品' : '目前沒有一般商品'"
+        detail="調整篩選條件，或由右上角新增商品。"
+        [action]="hasFilters() ? '清除條件' : ''"
+        (activate)="clearFilters()"
+      />
+    } @else {
+      <div class="admin-table-scroll" role="region" aria-label="商品列表" tabindex="0">
+        <table class="product-admin-table">
+          <tr>
+            <th>SKU 代碼</th>
+            <th>名稱</th>
+            <th>母分類 / 分類</th>
+            <th>價格</th>
+            <th>庫存</th>
+            <th>熱門</th>
+            <th>狀態</th>
+            <th>操作</th>
+          </tr>
+          @for (p of products(); track p.id) {
+            <tr>
+              <td>{{ p.product_code || '尚未設定 SKU 代碼' }}</td>
 
-<table>
+              <td>
+                <span class="table-text" [title]="p.name">{{ p.name }}</span>
+                <span class="product-format" [class.is-legacy]="!usesSkuManagement(p)">{{ usesSkuManagement(p) ? '商品主檔 / 規格' : '既有商品格式' }}</span>
+                @if(businessDemo){<small>{{divisionName(p.division_slug)}}</small>}
+                @if(p.variant_label){<small>{{ p.variant_label }}@if(p.variant_group){ · {{ p.variant_group }}}</small>}
+                @if (p.catalog_visibility === 'points_only') {
+                  <small class="catalog-channel">商城專用 · 一般官網不公開</small>
+                }
+                @if (p.fulfillment_type === 'manual_review') {
+                  <small class="catalog-channel">履約規則待確認</small>
+                }
+              </td>
 
-  <tr>
-    <th>名稱</th>
-    <th>分類</th>
-    <th>價格</th>
-    <th>庫存</th>
-    <th>熱門</th>
-    <th>狀態</th>
-    <th>操作</th>
-  </tr>
-  @for (p of products(); track p.id) {
-    <tr>
+              <td>
+                <span class="table-text" [title]="groupName(p.category_id) + ' / ' + p.category">{{
+                  p.category_id
+                    ? groupName(p.category_id) + ' / ' + p.category
+                    : '待整理：' + (p.category || '空白')
+                }}</span>
+              </td>
 
-        <td>{{ p.name }}</td>
+              <td class="product-prices">
+                <span>一般 NT$ {{ p.price | number: '1.0-2' }}</span>
+                <span>會員 NT$ {{ (p.member_price ?? p.price) | number:'1.0-2' }}</span>
+              </td>
 
-        <td>{{ p.category }}</td>
+              <td>{{ p.stock | number: '1.0-0' }} 件</td>
 
-        <td>{{ p.price }}</td>
+              <td>{{ p.isHot ? '是' : '否' }}</td>
 
-        <td>{{ p.stock }}</td>
+              <td>
+                <span
+                  class="admin-status"
+                  [attr.data-state]="p.status === 'active' ? 'active' : 'inactive'"
+                  >{{ p.status === 'active' ? '上架中' : '已下架' }}</span
+                >
+              </td>
 
-        <td>{{ p.isHot ? '是' : '否' }}</td>
+              <td>
+                <div class="row-actions">
+                  @if (usesSkuManagement(p)) {
+                    @if (p.family_id) {
+                      <a class="admin-secondary-link" [routerLink]="['/admin/products/families',p.family_id]">編輯商品與規格</a>
+                      <small>上下架請至主檔管理；目前不提供刪除。</small>
+                    } @else {
+                      <small>SKU 主檔資訊不完整，暫時無法修改。</small>
+                    }
+                  } @else if(releaseUI) {
+                    <small>此商品尚未轉為 Family/SKU；舊版修改入口已關閉。</small>
+                  } @else {
+                  @if(businessDemo){<a class="admin-secondary-link" [routerLink]="['/admin/products/edit',p.id]" [queryParams]="{mode:'variants'}">規格管理 Demo</a>}
+                  <button class="action-info" [routerLink]="['/admin/products/edit', p.id]">
+                    編輯
+                  </button>
 
-        <td>{{ p.status === 'active' ? '上架中' : '已下架' }}</td>
+                  <button
+                    [class.action-warning]="p.status === 'active'"
+                    [class.action-success]="p.status !== 'active'"
+                    (click)="toggleProductStatus(p.id)"
+                  >
+                    {{ p.status === 'active' ? '下架' : '上架' }}
+                  </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </table>
+      </div>
+    }
+    <div class="pagination">
+      <button (click)="prevPage()" [disabled]="loading() || currentPage() === 1">上一頁</button>
 
-        <td>
-            <button [routerLink]="['/admin/products/edit', p.id]">
-            修改
-            </button>
+      <span> 第 {{ currentPage() }} / {{ totalPages() }} 頁 </span>
 
-            <button (click)="toggleProductStatus(p.id)">
-            {{ p.status === 'active' ? '下架' : '上架' }}
-            </button>
-
-            <button (click)="deleteProduct(p.id)">
-            刪除
-            </button>
-        </td>
-
-    </tr>
-  }
-</table>
-<div class="pagination">
-
-    <button
-        (click)="prevPage()"
-        [disabled]="currentPage() === 1">
-
-        上一頁
-
-    </button>
-
-    <span>
-
-        第 {{ currentPage() }} / {{ totalPages() }} 頁
-
-    </span>
-
-    <button
-        (click)="nextPage()"
-        [disabled]="currentPage() === totalPages()">
-
+      <button (click)="nextPage()" [disabled]="loading() || currentPage() >= totalPages()">
         下一頁
-
-    </button>
-
-</div>
+      </button>
+    </div>
+  </section>
+  @if(!releaseUI){<details class="admin-legacy-actions"><summary>既有商品格式工具</summary><p>僅供尚未轉換格式的商品維護使用。既有商品仍可從清單中的編輯按鈕維護；新商品優先使用主檔與規格流程。</p><a class="admin-secondary-link" routerLink="/admin/products/add" [queryParams]="businessDemo?{division:selectedDivision()||'beauty'}:{}">新增既有格式商品</a><a class="admin-secondary-link" routerLink="/admin/readiness">查看進階商品設定</a></details>}
+</section>
