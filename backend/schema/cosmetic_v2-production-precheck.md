@@ -6,6 +6,19 @@
 
 部署路徑：開發 repo（本 repo）→ 已審查 commit → 正式 repo `chiuhsiaohsuan/cosmetic_web_pages`（本機 `C:\Users\user\Desktop\網頁\cosmetic`）→ 公司 Ubuntu 建置後端與資料庫。
 
+## 上線阻擋項目（2026-11-30 整理）
+
+以下 6 項任一未完成，就無法進入 H 節的維護窗口。建議先處理前兩項，它們最可能拖到時程。完成狀態同步記在交接文件的「上線阻擋項目」表。
+
+| 項目 | 負責 | 為什麼會卡住 | 詳見 |
+| --- | --- | --- | --- |
+| 查清 API 是否經 Cloudflare Tunnel，並修正維護白名單 | 主機管理者 | 白名單失效時，維護窗口無法進行 | G 節「API 流量路徑」 |
+| 2026、2027 年日曆簽核 | 網站負責人 | 沒有核准的日曆，點數商城兌換開不起來，而兌換必須首發就開放 | D 節 |
+| 正式匯款資訊、SMTP 寄件帳號 | 公司 | 缺任一項，後端會拒絕開啟商城 | C 節 |
+| LINE Login channel、Messaging API、LIFF app、圖文選單 | 公司（LINE 管理者） | LINE 會員專區與綁定決定首發就要 | C 節「LINE 會員專區」 |
+| 建立 `cosmetic_v2`（010→051），900／901 驗證通過 | DBA | 新版沒有資料庫無法啟動 | B 節 |
+| 新目錄安裝 release、環境檔、金鑰檔、PM2 兩個程序 | 主機管理者 | 同上 | C、G 節 |
+
 ## A. 建置包與演練
 
 - [ ] Windows rehearsal4（`.tmp/cosmetic_e2e_v2b4_rehearsal/build-and-verify-b4.ps1`）6 步全 PASS，留存 `evidence-b4-*.json`。
