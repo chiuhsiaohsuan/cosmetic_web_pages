@@ -86,6 +86,10 @@
 - [ ] 重新核對：Ubuntu 26.04 LTS x86_64、glibc 2.43、Node 24.18.0、npm 11.16.0（本機鎖檔以 npm 11.18.0 建立，需實測 `npm ci`）、Nginx 1.28.3、PM2 程序 `cosmetic-api`。
 - [ ] 目前後端執行目錄為 `/home/chengyi/cosmetic_web_pages/backend`（正式 repo 的 clone）。新版**不在原目錄就地覆蓋**：另開新目錄取得同一候選 tag、安裝、驗證後，再把 PM2 指向新目錄；舊目錄保留作為回退。
 - [ ] Nginx：`/api` 與 `/uploads` 代理至 Express；API 的 404／錯誤不可被改成 SPA `index.html`；TLS 有效；上傳 body limit 足夠多圖上傳；API port 不直接對外。
+- [ ] **API 流量路徑（阻擋項目，2026-11-30 發現）：** 舊版回退備份的範圍包含 Cloudflared，表示主機上有 Cloudflare Tunnel。若 `api.chengyi-group.com.tw` 經 Tunnel 進入，Nginx 看到的 `$remote_addr` 都是 `127.0.0.1`，H 節以 `$remote_addr` 做的維護白名單會讓公司也被擋，或讓所有人都被放行。
+      - 確認方式：查看 Cloudflared 設定的 ingress 與 DNS 紀錄；從公司網路存取 API，看 Nginx access log 記錄到的來源 IP。
+      - 若經 Tunnel：維護白名單改用 Cloudflare 提供的真實 IP（`set_real_ip_from 127.0.0.1;`、`real_ip_header CF-Connecting-IP;`），或改在 Cloudflare 端設存取規則；事前從非白名單網路實測會回 503。
+      - 後端目前沒有設定 Express `trust proxy`，`req.ip` 一律是代理位址：療程預約的 IP 限流（每分鐘 240 次）與會員變更 Email 的 IP 限流（每小時 20 次）都會變成全站共用一個額度。首發流量下不易觸發；流量路徑確認後由開發者決定是否設定 `trust proxy`。
 - [ ] 背景排程 worker（2026-11-26 盤點）：
       - **首發必須常駐：`workers/commerce.cjs`**（PM2 名稱 `cosmetic-commerce-worker`）。每 60 秒執行：逾期未付款訂單取消（實體商品回補庫存）、點數到期生效、點數失效、到期提醒。沒有它，逾期訂單會一直佔住庫存，會員點數也永遠不會生效。
       - 會員 Email 在請求當下直接寄出，不需要 worker。
@@ -102,6 +106,18 @@
 
 - [ ] 舊 `cosmetic` 為測試資料，不遷移；切換穩定前不 DROP、不 ALTER 舊 Schema 與帳號 `chengyi`，穩定後另案清除（清除前可留一份傾印備查，非必要）。
 - [ ] 回退方式＝把站台設定與程式版本改回舊版並重啟；事先演練一次。
+- [ ] **舊版不能用 Git 回退：** 主機上的舊版為 `main` @ `0a29858`（比正式 repo 的 `main` 舊 35 個 commit），另有本機修改與未追蹤檔案。回退時 PM2 指回原樣保留的舊目錄；舊目錄若受損，從下方的檔案備份還原。
+- [x] **舊版檔案回退備份與隔離還原（2026-11-30 完成，執行帳號 chengyi＋sudo，執行人員待補登）：**
+      - 備份：`/var/backups/cosmetic-rollback/2026-11-30_20-24-08/cosmetic-legacy-rollback.tar.gz`（42,571,564 bytes、1,891 項，目錄 0700、檔案 0600），SHA-256 與可讀性驗證 PASS。範圍：舊版完整專案、本機修改、未追蹤檔案、Git 資料、Node.js 依賴、環境設定、上傳圖片、PM2、Nginx、Cloudflared、MySQL 設定、健康檢查與既有資料庫備份。
+      - 隔離還原：還原到 `/var/backups/` 下的臨時目錄，關鍵檔案 25/25、上傳檔 92/92、權限與擁有者 5/5 一致，SQL gzip 2/2 完整，正式環境差異 0。
+      - 未覆蓋正式檔案、未啟動還原後的服務、未匯入 SQL、未修改舊資料庫。這不是完整主機映像，也不是資料庫與檔案的原子快照。
+- [ ] 舊版回退尚未完成的項目：
+      - DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對資料表數與主要資料列數。
+      - 主機管理者：以還原的檔案與資料庫在隔離埠啟動一次舊後端，健康檢查通過後關閉。
+      - 回退備份加密後異地保存一份（密碼另外保管）。
+      - 記錄外部 Hosting 與 Cloudflare Tunnel 的現行設定，作為回退基準。
+      - 依本節完整演練一次版本回退。
+      - 維護窗口開始前，再建立一次最終回退基準（檔案＋SQL）。
 - [ ] **回退分界：** 只有在新站尚未產生任何真實資料（會員、訂單、付款、庫存、圖片）前，才能直接切回舊版。一旦有新資料，改為關閉新結帳等寫入、保留查詢與取消、向前修復；不得以舊備份覆蓋或 DROP 新資料。
 - [ ] **上線順序：** 正式 repo 合併到 `main` 會由 GitHub Actions 自動部署前端（Firebase `live`），而 `main.release.ts` 啟動時必須取得 `/api/commerce/capabilities`，否則整站只顯示「新版網站尚未準備完成，請稍後再試或聯繫客服」。切換一律依 **H 節維護窗口程序**進行。Firebase PR 預覽網址的網域不在後端 CORS 清單內，無法連正式 API，前端驗收改在 H 節以公司 IP 於正式網域進行。
 - [ ] 回退前端：在 GitHub revert 合併 commit（再次觸發自動部署），或於 Firebase Hosting 主控台回滾至前一版。
@@ -120,7 +136,7 @@
       - 事前演練一次：手機連熱點後開啟 IP 查詢網站，顯示的 IP 須等於白名單中的公司 IP。
       - 熱點設定強密碼，驗收完立即關閉。
       - 備案：若不能開熱點，在驗收當下查詢手機行動網路的 IP，暫時加入白名單，測完立即移除。行動網路 IP 會變動，且可能與其他用戶共用，因此只作短時間使用。
-- [ ] 預先寫好並以 `nginx -t` 檢查維護設定（尚不 reload），例如：
+- [ ] 預先寫好並以 `nginx -t` 檢查維護設定（尚不 reload）。以下範例假設 Nginx 看得到真實來源 IP；若 API 經 Cloudflare Tunnel 進入，須先依 G 節「API 流量路徑」調整。例如：
 
   ```nginx
   # http 區塊
