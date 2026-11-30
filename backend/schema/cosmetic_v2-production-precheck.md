@@ -12,12 +12,12 @@
 
 | 項目 | 負責 | 為什麼會卡住 | 詳見 |
 | --- | --- | --- | --- |
-| 查清 API 是否經 Cloudflare Tunnel，並修正維護白名單（進行中：已確認經 Tunnel，隔離驗收 11/30 通過；待正式套用並把 Tunnel 改指向 Nginx） | 主機管理者 | 白名單失效時，維護窗口無法進行 | G 節「API 流量路徑」 |
+| Cloudflare Tunnel 與維護白名單（進行中：前置工程 11/30 完成，Tunnel 已改經 Nginx 8081、Port 80／3000 已隔離；待維護窗口正式驗收） | 主機管理者 | 白名單失效時，維護窗口無法進行 | G 節「API 流量路徑」 |
 | 2026、2027 年日曆簽核 | 網站負責人 | 沒有核准的日曆，點數商城兌換開不起來，而兌換必須首發就開放 | D 節 |
 | 正式匯款資訊、SMTP 寄件帳號 | 公司 | 缺任一項，後端會拒絕開啟商城 | C 節 |
 | LINE Login channel、Messaging API、LIFF app、圖文選單 | 公司（LINE 管理者） | LINE 會員專區與綁定決定首發就要 | C 節「LINE 會員專區」 |
-| 建立 `cosmetic_v2`（010→051），900／901 驗證通過 | DBA | 新版沒有資料庫無法啟動 | B 節 |
-| 新目錄安裝 release、環境檔、金鑰檔、PM2 兩個程序 | 主機管理者 | 同上 | C、G 節 |
+| 建立 `cosmetic_v2`（010→051），900／901 驗證通過（進行中：事前檢查已通過） | DBA | 新版沒有資料庫無法啟動 | B 節 |
+| 新目錄安裝 release、環境檔、金鑰檔、PM2 兩個程序（進行中：主機盤點已完成） | 主機管理者 | 同上 | C、G 節 |
 
 ## A. 建置包與演練
 
@@ -103,7 +103,8 @@
       - 確認方式：查看 Cloudflared 設定的 ingress 與 DNS 紀錄；從公司網路存取 API，看 Nginx access log 記錄到的來源 IP。
       - 若經 Tunnel：維護白名單改用 Cloudflare 提供的真實 IP（`set_real_ip_from 127.0.0.1;`、`real_ip_header CF-Connecting-IP;`），或改在 Cloudflare 端設存取規則；事前從非白名單網路實測會回 503。
       - **2026-11-30 隔離驗收 PASS**（測試入口 127.0.0.1:8082、測試網域 `api-proxy-check`、`real_ip_header CF-Connecting-IP`、可信來源 127.0.0.1；證據 `/var/backups/cosmetic-nginx-prechange/2026-11-30_21-56-34-maintenance-test`，診斷日誌 `/var/log/nginx/cosmetic-tunnel-diagnostic.log`）：已確認 API 經 Cloudflare Tunnel 進入，IPv4／IPv6 真實來源都能辨識。公司網路 204；手機行動網路與熱點 503；外部偽造 `CF-Connecting-IP` 被 Cloudflare 以 403 擋下且未到 Nginx；外部偽造 `X-Forwarded-For` 503；正式商品 API 200。
-      - 仍待完成：確認公司對外 IP 是否固定；正式 Nginx 8081 套用 Real IP 與維護設定；**正式 Tunnel 的 Service URL 目前直連 `http://localhost:3000`（不經 Nginx），維護白名單要生效必須改指向 Nginx**；驗證 Port 80／3000 無法從外部繞過；驗證正式 LINE Webhook（目前只測了模擬端點）；本機程序仍可自行送出受信任的 `CF-Connecting-IP`，需靠主機存取控制；驗收結束後清理臨時診斷路由、DNS 與 Nginx 設定。
+      - **2026-11-30 前置工程完成**：Nginx 8081 正式代理建置、API 與商品圖片相容性、Port 80／3000 網路隔離（規則已永久保存）、正式 Tunnel 改經 Nginx、Tunnel 回退與恢復演練、正式維護設定準備、8082 診斷環境清理（證據 `/var/backups/cosmetic-nginx-prechange/2026-11-30_22-36-16-diagnostic-cleanup`，封存 SHA-256 3/3）全部 PASS。Cloudflare 控制台的臨時路由與 DNS 須另行確認已刪除（主機輸出無法證明）。
+      - 留待維護窗口正式驗收：公司對外 IP 是否固定；正式維護模式與正式 LINE Webhook；新版 Express `trust proxy` 與本機可信代理邊界（本機程序仍可自行送出受信任的 `CF-Connecting-IP`，需靠主機存取控制）；主機實際重開機後的恢復。Nginx Port 80 重複站台的警告仍在，已有網路隔離保護，暫不處理。
       - 程式碼查證：登入、CSRF、會員與 LINE 的 Cookie 都依 `NODE_ENV=production` 加上 Secure，不依賴 `trust proxy` 或 `req.secure`，後端也沒有用 `req.protocol` 組網址，因此代理以 HTTP 連到後端不影響 HTTPS 與 Secure Cookie。正式網域的登入與圖片存取仍在 H 節第 6 步實測。
       - 後端目前沒有設定 Express `trust proxy`，`req.ip` 一律是代理位址：療程預約的 IP 限流（每分鐘 240 次）與會員變更 Email 的 IP 限流（每小時 20 次）都會變成全站共用一個額度。首發流量下不易觸發；流量路徑確認後由開發者決定是否設定 `trust proxy`。
 - [ ] 背景排程 worker（2026-11-26 盤點）：
@@ -133,7 +134,7 @@
       - 資料列數基準（21:09 查詢當下，非備份時的原子快照）：articles 3、cart_item 0、news 3、order_items 3、orders 3、payments 2、product_detail_images 58、product_skin_types 99、products 27、skin_analysis_records 2、skin_types 5、users 5，合計 210。
       - 兩份備份都含 12 個 `DROP TABLE`、12 個 `CREATE TABLE`、11 個 `INSERT`：**禁止直接匯入正式 `cosmetic`**。
 - [ ] 舊版回退尚未完成的項目：
-      - DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對 12 張表與上方 210 列基準。正式主機只有 3.3 GiB RAM 且 MySQL AppArmor 為 enforce，改在獨立 VM 或開發電腦 Docker（MySQL 8.4.13）匯入，不變更正式主機的安全設定。
+      - DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對 12 張表與上方 210 列基準。正式主機只有 3.3 GiB RAM 且 MySQL AppArmor 為 enforce，改在獨立 VM 或開發電腦 Docker（MySQL 8.4.13）匯入，不變更正式主機的安全設定。（Step 0.7b，下一步；決定在 Windows 開發電腦 Docker 進行，驗收四項：匯入成功、核對 12 張表與各表列數、啟動隔離舊後端確認基本 API 且不連正式資料庫或寄信、保存證據並關閉環境。）
       - 主機管理者：以還原的檔案與資料庫在隔離埠啟動一次舊後端，健康檢查通過後關閉。
       - 回退備份加密後異地保存一份（密碼另外保管）。
       - 記錄外部 Hosting 與 Cloudflare Tunnel 的現行設定，作為回退基準。
