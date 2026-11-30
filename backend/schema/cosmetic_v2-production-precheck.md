@@ -12,7 +12,7 @@
 
 | 項目 | 負責 | 為什麼會卡住 | 詳見 |
 | --- | --- | --- | --- |
-| 查清 API 是否經 Cloudflare Tunnel，並修正維護白名單 | 主機管理者 | 白名單失效時，維護窗口無法進行 | G 節「API 流量路徑」 |
+| 查清 API 是否經 Cloudflare Tunnel，並修正維護白名單（進行中：已確認經 Tunnel，隔離驗收 11/30 通過；待正式套用並把 Tunnel 改指向 Nginx） | 主機管理者 | 白名單失效時，維護窗口無法進行 | G 節「API 流量路徑」 |
 | 2026、2027 年日曆簽核 | 網站負責人 | 沒有核准的日曆，點數商城兌換開不起來，而兌換必須首發就開放 | D 節 |
 | 正式匯款資訊、SMTP 寄件帳號 | 公司 | 缺任一項，後端會拒絕開啟商城 | C 節 |
 | LINE Login channel、Messaging API、LIFF app、圖文選單 | 公司（LINE 管理者） | LINE 會員專區與綁定決定首發就要 | C 節「LINE 會員專區」 |
@@ -102,6 +102,9 @@
 - [ ] **API 流量路徑（阻擋項目，2026-11-30 發現）：** 舊版回退備份的範圍包含 Cloudflared，表示主機上有 Cloudflare Tunnel。若 `api.chengyi-group.com.tw` 經 Tunnel 進入，Nginx 看到的 `$remote_addr` 都是 `127.0.0.1`，H 節以 `$remote_addr` 做的維護白名單會讓公司也被擋，或讓所有人都被放行。
       - 確認方式：查看 Cloudflared 設定的 ingress 與 DNS 紀錄；從公司網路存取 API，看 Nginx access log 記錄到的來源 IP。
       - 若經 Tunnel：維護白名單改用 Cloudflare 提供的真實 IP（`set_real_ip_from 127.0.0.1;`、`real_ip_header CF-Connecting-IP;`），或改在 Cloudflare 端設存取規則；事前從非白名單網路實測會回 503。
+      - **2026-11-30 隔離驗收 PASS**（測試入口 127.0.0.1:8082、測試網域 `api-proxy-check`、`real_ip_header CF-Connecting-IP`、可信來源 127.0.0.1；證據 `/var/backups/cosmetic-nginx-prechange/2026-11-30_21-56-34-maintenance-test`，診斷日誌 `/var/log/nginx/cosmetic-tunnel-diagnostic.log`）：已確認 API 經 Cloudflare Tunnel 進入，IPv4／IPv6 真實來源都能辨識。公司網路 204；手機行動網路與熱點 503；外部偽造 `CF-Connecting-IP` 被 Cloudflare 以 403 擋下且未到 Nginx；外部偽造 `X-Forwarded-For` 503；正式商品 API 200。
+      - 仍待完成：確認公司對外 IP 是否固定；正式 Nginx 8081 套用 Real IP 與維護設定；**正式 Tunnel 的 Service URL 目前直連 `http://localhost:3000`（不經 Nginx），維護白名單要生效必須改指向 Nginx**；驗證 Port 80／3000 無法從外部繞過；驗證正式 LINE Webhook（目前只測了模擬端點）；本機程序仍可自行送出受信任的 `CF-Connecting-IP`，需靠主機存取控制；驗收結束後清理臨時診斷路由、DNS 與 Nginx 設定。
+      - 程式碼查證：登入、CSRF、會員與 LINE 的 Cookie 都依 `NODE_ENV=production` 加上 Secure，不依賴 `trust proxy` 或 `req.secure`，後端也沒有用 `req.protocol` 組網址，因此代理以 HTTP 連到後端不影響 HTTPS 與 Secure Cookie。正式網域的登入與圖片存取仍在 H 節第 6 步實測。
       - 後端目前沒有設定 Express `trust proxy`，`req.ip` 一律是代理位址：療程預約的 IP 限流（每分鐘 240 次）與會員變更 Email 的 IP 限流（每小時 20 次）都會變成全站共用一個額度。首發流量下不易觸發；流量路徑確認後由開發者決定是否設定 `trust proxy`。
 - [ ] 背景排程 worker（2026-11-26 盤點）：
       - **首發必須常駐：`workers/commerce.cjs`**（PM2 名稱 `cosmetic-commerce-worker`）。每 60 秒執行：逾期未付款訂單取消（實體商品回補庫存）、點數到期生效、點數失效、到期提醒。沒有它，逾期訂單會一直佔住庫存，會員點數也永遠不會生效。
