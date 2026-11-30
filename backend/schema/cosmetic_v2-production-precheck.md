@@ -124,8 +124,13 @@
       - 備份：`/var/backups/cosmetic-rollback/2026-11-30_20-24-08/cosmetic-legacy-rollback.tar.gz`（42,571,564 bytes、1,891 項，目錄 0700、檔案 0600），SHA-256 與可讀性驗證 PASS。範圍：舊版完整專案、本機修改、未追蹤檔案、Git 資料、Node.js 依賴、環境設定、上傳圖片、PM2、Nginx、Cloudflared、MySQL 設定、健康檢查與既有資料庫備份。
       - 隔離還原：還原到 `/var/backups/` 下的臨時目錄，關鍵檔案 25/25、上傳檔 92/92、權限與擁有者 5/5 一致，SQL gzip 2/2 完整，正式環境差異 0。
       - 未覆蓋正式檔案、未啟動還原後的服務、未匯入 SQL、未修改舊資料庫。這不是完整主機映像，也不是資料庫與檔案的原子快照。
+- [x] **舊版 MySQL SQL 備份與還原前置驗證（2026-11-30 21:06～21:09 完成，chengyi＋sudo，以 root@localhost 查詢）：**
+      - 正式 MySQL 8.4.13，`cosmetic` 共 12 張表，Trigger／Routine／Event 皆為 0；MySQL 健康檢查與 systemd 補驗 PASS。
+      - 正式 SQL 備份 `/var/backups/mysql/cosmetic_2026-11-30_18-34-44.sql.gz`（SHA-256 `f7d7b0b8…c966f79a`）；救援 SQL 備份 `/var/backups/mysql-recovery/cosmetic_recovery_2026-11-30_17-25-01.sql.gz`（SHA-256 `ea51eb5b…c2c044`）；gzip 驗證 2/2 PASS。
+      - 資料列數基準（21:09 查詢當下，非備份時的原子快照）：articles 3、cart_item 0、news 3、order_items 3、orders 3、payments 2、product_detail_images 58、product_skin_types 99、products 27、skin_analysis_records 2、skin_types 5、users 5，合計 210。
+      - 兩份備份都含 12 個 `DROP TABLE`、12 個 `CREATE TABLE`、11 個 `INSERT`：**禁止直接匯入正式 `cosmetic`**。
 - [ ] 舊版回退尚未完成的項目：
-      - DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對資料表數與主要資料列數。
+      - DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對 12 張表與上方 210 列基準。正式主機只有 3.3 GiB RAM 且 MySQL AppArmor 為 enforce，改在獨立 VM 或開發電腦 Docker（MySQL 8.4.13）匯入，不變更正式主機的安全設定。
       - 主機管理者：以還原的檔案與資料庫在隔離埠啟動一次舊後端，健康檢查通過後關閉。
       - 回退備份加密後異地保存一份（密碼另外保管）。
       - 記錄外部 Hosting 與 Cloudflare Tunnel 的現行設定，作為回退基準。
