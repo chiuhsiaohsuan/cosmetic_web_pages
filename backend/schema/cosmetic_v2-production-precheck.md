@@ -133,9 +133,11 @@
       - 正式 SQL 備份 `/var/backups/mysql/cosmetic_2026-11-30_18-34-44.sql.gz`（SHA-256 `f7d7b0b8…c966f79a`）；救援 SQL 備份 `/var/backups/mysql-recovery/cosmetic_recovery_2026-11-30_17-25-01.sql.gz`（SHA-256 `ea51eb5b…c2c044`）；gzip 驗證 2/2 PASS。
       - 資料列數基準（21:09 查詢當下，非備份時的原子快照）：articles 3、cart_item 0、news 3、order_items 3、orders 3、payments 2、product_detail_images 58、product_skin_types 99、products 27、skin_analysis_records 2、skin_types 5、users 5，合計 210。
       - 兩份備份都含 12 個 `DROP TABLE`、12 個 `CREATE TABLE`、11 個 `INSERT`：**禁止直接匯入正式 `cosmetic`**。
+- [x] **舊版 MySQL 隔離還原演練（Step 0.7b，2026-11-30 23:00～23:01，開發電腦 Docker）：PASS。** SQL 備份 SHA-256 一致；匯入獨立的 MySQL 8.4.13 容器無錯誤；12 張表、Trigger／Routine／Event 0／0／0；12 張表的資料列數與 21:09 基準逐表一致（合計 210）。以隔離設定（資料庫與郵件都指向隔離容器，只開放 `127.0.0.1`）啟動舊後端，8 項基本 API 檢查 PASS，對外寄信 0 封。驗收後已刪除容器、資料卷、SQL 副本、程式碼與臨時密碼，證據只含數量與狀態碼。
+      - **舊版回退須連同 `node_modules` 還原：** 舊版 `server.js` 需要 `cookie-parser` 與 `nodemailer`，但 `package.json` 與 `package-lock.json` 都沒有列出（舊主機的 `node_modules` 是另外安裝的）。回退時從檔案備份還原整個目錄，不可對舊版執行 `npm ci`／`npm install`，否則舊後端會啟動失敗。
 - [ ] 舊版回退尚未完成的項目：
-      - DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對 12 張表與上方 210 列基準。正式主機只有 3.3 GiB RAM 且 MySQL AppArmor 為 enforce，改在獨立 VM 或開發電腦 Docker（MySQL 8.4.13）匯入，不變更正式主機的安全設定。（Step 0.7b，下一步；決定在 Windows 開發電腦 Docker 進行，驗收四項：匯入成功、核對 12 張表與各表列數、啟動隔離舊後端確認基本 API 且不連正式資料庫或寄信、保存證據並關閉環境。）
-      - 主機管理者：以還原的檔案與資料庫在隔離埠啟動一次舊後端，健康檢查通過後關閉。
+      - ~~DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對 12 張表與上方 210 列基準。~~ 已於 Step 0.7b 完成（見上方）。正式主機只有 3.3 GiB RAM 且 MySQL AppArmor 為 enforce，改在獨立 VM 或開發電腦 Docker（MySQL 8.4.13）匯入，不變更正式主機的安全設定。（Step 0.7b，下一步；決定在 Windows 開發電腦 Docker 進行，驗收四項：匯入成功、核對 12 張表與各表列數、啟動隔離舊後端確認基本 API 且不連正式資料庫或寄信、保存證據並關閉環境。）
+      - 主機管理者：以還原的檔案與資料庫在隔離埠啟動一次舊後端，健康檢查通過後關閉。（Step 0.7b 已在開發電腦以原始碼＋重新安裝套件驗證過；以備份中的 `node_modules` 在主機上啟動，併入下方的完整回退演練確認。）
       - 回退備份加密後異地保存一份（密碼另外保管）。
       - 記錄外部 Hosting 與 Cloudflare Tunnel 的現行設定，作為回退基準。
       - 依本節完整演練一次版本回退。
