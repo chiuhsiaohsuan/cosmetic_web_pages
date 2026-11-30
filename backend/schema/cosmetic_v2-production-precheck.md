@@ -94,7 +94,9 @@
 - [ ] 商城功能的開啟方式（已決定，2026-11-26）：新版前端（`main.release.ts`）只有在 `COMMERCE_RELEASE_ENABLED=true` 時才會顯示網站，而它要求 10 個 `SKU_PROD_*` 全部開啟，並且郵件、匯款說明、LINE 預約連結都已就緒。因此**不對外逐步開放**，改為在 H 節的維護窗口內一次全開，由公司 IP 完成資料建立與驗收後才對外開放。
 - [ ] `public/sitemap.xml`：開發 repo 已提交僅含 14 個靜態頁面的版本（`npm run sitemap:static`），同步後取代正式 repo 中 28 個舊測試商品網址。商品、療程、文章上架後，本機執行 `SITEMAP_API_BASE_URL=https://api.chengyi-group.com.tw/api npm run sitemap`，確認內容不含測試資料後 commit（GitHub Actions 建置不會連 API，只沿用已提交的檔案）。
 
-## G. 主機、程序與代理（資訊來自 2026-11-07 開發者提供，未實地核對）
+## G. 主機、程序與代理
+
+2026-11-30 已實地確認：MySQL 8.4.13 與 `@@server_uuid`、舊版目錄 `/home/chengyi/cosmetic_web_pages` 與 commit `0a29858`、主機 RAM 3.3 GiB、MySQL AppArmor 為 enforce、流量路徑 Cloudflare Tunnel → Nginx 8081 → Express、Port 80／3000 已隔離（見 F 節與本節「API 流量路徑」）。下一項的作業系統與工具版本仍是 2026-11-07 開發者提供的資訊，安裝新版時核對。
 
 - [ ] 重新核對：Ubuntu 26.04 LTS x86_64、glibc 2.43、Node 24.18.0、npm 11.16.0（本機鎖檔以 npm 11.18.0 建立，需實測 `npm ci`）、Nginx 1.28.3、PM2 程序 `cosmetic-api`。
 - [ ] 目前後端執行目錄為 `/home/chengyi/cosmetic_web_pages/backend`（正式 repo 的 clone）。新版**不在原目錄就地覆蓋**：另開新目錄取得同一候選 tag、安裝、驗證後，再把 PM2 指向新目錄；舊目錄保留作為回退。
@@ -136,7 +138,7 @@
 - [x] **舊版 MySQL 隔離還原演練（Step 0.7b，2026-11-30 23:00～23:01，開發電腦 Docker）：PASS。** SQL 備份 SHA-256 一致；匯入獨立的 MySQL 8.4.13 容器無錯誤；12 張表、Trigger／Routine／Event 0／0／0；12 張表的資料列數與 21:09 基準逐表一致（合計 210）。以隔離設定（資料庫與郵件都指向隔離容器，只開放 `127.0.0.1`）啟動舊後端，8 項基本 API 檢查 PASS，對外寄信 0 封。驗收後已刪除容器、資料卷、SQL 副本、程式碼與臨時密碼，證據只含數量與狀態碼。
       - **舊版回退須連同 `node_modules` 還原：** 舊版 `server.js` 需要 `cookie-parser` 與 `nodemailer`，但 `package.json` 與 `package-lock.json` 都沒有列出（舊主機的 `node_modules` 是另外安裝的）。回退時從檔案備份還原整個目錄，不可對舊版執行 `npm ci`／`npm install`，否則舊後端會啟動失敗。
 - [ ] 舊版回退尚未完成的項目：
-      - ~~DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對 12 張表與上方 210 列基準。~~ 已於 Step 0.7b 完成（見上方）。正式主機只有 3.3 GiB RAM 且 MySQL AppArmor 為 enforce，改在獨立 VM 或開發電腦 Docker（MySQL 8.4.13）匯入，不變更正式主機的安全設定。（Step 0.7b，下一步；決定在 Windows 開發電腦 Docker 進行，驗收四項：匯入成功、核對 12 張表與各表列數、啟動隔離舊後端確認基本 API 且不連正式資料庫或寄信、保存證據並關閉環境。）
+      - ~~DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對 12 張表與 210 列基準。~~ 已於 Step 0.7b 在開發電腦 Docker 完成（見上方）；正式主機只有 3.3 GiB RAM 且 MySQL AppArmor 為 enforce，日後的 SQL 還原演練同樣在主機以外進行。
       - 主機管理者：以還原的檔案與資料庫在隔離埠啟動一次舊後端，健康檢查通過後關閉。（Step 0.7b 已在開發電腦以原始碼＋重新安裝套件驗證過；以備份中的 `node_modules` 在主機上啟動，併入下方的完整回退演練確認。）
       - 回退備份加密後異地保存一份（密碼另外保管）。
       - 記錄外部 Hosting 與 Cloudflare Tunnel 的現行設定，作為回退基準。
@@ -160,13 +162,15 @@
       - 事前演練一次：手機連熱點後開啟 IP 查詢網站，顯示的 IP 須等於白名單中的公司 IP。
       - 熱點設定強密碼，驗收完立即關閉。
       - 備案：若不能開熱點，在驗收當下查詢手機行動網路的 IP，暫時加入白名單，測完立即移除。行動網路 IP 會變動，且可能與其他用戶共用，因此只作短時間使用。
-- [ ] 預先寫好並以 `nginx -t` 檢查維護設定（尚不 reload）。以下範例假設 Nginx 看得到真實來源 IP；若 API 經 Cloudflare Tunnel 進入，須先依 G 節「API 流量路徑」調整。例如：
+- [x] 正式維護設定已預先寫好並通過 `nginx -t`（2026-11-30 前置工程「正式維護設定準備」PASS，尚未套用）。**以主機上已準備好的設定為準**；流量路徑為 Cloudflare Tunnel → Nginx 8081 → Express，白名單依 `CF-Connecting-IP` 判斷真實來源。結構如下（僅供理解，不含實際 IP）：
 
   ```nginx
   # http 區塊
   geo $cosmetic_maintenance_allow { default 0; 公司固定IP/32 1; }
 
-  # api.chengyi-group.com.tw 的 server 區塊
+  # Nginx 8081（Tunnel 的 Service URL）的 server 區塊
+  set_real_ip_from 127.0.0.1;            # 只信任本機的 cloudflared
+  real_ip_header CF-Connecting-IP;       # 以 Cloudflare 提供的真實來源判斷白名單
   location = /api/line/webhook { proxy_pass http://後端; }   # LINE 以簽章驗證，不受白名單限制
   location /api/ {
       if ($cosmetic_maintenance_allow = 0) { return 503; }
