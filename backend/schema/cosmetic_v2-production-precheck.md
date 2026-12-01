@@ -23,6 +23,8 @@
 
 - [ ] Windows rehearsal4（`.tmp/cosmetic_e2e_v2b4_rehearsal/build-and-verify-b4.ps1`）6 步全 PASS，留存 `evidence-b4-*.json`。
 - [ ] rehearsal4 最小 smoke test S1 PASS（README 所列；S2 視核准）。
+- [x] **演練站整輪驗收（2026-12-01，網站負責人）：** 開發電腦的演練站（`tools/rehearsal`：baseline-7、PM2 `NODE_ENV=production`、release 前端、Mailpit）依 H 節第 6 步的端到端清單逐項測試，全部通過：註冊與登入、商品購買到出貨、取消與退款、點數兌換與返點、療程預約、worker 逾期自動取消、權限隔離。驗收期間修正出貨提示用詞（`82ae027`）。
+      - 演練站沒有 LINE，也不能用手機連線，所以 LINE 綁定、LIFF 與手機實機項目仍要在維護窗口內於正式網域驗收（H 節第 6 步）；正式網域上的整份清單也要在窗口內重新驗一次。
 - [ ] Ubuntu 上傳的 `backend/schema/cosmetic_v2/` 逐檔 `sha256sum` 與 MANIFEST 相同
       （010 `c5a844c9…19fb8`、020 `9541d930…fd83`、030 `e112a5f0…a5fa`、035 `990b34c4…fc26`、040 `f7b30448…7c0b`、050 `6c4311f9…e8e7`、051 `f41e396c…dd65`、900 `51fda526…a702`、901 `bfd378a2…d6a0`、MANIFEST `371257ce…ffa41d`）。
 - [ ] 部署的程式碼來自已審查、已 commit 的版本：以 `fix/phase4-npm-security` 同步當下的最新 commit 為候選版本，同步前確認 `git status` 沒有未 commit 變更（2026-11-27 起工作樹已無未 commit 變更）。
