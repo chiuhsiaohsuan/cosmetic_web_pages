@@ -1,5 +1,5 @@
 {
-  "version": "cosmetic_v2-baseline-6",
+  "version": "cosmetic_v2-baseline-7",
   "schema": "cosmetic_v2",
   "host": "localhost",
   "appHost": "127.0.0.1",
@@ -59,10 +59,11 @@
     "027 audit view uses the definer-function form (rehearsal-verified); the definer gains EXECUTE on that function only.",
     "Post-build: 900 as the DBA, then 901 as the site account (auditRows=2, no TRIGGER/EXECUTE/DDL).",
     "baseline-5 (2026-11-26): 050-shipping-methods.sql adds the admin-managed shipping_methods table (+1 table, +3 CHECK) and its grants (site SELECT/INSERT/UPDATE, mall SELECT). 010-040 and 900/901 are unchanged; 900 output must show tables 88, checks 108.",
-    "baseline-6 (2026-11-27): 051-mixed-checkout-links.sql adds points_mall_order_links (+1 table, +3 FK, +1 CHECK), the linked_hold/linked_released redemption states (payment_state CHECK replaced, same name) and grants (mall SELECT/INSERT, site SELECT). 900 output must show tables 89, fk 182, checks 109."
+    "baseline-6 (2026-11-27): 051-mixed-checkout-links.sql adds points_mall_order_links (+1 table, +3 FK, +1 CHECK), the linked_hold/linked_released redemption states (payment_state CHECK replaced, same name) and grants (mall SELECT/INSERT, site SELECT). 900 output must show tables 89, fk 182, checks 109.",
+    "baseline-7 (2026-12-01): 010 creates the locked DEFINER with IDENTIFIED BY RANDOM PASSWORD ACCOUNT LOCK. Production MySQL runs validate_password (policy MEDIUM), which rejected the password-less CREATE USER with ERROR 1819 at line 5 after CREATE DATABASE had already run. Verified on mysql:8.4.13 with component_validate_password: original 010 reproduces ERROR 1819; fixed build 010-051 has 0 errors, 900 = tables 89, fk 182, checks 109, triggers 55, auditView 2; 901 auditRows 2, no forbidden privileges; definer account_locked=Y. MySQL prints the generated definer password, so discard 010 stdout (do not log it). 020-051 and 900/901 are unchanged."
   ],
   "files": {
-    "010-database-and-definer.sql": "579b66f666df1d2fff6fbe9ee193b052b5f6fd010b19195ff73f8cadc64c1264",
+    "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
     "020-schema.sql": "9541d93059ea699443cb2e824a7240ef33fe557603b245ba992c06be1453fd83",
     "030-definer-grants.sql": "e112a5f0c841d02f19646990a305a834483cbe21b3f2b4f07e16360b9141a5fa",
     "035-audit-metadata-view.sql": "990b34c4f919ef9c1d8211f86d8c007116df88e55e0b986a0fc400692229fc26",

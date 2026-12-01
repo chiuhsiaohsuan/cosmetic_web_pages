@@ -1,4 +1,4 @@
-# cosmetic_v2 正式部署前檢查清單（baseline-6）
+# cosmetic_v2 正式部署前檢查清單（baseline-7）
 
 對象：負責 Ubuntu 部署的你與本機 DBA。每一項都要有「誰確認、何時、證據檔」才算完成。
 任何一項未完成：不部署、不啟用正式商城。
@@ -24,11 +24,11 @@
 - [ ] Windows rehearsal4（`.tmp/cosmetic_e2e_v2b4_rehearsal/build-and-verify-b4.ps1`）6 步全 PASS，留存 `evidence-b4-*.json`。
 - [ ] rehearsal4 最小 smoke test S1 PASS（README 所列；S2 視核准）。
 - [ ] Ubuntu 上傳的 `backend/schema/cosmetic_v2/` 逐檔 `sha256sum` 與 MANIFEST 相同
-      （010 `579b66f6…c1264`、020 `9541d930…fd83`、030 `e112a5f0…a5fa`、035 `990b34c4…fc26`、040 `f7b30448…7c0b`、050 `6c4311f9…e8e7`、051 `f41e396c…dd65`、900 `51fda526…a702`、901 `bfd378a2…d6a0`、MANIFEST `2b97e0fc…23c4`）。
+      （010 `c5a844c9…19fb8`、020 `9541d930…fd83`、030 `e112a5f0…a5fa`、035 `990b34c4…fc26`、040 `f7b30448…7c0b`、050 `6c4311f9…e8e7`、051 `f41e396c…dd65`、900 `51fda526…a702`、901 `bfd378a2…d6a0`、MANIFEST `371257ce…ffa41d`）。
 - [ ] 部署的程式碼來自已審查、已 commit 的版本：以 `fix/phase4-npm-security` 同步當下的最新 commit 為候選版本，同步前確認 `git status` 沒有未 commit 變更（2026-11-27 起工作樹已無未 commit 變更）。
 - [ ] 同一候選 commit 同步至正式 repo `cosmetic_web_pages`：記錄開發 repo commit hash 與正式 repo commit hash 的對應；不帶入 `.env`、`.tmp/`、測試資料匯出、UAT 設定。須包含日曆原始檔 `backend/data/points-mall-calendars/` 與 `backend/tools/points-mall-calendar-init.cjs`（點數商城需要）。
 - [ ] 前端正式建置一律使用 `npm run build`（預設 `production` 設定，入口 `main.release.ts`，API 指向 `https://api.chengyi-group.com.tw`）；不使用 `release-local`／`feature-local`／`demo`／`https-test`。
-- [ ] 建庫只用 `backend/schema/cosmetic_v2/`（baseline-6，89 tables；依 MANIFEST order 執行 010→051）；**不使用** `backend/schema/fresh-install-001.sql`（2026-11-06 舊空庫方案，48 tables）。
+- [ ] 建庫只用 `backend/schema/cosmetic_v2/`（baseline-7，89 tables；依 MANIFEST order 執行 010→051）；**不使用** `backend/schema/fresh-install-001.sql`（2026-11-06 舊空庫方案，48 tables）。
 - [ ] Linux 非正式隔離驗證（Windows 測試不能替代，`UBUNTU_DEPLOYMENT.md` 記錄為 NOT TESTED）：核對 `uname -m`、glibc、Node／npm 版本後 `npm ci --include=optional` 與 `npm ci --prefix backend --omit=dev --include=optional`（不可複製 Windows `node_modules`）；Sharp PNG／JPEG／WebP 編解碼；以服務帳號權限實測上傳讀寫（禁止 777）。
       → 2026-11-26 開發筆電 Docker（ubuntu:26.04、glibc 2.43、Node 24.18.0／npm 11.16.0）演練 PASS，見 `verification/linux-rehearsal-20261126/`；正式主機仍需實際執行一次。
 - [ ] 正式 CORS 來源與實際前端網域一致，並以實際網域驗證 LIFF 預約 preflight（`X-Booking-Client`、`X-Line-Id-Token`）。
@@ -40,12 +40,14 @@
 1. 1-0 在新目錄 `/home/chengyi/cosmetic_v2_release` 取得 `release/v2`（舊目錄不動），以 MANIFEST 核對 9 個檔案 SHA-256 全部相符。
 2. 1-1 唯讀事前檢查：版本、`@@server_uuid`、`bind_address`、`log_bin`／`log_bin_trust_function_creators`，且 `cosmetic_v2` 與三個帳號都不存在。
 3. 1-2 先建立環境檔 `/home/chengyi/cosmetic-secrets/cosmetic-v2.env`（目錄 0700、檔案 0600），作為 040 密碼唯一的落腳處。
-4. 1-3 以 `sudo mysql` 依序執行 010→035；迴圈在第一個失敗的檔案停止並顯示錯誤（不使用 `set -e`，以免中斷 SSH 連線）。
+4. 1-3 以 `sudo mysql` 依序執行 010→035；迴圈在第一個失敗的檔案停止並顯示錯誤（不使用 `set -e`，以免中斷 SSH 連線）。**標準輸出一律丟棄（`> /dev/null`），只把錯誤寫入 `build.log`**：baseline-7 的 010 會印出 definer 的隨機密碼（帳號已鎖定、不能登入），不可寫進紀錄。
 5. 1-4 執行 040：兩組 RANDOM PASSWORD 只顯示一次，立即寫入環境檔的 `DB_PASSWORD`（`cosmetic_v2_app`）與 `POINTS_MALL_CHECKOUT_DB_PASSWORD`（`cosmetic_v2_mall`），再 `clear`；此步輸出不導向檔案或 `tee`。
 6. 1-5 執行 050、051；1-6 執行 900（root）與 901（`cosmetic_v2_app@127.0.0.1` 走 TCP），並確認以 socket／`localhost` 登入被拒（`ERROR 1045`）。
 7. 1-7 證據（`build.log`、900／901 輸出、`SHA256SUMS`）保存在 `~/cosmetic_v2_build/`（0700）；回報時不得包含密碼或環境檔內容。
 8. 中途失敗：先停止回報，不自行重跑。確認要重來時，清除範圍只限 `DROP DATABASE cosmetic_v2` 與 `DROP USER` 三個新帳號，並清空環境檔中的兩組密碼；絕不可對 `cosmetic`／`chengyi` 執行 DROP。
 
+- [x] **正式 MySQL 啟用 `validate_password`（2026-12-01 首次建庫時發現）：** baseline-6 的 010 以無密碼的 `CREATE USER … ACCOUNT LOCK` 建立 definer，被拒絕（`ERROR 1819 at line 5`），而第 4 行 `CREATE DATABASE cosmetic_v2` 已執行，留下一個空的 `cosmetic_v2`。baseline-7 改為 `IDENTIFIED BY RANDOM PASSWORD ACCOUNT LOCK`；已在 mysql:8.4.13＋`component_validate_password`（MEDIUM）重現原錯誤並驗證修正後 010→051、900、901 全部通過。不更改主機的密碼政策。
+      - 重跑前的清理：確認殘留的 `cosmetic_v2` 沒有任何資料表後，只執行 `DROP DATABASE cosmetic_v2;`（三個帳號都未建立，不需 DROP USER）；再從 1-0 以 baseline-7 重新核對雜湊。
 - [ ] 識別：`@@server_uuid = 79d759e3-84d7-11f1-9681-000c29897e75`、MySQL 8.4.13、`bind_address = 127.0.0.1`（不開放 3306、不改防火牆）。
 - [ ] 目標不存在：`cosmetic_v2` Schema、`cosmetic_v2_definer/mall/app` 帳號皆不存在；存在即 STOP。
 - [ ] root 具備 CREATE、CREATE USER、CREATE VIEW、CREATE ROUTINE、TRIGGER、GRANT OPTION、SET_ANY_DEFINER（觸發器／View／函式使用其他 DEFINER）。

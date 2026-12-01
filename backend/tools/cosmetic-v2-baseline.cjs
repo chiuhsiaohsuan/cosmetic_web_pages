@@ -123,8 +123,9 @@ function main() {
   const files = {
     '010-database-and-definer.sql': header('create the new schema and the locked trigger DEFINER account', [
       'Run once, as a local DBA account allowed to create users (never through the application).',
-      'Fails (and must STOP) if the schema or account already exists: no IF NOT EXISTS, no DROP.']) +
-      `CREATE DATABASE \`${SCHEMA}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;\nCREATE USER ${acct(DEFINER)} ACCOUNT LOCK;\n`,
+      'Fails (and must STOP) if the schema or account already exists: no IF NOT EXISTS, no DROP.',
+      'The locked DEFINER gets a MySQL-generated random password so validate_password accepts it; ACCOUNT LOCK means it never logs in.']) +
+      `CREATE DATABASE \`${SCHEMA}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;\nCREATE USER ${acct(DEFINER)} IDENTIFIED BY RANDOM PASSWORD ACCOUNT LOCK;\n`,
     '020-schema.sql': header('87 tables, 179 FK, 105 CHECK, indexes, 55 triggers (accepted structure, verbatim)', [
       'Creating triggers with another DEFINER requires SET_ANY_DEFINER (or SET_USER_ID) for the executing DBA.',
       'Seven ledger triggers keep their original big5 client charset (ASCII-only bodies) for byte parity.']) +
