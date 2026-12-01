@@ -14,8 +14,8 @@
 | --- | --- | --- | --- |
 | Cloudflare Tunnel 與維護白名單（進行中：前置工程 11/30 完成，Tunnel 已改經 Nginx 8081、Port 80／3000 已隔離；待維護窗口正式驗收） | 主機管理者 | 白名單失效時，維護窗口無法進行 | G 節「API 流量路徑」 |
 | 2026、2027 年日曆簽核（已完成：2026-12-01 簽核通過；資料庫匯入在維護窗口內執行） | 網站負責人 | 沒有核准的日曆，點數商城兌換開不起來，而兌換必須首發就開放 | D 節 |
-| 正式匯款資訊、SMTP 寄件帳號 | 公司 | 缺任一項，後端會拒絕開啟商城 | C 節 |
-| LINE Login channel、Messaging API、LIFF app、圖文選單 | 公司（LINE 管理者） | LINE 會員專區與綁定決定首發就要 | C 節「LINE 會員專區」 |
+| 正式匯款資訊、SMTP 寄件帳號（已完成：2026-12-01 資料已提供，SMTP 使用 Brevo、測試信已收到；維護窗口內寫入環境檔） | 公司 | 缺任一項，後端會拒絕開啟商城 | C 節 |
+| LINE Login channel、Messaging API、LIFF app、圖文選單（已完成：2026-12-01 資料已提供並通過格式檢查；secret 另行交付，維護窗口內寫入環境檔） | 公司（LINE 管理者） | LINE 會員專區與綁定決定首發就要 | C 節「LINE 會員專區」 |
 | 建立 `cosmetic_v2`（010→051），900／901 驗證通過（進行中：事前檢查已通過） | DBA | 新版沒有資料庫無法啟動 | B 節 |
 | 新目錄安裝 release、環境檔、金鑰檔、PM2 兩個程序（進行中：主機盤點已完成） | 主機管理者 | 同上 | C、G 節 |
 
@@ -57,6 +57,8 @@
       - `POINTS_MALL_CHECKOUT_ENABLED=true`：**在維護窗口內完成日曆匯入後才設定**（見 H 節第 5 步）。啟動檢查失敗時結帳會自動保持關閉，原因記錄在 API 日誌「points mall checkout stays closed」。
 - [ ] `MEMBER_SECURITY_ENABLED`、JWT secret（新產生，不沿用測試值）、Cookie 安全屬性（HTTPS）、CSRF。
 - [ ] `COMMERCE_BANK_TRANSFER_INSTRUCTIONS`（正式匯款資訊經人工核對）、`POINTS_MALL_SHIPPING_RULE`、SMTP 正式寄件設定、LINE 相關設定（未啟用者保持關閉）。
+      - 2026-12-01 公司資料已齊（實際值與 secret 不記錄於本 repo）：匯款資訊已由網站負責人核對；SMTP 使用 Brevo（`MAIL_PORT=587`，加密欄位留空；登入與專用 SMTP key 取自 Brevo 後台的 SMTP 分頁），寄件人 `service@chengyi-group.com.tw`，網域已在 Brevo 驗證（DKIM、DMARC），測試信已收到；網域 DNS 由 Cloudflare 管理，回信以 Cloudflare Email Routing 轉寄。LINE Login channel、兩個 LIFF（`/liff/member`、`/liff/booking`）、Bot User ID、預約連結（`lin.ee`）已提供並通過程式格式檢查。
+      - `TRUSTED_CARRIER_HOSTS`（主機名稱須完全相符、僅 https）：`fmec.famiport.com.tw`（全家，已確認）；黑貓 `www.t-cat.com.tw`、郵局 `postserv.post.gov.tw`、7-11 交貨便 `eservice.7-11.com.tw` 待以實際查詢頁核對。未列入的查詢連結不會顯示給會員，貨號仍會顯示。
 - [ ] **LINE 會員專區（2026-11-27 決定首發包含）**，需在 LINE Developers 與官方帳號後台準備：
       - LINE Login channel（與官方帳號同一個 Provider，否則 LINE 使用者 ID 對不上綁定）：`LINE_LOGIN_CHANNEL_ID`／`SECRET`、`LINE_CALLBACK_URL=https://<API 網域>/api/line/callback`、`LINE_SITE_URL=https://<網站網域>/`、`LINE_BINDING_ENABLED=true`；Messaging API 的 `LINE_MESSAGING_CHANNEL_SECRET`、`LINE_BOT_USER_ID`（綁定時查核好友）。
       - 在同一個 LINE Login channel 新增 LIFF app：Endpoint `https://<網站網域>/liff/member`、Scope 含 `openid`、Size Full。填入 `LINE_LIFF_MEMBER_ID`（LIFF ID）、`LINE_LIFF_CHANNEL_ID`（該 channel ID，須等於 LIFF ID 的前段）、`LINE_LIFF_LOGIN_ENABLED=true`。
@@ -106,7 +108,8 @@
       - 若經 Tunnel：維護白名單改用 Cloudflare 提供的真實 IP（`set_real_ip_from 127.0.0.1;`、`real_ip_header CF-Connecting-IP;`），或改在 Cloudflare 端設存取規則；事前從非白名單網路實測會回 503。
       - **2026-11-30 隔離驗收 PASS**（測試入口 127.0.0.1:8082、測試網域 `api-proxy-check`、`real_ip_header CF-Connecting-IP`、可信來源 127.0.0.1；證據 `/var/backups/cosmetic-nginx-prechange/2026-11-30_21-56-34-maintenance-test`，診斷日誌 `/var/log/nginx/cosmetic-tunnel-diagnostic.log`）：已確認 API 經 Cloudflare Tunnel 進入，IPv4／IPv6 真實來源都能辨識。公司網路 204；手機行動網路與熱點 503；外部偽造 `CF-Connecting-IP` 被 Cloudflare 以 403 擋下且未到 Nginx；外部偽造 `X-Forwarded-For` 503；正式商品 API 200。
       - **2026-11-30 前置工程完成**：Nginx 8081 正式代理建置、API 與商品圖片相容性、Port 80／3000 網路隔離（規則已永久保存）、正式 Tunnel 改經 Nginx、Tunnel 回退與恢復演練、正式維護設定準備、8082 診斷環境清理（證據 `/var/backups/cosmetic-nginx-prechange/2026-11-30_22-36-16-diagnostic-cleanup`，封存 SHA-256 3/3）全部 PASS。Cloudflare 控制台的臨時路由與 DNS 須另行確認已刪除（主機輸出無法證明）。
-      - 留待維護窗口正式驗收：公司對外 IP 是否固定；正式維護模式與正式 LINE Webhook；新版 Express `trust proxy` 與本機可信代理邊界（本機程序仍可自行送出受信任的 `CF-Connecting-IP`，需靠主機存取控制）；主機實際重開機後的恢復。Nginx Port 80 重複站台的警告仍在，已有網路隔離保護，暫不處理。
+      - 公司對外 IP 已確認為固定 IP（2026-12-01）。
+      - 留待維護窗口正式驗收：正式維護模式與正式 LINE Webhook；新版 Express `trust proxy` 與本機可信代理邊界（本機程序仍可自行送出受信任的 `CF-Connecting-IP`，需靠主機存取控制）；主機實際重開機後的恢復。Nginx Port 80 重複站台的警告仍在，已有網路隔離保護，暫不處理。
       - 程式碼查證：登入、CSRF、會員與 LINE 的 Cookie 都依 `NODE_ENV=production` 加上 Secure，不依賴 `trust proxy` 或 `req.secure`，後端也沒有用 `req.protocol` 組網址，因此代理以 HTTP 連到後端不影響 HTTPS 與 Secure Cookie。正式網域的登入與圖片存取仍在 H 節第 6 步實測。
       - 後端目前沒有設定 Express `trust proxy`，`req.ip` 一律是代理位址：療程預約的 IP 限流（每分鐘 240 次）與會員變更 Email 的 IP 限流（每小時 20 次）都會變成全站共用一個額度。首發流量下不易觸發；流量路徑確認後由開發者決定是否設定 `trust proxy`。
 - [ ] 背景排程 worker（2026-11-26 盤點）：
@@ -156,7 +159,7 @@
 
 **事前（不影響現有網站）**
 - [ ] A～G 節完成；正式 repo 的發布 PR（`release/v2` → `main`）已建立、CI 建置通過，但**尚未合併**。
-- [ ] 確認公司對外固定 IP；驗收人員須使用公司有線網路的電腦。
+- [x] 確認公司對外固定 IP（2026-12-01 確認為固定 IP）；驗收人員須使用公司有線網路的電腦。公司已同意驗收時可開 Windows 行動熱點。
 - [ ] 手機驗收（LINE 綁定、LIFF 預約、手機版畫面）：公司沒有 Wi-Fi，行動網路的 IP 也不在白名單內。做法是在接公司有線網路的筆電上開啟 Windows「行動熱點」（設定 → 網路和網際網路 → 行動熱點，分享來源選「乙太網路」），手機連上這個熱點，對外 IP 即為公司 IP。
       - 事前向公司 IT 確認可以開熱點；開發筆電已確認有 Wi-Fi 網卡（Realtek 8852BE）。
       - 事前演練一次：手機連熱點後開啟 IP 查詢網站，顯示的 IP 須等於白名單中的公司 IP。
