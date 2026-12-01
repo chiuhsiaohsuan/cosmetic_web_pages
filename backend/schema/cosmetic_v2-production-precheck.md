@@ -104,7 +104,7 @@
 - [ ] 第一位管理員的建立程序（註冊 → Email 驗證 → 由 DBA 以一次性、可稽核的方式升級角色）已書面化並核准。
       - **後台管理員只有一組**（2026-12-01 決定）：以公司目前的 Email 註冊，姓名欄填 `admin`。舊版可以直接用 `admin` 登入（舊前端沒有檢查 Email 格式），新版登入與註冊都要求有效 Email，而且註冊驗證碼、忘記密碼、變更 Email 都要寄信，所以登入時輸入的是公司 Email，不是 `admin`。
       - **密碼由管理員本人設定**（2026-12-01 確認）：網站負責人在新網站以 Email 註冊（需輸入寄到信箱的驗證碼），註冊時自行設定密碼。網站規則為至少 8 碼、最多 72 UTF-8 bytes、不強制字元組合；管理員帳號建議至少 12 碼、與其他網站不同，並用密碼管理工具保存。
-      - **DBA 只升級角色、不碰密碼**：以 `email_canonical` 找到唯一一筆、`is_deleted=0` 的會員，執行 `UPDATE users SET role='admin', auth_version=auth_version+1 WHERE id=<該 id> AND role='user' AND auth_version=<原值>`，確認只影響 1 列（演練站的 `rehearsal.cjs promote-admin` 為同一做法）。資料庫只存密碼雜湊，DBA 看不到密碼。升級後須**重新登入**才會取得管理員工作階段。
+      - **DBA 只升級角色、不碰密碼**：以 `email_canonical` 找到唯一一筆、`is_deleted=0` 的會員，執行 `UPDATE users SET role='admin', auth_version=auth_version+1 WHERE id=<該 id> AND role='member' AND auth_version=<原值>`，確認只影響 1 列（演練站的 `rehearsal.cjs promote-admin` 為同一做法）。資料庫只存密碼雜湊，DBA 看不到密碼。升級後須**重新登入**才會取得管理員工作階段。
       - 之後可在會員中心「帳號安全」→「修改密碼」變更（需再次驗證身分），或用登入頁「忘記密碼」重設。管理員**不能用 LINE 一鍵登入**（設計如此），只能以 Email＋密碼登入。
       - 平日購物與驗收用的一般會員請另開帳號，不要用管理員帳號。
 - [ ] 事業部（`is_active=1` 且 `show_in_nav=1` 才會公開）、分類（名稱全域唯一）、商品／SKU、圖片。
@@ -164,6 +164,7 @@
       - 兩份備份都含 12 個 `DROP TABLE`、12 個 `CREATE TABLE`、11 個 `INSERT`：**禁止直接匯入正式 `cosmetic`**。
 - [x] **舊版 MySQL 隔離還原演練（Step 0.7b，2026-11-30 23:00～23:01，開發電腦 Docker）：PASS。** SQL 備份 SHA-256 一致；匯入獨立的 MySQL 8.4.13 容器無錯誤；12 張表、Trigger／Routine／Event 0／0／0；12 張表的資料列數與 21:09 基準逐表一致（合計 210）。以隔離設定（資料庫與郵件都指向隔離容器，只開放 `127.0.0.1`）啟動舊後端，8 項基本 API 檢查 PASS，對外寄信 0 封。驗收後已刪除容器、資料卷、SQL 副本、程式碼與臨時密碼，證據只含數量與狀態碼。
       - **舊版回退須連同 `node_modules` 還原：** 舊版 `server.js` 需要 `cookie-parser` 與 `nodemailer`，但 `package.json` 與 `package-lock.json` 都沒有列出（舊主機的 `node_modules` 是另外安裝的）。回退時從檔案備份還原整個目錄，不可對舊版執行 `npm ci`／`npm install`，否則舊後端會啟動失敗。
+      - **2026-12-01 3-0 查明：** 這兩個套件實際裝在 **`/home/chengyi/node_modules`**（專案目錄外，Node.js 往上層找到），11/30 的回退備份與舊目錄 tar 都沒有包含。3-0 的最終回退基準 `/var/backups/cosmetic-rollback/final-2026-12-01_21-08-07/` 已補 `home-node_modules.tar.gz`（含 `~/package.json`、`~/package-lock.json`），與 `cosmetic-legacy.tar.gz`、`cosmetic.sql.gz` 都通過 gzip 與 SHA-256 檢查。切換穩定前不可刪除或整理 `/home/chengyi/node_modules`；舊目錄若損壞，兩個 tar 都要解回 `/home/chengyi`。
 - [ ] 舊版回退尚未完成的項目：
       - ~~DBA：舊 `cosmetic` 的 SQL 備份還原到隔離資料庫（不可覆蓋正式資料庫），核對 12 張表與 210 列基準。~~ 已於 Step 0.7b 在開發電腦 Docker 完成（見上方）；正式主機只有 3.3 GiB RAM 且 MySQL AppArmor 為 enforce，日後的 SQL 還原演練同樣在主機以外進行。
       - 主機管理者：以還原的檔案與資料庫在隔離埠啟動一次舊後端，健康檢查通過後關閉。（Step 0.7b 已在開發電腦以原始碼＋重新安裝套件驗證過；以備份中的 `node_modules` 在主機上啟動，併入下方的完整回退演練確認。）

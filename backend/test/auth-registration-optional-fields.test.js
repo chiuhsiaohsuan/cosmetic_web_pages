@@ -1,0 +1,67 @@
+'use strict';
+// Handler-level regression: birthday and phone are optional on the sign-up form. Blank values must reach the
+// database as NULL (strict MySQL rejects '' for the DATE column); malformed birthdays are refused before INSERT.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createAuthRouter } = require('../routes/auth');
+
+function harness() {
+  const inserts = [];
+  let code;
+  const database = { query(sql, args, cb) {
+    if (sql.startsWith('INSERT')) { inserts.push(args); return cb(null, { insertId: inserts.length }); }
+    cb(null, []);
+  } };
+  const router = createAuthRouter({
+    database,
+    mailer: { async sendMail(mail) { code = mail.html.match(/<h1>(\d{6})<\/h1>/)[1]; } },
+    env: { NODE_ENV: 'test', MEMBER_SECURITY_ENABLED: 'true', JWT_SECRET: 'synthetic-offline-jwt-secret' },
+    verifyToken: (_req, _res, next) => next(),
+  });
+  const invoke = (route, body) => new Promise((resolve, reject) => {
+    const layers = router.stack.filter(layer => !layer.route || layer.route.path === route);
+    const req = { method: 'POST', path: route, body };
+    const res = { statusCode: 200, status(n) { this.statusCode = n; return this; }, cookie() { return this; },
+      json(value) { this.body = value; resolve(this); return this; } };
+    let i = 0;
+    const next = () => {
+      const layer = layers[i++];
+      if (!layer) return reject(Error('no handler for ' + route));
+      const handle = layer.route ? layer.route.stack[0].handle : layer.handle;
+      try { Promise.resolve(handle(req, res, next)).catch(reject); } catch (e) { reject(e); }
+    };
+    next();
+  });
+  const register = async (email, extra) => {
+    assert.equal((await invoke('/send-verification-code', { email })).body.success, true);
+    assert.equal((await invoke('/verify-email', { email, code })).body.success, true);
+    return invoke('/register', { email, password: 'synthetic-registration-password', name: 'admin', ...extra });
+  };
+  return { inserts, register };
+}
+
+test('blank birthday and phone are stored as NULL instead of failing the INSERT', async () => {
+  const h = harness();
+  const res = await h.register('optional-blank@example.invalid', { birthday: '', phone: '  ' });
+  assert.equal(res.body.success, true);
+  assert.equal(h.inserts.length, 1);
+  assert.equal(h.inserts[0][1], null);
+  assert.equal(h.inserts[0][3], null);
+});
+
+test('a filled birthday and phone are kept (trimmed)', async () => {
+  const h = harness();
+  const res = await h.register('optional-filled@example.invalid', { birthday: '1990-01-31', phone: ' 0900000000 ' });
+  assert.equal(res.body.success, true);
+  assert.equal(h.inserts[0][1], '1990-01-31');
+  assert.equal(h.inserts[0][3], '0900000000');
+});
+
+test('an impossible or malformed birthday is refused before any INSERT', async () => {
+  for (const birthday of ['2026-02-31', '1990/01/01', 'abc']) {
+    const h = harness();
+    const res = await h.register(`bad-${birthday.replace(/\W/g, '')}@example.invalid`, { birthday });
+    assert.equal(res.statusCode, 400);
+    assert.equal(h.inserts.length, 0);
+  }
+});
