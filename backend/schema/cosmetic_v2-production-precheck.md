@@ -207,7 +207,7 @@
 
 **窗口內（依序執行，每步記錄時間與結果）**
 
-> **2026-12-01 定稿的實際操作（Step 3，逐步指令見交接文件「Step 3｜維護窗口當天」，以該程序為準）：** 3-0 最終回退基準（舊目錄 tar、舊資料庫 mysqldump、`~/.pm2/dump.pm2` 備份）→ 3-1 套用 Step 0.5c 準備的正式維護設定（Tunnel → Nginx 8081，依 `CF-Connecting-IP`）→ 3-2 `pm2 delete` 舊 `cosmetic-api` 後以 `ecosystem.config.cjs` 啟動新版兩個程序（新舊同名，須先刪舊），`pm2 save`／`pm2 startup`；設定已於 Step 2 以 `CONFIG_OK` 驗證，**不再採用下方第 2、3 步的「先全關再全開」** → 3-3 合併 PR → 3-4 第一位管理員 → 3-5 日曆 → 3-6 開啟兌換 → 3-7 上架 → 3-8 端到端驗收 → 3-9 sitemap → 3-10 解除維護。
+> **2026-12-01 定稿的實際操作（Step 3，逐步指令見交接文件「Step 3｜維護窗口當天」，以該程序為準）：** 3-0 最終回退基準（舊目錄 tar、舊資料庫 mysqldump、`~/.pm2/dump.pm2` 備份）→ 3-1 套用 Step 0.5c 準備的正式維護設定（Tunnel → Nginx 8081，依 `CF-Connecting-IP`；開關為 `cosmetic-api-tunnel` 裡 `map $host $cosmetic_api_maintenance` 的 `default`，0→1，3-10 改回 0，`/api/line/webhook` 例外放行）→ 3-2 `pm2 delete` 舊 `cosmetic-api` 後以 `ecosystem.config.cjs` 啟動新版兩個程序（新舊同名，須先刪舊），`pm2 save`／`pm2 startup`；設定已於 Step 2 以 `CONFIG_OK` 驗證，**不再採用下方第 2、3 步的「先全關再全開」** → 3-3 合併 PR → 3-4 第一位管理員 → 3-5 日曆 → 3-6 開啟兌換 → 3-7 上架 → 3-8 端到端驗收 → 3-9 sitemap → 3-10 先手動備份一次再解除維護。
 >
 > **日曆操作需要暫時的操作帳號（2026-12-01 發現）：** `points-mall-calendar-init.cjs` 只能以帳號密碼走 TCP 連線，但正式主機的 root 以 `sudo`（socket）登入、沒有密碼。3-5 改為建立只在該步使用的 `cosmetic_v2_calendar_op@127.0.0.1`（RANDOM PASSWORD），授予 `points_mall_calendar_years／versions／approvals／selections／selection_events` 的 SELECT, INSERT, UPDATE 與 `users` 的 SELECT, UPDATE (id)（供 `FOR UPDATE` 鎖定），完成 2026、2027 的 import → approve → select 後立即 `DROP USER`。此權限組合已在演練站以實際 import、approve、select 驗證全部 committed。
 1. [ ] Nginx 套用維護設定並 `reload`；從非白名單網路確認 API 回 503。
@@ -259,7 +259,8 @@
         - 兩個網站帳號還原後，以環境檔中的密碼 `ALTER USER … IDENTIFIED BY … ACCOUNT UNLOCK`。
         - **遺失 `cosmetic-secrets` 裡的 `MEMBER_EMAIL_HMAC_KEY`／`MEMBER_MAIL_ENCRYPTION_KEY`，會員 Email 就無法讀回，也無法用 Email 登入，等於資料遺失。**
         - 本機備份只能防誤刪與資料錯誤，防不了整台 VM 或磁碟損壞：需要加密的異地副本，與 F 節的異地保存一起處理。
-      - [ ] **上線前：** 主機管理者安裝腳本與排程並手動執行一次；接著把備份（不含 secrets）帶到開發電腦執行 `restore-check`，結果須為 PASS。此時資料幾乎是空的，目的是驗證主機上的程序。
+      - [x] **上線前：** 主機管理者安裝腳本與排程並手動執行一次；接著把備份（不含 secrets）帶到開發電腦執行 `restore-check`，結果須為 PASS。此時資料幾乎是空的，目的是驗證主機上的程序。
+            - **2026-12-01 完成：** 主機安裝時雜湊 2/2 相符、時區 Asia/Taipei、可用 19 GB；第一次備份 `2026-12-01_20-15-40` 為 `OK tables=89 rows=0 rowsStable=yes uploads=0`，secrets 3 個檔名都在。匯出副本在開發電腦 Docker（MySQL 8.4.13）執行 `restore-check` 為 **PASS**：權限 174 行一致、結構 89／182／109／55、Trigger 雜湊與 baseline-7 相同、稽核 view 2 列。演練後已刪除容器與開發電腦上的副本。
       - [ ] **窗口內：** 第 3-10 步解除維護前手動執行一次，作為驗收後的基準。
       - [ ] **上線後：** 第一週內用含真實資料的備份再做一次 `restore-check`，之後每月一次；演練完刪除開發電腦與主機上的匯出副本。
       - [ ] **每天：** 確認 `LAST_OK` 是當天日期，`/var/log/cosmetic-v2-backup.log` 最後一行是 `OK`，與 worker 日誌一起看。
