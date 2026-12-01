@@ -17,7 +17,7 @@
 | 正式匯款資訊、SMTP 寄件帳號（已完成：2026-12-01 資料已提供，SMTP 使用 Brevo、測試信已收到；維護窗口內寫入環境檔） | 公司 | 缺任一項，後端會拒絕開啟商城 | C 節 |
 | LINE Login channel、Messaging API、LIFF app、圖文選單（已完成：2026-12-01 資料已提供並通過格式檢查；secret 另行交付，維護窗口內寫入環境檔） | 公司（LINE 管理者） | LINE 會員專區與綁定決定首發就要 | C 節「LINE 會員專區」 |
 | 建立 `cosmetic_v2`（010→051），900／901 驗證通過（已完成：2026-12-01 以 baseline-7 建立，900／901 全部符合） | DBA | 新版沒有資料庫無法啟動 | B 節 |
-| 新目錄安裝 release、環境檔、金鑰檔、PM2 兩個程序（進行中：主機盤點已完成） | 主機管理者 | 同上 | C、G 節 |
+| 新目錄安裝 release、環境檔、金鑰檔、PM2 兩個程序（已完成準備：2026-12-01 Step 2 `CONFIG_OK`、worker `check_ok`；PM2 啟動與切換在維護窗口） | 主機管理者 | 同上 | C、G 節 |
 
 ## A. 建置包與演練
 
@@ -29,8 +29,8 @@
 - [ ] 同一候選 commit 同步至正式 repo `cosmetic_web_pages`：記錄開發 repo commit hash 與正式 repo commit hash 的對應；不帶入 `.env`、`.tmp/`、測試資料匯出、UAT 設定。須包含日曆原始檔 `backend/data/points-mall-calendars/` 與 `backend/tools/points-mall-calendar-init.cjs`（點數商城需要）。
 - [ ] 前端正式建置一律使用 `npm run build`（預設 `production` 設定，入口 `main.release.ts`，API 指向 `https://api.chengyi-group.com.tw`）；不使用 `release-local`／`feature-local`／`demo`／`https-test`。
 - [ ] 建庫只用 `backend/schema/cosmetic_v2/`（baseline-7，89 tables；依 MANIFEST order 執行 010→051）；**不使用** `backend/schema/fresh-install-001.sql`（2026-11-06 舊空庫方案，48 tables）。
-- [ ] Linux 非正式隔離驗證（Windows 測試不能替代，`UBUNTU_DEPLOYMENT.md` 記錄為 NOT TESTED）：核對 `uname -m`、glibc、Node／npm 版本後 `npm ci --include=optional` 與 `npm ci --prefix backend --omit=dev --include=optional`（不可複製 Windows `node_modules`）；Sharp PNG／JPEG／WebP 編解碼；以服務帳號權限實測上傳讀寫（禁止 777）。
-      → 2026-11-26 開發筆電 Docker（ubuntu:26.04、glibc 2.43、Node 24.18.0／npm 11.16.0）演練 PASS，見 `verification/linux-rehearsal-20261126/`；正式主機仍需實際執行一次。
+- [x] Linux 非正式隔離驗證（Windows 測試不能替代，`UBUNTU_DEPLOYMENT.md` 記錄為 NOT TESTED）：核對 `uname -m`、glibc、Node／npm 版本後 `npm ci --include=optional` 與 `npm ci --prefix backend --omit=dev --include=optional`（不可複製 Windows `node_modules`）；Sharp PNG／JPEG／WebP 編解碼；以服務帳號權限實測上傳讀寫（禁止 777）。
+      → 2026-11-26 開發筆電 Docker（ubuntu:26.04、glibc 2.43、Node 24.18.0／npm 11.16.0）演練 PASS，見 `verification/linux-rehearsal-20261126/`；2026-12-01 已在正式主機執行（Step 2：`npm ci`、Sharp 三種格式、服務帳號上傳讀寫皆通過）。
 - [ ] 正式 CORS 來源與實際前端網域一致，並以實際網域驗證 LIFF 預約 preflight（`X-Booking-Client`、`X-Line-Id-Token`）。
       → 2026-11-26 確認：正式網址只有 `https://chengyi-group.com.tw`（Firebase Hosting；http 會 301 導向 https）。`www.chengyi-group.com.tw` 沒有 DNS 紀錄，因此 CORS **不加 www**。程式中的 canonical、sitemap、robots.txt、隱私權政策也都只用不含 www 的網址。若日後要讓 www 可用，應在 Firebase 設成「導向」不含 www 的網址，CORS 仍不需更動。
 
@@ -61,6 +61,10 @@
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 
 ## C. 正式環境設定與金鑰（只確認「已設定」，不在對話中輸出值）
+
+**操作程序（Step 2，2026-12-01 定稿；逐步指令與兩支設定程式見交接文件「Step 2｜新版後端安裝與正式設定」，程式含公司資料，只放在主機 `~/cosmetic_v2_build/`，不進 repo）：** `git pull` 更新 release → `npm ci --prefix backend --omit=dev --include=optional` 並檢查 Sharp PNG／JPEG／WebP → 建立 `UPLOAD_ROOT=/home/chengyi/cosmetic-uploads` 與 `.sku-private`（750）→ `make-env.cjs` 以 `production.env.template` 產生環境檔（保留 Step 1 的兩組資料庫密碼，新產生 `JWT_SECRET`、兩把會員金鑰、報價金鑰；只能執行一次，重跑會停止）、核准檔 `sku-approval.json` 與 `sku-quote.key`（皆在 `/home/chengyi/cosmetic-secrets/`，目錄 700、檔案 600）→ 以 nano 填入三個機密（Brevo SMTP key、LINE Login 與 Messaging API 的 channel secret）→ `check-config.cjs` 以伺服器自己的啟動檢查驗證（核准檔 10 scopes、商城設定、LINE 格式、Brevo SMTP 登入、兩個資料庫帳號與 server UUID），須回 `CONFIG_OK` → `workers/commerce.cjs --check` 須回 `check_ok`。此步**不碰 PM2、不啟動新版**（新舊版 PM2 名稱都是 `cosmetic-api`，切換在維護窗口）。已在 Linux 容器驗證兩支程式（含拒絕重跑、缺機密時 `CONFIG_FAIL`）。
+- [x] **Step 2 正式主機執行結果（2026-12-01）：** release `6acd7dd`、Node v24.18.0／npm 11.16.0；`npm ci` 無錯誤；`SHARP_OK png,jpeg,webp`；上傳目錄讀寫正常（750）；`make-env` 產生 368 個配送區域、核准檔有效至 2027-12-31；`check-config` 為 `CONFIG_OK`（10 scopes、商城設定、LINE 格式、匯款說明 4 行、Brevo SMTP 登入、站台與商城帳號連線及 server UUID）；`workers/commerce.cjs --check` 為 `check_ok`；機密目錄 700、三檔 600。舊版 PM2：id 0 `cosmetic-api`，`/home/chengyi/cosmetic_web_pages/backend/server.js`，online，無背景工作程式。
+- [ ] **核准檔到期即停止購物（重要）：** `sku-approval.json` 的 `expiresAt` 每次請求都會檢查，過期後購物車、報價與結帳立即停止。首發設為 2027-12-31 23:59:59（台北），須在到期前更新核准檔並重啟；建議與 2028 年日曆更新一起排在 2027 年 12 月上旬，並設行事曆提醒。
 
 - [ ] `DB_HOST=127.0.0.1`（帳號 host 為 127.0.0.1，必須走 TCP，不可用 socket／`localhost`）、`DB_NAME=cosmetic_v2`、`DB_USER=cosmetic_v2_app`。
 - [ ] **點數商城兌換（2026-11-26 決定首發包含）** 的設定：
