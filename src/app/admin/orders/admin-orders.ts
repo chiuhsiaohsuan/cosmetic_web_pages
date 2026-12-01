@@ -121,7 +121,7 @@ export class AdminOrders implements OnDestroy {
     const order = this.selectedOrder();
     if (!order || this.saving() || this.showDispatchModal()) return;
     if (this.shipmentDirty(order) || !this.validSavedShipment(order)) {
-      this.shipmentMessage.set('請先儲存有效的物流公司與貨運單號，再確認出貨。');
+      this.shipmentMessage.set('請先填寫並儲存宅配公司與託運單號，再確認出貨。');
       this.focusShipmentEditor();
       return;
     }
