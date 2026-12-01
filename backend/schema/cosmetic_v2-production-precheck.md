@@ -36,6 +36,16 @@
 
 ## B. Ubuntu MySQL 建置權限（root@localhost，本機 DBA 執行；不擴充 chengyi）
 
+**操作程序（Step 1，2026-12-01 定稿；逐步指令與預期結果見交接文件「Step 1｜cosmetic_v2 建庫操作步驟」）：**
+1. 1-0 在新目錄 `/home/chengyi/cosmetic_v2_release` 取得 `release/v2`（舊目錄不動），以 MANIFEST 核對 9 個檔案 SHA-256 全部相符。
+2. 1-1 唯讀事前檢查：版本、`@@server_uuid`、`bind_address`、`log_bin`／`log_bin_trust_function_creators`，且 `cosmetic_v2` 與三個帳號都不存在。
+3. 1-2 先建立環境檔 `/home/chengyi/cosmetic-secrets/cosmetic-v2.env`（目錄 0700、檔案 0600），作為 040 密碼唯一的落腳處。
+4. 1-3 以 `sudo mysql` 依序執行 010→035；迴圈在第一個失敗的檔案停止並顯示錯誤（不使用 `set -e`，以免中斷 SSH 連線）。
+5. 1-4 執行 040：兩組 RANDOM PASSWORD 只顯示一次，立即寫入環境檔的 `DB_PASSWORD`（`cosmetic_v2_app`）與 `POINTS_MALL_CHECKOUT_DB_PASSWORD`（`cosmetic_v2_mall`），再 `clear`；此步輸出不導向檔案或 `tee`。
+6. 1-5 執行 050、051；1-6 執行 900（root）與 901（`cosmetic_v2_app@127.0.0.1` 走 TCP），並確認以 socket／`localhost` 登入被拒（`ERROR 1045`）。
+7. 1-7 證據（`build.log`、900／901 輸出、`SHA256SUMS`）保存在 `~/cosmetic_v2_build/`（0700）；回報時不得包含密碼或環境檔內容。
+8. 中途失敗：先停止回報，不自行重跑。確認要重來時，清除範圍只限 `DROP DATABASE cosmetic_v2` 與 `DROP USER` 三個新帳號，並清空環境檔中的兩組密碼；絕不可對 `cosmetic`／`chengyi` 執行 DROP。
+
 - [ ] 識別：`@@server_uuid = 79d759e3-84d7-11f1-9681-000c29897e75`、MySQL 8.4.13、`bind_address = 127.0.0.1`（不開放 3306、不改防火牆）。
 - [ ] 目標不存在：`cosmetic_v2` Schema、`cosmetic_v2_definer/mall/app` 帳號皆不存在；存在即 STOP。
 - [ ] root 具備 CREATE、CREATE USER、CREATE VIEW、CREATE ROUTINE、TRIGGER、GRANT OPTION、SET_ANY_DEFINER（觸發器／View／函式使用其他 DEFINER）。
@@ -66,7 +76,7 @@
       - 實機驗收（正式網域、手機 LINE）：未綁定 → 以 Email 登入 → 在會員專區綁定 LINE → 回到會員專區；關閉後再從圖文選單開啟應自動登入。管理員帳號不能用 LINE 登入（設計如此）。
       - LINE 推播（出貨／預約提醒）仍維持 `COMMERCE_LINE_SEND_APPROVED=false`。
 - [ ] `.env` 權限僅限執行帳號讀取；未進版控。
-- [ ] `NODE_ENV=production`、`COSMETIC_ENV_FILE` 指向 release 目錄外的環境檔（0600 或受控 0640）；production 不得出現任何非空 `SKU_TEST_*`（否則拒絕啟動）。
+- [ ] `NODE_ENV=production`、`COSMETIC_ENV_FILE` 指向 release 目錄外的環境檔（0600 或受控 0640；定為 `/home/chengyi/cosmetic-secrets/cosmetic-v2.env`，於 B 節 Step 1-2 建立）；production 不得出現任何非空 `SKU_TEST_*`（否則拒絕啟動）。
 - [ ] `UPLOAD_ROOT` 為 release 目錄外的持久絕對路徑，同層 `${UPLOAD_ROOT}.sku-private` 由服務帳號可讀寫、不經 Nginx 對外；兩者都納入備份。
 - [ ] `SKU_PROD_*` 旗標首次啟動**全部 false**（僅用於 H 節的後端連線確認，之後於維護窗口內改為全開）；`SKU_PROD_APPROVAL_FILE`（核准範圍、期限、精確 DB host/port/schema）與 `SKU_PROD_QUOTE_KEY_FILE`（獨立 32-byte、canonical base64，不可等於 JWT_SECRET）放在 release 外、0600／受控 0640、父目錄不可 group/world-write。
 - [ ] 新 `JWT_SECRET` 生效時，所有 API 程序同步切換（避免舊程序以舊 key 接受請求）；新舊會員 ID 可能重用，切換後所有使用者必須重新登入。
