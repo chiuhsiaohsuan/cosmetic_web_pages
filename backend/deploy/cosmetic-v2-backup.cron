@@ -1,0 +1,5 @@
+# /etc/cron.d/cosmetic-v2-backup  (root:root 0644; cron.d file names must not contain a dot)
+# Daily cosmetic_v2 backup at 03:30 server local time. Result: tail /var/log/cosmetic-v2-backup.log, cat /var/backups/cosmetic_v2/LAST_OK
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 3 * * * root /usr/local/sbin/cosmetic-v2-backup >> /var/log/cosmetic-v2-backup.log 2>&1

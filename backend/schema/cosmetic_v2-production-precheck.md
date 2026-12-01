@@ -222,5 +222,44 @@
 
 **窗口內回退（第 9 步之前隨時可用，尚無真實顧客資料）**
 - PM2 指回舊後端目錄並重啟；在 GitHub revert 合併 commit 或於 Firebase 主控台回滾前端；移除 Nginx 維護設定。第 9 步之後改依 F 節「回退分界」。
-- [ ] 新 `cosmetic_v2` 上線後建立每日備份（資料庫＋上傳圖片），並完成一次還原演練。
+- [ ] **新 `cosmetic_v2` 每日備份**（腳本 `backend/deploy/cosmetic-v2-backup.sh`、排程 `backend/deploy/cosmetic-v2-backup.cron`；2026-12-01 在開發電腦 Docker 以 baseline-7 驗證 PASS）：
+      - **備份範圍：**
+        - 資料庫：`mysqldump --single-transaction`，含 Trigger、Routine、Event。只有全部資料表都是 InnoDB 才執行，否則停止。
+        - 兩個上傳目錄：`cosmetic-uploads`、`cosmetic-uploads.sku-private`。後者會在第一次上傳 SKU 圖片時建立，還沒有時會略過。
+        - `cosmetic-secrets`：環境檔、核准檔、報價金鑰。
+        - 三個 `cosmetic_v2_*` 帳號的 `SHOW GRANTS`，不含密碼。
+        - 每張表在 dump 前後各數一次筆數；兩次相同就記為 `rowsStable=yes`。
+        - 全部檔案的 SHA-256。
+      - **存放與保留：**
+        - 位置：`/var/backups/cosmetic_v2/<時間>/`，目錄 700、檔案 600，由 root 以 socket 登入 MySQL，不存任何密碼。
+        - 先寫到 `.partial-*`，驗證通過才改名，成功後更新 `LAST_OK`，並保留最近 14 份。
+        - 下列情況會停止：可用空間不到 2 GiB、資料庫不存在、已有另一個備份在執行。
+      - **還原檢查（`cosmetic-v2-backup restore-check <備份目錄>`）：**
+        - 只能在隔離的 MySQL 8.4 上執行（開發電腦的 Docker）。來源主機（server_uuid 相同）或已經有 `cosmetic_v2` 的資料庫一律拒絕。
+        - 依序執行：
+          1. 以鎖定帳號、隨機密碼重建三個帳號。
+          2. 暫時給 definer `cosmetic_v2.*` 的 EXECUTE（dump 裡 SQL SECURITY DEFINER 的 view 在 CREATE VIEW 時就需要）。
+          3. 匯入 dump。
+          4. 撤銷步驟 2 的暫時權限。
+          5. 套用備份中的權限，並逐行比對。
+          6. 比對結構：89 張表、182 個外鍵、109 個 check、55 個 Trigger，以及 Trigger 內容雜湊。
+          7. 稽核 view 應有 2 列。
+          8. 比對每張表的筆數。
+          9. 比對上傳檔案數量。
+          10. 只列出 secrets 的檔名，不解開。
+        - `secrets.tar.gz` 不帶出主機，演練時可以不帶這個檔，缺少其他任何檔案都算失敗。
+      - **Docker 驗證結果（2026-12-01）：**
+        - 備份→還原 PASS，權限 174 行一致。
+        - 含中文、emoji、CRLF、引號、反斜線的文章內容，還原前後 SHA-256 相同。
+        - 保留份數的清理正常。
+        - 下列情況都正確停止：竄改過的備份、同時執行兩個備份、空間不足、在來源主機或已有資料庫的伺服器上執行 restore-check。
+      - **真實還原的注意事項：**
+        - 照上面同樣的順序執行。
+        - 兩個網站帳號還原後，以環境檔中的密碼 `ALTER USER … IDENTIFIED BY … ACCOUNT UNLOCK`。
+        - **遺失 `cosmetic-secrets` 裡的 `MEMBER_EMAIL_HMAC_KEY`／`MEMBER_MAIL_ENCRYPTION_KEY`，會員 Email 就無法讀回，也無法用 Email 登入，等於資料遺失。**
+        - 本機備份只能防誤刪與資料錯誤，防不了整台 VM 或磁碟損壞：需要加密的異地副本，與 F 節的異地保存一起處理。
+      - [ ] **上線前：** 主機管理者安裝腳本與排程並手動執行一次；接著把備份（不含 secrets）帶到開發電腦執行 `restore-check`，結果須為 PASS。此時資料幾乎是空的，目的是驗證主機上的程序。
+      - [ ] **窗口內：** 第 3-10 步解除維護前手動執行一次，作為驗收後的基準。
+      - [ ] **上線後：** 第一週內用含真實資料的備份再做一次 `restore-check`，之後每月一次；演練完刪除開發電腦與主機上的匯出副本。
+      - [ ] **每天：** 確認 `LAST_OK` 是當天日期，`/var/log/cosmetic-v2-backup.log` 最後一行是 `OK`，與 worker 日誌一起看。
 - [ ] 點數商城兌換**首發即開放**（2026-11-26 決定）。前提：D 節日曆已審查、管理員已建立、兌換商品與設定已上架、H 節第 6 步兌換流程驗收通過。任一未完成即不對外開放（不得在兌換關閉的狀態下對外上線）。
