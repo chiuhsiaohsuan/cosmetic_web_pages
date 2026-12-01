@@ -16,7 +16,7 @@
 | 2026、2027 年日曆簽核（已完成：2026-12-01 簽核通過；資料庫匯入在維護窗口內執行） | 網站負責人 | 沒有核准的日曆，點數商城兌換開不起來，而兌換必須首發就開放 | D 節 |
 | 正式匯款資訊、SMTP 寄件帳號（已完成：2026-12-01 資料已提供，SMTP 使用 Brevo、測試信已收到；維護窗口內寫入環境檔） | 公司 | 缺任一項，後端會拒絕開啟商城 | C 節 |
 | LINE Login channel、Messaging API、LIFF app、圖文選單（已完成：2026-12-01 資料已提供並通過格式檢查；secret 另行交付，維護窗口內寫入環境檔） | 公司（LINE 管理者） | LINE 會員專區與綁定決定首發就要 | C 節「LINE 會員專區」 |
-| 建立 `cosmetic_v2`（010→051），900／901 驗證通過（進行中：事前檢查已通過） | DBA | 新版沒有資料庫無法啟動 | B 節 |
+| 建立 `cosmetic_v2`（010→051），900／901 驗證通過（已完成：2026-12-01 以 baseline-7 建立，900／901 全部符合） | DBA | 新版沒有資料庫無法啟動 | B 節 |
 | 新目錄安裝 release、環境檔、金鑰檔、PM2 兩個程序（進行中：主機盤點已完成） | 主機管理者 | 同上 | C、G 節 |
 
 ## A. 建置包與演練
@@ -48,15 +48,16 @@
 
 - [x] **正式 MySQL 啟用 `validate_password`（2026-12-01 首次建庫時發現）：** baseline-6 的 010 以無密碼的 `CREATE USER … ACCOUNT LOCK` 建立 definer，被拒絕（`ERROR 1819 at line 5`），而第 4 行 `CREATE DATABASE cosmetic_v2` 已執行，留下一個空的 `cosmetic_v2`。baseline-7 改為 `IDENTIFIED BY RANDOM PASSWORD ACCOUNT LOCK`；已在 mysql:8.4.13＋`component_validate_password`（MEDIUM）重現原錯誤並驗證修正後 010→051、900、901 全部通過。不更改主機的密碼政策。
       - 重跑前的清理：確認殘留的 `cosmetic_v2` 沒有任何資料表後，只執行 `DROP DATABASE cosmetic_v2;`（三個帳號都未建立，不需 DROP USER）；再從 1-0 以 baseline-7 重新核對雜湊。
-- [ ] 識別：`@@server_uuid = 79d759e3-84d7-11f1-9681-000c29897e75`、MySQL 8.4.13、`bind_address = 127.0.0.1`（不開放 3306、不改防火牆）。
-- [ ] 目標不存在：`cosmetic_v2` Schema、`cosmetic_v2_definer/mall/app` 帳號皆不存在；存在即 STOP。
-- [ ] root 具備 CREATE、CREATE USER、CREATE VIEW、CREATE ROUTINE、TRIGGER、GRANT OPTION、SET_ANY_DEFINER（觸發器／View／函式使用其他 DEFINER）。
-- [ ] Binary logging：`log_bin = ON`、`log_bin_trust_function_creators = OFF` → 035 的 `CREATE FUNCTION` 需要 root 具 SUPER（已宣告 `READS SQL DATA`）。不更改這兩個系統變數。
-- [ ] DEFINER `cosmetic_v2_definer@localhost` 為 ACCOUNT LOCK；`cosmetic_v2_mall`／`cosmetic_v2_app` 為 `@127.0.0.1`、RANDOM PASSWORD（只顯示一次，私下保存，不貼到對話或檔案）。
-- [ ] 建置後執行 900（root）與 901（以 `cosmetic_v2_app` 執行）：tables 89、fk 182、checks 109（含 050、051）、triggers 55、views 1、routines 1、auditView 2、rows 0；站台帳號 auditRows 2，SHOW GRANTS 無 TRIGGER/EXECUTE/DDL/GRANT OPTION。
-- [ ] 三個鎖定讀取 GRANT 已存在且精確：`order_items UPDATE(id)`、`commerce_refund_items UPDATE(refund_id)`、`service_schedule_resources UPDATE`。
-- [ ] 050（root 執行）：建立 `shipping_methods`，站台帳號 SELECT/INSERT/UPDATE、商城帳號 SELECT。
-- [ ] 051（root 執行，接在 050 之後）：混合結帳。建立 `points_mall_order_links`（商城帳號 SELECT/INSERT、站台帳號 SELECT），兌換單新增 `linked_hold`／`linked_released` 狀態（同名 CHECK 置換）。執行後 900 須為 tables 89、fk 182、checks 109。
+- [x] 識別：`@@server_uuid = 79d759e3-84d7-11f1-9681-000c29897e75`、MySQL 8.4.13、`bind_address = 127.0.0.1`（不開放 3306、不改防火牆）。
+- [x] 目標不存在：`cosmetic_v2` Schema、`cosmetic_v2_definer/mall/app` 帳號皆不存在；存在即 STOP。
+- [x] root 具備 CREATE、CREATE USER、CREATE VIEW、CREATE ROUTINE、TRIGGER、GRANT OPTION、SET_ANY_DEFINER（觸發器／View／函式使用其他 DEFINER）。
+- [x] Binary logging：`log_bin = ON`、`log_bin_trust_function_creators = OFF` → 035 的 `CREATE FUNCTION` 需要 root 具 SUPER（已宣告 `READS SQL DATA`）。不更改這兩個系統變數。
+- [x] DEFINER `cosmetic_v2_definer@localhost` 為 ACCOUNT LOCK；`cosmetic_v2_mall`／`cosmetic_v2_app` 為 `@127.0.0.1`、RANDOM PASSWORD（只顯示一次，私下保存，不貼到對話或檔案）。**2026-12-01 決定維持 MySQL 產生的隨機密碼，不改為自訂**（只供程式使用，存在環境檔中；自訂密碼也不可寫進公開 repo 的 040）。`root` 維持以 `sudo mysql` 登入，不另設密碼。
+- [x] 建置後執行 900（root）與 901（以 `cosmetic_v2_app` 執行）：tables 89、fk 182、checks 109（含 050、051）、triggers 55、views 1、routines 1、auditView 2、rows 0；站台帳號 auditRows 2，SHOW GRANTS 無 TRIGGER/EXECUTE/DDL/GRANT OPTION。
+- [x] 三個鎖定讀取 GRANT 已存在且精確：`order_items UPDATE(id)`、`commerce_refund_items UPDATE(refund_id)`、`service_schedule_resources UPDATE`。
+- [x] 050（root 執行）：建立 `shipping_methods`，站台帳號 SELECT/INSERT/UPDATE、商城帳號 SELECT。
+- [x] 051（root 執行，接在 050 之後）：混合結帳。建立 `points_mall_order_links`（商城帳號 SELECT/INSERT、站台帳號 SELECT），兌換單新增 `linked_hold`／`linked_released` 狀態（同名 CHECK 置換）。執行後 900 須為 tables 89、fk 182、checks 109。
+- **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 
 ## C. 正式環境設定與金鑰（只確認「已設定」，不在對話中輸出值）
@@ -95,6 +96,10 @@
 ## E. 管理員與營運資料初始化（全新 Schema 為空）
 
 - [ ] 第一位管理員的建立程序（註冊 → Email 驗證 → 由 DBA 以一次性、可稽核的方式升級角色）已書面化並核准。
+      - **密碼由管理員本人設定**（2026-12-01 確認）：網站負責人在新網站以 Email 註冊（需輸入寄到信箱的驗證碼），註冊時自行設定密碼。網站規則為至少 8 碼、最多 72 UTF-8 bytes、不強制字元組合；管理員帳號建議至少 12 碼、與其他網站不同，並用密碼管理工具保存。
+      - **DBA 只升級角色、不碰密碼**：以 `email_canonical` 找到唯一一筆、`is_deleted=0` 的會員，執行 `UPDATE users SET role='admin', auth_version=auth_version+1 WHERE id=<該 id> AND role='user' AND auth_version=<原值>`，確認只影響 1 列（演練站的 `rehearsal.cjs promote-admin` 為同一做法）。資料庫只存密碼雜湊，DBA 看不到密碼。升級後須**重新登入**才會取得管理員工作階段。
+      - 之後可在會員中心「帳號安全」→「修改密碼」變更（需再次驗證身分），或用登入頁「忘記密碼」重設。管理員**不能用 LINE 一鍵登入**（設計如此），只能以 Email＋密碼登入。
+      - 平日購物與驗收用的一般會員請另開帳號，不要用管理員帳號。
 - [ ] 事業部（`is_active=1` 且 `show_in_nav=1` 才會公開）、分類（名稱全域唯一）、商品／SKU、圖片。
 - [ ] 點數發放**不需設定**：正式版採固定政策 `commerce-completion-8d-v2`（商品實付每 NT$1 累積 1 點、不含運費、訂單完成後第 8 天生效、有效 12 個月），正式版訂單發點不使用 `points_rules`，該表保持空白即可，不必在後台建立或啟用點數規則（2026-11-27 決定維持固定）。
 - [ ] 配送政策（`fulfillment_profile`、核准的配送區域 `縣市|區`）。
