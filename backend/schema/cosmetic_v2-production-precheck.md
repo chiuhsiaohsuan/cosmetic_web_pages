@@ -205,6 +205,10 @@
 - [ ] 預先公告維護時段；匯款說明、LINE 預約連結、正式郵件設定已人工核對。
 
 **窗口內（依序執行，每步記錄時間與結果）**
+
+> **2026-12-01 定稿的實際操作（Step 3，逐步指令見交接文件「Step 3｜維護窗口當天」，以該程序為準）：** 3-0 最終回退基準（舊目錄 tar、舊資料庫 mysqldump、`~/.pm2/dump.pm2` 備份）→ 3-1 套用 Step 0.5c 準備的正式維護設定（Tunnel → Nginx 8081，依 `CF-Connecting-IP`）→ 3-2 `pm2 delete` 舊 `cosmetic-api` 後以 `ecosystem.config.cjs` 啟動新版兩個程序（新舊同名，須先刪舊），`pm2 save`／`pm2 startup`；設定已於 Step 2 以 `CONFIG_OK` 驗證，**不再採用下方第 2、3 步的「先全關再全開」** → 3-3 合併 PR → 3-4 第一位管理員 → 3-5 日曆 → 3-6 開啟兌換 → 3-7 上架 → 3-8 端到端驗收 → 3-9 sitemap → 3-10 解除維護。
+>
+> **日曆操作需要暫時的操作帳號（2026-12-01 發現）：** `points-mall-calendar-init.cjs` 只能以帳號密碼走 TCP 連線，但正式主機的 root 以 `sudo`（socket）登入、沒有密碼。3-5 改為建立只在該步使用的 `cosmetic_v2_calendar_op@127.0.0.1`（RANDOM PASSWORD），授予 `points_mall_calendar_years／versions／approvals／selections／selection_events` 的 SELECT, INSERT, UPDATE 與 `users` 的 SELECT, UPDATE (id)（供 `FOR UPDATE` 鎖定），完成 2026、2027 的 import → approve → select 後立即 `DROP USER`。此權限組合已在演練站以實際 import、approve、select 驗證全部 committed。
 1. [ ] Nginx 套用維護設定並 `reload`；從非白名單網路確認 API 回 503。
 2. [ ] PM2 指向新後端目錄，以 `SKU_PROD_*` 全關、`COMMERCE_RELEASE_ENABLED` 未設啟動；從公司 IP 以 `curl` 確認 `/api/commerce/capabilities` 回 200、資料庫連線正常。
 3. [ ] 改為正式設定（10 個 `SKU_PROD_*` 全開、`COMMERCE_RELEASE_ENABLED=true`）後重啟；啟動檢查若有任何設定缺漏會拒絕啟動，須修正後才可繼續。從公司 IP 確認 capabilities 回傳 `enabled: true`。
