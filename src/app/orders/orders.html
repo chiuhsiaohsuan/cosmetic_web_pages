@@ -1,493 +1,265 @@
 <div class="orders-container">
-
-  <h1>我的訂單</h1>
-
-
+<app-member-page-header title="我的訂單" description="從每一次選購，到安心送達。查閱您的訂單、付款與配送資訊。" eyebrow="MEMBER / ORDERS">
+    <button type="button" (click)="loadOrders()" [disabled]="loading() || mutating()">
+      重新整理
+    </button>
+  </app-member-page-header>
+  <section class="member-section-card order-filters" aria-label="訂單搜尋與篩選">
+  <nav class="category-nav" aria-label="訂單分類">
+    @for (tab of categories; track tab.id) {
+      <button
+        type="button"
+        (click)="selectCategory(tab.id)"
+        [attr.aria-current]="category() === tab.id ? 'page' : null"
+        [disabled]="mutating()"
+      >
+        {{ tab.label }}
+      </button>
+    }
+  </nav>
+  <label class="search"
+    >搜尋訂單編號或商品<input
+      type="search"
+      [ngModel]="search()"
+      (ngModelChange)="setSearch($event)"
+      placeholder="訂單編號或商品名稱"
+  /></label>
+  </section>
+  @if (actionMessage()) {
+    <p class="notice" role="status">{{ actionMessage() }}</p>
+  }
   @if (loading()) {
-
-    <div class="loading">
-      載入訂單中...
+    <div class="empty" role="status">正在載入您的訂單…</div>
+  } @else if (errorMessage()) {
+    <div class="empty error" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button (click)="loadOrders()">重新載入</button
+      ><a routerLink="/login" [queryParams]="{ returnUrl: '/orders' }">前往登入</a>
     </div>
-
-  }
-
-
-  @if (!loading() && errorMessage()) {
-
-    <div class="error">
-      {{ errorMessage() }}
-    </div>
-
-  }
-
-
-  @if (!loading() && !errorMessage() && orders().length === 0) {
-
+  } @else if (category() === 'after_sales') {
     <div class="empty">
-
-      <p>目前還沒有訂單</p>
-
-      <a routerLink="/product">
-        開始購物
-      </a>
-
+      <h2>線上售後／退款服務尚未提供</h2>
+      <p>如有退貨或退款需求，請透過官網既有客服管道聯絡公司。取消訂單不代表已退款。</p>
     </div>
-
-  }
-
-
-  @for (order of activeOrders(); track order.id) {
-
-    <div class="order-card">
-
-      <div class="order-header">
-
-        <div class="order-info">
-          <h2>訂單 #{{ order.id }}</h2>
-          <p class="date">
-            {{ order.created_at | date:'yyyy/MM/dd HH:mm' }}
-          </p>
-        </div>
-
-        <div class="order-actions">
-
-          <div class="status-area">
-
-            <span
-              class="order-status status-link"
-              (click)="openStatusModal(order)"
-            >
-              查看訂單狀態
-            </span>
-
-            @if (order.payment_status === '未付款') {
-
-              <a
-                class="payment-status unpaid"
-                [routerLink]="['/payment', order.id]"
-              >
-                付款狀態：未付款(點我去付款)
-              </a>
-
-            } @else {
-
-              <span class="payment-status">
-                付款狀態：{{ order.payment_status }}
-              </span>
-
-            }
-
+  } @else if (!filteredOrders().length) {
+    <div class="empty">
+      <h2>目前沒有符合條件的訂單</h2>
+      <p>可切換分類或清除搜尋條件。</p>
+      <a class="member-button member-button-primary" routerLink="/product">繼續選購商品</a>
+    </div>
+  } @else {
+    <p class="result-count" role="status">此分類符合 {{ filteredOrders().length }} 筆訂單</p>
+    @for (order of visibleOrders(); track order.id) {
+      <article class="order-card" [attr.aria-labelledby]="'order-title-' + order.id">
+        <header class="order-header">
+          <div>
+            <h2 [id]="'order-title-' + order.id">訂單 #{{ order.id }}</h2>
+            <p class="date">{{ order.created_at | date: 'yyyy/MM/dd HH:mm' }}</p>
           </div>
-
+          <span class="badge">{{ categoryLabel(order) }}</span>
+        </header>
+        <div class="order-body">
+          <p class="product-summary">
+            {{ order.items[0]?.product_name || '商品明細請查看訂單詳情' }}
+            @if (order.items.length > 1) {
+              <span>等 {{ order.items.length }} 項商品</span>
+            }
+          </p>
+          <div class="summary-grid">
+            @if (order.redemption; as r) {
+              <div><span>點數兌換訂單</span><strong>{{ r.points_spent }} 點 · {{ r.quantity }} 件</strong></div>
+              <div><span>運費付款</span><strong>{{ r.shipping_payment_status === 'not_required' ? '免運，無須現金付款' : '請查看運費狀態' }}</strong></div>
+            }
+            <div>
+              <span>付款方式</span><strong>{{ paymentMethod(order) }}</strong>
+            </div>
+            <div>
+              <span>付款狀態</span><strong>{{ order.payment_method === 'points' ? pointsOrderLabel(order) : (order.payment_status || '待確認') }}</strong>
+            </div>
+            <div>
+              <span>訂單金額</span
+              ><strong>{{ order.total_amount | currency: 'TWD' : 'symbol' : '1.2-2' }}</strong>
+            </div>
+          </div>
+          @if (order.payment_status === '待確認') {
+            <p class="hint">匯款資料已申報，等待人工核帳；尚未視為已付款。</p>
+          }
+          @if (order.payment_method === 'cash_on_delivery' && order.payment_status !== '已付款') {
+            <p class="hint">貨到付款：收款狀態由公司核對，不影響符合資格訂單先行出貨。</p>
+          }
+          <section class="shipment-summary" aria-label="配送摘要">
+            @for (shipment of order.shipments || []; track shipment.id) {
+              <p>
+                {{ shipment.carrier_name || '物流公司待填寫' }} ·
+                {{ shipment.tracking_number || '貨運單號待填寫' }}
+              </p>
+              <p class="hint">
+                {{ shipment.source === 'manual' ? '人工更新，非物流即時資訊' : '配送紀錄' }} ·
+                {{ shipment.logistics_status }}
+              </p>
+              @if (trackingLink(shipment.tracking_url)) {
+                <a
+                  [href]="trackingLink(shipment.tracking_url)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >前往物流業者查詢</a
+                >
+              }
+            } @empty {
+              <p class="hint">尚無配送資料；交寄後由公司人工更新。</p>
+            }
+          </section>
+        </div>
+        <footer class="order-footer">
+          <button
+            type="button"
+            (click)="toggleDetails(order)"
+            [attr.aria-expanded]="detailId() === order.id"
+            [attr.aria-controls]="'detail-' + order.id"
+          >
+            {{ detailId() === order.id ? '收合詳情' : '查看詳情' }}
+          </button>
+          @if (canPay(order)) {
+            <a class="primary" [routerLink]="['/payment', order.id]">查看匯款／申報付款</a>
+          }
           @if (order.order_status === '已出貨') {
-
             <button
-              class="complete-order-btn"
+              type="button"
+              class="primary"
               (click)="completeOrder(order)"
+              [disabled]="mutating()"
             >
-              訂單完成
+              確認已收到商品
             </button>
-
           }
-
-        </div>
-
-      </div>
-
-      <!-- 收件資訊 -->
-      <div class="receiver">
-        <h3>收件資訊</h3>
-        <p>姓名：{{ order.receiver_name }}</p>
-        <p>電話：{{ order.receiver_phone }}</p>
-        <p>電子郵件：{{ order.receiver_email }}</p>
-        <p>地址：{{ order.receiver_address }}</p>
-      </div>
-
-      <!-- 商品 -->
-      <div class="items">
-
-        <div
-          class="items-header"
-          (click)="toggleItems(order.id)"
-        >
-          <h3>商品明細</h3>
-
-          <span class="items-toggle">
-            {{ isItemsExpanded(order.id) ? '收合 ▲' : '查看商品 ▼' }}
-          </span>
-        </div>
-
-        @if (isItemsExpanded(order.id)) {
-
-          <div class="items-list">
-
-            @for (item of order.items; track item.product_id) {
-
-              <div class="item">
-
-                <div class="item-name">
-                  {{ item.product_name }}
-                </div>
-
-                <div class="item-quantity">
-                  x {{ item.quantity }}
-                </div>
-
-                <div class="item-price">
-                  ${{ item.price }}
-                </div>
-
-                <div class="item-subtotal">
-                  ${{ item.subtotal }}
-                </div>
-
-              </div>
-
-            }
-
-          </div>
-
-        }
-
-      </div>
-
-      <div class="order-footer">
-
-        @if (order.order_status === '待付款' || order.order_status === '已成立') {
-
-          <button
-            class="cancel-order-btn"
-            (click)="openCancelModal(order)"
+          @if (canCancel(order)) {
+            <button type="button" (click)="openCancelModal(order)" [disabled]="mutating()">
+              取消訂單
+            </button>
+          }
+        </footer>
+        @if (detailId() === order.id) {
+          <section
+            class="order-detail"
+            [id]="'detail-' + order.id"
+            [attr.aria-label]="'訂單 ' + order.id + ' 詳情'"
+            [attr.aria-busy]="detailLoading()"
           >
-            取消訂單
-          </button>
-
-        }
-
-        @if (order.order_status === '已取消') {
-          <span class="cancelled-text">
-            訂單已取消
-          </span>
-        }
-
-        <div class="total-price">
-          <span>訂單金額</span>
-          <strong>${{ order.total_amount }}</strong>
-        </div>
-
-      </div>
-    </div>
-  }
-    @if (historyOrders().length > 0) {
-
-    <div class="history-section">
-
-      <div class="history-header">
-
-        <div>
-          <h2>歷史訂單</h2>
-
-          <p>
-            已完成 {{ completedOrders().length }} 筆
-            ・
-            已取消 {{ cancelledOrders().length }} 筆
-          </p>
-        </div>
-
-        <button
-          class="history-toggle-btn"
-          (click)="showHistory.set(!showHistory())"
-        >
-          {{ showHistory() ? '收合歷史訂單 ▲' : '查看歷史訂單 ▼' }}
-        </button>
-
-      </div>
-
-
-      @if (showHistory()) {
-
-        @for (order of historyOrders(); track order.id) {
-
-          <div class="order-card history-order-card">
-
-            <div class="order-header">
-
-              <div class="order-info">
-
-                <h2>
-                  訂單 #{{ order.id }}
-
-                  @if (order.order_status === '已完成') {
-
-                    <span class="history-status completed">
-                      已完成
-                    </span>
-
-                  } @else {
-
-                    <span class="history-status cancelled">
-                      已取消
-                    </span>
-
+            @if (detailLoading()) {
+              <p role="status">正在查詢最新訂單資料…</p>
+            } @else if (detailError()) {
+              <p role="alert">{{ detailError() }}</p>
+            } @else if (selectedOrder(); as detail) {
+              <h3>商品明細</h3>
+              <ul class="item-list">
+                @for (item of detail.items; track $index) {
+                  <li>
+                    <span
+                      >{{ item.product_name
+                      }}<small>@if(item.sku_snapshot){ {{item.sku_snapshot.label}} }@else if(!detail.redemption){規格未記錄}</small><small
+                        >數量 {{ item.quantity }} · 單價
+                        @if (detail.redemption; as r) { {{ r.points_each }} 點 } @else { {{ item.price | currency: 'TWD' : 'symbol' : '1.2-2' }} }</small
+                      ></span
+                    ><strong>@if (detail.redemption; as r) { {{ r.points_spent }} 點 } @else { {{ item.subtotal | currency: 'TWD' : 'symbol' : '1.2-2' }} }</strong>
+                  </li>
+                }
+              </ul>
+              <div class="detail-grid">
+                <section>
+                  <h3>收件資料</h3>
+                  <p>{{ detail.receiver_name }} · {{ detail.receiver_phone }}</p>
+                  <p>{{ detail.receiver_email }}</p>
+                  <p>{{ detail.receiver_address }}</p>
+                </section>
+                <section>
+                  <h3>付款與訂單</h3>
+                  <p>{{ paymentMethod(detail) }} · {{ detail.payment_method === 'points' ? pointsOrderLabel(detail) : detail.payment_status }}</p>
+                  <p>訂單狀態：{{ detail.order_status }}</p>
+                  @if (detail.paid_at) {
+                    <p>入帳：{{ detail.paid_at | date: 'yyyy/MM/dd HH:mm' }}</p>
                   }
-
-                </h2>
-
-                <p class="date">
-                  {{ order.created_at | date:'yyyy/MM/dd HH:mm' }}
+                  @if (detail.shipped_at) {
+                    <p>訂單已出貨：{{ detail.shipped_at | date: 'yyyy/MM/dd HH:mm' }}</p>
+                  }
+                  @if (detail.customer_received_at) {
+                    <p>
+                      本人確認收貨：{{ detail.customer_received_at | date: 'yyyy/MM/dd HH:mm' }}
+                    </p>
+                  }
+                  @if (detail.cancelled_at) {
+                    <p>取消：{{ detail.cancelled_at | date: 'yyyy/MM/dd HH:mm' }}</p>
+                    <p>取消原因：{{ detail.cancel_reason || '未提供' }}</p>
+                  }
+                </section>
+              </div>
+              <h3>物流資訊</h3>
+              @for (shipment of detail.shipments || []; track shipment.id) {
+                <p>{{ shipment.carrier_name }} · {{ shipment.tracking_number }}</p>
+                <p>
+                  {{ shipment.logistics_status }} · 更新時間
+                  {{ shipment.status_updated_at | date: 'yyyy/MM/dd HH:mm' }}
                 </p>
-
-              </div>
-
-
-              <div class="order-actions">
-
-                <div class="status-area">
-
-                  <span
-                    class="order-status status-link"
-                    (click)="openStatusModal(order)"
+                <p class="hint">
+                  {{ shipment.source === 'manual' ? '人工更新，非物流即時資訊' : '配送紀錄' }}
+                </p>
+                @if (trackingLink(shipment.tracking_url)) {
+                  <a
+                    [href]="trackingLink(shipment.tracking_url)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >前往物流業者查詢</a
                   >
-                    查看訂單狀態
-                  </span>
-
-                  <span class="payment-status">
-                    付款狀態：{{ order.payment_status }}
-                  </span>
-
-                </div>
-
-              </div>
-
-            </div>
-
-
-            <!-- 商品 -->
-            <div class="items">
-
-              <div
-                class="items-header"
-                (click)="toggleItems(order.id)"
-              >
-
-                <h3>商品明細</h3>
-
-                <span class="items-toggle">
-                  {{ isItemsExpanded(order.id) ? '收合 ▲' : '查看商品 ▼' }}
-                </span>
-
-              </div>
-
-
-              @if (isItemsExpanded(order.id)) {
-
-                <div class="items-list">
-
-                  @for (item of order.items; track item.product_id) {
-
-                    <div class="item">
-
-                      <div class="item-name">
-                        {{ item.product_name }}
-                      </div>
-
-                      <div class="item-quantity">
-                        x {{ item.quantity }}
-                      </div>
-
-                      <div class="item-price">
-                        ${{ item.price }}
-                      </div>
-
-                      <div class="item-subtotal">
-                        ${{ item.subtotal }}
-                      </div>
-
-                    </div>
-
-                  }
-
-                </div>
-
+                }
+              } @empty {
+                <p>尚無配送資料</p>
               }
-
-            </div>
-
-
-            <div class="order-footer">
-
-              @if (order.order_status === '已取消') {
-
-                <span class="cancelled-text">
-                  訂單已取消
-                </span>
-
-              }
-
-              <div class="total-price">
-
-                <span>訂單金額</span>
-
-                <strong>
-                  ${{ order.total_amount }}
-                </strong>
-
-              </div>
-
-            </div>
-
-          </div>
-
+              <p class="hint">訂單、付款與物流為不同狀態；LINE 通知不代表已送達或您已收到商品。</p>
+            }
+          </section>
         }
-
-      }
-
-    </div>
-
-  }
-  @if (showStatusModal()) {
-    <div class="modal-backdrop" (click)="closeStatusModal()"></div>
-    <div class="status-modal">
-      <div class="modal-header">
-        <h2>訂單進度 #{{ selectedOrder()?.id }}</h2>
-        <button class="close-btn" (click)="closeStatusModal()">×</button>
-      </div>
-      <div class="modal-body">
-        <div class="modal-summary">
-          <div>
-            <strong>訂單狀態</strong>
-            <p>{{ selectedOrder()?.order_status }}</p>
-          </div>
-          <div>
-            <strong>付款狀態</strong>
-            <p>{{ selectedOrder()?.payment_status }}</p>
-          </div>
-          <div>
-            <strong>成立時間</strong>
-            <p>{{ selectedOrder()?.created_at | date:'yyyy/MM/dd HH:mm' }}</p>
-          </div>
-        </div>
-        <div class="timeline">
-          @for (step of statusTimeline(); track step.title) {
-            <div class="timeline-item" [class.active]="step.active">
-              <div class="timeline-marker"></div>
-              <div class="timeline-content">
-                <div class="timeline-title">{{ step.title }}</div>
-                <div class="timeline-desc">{{ step.description }}</div>
-                <div class="timeline-time">
-                  {{ step.time ? (step.time | date:'yyyy/MM/dd HH:mm') : '等待中' }}
-                </div>
-              </div>
-            </div>
-          }
-        </div>
-      </div>
-    </div>
-  }
-  @if (showCancelModal()) {
-
-    <div
-      class="modal-backdrop"
-      (click)="closeCancelModal()"
-    ></div>
-
-
-    <div class="cancel-modal">
-
-      <div class="modal-header">
-
-        <h2>
-          取消訂單 #{{ selectedCancelOrder()?.id }}
-        </h2>
-
-        <button
-          class="close-btn"
-          (click)="closeCancelModal()"
-        >
-          ×
-        </button>
-
-      </div>
-
-
-      <div class="modal-body">
-
-        <p class="cancel-message">
-          確定要取消這筆訂單嗎？
-        </p>
-
-
-        <label class="cancel-label">
-          請選擇取消原因
-        </label>
-
-
-        <select
-          class="cancel-select"
-          [(ngModel)]="cancelReason"
-        >
-
-          <option value="">
-            請選擇原因
-          </option>
-
-          <option value="不想要了">
-            不想要了
-          </option>
-
-          <option value="買錯商品">
-            買錯商品
-          </option>
-
-          <option value="找到更便宜的商品">
-            找到更便宜的商品
-          </option>
-
-          <option value="等待時間太久">
-            等待時間太久
-          </option>
-
-          <option value="其他">
-            其他
-          </option>
-
-        </select>
-
-
-        @if (cancelReason === '其他') {
-
-          <textarea
-            class="cancel-textarea"
-            [(ngModel)]="otherReason"
-            placeholder="請輸入取消原因"
-          ></textarea>
-
-        }
-
-
-        <div class="cancel-actions">
-
-          <button
-            class="cancel-back-btn"
-            (click)="closeCancelModal()"
-          >
-            返回
-          </button>
-
-
-          <button
-            class="cancel-confirm-btn"
-            [disabled]="!cancelReason"
-            (click)="confirmCancel()"
-          >
-            確定取消
-          </button>
-
-        </div>
-
-      </div>
-
-    </div>
-
+      </article>
+    }
+    <nav class="pagination" aria-label="訂單分頁">
+      <button (click)="page.set(page() - 1)" [disabled]="page() <= 1">上一頁</button
+      ><span>第 {{ page() }} / {{ totalPages() }} 頁</span
+      ><button (click)="page.set(page() + 1)" [disabled]="page() >= totalPages()">下一頁</button>
+    </nav>
   }
 </div>
+<dialog
+  #cancelDialog
+  aria-labelledby="cancel-title"
+  (cancel)="mutating() ? $event.preventDefault() : closeCancelModal()"
+>
+  <h2 id="cancel-title">取消訂單 #{{ selectedCancelOrder()?.id }}</h2>
+  <p>沿用目前訂單取消流程。若已付款，取消不代表退款完成，請另行聯絡客服。</p>
+  <label
+    >取消原因<select [(ngModel)]="cancelReason" [disabled]="mutating()">
+      <option value="">請選擇</option>
+      <option>不想要了</option>
+      <option>買錯商品</option>
+      <option>找到更便宜的商品</option>
+      <option>等待時間太久</option>
+      <option>其他</option>
+    </select></label
+  >
+  @if (cancelReason === '其他') {
+    <label
+      >原因說明<textarea
+        [(ngModel)]="otherReason"
+        maxlength="255"
+        [disabled]="mutating()"
+      ></textarea>
+    </label>
+  }
+  <div class="dialog-actions">
+    <button (click)="closeCancelModal()" [disabled]="mutating()">返回</button
+    ><button
+      class="primary"
+      (click)="confirmCancel()"
+      [disabled]="mutating() || !cancelReason || (cancelReason === '其他' && !otherReason.trim())"
+    >
+      {{ mutating() ? '處理中…' : '確認取消' }}
+    </button>
+  </div>
+</dialog>

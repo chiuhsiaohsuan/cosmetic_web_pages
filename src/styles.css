@@ -1,11 +1,66 @@
-/* You can add global styles to this file, and also import other style files */
+@import './app/member/member-design.css';
+@import './app/admin/admin-theme.css';
+@import './app/admin/admin-workspace.css';
+@import './app/admin/admin-refinements.css';
+
+/*
+ * Site-wide type and colour tokens.
+ * Headings: Noto Serif TC. Subheadings, body, buttons and forms: Noto Sans TC.
+ * The admin uses Noto Sans TC throughout (see app-admin-layout below).
+ */
+:root{
+    --font-heading: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+    --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+
+    --color-ink: #2f3b33;          /* headings and main text */
+    --color-text: #45514a;         /* body copy */
+    --color-muted: #66736a;        /* secondary text */
+    --color-brand: #405e48;        /* primary buttons and links */
+    --color-brand-strong: #304b3b; /* hover / pressed */
+    --color-brand-soft: #e9eee5;   /* selected chips, soft backgrounds */
+    --color-line: #dce2d8;
+    --color-paper: #faf9f6;        /* page background */
+    --color-card: #fffefa;
+    --color-error: #8b3d35;
+    --color-focus: #b9975b;
+
+    --radius-control: 8px;
+    --radius-card: 14px;
+}
 html,
 body{
     margin: 0;
     padding: 0;
     width: 100%;
     height: 100%;
-    background-color: #FAF9F6;
+    background-color: var(--color-paper);
+}
+body{
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.75;
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+h1, h2, h3{
+    font-family: var(--font-heading);
+    font-weight: 500;
+}
+h4, h5, h6{
+    font-family: var(--font-body);
+    font-weight: 500;
+}
+button, input, select, textarea{
+    font-family: inherit;
+}
+:focus-visible{
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+/* Admin: sans-serif everywhere, including components shared with the storefront. */
+app-admin-layout{
+    --font-heading: var(--font-body);
 }
 *{
     box-sizing: border-box;

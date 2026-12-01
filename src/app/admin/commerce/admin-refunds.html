@@ -1,0 +1,65 @@
+<section class="admin-workspace commerce-admin">
+  <header class="page-header"><div><h1>退款審核</h1></div></header>
+
+  <nav class="segmented" aria-label="退款狀態">
+    <button type="button" [class.on]="!showDone()" [attr.aria-pressed]="!showDone()" (click)="showDone.set(false)">待審核 <span class="count">{{ pending().length }}</span></button>
+    <button type="button" [class.on]="showDone()" [attr.aria-pressed]="showDone()" (click)="showDone.set(true)">已處理</button>
+  </nav>
+
+  @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="admin-notice success" role="status">{{ notice() }}</p> }
+
+  <section class="admin-list-card">
+    @if (loading()) {
+      <p class="empty" role="status">正在載入…</p>
+    } @else if (!rows().length) {
+      <p class="empty">{{ showDone() ? '尚無已處理的退款。' : '目前沒有待審核的退款申請。' }}</p>
+    } @else {
+      <div class="row-cols" aria-hidden="true"><span>訂單</span><span>狀態</span><span>原因</span><span>金額</span><span>申請時間</span><span></span></div>
+      <ul class="rows">
+        @for (r of rows(); track r.id) {
+          <li [class.open]="openId() === r.id">
+            <button type="button" class="row-head" (click)="toggle(r)" [attr.aria-expanded]="openId() === r.id">
+              <span class="id">#{{ r.order_id }}</span>
+              <span class="kind"><span class="kind-tag">{{ statusLabel(r) }}</span></span>
+              <span class="who">{{ r.reason }}</span>
+              <span class="amount">NT$ {{ total(r) | number:'1.0-0' }}</span>
+              <span class="when">{{ r.created_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>
+              <span class="chev" aria-hidden="true">{{ openId() === r.id ? '▲' : '▼' }}</span>
+            </button>
+            @if (openId() === r.id) {
+              <div class="row-body">
+                <div class="detail-grid">
+                  <div>
+                    <h3>退款內容</h3>
+                    @if (r.items?.length) {
+                      <ul class="plain">@for (i of r.items; track i.order_item_id) { <li>{{ i.product_name_snapshot }} × {{ i.quantity }}（NT$ {{ i.goods_amount | number:'1.0-0' }}）</li> }</ul>
+                    }
+                    <dl class="facts">
+                      <dt>商品</dt><dd>NT$ {{ r.goods_amount | number:'1.0-0' }}</dd>
+                      <dt>運費</dt><dd>NT$ {{ r.shipping_amount | number:'1.0-0' }}</dd>
+                      <dt>合計</dt><dd><strong>NT$ {{ total(r) | number:'1.0-0' }}</strong></dd>
+                      <dt>原因</dt><dd>{{ r.reason }}</dd>
+                      @if (r.refund_reference) { <dt>退款憑證</dt><dd>{{ r.refund_reference }}</dd> }
+                    </dl>
+                  </div>
+                  @if (r.status === 'requested') {
+                    <div>
+                      <form class="action-box" (ngSubmit)="approve(r)">
+                        <h3>完成退款</h3>
+                        <small>請先實際匯款給會員，再登錄。登錄後會自動回收此訂單的點數。</small>
+                        <label>退款憑證／轉帳參考號碼<input name="reference" [(ngModel)]="reference" maxlength="100" /></label>
+                        <button type="submit" [disabled]="busy()">已退款，登錄完成</button>
+                      </form>
+                      <button type="button" class="danger-outline reject" (click)="reject(r)" [disabled]="busy()">拒絕此申請</button>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</section>

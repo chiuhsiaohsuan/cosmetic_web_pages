@@ -1,0 +1,50 @@
+-- REVIEW ONLY. This file is never executed by the preview tool.
+-- Administrator executes approved operations separately; passwords are memory-bound parameters.
+-- No IF NOT EXISTS: an existing account must fail and be investigated.
+-- No global/database wildcard grants; table-qualified scope is exact (database contains underscores).
+-- CREATE USER 'p3_readiness_v1'@'127.0.0.1' IDENTIFIED WITH caching_sha2_password BY <SECURE_INTERACTIVE_PARAMETER> ACCOUNT LOCK;
+-- GRANT SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`users` TO 'p3_readiness_v1'@'127.0.0.1';
+-- GRANT SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`orders` TO 'p3_readiness_v1'@'127.0.0.1';
+-- GRANT SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`shipments` TO 'p3_readiness_v1'@'127.0.0.1';
+-- GRANT SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_bindings` TO 'p3_readiness_v1'@'127.0.0.1';
+-- GRANT SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_link_requests` TO 'p3_readiness_v1'@'127.0.0.1';
+-- GRANT SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_binding_audit` TO 'p3_readiness_v1'@'127.0.0.1';
+-- GRANT SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_outbox` TO 'p3_readiness_v1'@'127.0.0.1';
+-- GRANT SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_attempts` TO 'p3_readiness_v1'@'127.0.0.1';
+-- GRANT SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_send_reservations` TO 'p3_readiness_v1'@'127.0.0.1';
+-- SHOW GRANTS FOR 'p3_readiness_v1'@'127.0.0.1';
+-- ALTER USER 'p3_readiness_v1'@'127.0.0.1' ACCOUNT UNLOCK; -- only after privilege/identity review
+-- Incident stop: ALTER USER 'p3_readiness_v1'@'127.0.0.1' ACCOUNT LOCK; -- does not kill existing sessions
+-- REVOKE SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`users` FROM 'p3_readiness_v1'@'127.0.0.1';
+-- REVOKE SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`orders` FROM 'p3_readiness_v1'@'127.0.0.1';
+-- REVOKE SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`shipments` FROM 'p3_readiness_v1'@'127.0.0.1';
+-- REVOKE SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_bindings` FROM 'p3_readiness_v1'@'127.0.0.1';
+-- REVOKE SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_link_requests` FROM 'p3_readiness_v1'@'127.0.0.1';
+-- REVOKE SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_binding_audit` FROM 'p3_readiness_v1'@'127.0.0.1';
+-- REVOKE SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_outbox` FROM 'p3_readiness_v1'@'127.0.0.1';
+-- REVOKE SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_attempts` FROM 'p3_readiness_v1'@'127.0.0.1';
+-- REVOKE SELECT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_send_reservations` FROM 'p3_readiness_v1'@'127.0.0.1';
+-- Rotation: ALTER USER 'p3_readiness_v1'@'127.0.0.1' IDENTIFIED WITH caching_sha2_password BY <NEW_SECURE_INTERACTIVE_PARAMETER>;
+-- CREATE USER 'p3_binding_acceptance_v1'@'127.0.0.1' IDENTIFIED WITH caching_sha2_password BY <SECURE_INTERACTIVE_PARAMETER> ACCOUNT LOCK;
+-- GRANT SELECT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`users` TO 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- GRANT SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`orders` TO 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- GRANT SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`shipments` TO 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- GRANT SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_bindings` TO 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_link_requests` TO 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- GRANT INSERT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_binding_audit` TO 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- GRANT SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_outbox` TO 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- GRANT SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_attempts` TO 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- GRANT SELECT, INSERT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_send_reservations` TO 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- SHOW GRANTS FOR 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- ALTER USER 'p3_binding_acceptance_v1'@'127.0.0.1' ACCOUNT UNLOCK; -- only after privilege/identity review
+-- Incident stop: ALTER USER 'p3_binding_acceptance_v1'@'127.0.0.1' ACCOUNT LOCK; -- does not kill existing sessions
+-- REVOKE SELECT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`users` FROM 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- REVOKE SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`orders` FROM 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- REVOKE SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`shipments` FROM 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- REVOKE SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_bindings` FROM 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- REVOKE SELECT, INSERT, UPDATE, DELETE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_link_requests` FROM 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- REVOKE INSERT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`line_binding_audit` FROM 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- REVOKE SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_outbox` FROM 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- REVOKE SELECT, INSERT, UPDATE ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_attempts` FROM 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- REVOKE SELECT, INSERT ON `cosmetic_test_line_p3_1ab2076ee776d555`.`notification_send_reservations` FROM 'p3_binding_acceptance_v1'@'127.0.0.1';
+-- Rotation: ALTER USER 'p3_binding_acceptance_v1'@'127.0.0.1' IDENTIFIED WITH caching_sha2_password BY <NEW_SECURE_INTERACTIVE_PARAMETER>;

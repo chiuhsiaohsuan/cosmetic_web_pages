@@ -1,0 +1,251 @@
+<main class="sku-cart-page">
+  <header>
+    <div class="cart-heading">
+      <p class="eyebrow">YOUR SELECTION</p>
+      <h1>{{ checkout() ? '確認訂單' : '購物車' }}</h1>
+      <p>數量與價格於結帳時再次確認</p>
+    </div>
+    <div class="cart-actions">
+      <button (click)="store.load()" [disabled]="store.busy() || store.loading()">
+        重新整理清單
+      </button>
+      <a routerLink="/products">繼續選購</a>
+    </div>
+  </header>
+  <p class="notice">商品庫存以送出訂單時的確認結果為準。</p>
+  @if (store.error()) {
+    <div class="state" role="alert">
+      {{ store.error() }} <button (click)="store.load()">重新讀取</button>
+    </div>
+  }
+  @if (store.message()) {
+    <p role="status">{{ store.message() }}</p>
+  }
+  @if (store.unknownRequest(); as key) {
+    <div class="notice">
+      <p>請求鍵 {{ key }}</p>
+      <button (click)="store.lookupUnknown()" [disabled]="store.busy()">查詢原請求結果</button>
+    </div>
+  }
+  @if (store.pendingMerge()) {
+    <div class="merge">
+      <p>有訪客清單待合併。同一規格保留兩份清單中較高的數量，不相加。</p>
+      <button (click)="store.merge()" [disabled]="store.busy() || store.loading()">
+        確認合併訪客商品</button
+      ><button (click)="store.discardGuest()" [disabled]="store.busy()">略過訪客清單</button>
+    </div>
+  }
+  @if (store.loading()) {
+    <div class="state" role="status">正在讀取購物車…</div>
+  } @else if (!store.lines().length && !mall.items().length && !store.error()) {
+    <div class="state">
+      <h2>購物車尚無商品</h2>
+      <a routerLink="/products">探索商品與服務</a>
+    </div>
+  } @else {
+    @if (store.lines().length) {
+    <h2 class="cart-section-title">一般商品</h2>
+    <section class="items" aria-label="一般商品">
+      @for (line of store.lines(); track line.skuId) {
+        <article class="line" [attr.data-sku]="line.skuId">
+          <img [src]="api.image(line.imageUrl)" [alt]="line.name + ' ' + line.label" />
+          <div class="description">
+            <a [routerLink]="['/product', line.skuId]">{{ line.name }}</a>
+            <p class="spec">{{ line.label || '規格暫不可用' }}</p>
+            @if (line.regularPrice !== null) {
+              <p>NT$ {{ line.regularPrice | number: '1.2-2' }}</p>
+              @if (line.memberPrice !== null) {
+                <p class="member">會員價 NT$ {{ line.memberPrice | number: '1.2-2' }}</p>
+              }
+            }
+            @if (line.status !== 'available') {
+              <p class="error">
+                {{
+                  line.status === 'sold_out'
+                    ? '此規格已售完'
+                    : line.status === 'insufficient_stock'
+                      ? '目前數量超出可供應量'
+                      : '商品已下架或尚未開放此通路'
+                }}
+              </p>
+            }
+          </div>
+          <div class="quantity">
+            <button
+              aria-label="減少數量"
+              (click)="store.set(line.skuId, line.quantity - 1)"
+              [disabled]="store.busy() || line.quantity <= 1"
+            >
+              −</button
+            ><span>{{ line.quantity }}</span
+            ><button
+              aria-label="增加數量"
+              (click)="store.set(line.skuId, line.quantity + 1)"
+              [disabled]="store.busy() || line.quantity >= line.maxQuantity"
+            >
+              ＋
+            </button>
+          </div>
+          <div class="subtotal">
+            @if (line.subtotal !== null) {
+              <span>小計</span><strong>NT$ {{ line.subtotal | number: '1.2-2' }}</strong>
+            }
+            <button class="remove" (click)="store.set(line.skuId, 0)" [disabled]="store.busy()">
+              移除
+            </button>
+          </div>
+        </article>
+      }
+    </section>
+    }
+    @if (mall.items().length) {
+      <h2 class="cart-section-title">點數兌換商品</h2>
+      <section class="items mall-items" aria-label="點數兌換商品">
+        @for (m of mall.items(); track m.skuId) {
+          <article class="line" [attr.data-mall-sku]="m.skuId">
+            <img [src]="mallApi.publicImage(m.imageId)" [alt]="m.name" />
+            <div class="description">
+              <a [routerLink]="['/points-mall/item', m.skuId]">{{ m.name }}</a>
+              @if (m.label && m.label !== '標準') { <p class="spec">{{ m.label }}</p> }
+              <p class="member">{{ m.pointsEach | number }} 點</p>
+            </div>
+            <div class="quantity">
+              <button aria-label="減少數量" (click)="mall.set(m.skuId, m.quantity - 1)" [disabled]="m.quantity <= 1 || mallBusy()">−</button
+              ><span>{{ m.quantity }}</span
+              ><button aria-label="增加數量" (click)="mall.set(m.skuId, m.quantity + 1)" [disabled]="m.quantity >= m.perOrderLimit || mallBusy()">＋</button>
+            </div>
+            <div class="subtotal">
+              <span>小計</span><strong>{{ m.pointsEach * m.quantity | number }} 點</strong>
+              <button class="remove" (click)="mall.set(m.skuId, 0)" [disabled]="mallBusy()">移除</button>
+            </div>
+          </article>
+        }
+      </section>
+      <p class="mall-summary">
+        兌換合計 <strong>{{ mall.totalPoints() | number }} 點</strong>
+        @if (available() !== null) { ・目前可用 {{ available() | number }} 點 }
+        @if (pointsShort()) { <span class="error">（點數不足，請調整數量）</span> }
+      </p>
+      @if (store.lines().length) {
+        <p class="notice">兌換商品會與一般商品合併寄送，只收一次運費。點數會先保留，一般商品訂單付款確認後才正式扣除；若一般訂單取消或逾期，保留的點數會自動退回。</p>
+      }
+    }
+    @if (!store.logged()) {
+      <div class="notice">
+        <p>登入會員後可保存購物車並享會員價，結帳時會確認最新價格。</p>
+        <a routerLink="/login" [queryParams]="{ returnUrl: '/cart' }">登入／加入會員</a>
+      </div>
+    } @else if (!checkout()) {
+      <aside class="cart-total">
+        @if (store.lines().length) {
+        <p>商品原價 NT$ {{ regularSubtotal() | number:'1.2-2' }}</p>
+        <p>會員折扣 − NT$ {{ discount() | number:'1.2-2' }}</p>
+        <strong>商品合計 NT$ {{ subtotal() | number:'1.2-2' }}</strong>
+        }
+        @if (mall.items().length) { <strong>兌換點數 {{ mall.totalPoints() | number }} 點</strong> }
+        <p>運費及可供應數量將於結帳時確認。</p>
+        <a class="primary checkout-link" routerLink="/checkout">前往結帳</a>
+      </aside>
+    } @else {
+      <a routerLink="/cart">返回購物車</a>
+      <section class="quote-panel">
+        <h2>填寫收件資料</h2>
+        @if (methodsMode() || mallOnly()) {
+          <fieldset class="delivery-options">
+            <legend>配送方式</legend>
+            @for (o of deliveryList(); track o.code) {
+              <label class="delivery-option" [class.selected]="deliveryCode === o.code">
+                <input type="radio" name="delivery" [value]="o.code" [checked]="deliveryCode === o.code"
+                  (change)="selectDelivery(o.code)" [disabled]="store.busy()" />
+                <span>{{ o.label }}</span>
+                <span class="delivery-fee">運費 NT$ {{ o.fee | number: '1.0-0' }}</span>
+              </label>
+            } @empty {
+              @if (!store.deliveryError()) { <p role="status">正在載入配送方式…</p> }
+            }
+            @if (store.deliveryError()) { <p class="error" role="alert">{{ store.deliveryError() }}</p> }
+          </fieldset>
+        }
+        @if (isStorePickup()) {
+          <fieldset class="store-pickup">
+            <legend>超商取貨門市</legend>
+            <label>取件人姓名
+              <input [ngModel]="storePickup.recipientName" (ngModelChange)="updateStore('recipientName', $event)" maxlength="50" autocomplete="name" />
+            </label>
+            <label>手機
+              <input [ngModel]="storePickup.phone" (ngModelChange)="updateStore('phone', $event)" inputmode="tel" autocomplete="tel" />
+            </label>
+            <label>門市代碼
+              <input [ngModel]="storePickup.storeId" (ngModelChange)="updateStore('storeId', $event)" maxlength="32" />
+            </label>
+            <label>門市名稱
+              <input [ngModel]="storePickup.storeName" (ngModelChange)="updateStore('storeName', $event)" maxlength="100" />
+            </label>
+            <label>門市地址
+              <input [ngModel]="storePickup.storeAddress" (ngModelChange)="updateStore('storeAddress', $event)" maxlength="200" />
+            </label>
+            <p class="hint">請先至超商官網查詢門市代碼與名稱後填寫。</p>
+          </fieldset>
+        } @else if ((!methodsMode() && !mallOnly()) || selectedDelivery()) {
+          <app-address-fields [value]="address" (valueChange)="updateAddress($event)" />
+        }
+        @if (addressError) {
+          <p class="error" role="alert">{{ addressError }}</p>
+        }
+        @if (mallOnly()) {
+          <button class="primary" (click)="mallQuoteNow()" [disabled]="mallBusy()">{{ mallBusy() ? '處理中…' : '確認點數與運費' }}</button>
+          @if (mallError()) { <p class="error" role="alert">{{ mallError() }}</p> }
+          @if (mallQuote(); as mq) {
+            <div class="quote-result" aria-live="polite">
+              <dl>
+                <div><dt>兌換點數</dt><dd>{{ mq.totalPoints | number }} 點</dd></div>
+                <div><dt>運費{{ selectedDelivery() ? '（' + selectedDelivery()!.label + '）' : '' }}</dt><dd>{{ mq.shippingFee === '0.00' ? '免運' : 'NT$ ' + (mq.shippingFee | number: '1.0-0') }}</dd></div>
+              </dl>
+              @if (mq.shippingFee !== '0.00') { <p>送出後點數會先保留，請於 24 小時內匯款運費；運費核對後扣點並出貨。</p> }
+              <button class="primary" (click)="mallRedeem()" [disabled]="mallBusy() || pointsShort()">確認兌換</button>
+            </div>
+          }
+        } @else {
+        <button
+          class="primary"
+          (click)="quote()"
+          [disabled]="store.busy() || store.pendingMerge() || !store.lines().length"
+        >
+          {{ store.busy() ? '處理中…' : '確認金額' }}
+        </button>
+        @if (store.quote(); as q) {
+          <div class="quote-result" aria-live="polite">
+            <h3>{{ q.priceOrPolicyChanged ? '金額已更新，請重新確認' : '訂單金額' }}</h3>
+            <dl>
+              <div>
+                <dt>商品原價小計</dt>
+                <dd>NT$ {{ q.regularSubtotal | number: '1.2-2' }}</dd>
+              </div>
+              <div>
+                <dt>{{ q.pricing ? '會員與活動優惠' : '會員折扣' }}</dt>
+                <dd>− NT$ {{ quoteDiscount(q.regularSubtotal, q.subtotal) | number: '1.2-2' }}</dd>
+              </div>
+              <div>
+                <dt>運費{{ q.delivery ? '（' + q.delivery.label + '）' : '' }}</dt>
+                <dd>NT$ {{ q.shippingFee | number: '1.2-2' }}</dd>
+              </div>
+              <div>
+                <dt>應付總額</dt>
+                <dd>NT$ {{ q.total | number: '1.2-2' }}</dd>
+              </div>
+            </dl>
+            @if (q.pricing) { <p>優惠已計入上方金額，運費不計入回饋點數。</p> }
+            @if (q.blockers.length) {
+              <p class="error">商品庫存或配送方式有變動，請調整購物車或收件資料後再試。</p>
+            } @else {
+              <p>請確認以上金額，選擇付款方式後送出訂單。若價格或庫存變動，會請您重新確認。</p>
+            }
+            <app-sku-order-preview [recipient]="recipient()" [deliveryCode]="methodsMode() ? deliveryCode : null"
+              [mallDestination]="mall.items().length ? mallDestination() : null"/>
+          </div>
+        }
+        }
+      </section>
+    }
+  }
+</main>

@@ -1,0 +1,4693 @@
+{
+  "scope": "AST SQL-literal inventory with simple INSERT/UPDATE column checks; dynamic SQL, SELECT expressions and complete semantic compatibility require real MySQL route tests; qualified references are lexical alias checks, not a SQL parser",
+  "filesScanned": 98,
+  "sqlLiterals": 485,
+  "dynamicSqlLiterals": 42,
+  "simpleWriteColumnsChecked": 856,
+  "missingWriteColumns": [],
+  "statements": [
+    {
+      "file": "backend/server.js",
+      "line": 164,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/server.js",
+      "line": 193,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/server.js",
+      "line": 216,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/categories.js",
+      "line": 29,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/categories.js",
+      "line": 32,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/categories.js",
+      "line": 34,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/categories.js",
+      "line": 41,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/category-groups.js",
+      "line": 15,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/in-app-notifications.js",
+      "line": 56,
+      "dynamic": false,
+      "tables": [
+        "member_notifications"
+      ],
+      "simpleWriteColumnsChecked": 8
+    },
+    {
+      "file": "backend/services/in-app-notifications.js",
+      "line": 62,
+      "dynamic": false,
+      "tables": [
+        "member_notifications"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/in-app-notifications.js",
+      "line": 97,
+      "dynamic": false,
+      "tables": [
+        "member_notifications"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/in-app-notifications.js",
+      "line": 101,
+      "dynamic": false,
+      "tables": [
+        "member_notifications"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-official-worker.js",
+      "line": 6,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-official-worker.js",
+      "line": 6,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-official-worker.js",
+      "line": 7,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-official-worker.js",
+      "line": 9,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox",
+        "line_bindings",
+        "notification_send_reservations",
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-official-worker.js",
+      "line": 62,
+      "dynamic": false,
+      "tables": [
+        "notification_send_reservations"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-official-worker.js",
+      "line": 64,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-binding.js",
+      "line": 16,
+      "dynamic": false,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-config.js",
+      "line": 27,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-config.js",
+      "line": 29,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 4,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 4,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 4,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 4,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 4,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 4,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 4,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 45,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 45,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 45,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 45,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 51,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 74,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 82,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-p3-isolation.js",
+      "line": 84,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-diagnostics.js",
+      "line": 6,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-diagnostics.js",
+      "line": 7,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-diagnostics.js",
+      "line": 8,
+      "dynamic": false,
+      "tables": [
+        "notification_send_reservations"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-reconciler.js",
+      "line": 5,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox",
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-reconciler.js",
+      "line": 8,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox",
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-reconciler.js",
+      "line": 11,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox",
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-reconciler.js",
+      "line": 42,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox",
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-reconciler.js",
+      "line": 51,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/line-push-reconciler.js",
+      "line": 56,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/line-push-reconciler.js",
+      "line": 59,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/services/line-push-schema.js",
+      "line": 8,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-schema.js",
+      "line": 9,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-schema.js",
+      "line": 10,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-schema.js",
+      "line": 11,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 59,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 61,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 62,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 63,
+      "dynamic": true,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 64,
+      "dynamic": false,
+      "tables": [
+        "shipments"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 65,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 71,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 75,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 87,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 89,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 97,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 103,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 104,
+      "dynamic": true,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 105,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 109,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 118,
+      "dynamic": false,
+      "tables": [
+        "notification_send_reservations"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 138,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 139,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "line": 142,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 24,
+      "dynamic": false,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 27,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 29,
+      "dynamic": false,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 30,
+      "dynamic": false,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 35,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 38,
+      "dynamic": false,
+      "tables": [
+        "line_binding_audit"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 42,
+      "dynamic": true,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 52,
+      "dynamic": false,
+      "tables": [
+        "line_link_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 53,
+      "dynamic": false,
+      "tables": [
+        "line_link_requests"
+      ],
+      "simpleWriteColumnsChecked": 7
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 64,
+      "dynamic": false,
+      "tables": [
+        "line_link_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 66,
+      "dynamic": false,
+      "tables": [
+        "line_link_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 75,
+      "dynamic": false,
+      "tables": [
+        "line_link_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 78,
+      "dynamic": true,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 8
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 93,
+      "dynamic": true,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 94,
+      "dynamic": false,
+      "tables": [
+        "line_link_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 105,
+      "dynamic": false,
+      "tables": [
+        "line_webhook_receipts"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 106,
+      "dynamic": false,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 108,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 109,
+      "dynamic": false,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/line.js",
+      "line": 112,
+      "dynamic": false,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 16,
+      "dynamic": false,
+      "tables": [
+        "member_email_change_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 18,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 20,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 23,
+      "dynamic": false,
+      "tables": [
+        "member_addresses",
+        "member_address_defaults"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 27,
+      "dynamic": false,
+      "tables": [
+        "member_addresses"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 29,
+      "dynamic": false,
+      "tables": [
+        "member_addresses"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 33,
+      "dynamic": false,
+      "tables": [
+        "member_addresses"
+      ],
+      "simpleWriteColumnsChecked": 10
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 48,
+      "dynamic": false,
+      "tables": [
+        "member_addresses"
+      ],
+      "simpleWriteColumnsChecked": 9
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 63,
+      "dynamic": false,
+      "tables": [
+        "member_address_defaults"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 66,
+      "dynamic": false,
+      "tables": [
+        "member_address_defaults"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 71,
+      "dynamic": false,
+      "tables": [
+        "member_addresses"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 75,
+      "dynamic": false,
+      "tables": [
+        "member_address_defaults"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 77,
+      "dynamic": false,
+      "tables": [
+        "member_addresses"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 80,
+      "dynamic": false,
+      "tables": [
+        "member_address_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 85,
+      "dynamic": false,
+      "tables": [
+        "member_address_requests"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 88,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 89,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 91,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 96,
+      "dynamic": false,
+      "tables": [
+        "member_email_change_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 101,
+      "dynamic": false,
+      "tables": [
+        "member_email_change_requests"
+      ],
+      "simpleWriteColumnsChecked": 12
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 119,
+      "dynamic": false,
+      "tables": [
+        "member_email_change_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 123,
+      "dynamic": false,
+      "tables": [
+        "member_email_change_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 130,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 135,
+      "dynamic": false,
+      "tables": [
+        "member_security_rates"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 141,
+      "dynamic": false,
+      "tables": [
+        "member_security_rates"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 149,
+      "dynamic": false,
+      "tables": [
+        "member_security_audit"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 156,
+      "dynamic": false,
+      "tables": [
+        "member_mail_jobs"
+      ],
+      "simpleWriteColumnsChecked": 8
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 168,
+      "dynamic": false,
+      "tables": [
+        "member_mail_jobs"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 170,
+      "dynamic": false,
+      "tables": [
+        "member_mail_jobs"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/member-repository.js",
+      "line": 173,
+      "dynamic": false,
+      "tables": [
+        "member_mail_jobs"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 28,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 33,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 34,
+      "dynamic": false,
+      "tables": [
+        "line_bindings"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 45,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 10
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 53,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 55,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 57,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 61,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 62,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 68,
+      "dynamic": false,
+      "tables": [
+        "notification_attempts"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 70,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 76,
+      "dynamic": false,
+      "tables": [
+        "notification_outbox",
+        "line_bindings",
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 102,
+      "dynamic": false,
+      "tables": [
+        "notification_mock_receipts"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/notification-outbox.js",
+      "line": 103,
+      "dynamic": false,
+      "tables": [
+        "notification_mock_receipts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 43,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 50,
+      "dynamic": true,
+      "tables": [
+        "orders",
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 57,
+      "dynamic": false,
+      "tables": [
+        "order_items",
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 60,
+      "dynamic": false,
+      "tables": [
+        "shipments"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 63,
+      "dynamic": false,
+      "tables": [
+        "payments"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 114,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 118,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 127,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 133,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 154,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 171,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 14
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 172,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 9
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 187,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 194,
+      "dynamic": false,
+      "tables": [
+        "order_items"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 198,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 201,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 215,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 222,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 226,
+      "dynamic": false,
+      "tables": [
+        "payments"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 260,
+      "dynamic": false,
+      "tables": [
+        "order_items"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 264,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 266,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 271,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 277,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 310,
+      "dynamic": false,
+      "tables": [
+        "shipments"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 335,
+      "dynamic": false,
+      "tables": [
+        "shipments"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 339,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 349,
+      "dynamic": false,
+      "tables": [
+        "shipments"
+      ],
+      "simpleWriteColumnsChecked": 8
+    },
+    {
+      "file": "backend/services/orders.js",
+      "line": 362,
+      "dynamic": false,
+      "tables": [
+        "shipments"
+      ],
+      "simpleWriteColumnsChecked": 8
+    },
+    {
+      "file": "backend/services/points-catalog.js",
+      "line": 73,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-catalog.js",
+      "line": 92,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-catalog.js",
+      "line": 100,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 14
+    },
+    {
+      "file": "backend/services/points-catalog.js",
+      "line": 106,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/points-catalog.js",
+      "line": 114,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/points-catalog.js",
+      "line": 117,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_items"
+      ],
+      "simpleWriteColumnsChecked": 11
+    },
+    {
+      "file": "backend/services/points-catalog.js",
+      "line": 132,
+      "dynamic": false,
+      "tables": [
+        "points_admin_audit"
+      ],
+      "simpleWriteColumnsChecked": 8
+    },
+    {
+      "file": "backend/services/points-earn-policy.js",
+      "line": 30,
+      "dynamic": false,
+      "tables": [
+        "points_rules"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-earn-policy.js",
+      "line": 34,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 28,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 34,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 50,
+      "dynamic": false,
+      "tables": [
+        "points_rules"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 57,
+      "dynamic": false,
+      "tables": [
+        "order_items"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 108,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 112,
+      "dynamic": true,
+      "tables": [
+        "points_lots"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 124,
+      "dynamic": false,
+      "tables": [
+        "points_lots"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 139,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 144,
+      "dynamic": false,
+      "tables": [
+        "points_lots"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 158,
+      "dynamic": false,
+      "tables": [
+        "points_accounts"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 188,
+      "dynamic": false,
+      "tables": [
+        "points_lots",
+        "points_allocations"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 200,
+      "dynamic": false,
+      "tables": [
+        "points_lots"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 205,
+      "dynamic": false,
+      "tables": [
+        "points_allocations"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 224,
+      "dynamic": false,
+      "tables": [
+        "points_allocations"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 226,
+      "dynamic": false,
+      "tables": [
+        "points_accounts"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 247,
+      "dynamic": false,
+      "tables": [
+        "points_lots",
+        "points_allocations"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-lifecycle.js",
+      "line": 283,
+      "dynamic": true,
+      "tables": [
+        "points_lots",
+        "points_allocations"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 32,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 33,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 35,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_items"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 50,
+      "dynamic": false,
+      "tables": [
+        "member_addresses"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 74,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 75,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 78,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 85,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 14
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 91,
+      "dynamic": false,
+      "tables": [
+        "order_items"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 94,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 96,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_orders"
+      ],
+      "simpleWriteColumnsChecked": 12
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 102,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 108,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 114,
+      "dynamic": true,
+      "tables": [
+        "points_redemption_orders",
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-redemption.js",
+      "line": 120,
+      "dynamic": true,
+      "tables": [
+        "points_redemption_orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 50,
+      "dynamic": true,
+      "tables": [
+        "points_lots",
+        "points_allocations"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 85,
+      "dynamic": false,
+      "tables": [
+        "points_transactions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 119,
+      "dynamic": false,
+      "tables": [
+        "points_transactions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 179,
+      "dynamic": true,
+      "tables": [
+        "points_transactions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 205,
+      "dynamic": true,
+      "tables": [
+        "points_allocations",
+        "points_transactions",
+        "points_lots"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 227,
+      "dynamic": false,
+      "tables": [
+        "points_accounts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 231,
+      "dynamic": false,
+      "tables": [
+        "points_transactions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 236,
+      "dynamic": false,
+      "tables": [
+        "points_allocations",
+        "points_transactions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 265,
+      "dynamic": false,
+      "tables": [
+        "points_accounts"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 268,
+      "dynamic": false,
+      "tables": [
+        "points_accounts"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 273,
+      "dynamic": false,
+      "tables": [
+        "points_transactions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 285,
+      "dynamic": false,
+      "tables": [
+        "points_transactions"
+      ],
+      "simpleWriteColumnsChecked": 12
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 321,
+      "dynamic": false,
+      "tables": [
+        "points_lots"
+      ],
+      "simpleWriteColumnsChecked": 7
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 329,
+      "dynamic": false,
+      "tables": [
+        "points_lots"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 344,
+      "dynamic": false,
+      "tables": [
+        "points_accounts"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 367,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 383,
+      "dynamic": false,
+      "tables": [
+        "points_allocations"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/points-repository.js",
+      "line": 387,
+      "dynamic": false,
+      "tables": [
+        "points_accounts"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/product-content.js",
+      "line": 58,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/product-pricing.js",
+      "line": 36,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/product-templates.js",
+      "line": 30,
+      "dynamic": false,
+      "tables": [
+        "product_content_templates"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/product-templates.js",
+      "line": 38,
+      "dynamic": false,
+      "tables": [
+        "product_content_templates"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/product-templates.js",
+      "line": 44,
+      "dynamic": false,
+      "tables": [
+        "product_content_templates"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/product-variants.js",
+      "line": 14,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/shipment-schema.js",
+      "line": 3,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-assets.js",
+      "line": 19,
+      "dynamic": false,
+      "tables": [
+        "product_media_assets"
+      ],
+      "simpleWriteColumnsChecked": 9
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 23,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 23,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 33,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 69,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 136,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 170,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 179,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 184,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 190,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 198,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 207,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-cart.js",
+      "line": 216,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-legacy-guard.js",
+      "line": 32,
+      "dynamic": false,
+      "tables": [
+        "product_families",
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-legacy-guard.js",
+      "line": 33,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-legacy-guard.js",
+      "line": 44,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-legacy-guard.js",
+      "line": 48,
+      "dynamic": true,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 16,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 26,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 37,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 46,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 56,
+      "dynamic": false,
+      "tables": [
+        "products",
+        "product_families",
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 72,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 80,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 130,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 168,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 221,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 9
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 241,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 246,
+      "dynamic": false,
+      "tables": [
+        "order_items"
+      ],
+      "simpleWriteColumnsChecked": 15
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 287,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 298,
+      "dynamic": false,
+      "tables": [
+        "sku_inventory_movements"
+      ],
+      "simpleWriteColumnsChecked": 12
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 317,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 320,
+      "dynamic": false,
+      "tables": [
+        "order_items"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 345,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 359,
+      "dynamic": false,
+      "tables": [
+        "order_items"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 366,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 383,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 404,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 422,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 441,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-orders.js",
+      "line": 446,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points-schema.js",
+      "line": 18,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points-schema.js",
+      "line": 32,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points-schema.js",
+      "line": 37,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points-schema.js",
+      "line": 49,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points-schema.js",
+      "line": 71,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points-schema.js",
+      "line": 78,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 40,
+      "dynamic": false,
+      "tables": [
+        "products",
+        "product_families",
+        "product_categories",
+        "product_category_groups",
+        "business_divisions",
+        "product_media_assets"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 73,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_items"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 74,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 122,
+      "dynamic": true,
+      "tables": [
+        "product_families",
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 128,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 223,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 234,
+      "dynamic": false,
+      "tables": [
+        "member_addresses"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 314,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 324,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 334,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 362,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 364,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 14
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 412,
+      "dynamic": false,
+      "tables": [
+        "order_items"
+      ],
+      "simpleWriteColumnsChecked": 15
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 442,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 448,
+      "dynamic": false,
+      "tables": [
+        "sku_inventory_movements"
+      ],
+      "simpleWriteColumnsChecked": 12
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 464,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_orders"
+      ],
+      "simpleWriteColumnsChecked": 13
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 503,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 528,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 597,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_items"
+      ],
+      "simpleWriteColumnsChecked": 14
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 604,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_items"
+      ],
+      "simpleWriteColumnsChecked": 15
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 608,
+      "dynamic": false,
+      "tables": [
+        "catalog_admin_audit"
+      ],
+      "simpleWriteColumnsChecked": 10
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 626,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-points.js",
+      "line": 645,
+      "dynamic": false,
+      "tables": [
+        "product_media_assets",
+        "products",
+        "product_families",
+        "product_categories",
+        "product_category_groups",
+        "business_divisions",
+        "points_redemption_items"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 97,
+      "dynamic": false,
+      "tables": [
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 104,
+      "dynamic": true,
+      "tables": [
+        "product_category_groups",
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 111,
+      "dynamic": true,
+      "tables": [
+        "product_categories",
+        "product_category_groups",
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 131,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 208,
+      "dynamic": true,
+      "tables": [
+        "product_family_media",
+        "product_media_assets"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 249,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 279,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 303,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 319,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 330,
+      "dynamic": false,
+      "tables": [
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 334,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups",
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 337,
+      "dynamic": false,
+      "tables": [
+        "product_categories",
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-public-catalog.js",
+      "line": 360,
+      "dynamic": true,
+      "tables": [
+        "product_media_assets",
+        "product_family_media"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-quote.js",
+      "line": 142,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 12,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 14,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 63,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 71,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 79,
+      "dynamic": false,
+      "tables": [
+        "product_family_media"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 110,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 120,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 135,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 143,
+      "dynamic": false,
+      "tables": [
+        "order_requests"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 156,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 161,
+      "dynamic": false,
+      "tables": [
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 165,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 169,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 185,
+      "dynamic": false,
+      "tables": [
+        "product_media_assets"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 195,
+      "dynamic": false,
+      "tables": [
+        "product_media_assets"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 217,
+      "dynamic": false,
+      "tables": [
+        "catalog_admin_audit"
+      ],
+      "simpleWriteColumnsChecked": 11
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 236,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 21
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 265,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 13
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 306,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 320,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 359,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 404,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 11
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 423,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 450,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 456,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 461,
+      "dynamic": false,
+      "tables": [
+        "sku_inventory_movements"
+      ],
+      "simpleWriteColumnsChecked": 11
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 524,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 530,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 564,
+      "dynamic": false,
+      "tables": [
+        "product_media_assets"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 571,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 604,
+      "dynamic": false,
+      "tables": [
+        "product_family_media"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 610,
+      "dynamic": false,
+      "tables": [
+        "product_family_media"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 613,
+      "dynamic": false,
+      "tables": [
+        "product_family_media"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 618,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 660,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 665,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 670,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-repository.js",
+      "line": 676,
+      "dynamic": false,
+      "tables": [
+        "product_families"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-schema-contract.js",
+      "line": 108,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-schema-contract.js",
+      "line": 118,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/services/sku-schema-contract.js",
+      "line": 131,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/admin.js",
+      "line": 14,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/admin.js",
+      "line": 48,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/routes/adminArticle.js",
+      "line": 7,
+      "dynamic": false,
+      "tables": [
+        "articles"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminArticle.js",
+      "line": 14,
+      "dynamic": false,
+      "tables": [
+        "articles"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminArticle.js",
+      "line": 36,
+      "dynamic": false,
+      "tables": [
+        "articles"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/routes/adminArticle.js",
+      "line": 54,
+      "dynamic": false,
+      "tables": [
+        "articles"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminArticle.js",
+      "line": 60,
+      "dynamic": false,
+      "tables": [
+        "articles"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/routes/adminArticle.js",
+      "line": 72,
+      "dynamic": false,
+      "tables": [
+        "articles"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminArticle.js",
+      "line": 76,
+      "dynamic": false,
+      "tables": [
+        "articles"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminNews.js",
+      "line": 6,
+      "dynamic": false,
+      "tables": [
+        "news"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminNews.js",
+      "line": 33,
+      "dynamic": false,
+      "tables": [
+        "news"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/routes/adminNews.js",
+      "line": 65,
+      "dynamic": false,
+      "tables": [
+        "news"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/routes/adminNews.js",
+      "line": 96,
+      "dynamic": false,
+      "tables": [
+        "news"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminOrders.js",
+      "line": 17,
+      "dynamic": true,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminOrders.js",
+      "line": 17,
+      "dynamic": true,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminOrders.js",
+      "line": 19,
+      "dynamic": true,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 9,
+      "dynamic": false,
+      "tables": [
+        "product_skin_types"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 9,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 28,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 31,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 33,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 49,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 61,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 71,
+      "dynamic": false,
+      "tables": [
+        "product_skin_types",
+        "skin_types"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 124,
+      "dynamic": false,
+      "tables": [
+        "product_skin_types"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 126,
+      "dynamic": false,
+      "tables": [
+        "product_skin_types"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 132,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 153,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 13
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 192,
+      "dynamic": true,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 12
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 213,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 230,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 235,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 238,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 245,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 281,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 287,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 290,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 306,
+      "dynamic": false,
+      "tables": [
+        "order_items"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 310,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 314,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 317,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 318,
+      "dynamic": false,
+      "tables": [
+        "product_skin_types"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminProducts.js",
+      "line": 319,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/adminSkin.js",
+      "line": 16,
+      "dynamic": false,
+      "tables": [
+        "skin_analysis_records"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/auth.js",
+      "line": 149,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/routes/auth.js",
+      "line": 175,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/auth.js",
+      "line": 176,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/auth.js",
+      "line": 260,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 9,
+      "dynamic": false,
+      "tables": [
+        "cart_item",
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 19,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 34,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 39,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 40,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 55,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 60,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 65,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 71,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 80,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 85,
+      "dynamic": false,
+      "tables": [
+        "cart_item",
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 92,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/routes/cart.js",
+      "line": 103,
+      "dynamic": false,
+      "tables": [
+        "cart_item"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 12,
+      "dynamic": true,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 32,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 48,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 74,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 87,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 91,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 99,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 103,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 115,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 121,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/categories.js",
+      "line": 127,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/category-groups.js",
+      "line": 14,
+      "dynamic": true,
+      "tables": [
+        "product_categories",
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/category-groups.js",
+      "line": 29,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/category-groups.js",
+      "line": 60,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/routes/category-groups.js",
+      "line": 71,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/category-groups.js",
+      "line": 78,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/routes/category-groups.js",
+      "line": 88,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/category-groups.js",
+      "line": 95,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/category-groups.js",
+      "line": 99,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/forgotPass.js",
+      "line": 21,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/forgotPass.js",
+      "line": 22,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/forgotPass.js",
+      "line": 44,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 2
+    },
+    {
+      "file": "backend/routes/forgotPass.js",
+      "line": 182,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/forgotPass.js",
+      "line": 217,
+      "dynamic": true,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 4
+    },
+    {
+      "file": "backend/routes/homeBanners.js",
+      "line": 53,
+      "dynamic": true,
+      "tables": [
+        "home_banners"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/homeBanners.js",
+      "line": 75,
+      "dynamic": false,
+      "tables": [
+        "home_banners"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/homeBanners.js",
+      "line": 85,
+      "dynamic": false,
+      "tables": [
+        "home_banners"
+      ],
+      "simpleWriteColumnsChecked": 3
+    },
+    {
+      "file": "backend/routes/homeBanners.js",
+      "line": 128,
+      "dynamic": false,
+      "tables": [
+        "home_banners"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/homeBanners.js",
+      "line": 138,
+      "dynamic": false,
+      "tables": [
+        "home_banners"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/homeBanners.js",
+      "line": 142,
+      "dynamic": false,
+      "tables": [
+        "home_banners"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/routes/homeBanners.js",
+      "line": 149,
+      "dynamic": false,
+      "tables": [
+        "home_banners"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/routes/homeBanners.js",
+      "line": 185,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/notifications.js",
+      "line": 38,
+      "dynamic": false,
+      "tables": [
+        "member_notifications"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/routes/notifications.js",
+      "line": 49,
+      "dynamic": false,
+      "tables": [
+        "member_notifications"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/notifications.js",
+      "line": 54,
+      "dynamic": false,
+      "tables": [
+        "member_notifications"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/routes/order.js",
+      "line": 15,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/payment.js",
+      "line": 25,
+      "dynamic": false,
+      "tables": [
+        "payments"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/routes/payment.js",
+      "line": 28,
+      "dynamic": false,
+      "tables": [
+        "orders"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/routes/payment.js",
+      "line": 38,
+      "dynamic": false,
+      "tables": [
+        "payments"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/payment.js",
+      "line": 41,
+      "dynamic": false,
+      "tables": [
+        "payments"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/points.js",
+      "line": 93,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_items",
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/points.js",
+      "line": 182,
+      "dynamic": false,
+      "tables": [
+        "points_admin_audit"
+      ],
+      "simpleWriteColumnsChecked": 7
+    },
+    {
+      "file": "backend/routes/points.js",
+      "line": 195,
+      "dynamic": true,
+      "tables": [
+        "points_rules"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/points.js",
+      "line": 206,
+      "dynamic": false,
+      "tables": [
+        "points_rules"
+      ],
+      "simpleWriteColumnsChecked": 9
+    },
+    {
+      "file": "backend/routes/points.js",
+      "line": 221,
+      "dynamic": true,
+      "tables": [
+        "points_redemption_items",
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/points.js",
+      "line": 231,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_items",
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/points.js",
+      "line": 267,
+      "dynamic": false,
+      "tables": [
+        "products"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/points.js",
+      "line": 272,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_items"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/points.js",
+      "line": 276,
+      "dynamic": false,
+      "tables": [
+        "points_redemption_items"
+      ],
+      "simpleWriteColumnsChecked": 11
+    },
+    {
+      "file": "backend/routes/productDetailImage.js",
+      "line": 12,
+      "dynamic": false,
+      "tables": [
+        "product_detail_images"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/productDetailImage.js",
+      "line": 78,
+      "dynamic": true,
+      "tables": [
+        "products",
+        "product_skin_types",
+        "skin_types"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/skinAnalysis.js",
+      "line": 82,
+      "dynamic": false,
+      "tables": [
+        "skin_analysis_records"
+      ],
+      "simpleWriteColumnsChecked": 6
+    },
+    {
+      "file": "backend/routes/skinAnalysis.js",
+      "line": 168,
+      "dynamic": false,
+      "tables": [
+        "skin_analysis_records"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/sku-catalog.js",
+      "line": 164,
+      "dynamic": false,
+      "tables": [
+        "product_media_assets"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 66,
+      "dynamic": true,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 73,
+      "dynamic": false,
+      "tables": [
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 74,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 75,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 83,
+      "dynamic": false,
+      "tables": [
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 9
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 96,
+      "dynamic": false,
+      "tables": [
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 7
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 104,
+      "dynamic": false,
+      "tables": [
+        "business_divisions"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 106,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 7
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 114,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 123,
+      "dynamic": false,
+      "tables": [
+        "product_category_groups"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 125,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 8
+    },
+    {
+      "file": "backend/routes/sku-taxonomy.js",
+      "line": 133,
+      "dynamic": false,
+      "tables": [
+        "product_categories"
+      ],
+      "simpleWriteColumnsChecked": 5
+    },
+    {
+      "file": "backend/routes/user.js",
+      "line": 10,
+      "dynamic": false,
+      "tables": [],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/user.js",
+      "line": 33,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/routes/user.js",
+      "line": 102,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 1
+    },
+    {
+      "file": "backend/middleware/verifyToken.js",
+      "line": 20,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    },
+    {
+      "file": "backend/middleware/verifyToken.js",
+      "line": 21,
+      "dynamic": false,
+      "tables": [
+        "users"
+      ],
+      "simpleWriteColumnsChecked": 0
+    }
+  ],
+  "environmentNames": [
+    {
+      "name": "COSMETIC_ENV_FILE",
+      "files": [
+        "backend/server.js",
+        "backend/db.js"
+      ]
+    },
+    {
+      "name": "DB_HOST",
+      "files": [
+        "backend/server.js",
+        "backend/db.js",
+        "backend/services/sku-production-config.js",
+        "backend/workers/line-official.cjs"
+      ]
+    },
+    {
+      "name": "DB_NAME",
+      "files": [
+        "backend/server.js",
+        "backend/db.js",
+        "backend/services/line-official-policy.js",
+        "backend/services/line-push-worker.js",
+        "backend/services/sku-production-config.js"
+      ]
+    },
+    {
+      "name": "DB_PASSWORD",
+      "files": [
+        "backend/db.js",
+        "backend/workers/line-official.cjs"
+      ]
+    },
+    {
+      "name": "DB_PORT",
+      "files": [
+        "backend/db.js",
+        "backend/services/line-official-worker.js",
+        "backend/services/sku-production-config.js",
+        "backend/workers/line-notifications.cjs",
+        "backend/workers/line-official.cjs"
+      ]
+    },
+    {
+      "name": "DB_USER",
+      "files": [
+        "backend/db.js",
+        "backend/services/line-official-worker.js",
+        "backend/workers/line-official.cjs"
+      ]
+    },
+    {
+      "name": "FRONTEND_URL",
+      "files": [
+        "backend/routes/forgotPass.js"
+      ]
+    },
+    {
+      "name": "IN_APP_NOTIFICATIONS_ENABLED",
+      "files": [
+        "backend/services/in-app-notifications.js",
+        "backend/routes/notifications.js"
+      ]
+    },
+    {
+      "name": "JWT_SECRET",
+      "files": [
+        "backend/services/sku-production-config.js",
+        "backend/routes/auth.js",
+        "backend/middleware/verifyToken.js"
+      ]
+    },
+    {
+      "name": "LINE_BOT_USER_ID",
+      "files": [
+        "backend/routes/line.js"
+      ]
+    },
+    {
+      "name": "LINE_DB_RESERVATION",
+      "files": [
+        "backend/services/line-official-policy.js",
+        "backend/services/line-push-schema.js"
+      ]
+    },
+    {
+      "name": "LINE_DB_TLS_CA_FILE",
+      "files": [
+        "backend/workers/line-official.cjs"
+      ]
+    },
+    {
+      "name": "LINE_MESSAGING_CHANNEL_ACCESS_TOKEN",
+      "files": [
+        "backend/services/line-push-sender.js",
+        "backend/workers/line-official.cjs"
+      ]
+    },
+    {
+      "name": "LINE_MESSAGING_CHANNEL_SECRET",
+      "files": [
+        "backend/routes/line.js"
+      ]
+    },
+    {
+      "name": "LINE_OFFICIAL_ACTIVATED_AT",
+      "files": [
+        "backend/services/line-official-policy.js"
+      ]
+    },
+    {
+      "name": "LINE_OFFICIAL_ACTIVATION_ID",
+      "files": [
+        "backend/services/line-official-policy.js"
+      ]
+    },
+    {
+      "name": "LINE_OFFICIAL_DATABASE",
+      "files": [
+        "backend/services/line-official-policy.js"
+      ]
+    },
+    {
+      "name": "LINE_OFFICIAL_ENABLED",
+      "files": [
+        "backend/services/line-official-policy.js"
+      ]
+    },
+    {
+      "name": "LINE_OFFICIAL_SERVER_UUID",
+      "files": [
+        "backend/services/line-official-policy.js"
+      ]
+    },
+    {
+      "name": "LINE_RESERVATION_STRATEGY",
+      "files": [
+        "backend/services/line-official-policy.js",
+        "backend/services/line-push-schema.js"
+      ]
+    },
+    {
+      "name": "LINE_SENDER_MODE",
+      "files": [
+        "backend/services/line-official-policy.js"
+      ]
+    },
+    {
+      "name": "MAIL_DISABLED",
+      "files": [
+        "backend/middleware/mailer.js"
+      ]
+    },
+    {
+      "name": "MAIL_FROM",
+      "files": [
+        "backend/routes/auth.js",
+        "backend/routes/forgotPass.js",
+        "backend/routes/member.js"
+      ]
+    },
+    {
+      "name": "MAIL_FROM_NAME",
+      "files": [
+        "backend/routes/auth.js",
+        "backend/routes/forgotPass.js",
+        "backend/routes/member.js"
+      ]
+    },
+    {
+      "name": "MAIL_HOST",
+      "files": [
+        "backend/middleware/mailer.js"
+      ]
+    },
+    {
+      "name": "MAIL_PASS",
+      "files": [
+        "backend/middleware/mailer.js"
+      ]
+    },
+    {
+      "name": "MAIL_PORT",
+      "files": [
+        "backend/middleware/mailer.js"
+      ]
+    },
+    {
+      "name": "MAIL_USER",
+      "files": [
+        "backend/middleware/mailer.js"
+      ]
+    },
+    {
+      "name": "MEMBER_ADDRESS_SNAPSHOTS_ENABLED",
+      "files": [
+        "backend/services/orders.js"
+      ]
+    },
+    {
+      "name": "MEMBER_EMAIL_CHANGE_ENABLED",
+      "files": [
+        "backend/routes/member.js"
+      ]
+    },
+    {
+      "name": "MEMBER_EMAIL_HMAC_KEY",
+      "files": [
+        "backend/routes/member.js"
+      ]
+    },
+    {
+      "name": "MEMBER_MAIL_ENCRYPTION_KEY",
+      "files": [
+        "backend/routes/member.js"
+      ]
+    },
+    {
+      "name": "MEMBER_SECURITY_ENABLED",
+      "files": [
+        "backend/routes/auth.js",
+        "backend/routes/member.js",
+        "backend/middleware/verifyToken.js"
+      ]
+    },
+    {
+      "name": "NODE_ENV",
+      "files": [
+        "backend/server.js",
+        "backend/services/notification-outbox.js",
+        "backend/services/points-earn-policy.js",
+        "backend/services/sku-production-config.js",
+        "backend/routes/auth.js",
+        "backend/routes/member.js",
+        "backend/middleware/csrf.js"
+      ]
+    },
+    {
+      "name": "POINTS_EARN_POLICY_OLD_ORDERS",
+      "files": [
+        "backend/services/points-earn-policy.js"
+      ]
+    },
+    {
+      "name": "POINTS_EARN_POLICY_SHIPPING",
+      "files": [
+        "backend/services/points-earn-policy.js"
+      ]
+    },
+    {
+      "name": "POINTS_EARN_POLICY_TEST_APPROVED",
+      "files": [
+        "backend/services/points-earn-policy.js"
+      ]
+    },
+    {
+      "name": "POINTS_EARN_POLICY_VERSION",
+      "files": [
+        "backend/services/points-earn-policy.js"
+      ]
+    },
+    {
+      "name": "POINTS_ENABLED",
+      "files": [
+        "backend/services/points-earn-policy.js",
+        "backend/services/points-lifecycle.js",
+        "backend/services/points-redemption.js"
+      ]
+    },
+    {
+      "name": "POINTS_REDEMPTION_ENABLED",
+      "files": [
+        "backend/services/points-redemption.js"
+      ]
+    },
+    {
+      "name": "PORT",
+      "files": [
+        "backend/server.js"
+      ]
+    },
+    {
+      "name": "SKU_CART_ENABLED",
+      "files": [
+        "backend/routes/sku-cart.js"
+      ]
+    },
+    {
+      "name": "SKU_CASH_CHECKOUT_ENABLED",
+      "files": [
+        "backend/routes/sku-orders.js"
+      ]
+    },
+    {
+      "name": "SKU_CATALOG_READ_ENABLED",
+      "files": [
+        "backend/routes/sku-public.js"
+      ]
+    },
+    {
+      "name": "SKU_POINTS_OFFER_WRITE_ENABLED",
+      "files": [
+        "backend/routes/sku-points.js"
+      ]
+    },
+    {
+      "name": "SKU_POINTS_READ_ENABLED",
+      "files": [
+        "backend/routes/sku-points.js"
+      ]
+    },
+    {
+      "name": "SKU_PROD_APPROVAL_FILE",
+      "files": [
+        "backend/services/sku-production-config.js"
+      ]
+    },
+    {
+      "name": "SKU_PROD_QUOTE_KEY_FILE",
+      "files": [
+        "backend/services/sku-production-config.js"
+      ]
+    },
+    {
+      "name": "SKU_TEST_ACTIVATION_APPROVED",
+      "files": [
+        "backend/server.js"
+      ]
+    },
+    {
+      "name": "SKU_TEST_EXECUTION_APPROVED",
+      "files": [
+        "backend/server.js"
+      ]
+    },
+    {
+      "name": "SKU_TEST_QUOTE_KEY_B64",
+      "files": [
+        "backend/server.js"
+      ]
+    },
+    {
+      "name": "SKU_TEST_SHIPPING_REGION",
+      "files": [
+        "backend/server.js"
+      ]
+    },
+    {
+      "name": "SKU_TEST_STOCK_APPROVED",
+      "files": [
+        "backend/server.js"
+      ]
+    },
+    {
+      "name": "TRUSTED_CARRIER_HOSTS",
+      "files": [
+        "backend/services/tracking-link.js"
+      ]
+    },
+    {
+      "name": "UPLOAD_ROOT",
+      "files": [
+        "backend/services/uploads.js"
+      ]
+    }
+  ],
+  "simpleQualifiedColumnsChecked": 528,
+  "qualifiedColumnReviewCandidates": [],
+  "excludedHistoricalHarnessTables": [
+    "p3_acceptance_identity",
+    "p3_acceptance_members"
+  ]
+}

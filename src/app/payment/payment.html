@@ -71,13 +71,13 @@
             </label>
 
             <input
-                type="number"
+                type="text" inputmode="decimal"
                 [ngModel]="amount()"
                 (ngModelChange)="amount.set($event)"
             >
 
 
-            <button (click)="submitPayment()">
+            <button (click)="submitPayment()" [disabled]="sending() || submitted()">
                 送出付款資訊
             </button>
 

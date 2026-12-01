@@ -1,0 +1,147 @@
+import { multiplyMoney } from '../shared/money';
+import { ProductContent } from '../shared/product-content-v2';
+import { Component, computed, DestroyRef, Injector, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { DecimalPipe, Location } from '@angular/common';
+import {
+  combineLatest,
+  catchError,
+  map,
+  of,
+  Subject,
+  switchMap,
+  startWith,
+  Observable,
+} from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CatalogApi, PublicFamily, PublicSku } from './catalog-api';
+import { ProductPrice } from '../shared/product-price';
+import { ProductDetail } from '../product-detail/product-detail';
+import { CartService } from '../services/cart';
+import { SkuCartStore } from './sku-cart';
+@Component({
+  selector: 'app-family-detail',
+  imports: [ProductContent, ProductPrice, ProductDetail, RouterLink, DecimalPipe],
+  templateUrl: './family-detail.html',
+  styleUrls: ['../product-detail/product-detail.css', './family-detail.css'],
+})
+export class FamilyDetail {
+  private injector = inject(Injector);
+  get skuCart(){return this.injector.get(SkuCartStore);}
+  ngOnInit(){this.skuCart.init();}
+  addSku(){const f=this.family(),s=this.selected();if(f&&s)this.skuCart.add(f,s,this.quantity());}
+  api = inject(CatalogApi);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private destroy = inject(DestroyRef);
+  private location = inject(Location);
+  private pricing = inject(CartService);
+  private refresh = new Subject<void>();
+  family = signal<PublicFamily | null>(null);
+  /** Introduction images as full URLs, for the gallery tab. */
+  galleryUrls = computed(() => (this.family()?.mediaUrls ?? []).map((u) => this.api.image(u)));
+  selected = signal<PublicSku | null>(null);
+  loading = signal(true);
+  error = signal('');
+  legacy = signal(false);
+  quantity = signal(1);
+  selectedPrice = computed(() => {
+    const s = this.selected();
+    return s
+      ? {
+          price: Number(s.regularPrice),
+          member_price: s.memberPrice === null ? null : Number(s.memberPrice),
+        }
+      : null;
+  });
+  subtotal = computed(() => Number(multiplyMoney(this.pricing.unitPrice(this.selectedPrice()), this.quantity())));
+  constructor() {
+    combineLatest([
+      this.route.paramMap,
+      this.route.queryParamMap,
+      this.refresh.pipe(startWith(undefined)),
+    ])
+      .pipe(
+        switchMap(([params, q]) => {
+          this.loading.set(true);
+          this.error.set('');
+          this.legacy.set(false);
+          const fid = params.get('familyId'),
+            id = params.get('id');
+          const request: Observable<{
+            source: 'legacy' | 'v2';
+            family?: PublicFamily;
+            selectedSkuId?: string;
+          }> = fid
+            ? this.api.family(fid).pipe(
+                map((f) => ({
+                  source: 'v2' as const,
+                  family: f,
+                  selectedSkuId: q.get('sku') || undefined,
+                })),
+              )
+            : this.api.legacySku(id || '');
+          return request.pipe(catchError(() => of(null)));
+        }),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((r) => {
+        this.loading.set(false);
+        if (!r) {
+          this.family.set(null);
+          this.selected.set(null);
+          this.error.set('此商品或規格尚未公開，或資料暫時無法載入。');
+          return;
+        }
+        if (r.source === 'legacy') {
+          this.family.set(null);
+          this.selected.set(null);
+          this.legacy.set(true);
+          return;
+        }
+        const f = r.family!;
+        const sku = r.selectedSkuId
+          ? f.skus.find((s) => s.skuId === r.selectedSkuId)
+          : f.skus.find((s) => s.availability === 'available') || f.skus[0];
+        if (!sku) {
+          this.family.set(null);
+          this.selected.set(null);
+          this.error.set('此規格不屬於目前商品，請重新選擇。');
+          return;
+        }
+        const same = this.family()?.familyId === f.familyId;
+        this.family.set(f);
+        this.selected.set(sku);
+        this.quantity.set(
+          sku.maxQuantity ? Math.min(same ? Math.max(this.quantity(), 1) : 1, sku.maxQuantity) : 0,
+        );
+      });
+  }
+  choose(s: PublicSku) {
+    if (this.route.snapshot.paramMap.get('id')) this.router.navigate(['/product', s.skuId]);
+    else
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { sku: s.skuId },
+        queryParamsHandling: 'merge',
+      });
+  }
+  adjust(delta: number) {
+    const s = this.selected();
+    if (s?.maxQuantity)
+      this.quantity.update((q) => Math.min(s.maxQuantity, Math.max(1, q + delta)));
+  }
+  back() {
+    this.location.back();
+  }
+  retry() {
+    this.refresh.next();
+  }
+  failed(event: Event) {
+    const img = event.target as HTMLImageElement;
+    if (!img.dataset['fallback']) {
+      img.dataset['fallback'] = '1';
+      img.src = '/catalog-placeholder.svg';
+    }
+  }
+}

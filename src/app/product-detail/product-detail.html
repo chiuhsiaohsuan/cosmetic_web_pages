@@ -1,113 +1,106 @@
-@if(product()){
-    <button class="back-btn" (click)="goBack()">
-        ←
-    </button>
-<div class="product-detail">
-    <img [src]="productService.getImageUrl(product().image)" [alt]="product().name">
+@if(loading()){<p role="status" class="detail-state">正在載入商品…</p>}
+@if(loadError()){<p role="alert" class="detail-state">{{loadError()}} <button (click)="retry()">重新讀取</button> <button (click)="goBack()">返回</button></p>}
+  <div class="detail-toolbar"><button class="back-btn" aria-label="返回商品列表" (click)="goBack()">←</button>
+    @if(skuDemo){<details class="demo-scenarios"><summary>展示情境</summary><app-sku-demo-scenarios [familyId]="routeId()" (changed)="demoChanged()"/></details>}
+  </div>
+@if (product()) {
+  <article class="product-summary" aria-label="商品選購資訊">
+  <div class="product-detail">
+    <figure class="product-media"><img [src]="productService.getImageUrl(product().image)" [alt]="product().name+' '+(product().variant_label||'')" (error)="imageFailed($event)" />
+    </figure>
 
     <div class="info">
+      <p class="product-category">{{ product().category }}</p>
+      <h1>{{ product().name }}</h1>
 
-        <h1>{{product().name}}</h1>
+      <div class="selected-price" aria-live="polite"><app-product-price [product]="product()" [detail]="true" [compact]="true"/></div>
 
-        <h2>價格：{{product().price}}</h2>
+      <div class="selection-panel" [class.has-variants]="product().variant_group">
+      @if(product().variant_group){
+        <fieldset class="variant-options"><legend>選擇容量 / 規格</legend>
+        @for(option of variants();track option.id){<button type="button" [class.selected]="option.id===product().id" [attr.aria-label]="option.variant_label" [attr.aria-describedby]="'sku-meta-'+option.id" [attr.aria-pressed]="option.id===product().id" [disabled]="!validPrice(option)" (click)="selectVariant(option.id)"><span class="variant-label">{{option.variant_label}}</span>@if(option.stock===0){<span class="sold-out">缺貨</span>}<span [id]="'sku-meta-'+option.id" class="variant-meta">@if(validPrice(option)){<app-product-price [product]="option" [compact]="true"/>}@else{價格暫無法顯示}<small>{{stockText(option)}}</small></span></button>}
+        </fieldset>
+        <p class="selected-sku" aria-live="polite">已選擇：{{product().variant_label}}｜{{stockText(product())}}</p>
+      }
+      @if(product().product_code){<p class="product-code">商品編號：{{product().product_code}}</p>}
 
-        <p>分類：{{product().category}}</p>
+      <div class="purchase-row">
+      <div class="quantity">
+        <button aria-label="減少數量" [disabled]="quantity()<=1||maxQuantity()===0" (click)="decrease()">-</button>
 
-        <div class="quantity">
+        <span aria-live="polite">
+          {{ quantity() }}
+        </span>
 
-            <button (click)="decrease()">
-            -
-            </button>
+        <button aria-label="增加數量" [disabled]="quantity()>=maxQuantity()" (click)="increase()">+</button>
+      </div>
+      @if(product().variant_group){<p class="sku-subtotal" aria-live="polite">小計 <strong>NT$ {{subtotal()|number:'1.0-2'}}</strong></p>}
+      </div>
 
-
-            <span>
-            {{quantity()}}
-            </span>
-
-
-            <button (click)="increase()">
-            +
-            </button>
-
-        </div>
-
-        <button
-            [disabled]="product().stock === 0"
-            (click)="addCart()"
-            >
-            {{ product().stock === 0 ? '缺貨' : '加入購物車' }}
-        </button>
-
+      @if(product().demo_sale_blocked){<p role="status">合成商品展示 · {{product().demo_sale_reason}}。暫不開放下單。</p>}
+      <button class="add-cart" [disabled]="!canPurchase()" (click)="addCart()">
+        {{ product().demo_sale_blocked?'展示商品・暫不開放下單':product().stock === 0 ? '缺貨' : maxQuantity()===0?'庫存待確認':'加入購物車' }}
+      </button>
+      @if(cartService.message()){<p role="status">{{cartService.message()}}</p>}
+      @if(cartService.error()){<p role="alert">{{cartService.error()}}</p>}
+      </div>
     </div>
+  </div>
+  </article>
 
-</div>
- <!-- Tabs -->
-    <div class="tabs">
-        <div
-            [class.active]="activeTab() === 'feature'"
-            (click)="changeTab('feature')">
-            產品特色
-        </div>
-
-        <div
-            [class.active]="activeTab() === 'spec'"
-            (click)="changeTab('spec')">
-            產品規格
-        </div>
-
-        <div
-            [class.active]="activeTab() === 'save'"
-            (click)="changeTab('save')">
-            保存方式
-        </div>
-
-        <div
-            [class.active]="activeTab() === 'usage'"
-            (click)="changeTab('usage')">
-            使用說明
-        </div>
-
-        <div
-            [class.active]="activeTab() === 'notice'"
-            (click)="changeTab('notice')">
-            注意事項
-        </div>
-    </div>
-
-    <!-- 內容 -->
-    <div class="tab-content">
-
-        @switch(activeTab()) {
-
-            @case('feature'){
-
-                @for(img of detailImages(); track img.id){
-
-                    <img
-                        [src]="productService.getImageUrl(img.image)"
-                        class="feature-image">
-
-                }
-
-            }
-
-            @case('spec'){
-                <p>{{ product().specification }}</p>
-            }
-
-            @case('save'){
-                <p>{{ product().storage }}</p>
-            }
-
-            @case('usage'){
-                <p>{{ product().usage }}</p>
-            }
-
-            @case('notice'){
-                <p>{{ product().notice }}</p>
-            }
-
+  @if (content(); as layout) {
+    @if (layout.attributes.length) {
+      <dl class="product-attributes">
+        @for (row of layout.attributes; track $index) {
+          @if (row.value.trim()) {
+            <div>
+              <dt>{{ row.label }}</dt>
+              <dd>{{ row.value }}</dd>
+            </div>
+          }
         }
-
+      </dl>
+    }
+    <div class="tabs" role="tablist" aria-label="商品內容">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeTab() === 'feature'"
+        [class.active]="activeTab() === 'feature'"
+        (click)="changeTab('feature')"
+      >
+        商品圖片
+      </button>
+      @for (row of contentSections(); track $index) {
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab() === 'section-' + $index"
+          [class.active]="activeTab() === 'section-' + $index"
+          (click)="changeTab('section-' + $index)"
+        >
+          {{ row.title }}
+        </button>
+      }
     </div>
+    <div class="tab-content">
+      @if (activeTab() === 'feature') {
+        @for (img of detailImages(); track img.id) {
+          <img
+            [src]="productService.getImageUrl(img.image)"
+            class="feature-image"
+            alt="商品介紹圖片"
+          />
+        }
+      } @else {
+        @for (row of contentSections(); track $index) {
+          @if (activeTab() === 'section-' + $index) {
+            <p class="flexible-product-text">{{ row.body }}</p>
+          }
+        }
+      }
+    </div>
+  } @else {
+    <p role="alert">商品內容暫時無法顯示，請稍後再試。</p>
+  }
 }

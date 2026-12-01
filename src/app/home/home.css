@@ -198,12 +198,9 @@
 
     margin: 0;
 
-    color: #5e8d54;
+    color: var(--color-ink);
 
-    font-family:
-        "Times New Roman",
-        "Noto Serif TC",
-        serif;
+    font-family: var(--font-heading);
 
     font-size: clamp(30px, 5vw, 60px);
 
@@ -490,12 +487,9 @@
 
     margin: 0;
 
-    color: #5e8d54;
+    color: var(--color-ink);
 
-    font-family:
-        "Times New Roman",
-        "Noto Serif TC",
-        serif;
+    font-family: var(--font-heading);
 
 
     font-weight: 300;

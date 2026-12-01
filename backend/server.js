@@ -1,8 +1,10 @@
-require("dotenv").config();
+require("dotenv").config({ path: process.env.COSMETIC_ENV_FILE || '.env' });
 
 const express = require("express");
 const cors = require("cors");
 const app = express();
+const verifyToken = require("./middleware/verifyToken");
+const verifyAdmin = require("./middleware/verifyAdmin");
 const db = require("./db");
 const cookieParser = require('cookie-parser');
 const productDetailImage = require('./routes/productDetailImage');
@@ -17,33 +19,119 @@ const adminNewsRouter = require('./routes/adminNews');
 const transporter = require('./middleware/mailer');
 const forgotPassRouter = require('./routes/forgotPass');
 const skinAnalysisRouter = require('./routes/skinAnalysis');
+const skuTestExecutionApproved = process.env.NODE_ENV === 'test' && process.env.SKU_TEST_EXECUTION_APPROVED === 'true';
+const skuTestActivationApproved = process.env.NODE_ENV === 'test' && process.env.SKU_TEST_ACTIVATION_APPROVED === 'true';
+const skuTestStockApproved = process.env.NODE_ENV === 'test' && process.env.SKU_TEST_STOCK_APPROVED === 'true';
+const skuAdminEnv = { ...process.env, SKU_PRODUCT_ACTIVATION_ENABLED: skuTestActivationApproved ? 'true' : 'false' };
+const localE2E = process.env.NODE_ENV === 'test';
+const loopbackDb = ['127.0.0.1', 'localhost', '::1'].includes(process.env.DB_HOST);
+if (localE2E && (!loopbackDb || !/^cosmetic_e2e_[a-z0-9_]+$/.test(process.env.DB_NAME || '')))
+    throw Error('NODE_ENV=test requires a loopback DB and cosmetic_e2e_* database');
+const testFlag = (name) => localE2E && process.env[name] === 'true';
+const skuCatalogReadApproved = testFlag('SKU_TEST_CATALOG_READ_APPROVED');
+const skuCartApproved = testFlag('SKU_TEST_CART_APPROVED');
+const skuTestQuantityPreviewLimit = skuCartApproved ? 10 : 0;
+const skuOrderApproved = testFlag('SKU_TEST_ORDER_APPROVED');
+const skuLookupApproved = testFlag('SKU_TEST_LOOKUP_APPROVED');
+const skuPolicyApproved = testFlag('SKU_TEST_SHIPPING_POLICY_APPROVED');
+const skuQuoteKey = skuPolicyApproved ? Buffer.from(process.env.SKU_TEST_QUOTE_KEY_B64 || '', 'base64') : null;
+if ((skuCartApproved || skuOrderApproved) && (!skuPolicyApproved || skuQuoteKey.length !== 32))
+    throw Error('Local SKU cart/order requires an approved test shipping policy and 32-byte quote key');
+const skuTestPolicy = skuPolicyApproved ? {
+    version: 'cosmetic-local-e2e-v1',
+    ttlSeconds: 300,
+    maxQuantity: 10,
+    shippingRegions: [process.env.SKU_TEST_SHIPPING_REGION || 'TEST_ONLY'],
+    shippingMode: 'fixed',
+    shippingFee: '0.00',
+    // The local storefront submits this method to the isolated SKU cash-order API.
+    // This is test policy only; no bank/payment provider is called by this flow.
+    paymentMethods: ['bank_transfer', 'cash_on_delivery'],
+} : null;
+const skuCartEnv = { ...process.env, SKU_CART_ENABLED: skuCartApproved ? 'true' : 'false' };
+const skuOrderEnv = { ...process.env, SKU_CASH_CHECKOUT_ENABLED: skuOrderApproved ? 'true' : 'false' };
+const skuProduction = require('./services/sku-production-config').productionConfig(process.env);
 const adminSkinRouter = require('./routes/adminSkin');
-const verificationCodes = new Map();
+
 
 
 app.use(cors({
-    origin:[
-        'http://localhost:4200',
-        'http://dev.chengyi-group.com.tw:4200',
-        'https://chengyi-group.com.tw'
-    ],
+    // Development origins are excluded when NODE_ENV=production.
+    origin:require('./services/cors-origins').allowedOrigins(process.env),
     credentials: true,
-    methods:['GET','POST','PUT','DELETE','OPTIONS'],
+    methods:['GET','POST','PATCH','PUT','DELETE','OPTIONS'],
     allowedHeaders:[
         'Content-Type',
-        'Authorization'
+        'Authorization', 'X-CSRF-Token', 'Idempotency-Key',
+        // LIFF booking client (liff-booking-client.ts) sends these cross-origin to the API host.
+        'X-Booking-Client', 'X-Line-Id-Token'
     ],
     exposedHeaders:['X-Account-Disabled']
 }));
-app.use(express.json());
+// Only this provider-authenticated endpoint precedes JSON parsing and browser CSRF.
+app.post('/api/line/webhook', express.raw({type:'application/json',limit:'256kb'}), require('./routes/line').webhook);
+app.use(express.json({ verify: require('./services/payment-money').verifyPaymentMoney }));
+app.use((req,res,next)=>req.commerceMoneyLexicalValid===false?res.status(400).json({code:'INTEGER_AMOUNT_REQUIRED',message:'售價與付款金額必須為整數元'}):next());
 app.use(cookieParser());
+app.use('/api', require('./middleware/csrf'));
+app.use(require('./middleware/commerce-legacy-boundary')());
+// Production configuration is separate from local test approvals; expiry fails closed.
+app.use('/api/v2', (req,res,next) => {
+    if (skuProduction && Object.values(skuProduction.on).some(Boolean) && !skuProduction.valid())
+        return res.status(503).json({code:'SKU_APPROVAL_EXPIRED',message:'功能批准已到期，請聯絡管理員'});
+    next();
+});
+const adminSkuEnv = skuProduction?.adminEnv || skuAdminEnv;
+const adminSkuApproved = skuProduction ? (skuProduction.on.adminWrite || skuProduction.on.stock) : skuTestExecutionApproved;
+const commercePolicy=require('./services/commerce-policy');
+const effectiveShippingPolicy=commercePolicy.configureShipping(skuProduction?.policy || skuTestPolicy);
+app.use('/api/commerce',require('./routes/commerce').createCommerceRouter({pool:db.promise(),verifyToken,verifyAdmin,env:process.env,quoteKey:skuProduction?.quoteKey||skuQuoteKey,shippingPolicy:effectiveShippingPolicy}));
+app.use('/api/v2/admin/catalog',require('./routes/sku-catalog').createSkuAdminRouter({pool:db.promise(),verifyToken,verifyAdmin,env:adminSkuEnv,executionApproved:adminSkuApproved,canAdjustStock:user=>(skuProduction ? skuProduction.on.stock : skuTestStockApproved)&&user?.role==='admin'}));
+app.use('/api/v2/admin/catalog/taxonomy',require('./routes/sku-taxonomy').createSkuTaxonomyRouter({pool:db.promise(),verifyToken,verifyAdmin,env:adminSkuEnv,executionApproved:skuProduction ? skuProduction.on.adminWrite : skuTestExecutionApproved}));
+app.use('/api/v2',require('./routes/sku-public').createPublicCatalogRouter({pool:db.promise(),env:skuProduction?.publicEnv || skuAdminEnv,readApproved:skuProduction ? skuProduction.on.publicRead : skuCatalogReadApproved,quantityPreviewLimit:skuProduction ? (skuProduction.on.cart ? skuProduction.policy.maxQuantity : 0) : skuTestQuantityPreviewLimit}));
+app.use('/api/v2',require('./routes/sku-cart').createSkuCartRouter({pool:db.promise(),verifyToken,env:skuProduction?.cartEnv || skuCartEnv,cartApproved:skuProduction ? skuProduction.on.cart : skuCartApproved,quoteApproved:skuProduction ? skuProduction.on.quote : skuCartApproved,policy:effectiveShippingPolicy,quoteKey:skuProduction?.quoteKey || skuQuoteKey}));
+app.use('/api/v2',require('./routes/sku-orders').createSkuOrderRouter({pool:db.promise(),verifyToken,env:skuProduction?.orderEnv || skuOrderEnv,executionApproved:skuProduction ? skuProduction.on.orderLookup : skuOrderApproved,lookupApproved:skuProduction ? skuProduction.on.orderLookup : skuLookupApproved,cancelApproved:skuProduction ? skuProduction.on.orderCancel : null,policy:effectiveShippingPolicy,quoteKey:skuProduction?.quoteKey || skuQuoteKey,notificationEnv:commercePolicy.enabled()?process.env:{IN_APP_NOTIFICATIONS_ENABLED:'false',LINE_OFFICIAL_ENABLED:'false'}}));
+app.use('/api/v2',require('./routes/sku-points').createSkuPointsRouter({pool:db.promise(),verifyToken,verifyAdmin}));
+app.use('/api/line', require('./routes/line').router);
+app.use('/api/product-category-groups', require('./routes/category-groups').publicRouter);
+app.use('/api/admin/product-category-groups', require('./routes/category-groups').adminRouter);
+app.use('/api/product-categories', require('./routes/categories').publicRouter);
+app.use('/api/admin/product-categories', require('./routes/categories').adminRouter);
+app.use('/api/admin', (req,res,next) => {
+  // Transfer submission keeps its historical member-facing URL.
+  if (req.method === 'POST' && req.path === '/payments') return next();
+  verifyToken(req,res,()=>verifyAdmin(req,res,next));
+});
 app.use(express.urlencoded({extended: true}));
 app.use(express.static("public"));
-app.use("/uploads",express.static("uploads"));
+app.use('/uploads',express.static(require('./services/uploads').root, {
+  setHeaders(res) { res.set('X-Content-Type-Options','nosniff'); }
+}));
 app.use('/api', userRouter);
+// Points mall checkout-v2: closed unless POINTS_MALL_CHECKOUT_ENABLED=true and every prerequisite verifies
+// (dedicated non-root account, server UUID, shipping rule, bank instructions, read-only schema preflight).
+app.use('/api',require('./services/points-mall-checkout-production').createRouter({env:process.env,verifyToken,verifyAdmin,csrf:require('./middleware/csrf')}));
+// Points routes are flag-gated (POINTS_ENABLED / POINTS_MALL_ENABLED, default off) and read-only for members.
+const pointsRouters = require('./routes/points').createPointsRouters({pool:db.promise(),verifyToken,verifyAdmin});
+app.use('/api/member/points', pointsRouters.member);
+app.use('/api/points-mall', pointsRouters.mall);
+app.use('/api/admin/points', pointsRouters.admin);
+app.use('/api/member', require('./routes/member').createMemberRouter({pool:db.promise(),verifyToken}).router);
+app.use('/api/member/notifications', require('./routes/notifications').createNotificationRouter({pool:db.promise(),verifyToken}));
 app.use('/api', forgotPassRouter);
+// Public content reads keep their own URLs; admin mutation routes stay protected.
+const publicReadOnly = (req,res,next) => req.method === 'GET' ? next() : res.sendStatus(405);
+app.use('/api/news', publicReadOnly, adminNewsRouter);
+app.use('/api/articles', publicReadOnly, adminArticleRouter);
 app.use('/api/admin/articles', adminArticleRouter);
 app.use('/api/admin/news', adminNewsRouter);
+const homeBannerRouters = require('./routes/homeBanners').createHomeBannerRouters({ pool: db.promise(), verifyToken, verifyAdmin });
+app.use('/api/home-banners', homeBannerRouters.publicRouter);
+app.use('/api/admin/home-banners', homeBannerRouters.admin);
+// Admin-managed shipping methods (schema 050); checkout reads them per channel.
+const shippingMethodRouters = require('./routes/shipping-methods').createShippingMethodRouters({ pool: db.promise(), verifyToken, verifyAdmin });
+app.use('/api/shipping-methods', shippingMethodRouters.publicRouter);
+app.use('/api/admin/shipping-methods', shippingMethodRouters.admin);
 app.use(
     '/api/skin-analysis',
     skinAnalysisRouter
@@ -76,6 +164,7 @@ app.use(
     "/api/admin/payments",
     paymentRouter
 );
+app.use('/api/payments', paymentRouter);
 
 app.get('/api/user',
 verifyToken,
@@ -112,7 +201,7 @@ verifyToken,
 //取得全部商品
 app.get("/api/products",(req,res)=>{
 
-    const sql = "SELECT * FROM products WHERE status='active'";
+    const sql = "SELECT * FROM products WHERE status='active' AND catalog_visibility='public' AND fulfillment_type='physical'";
 
     db.query(sql,(err,result)=>{
 
@@ -135,7 +224,7 @@ app.get('/api/products/:id',(req,res)=>{
 
 
  db.query(
-  'SELECT * FROM products WHERE id=?',
+  "SELECT * FROM products WHERE id=? AND status='active' AND catalog_visibility='public' AND fulfillment_type='physical'",
   [id],
   (err,result)=>{
 
@@ -158,489 +247,14 @@ app.get('/api/products/:id',(req,res)=>{
 
 
 });
-app.post("/api/send-verification-code", async (req, res) => {
-
-    const { email } = req.body;
-
-    if (!email) {
-        return res.status(400).json({
-            success: false,
-            message: "請輸入電子郵件"
-        });
-    }
-
-    // 產生 6 位數驗證碼
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-
-    // 儲存驗證碼，5 分鐘後過期
-    verificationCodes.set(email, {
-        code: code,
-        expires: Date.now() + 5 * 60 * 1000,
-        verified: false
-    });
-
-    try {
-
-        await transporter.sendMail({
-            from: `"${process.env.MAIL_FROM_NAME}"<${process.env.MAIL_FROM}>`,
-            to: email,
-            subject: "會員註冊 Email 驗證碼",
-            html: `
-                <h2>會員註冊驗證</h2>
-
-                <p>您好，您的電子郵件驗證碼是：</p>
-
-                <h1>${code}</h1>
-
-                <p>驗證碼 5 分鐘內有效。</p>
-
-                <p>如果不是您本人操作，請忽略此信件。</p>
-            `
-        });
-
-        console.log(`驗證碼 ${code} 已寄送至 ${email}`);
-
-        res.json({
-            success: true,
-            message: "驗證碼已寄出"
-        });
-
-    } catch (error) {
-
-        console.error("Email 發送失敗:", error);
-
-        // 寄信失敗就把驗證碼刪掉
-        verificationCodes.delete(email);
-
-        res.status(500).json({
-            success: false,
-            message: "驗證碼寄送失敗"
-        });
-    }
-});
-app.post("/api/verify-email", (req, res) => {
-
-    const { email, code } = req.body;
-
-    if (!email || !code) {
-        return res.status(400).json({
-            success: false,
-            message: "請輸入 Email 和驗證碼"
-        });
-    }
-
-    const data = verificationCodes.get(email);
-
-    // 找不到驗證碼
-    if (!data) {
-        return res.status(400).json({
-            success: false,
-            message: "驗證碼不存在或已失效"
-        });
-    }
-
-    // 驗證碼過期
-    if (Date.now() > data.expires) {
-
-        verificationCodes.delete(email);
-
-        return res.status(400).json({
-            success: false,
-            message: "驗證碼已過期，請重新取得"
-        });
-    }
-
-    // 驗證碼錯誤
-    if (data.code !== code) {
-        return res.status(400).json({
-            success: false,
-            message: "驗證碼錯誤"
-        });
-    }
-
-    // 驗證成功
-    data.verified = true;
-
-    verificationCodes.set(email, data);
-
-    res.json({
-        success: true,
-        message: "Email 驗證成功"
-    });
-
-});
-app.post("/api/register",async(req,res)=>{
-
-    const {
-        name,
-        birthday,
-        password,
-        phone,
-        email
-    } = req.body;
-
-    // 檢查 Email 是否已驗證
-    const verification = verificationCodes.get(email);
-
-    if (!verification || !verification.verified) {
-
-        return res.status(400).json({
-            success: false,
-            message: "請先完成電子郵件驗證"
-        });
-
-    }
-    const bcrypt = require('bcrypt');
-    const hashPassword = await bcrypt.hash(password, 10);
-    const sql = `INSERT INTO users(name,birthday,password,phone,email,status)VALUES(?,?,?,?,?,?)`;
-
-    db.query(
-        sql,
-        [
-          name,
-          birthday,
-          hashPassword,
-          phone,
-          email,
-          'active'
-        ],
-        (err,result)=>{
-
-
-            if(err){
-
-                console.log(err);
-
-                return res.status(500)
-                .json(err);
-
-            }
-            // 註冊完成後刪除驗證碼
-            verificationCodes.delete(email);
-            res.json({
-
-                success:true,
-                message:"註冊成功"
-
-            });
-
-
-        }
-    );
-
-
-});
-const jwt = require('jsonwebtoken');
-const bcrypt = require('bcrypt');
-const verifyToken = require("./middleware/verifyToken");
-
-app.post('/api/login', (req, res) => {
-
-    const { email, password, rememberMe } = req.body;
-
-    const sql = "SELECT * FROM users WHERE email=?";
-
-    db.query(sql, [email], async (err, result) => {
-
-        if (err) {
-            return res.status(500).json(err);
-        }
-
-        if (result.length === 0) {
-            return res.status(401).json({
-                message: "帳號不存在"
-            });
-        }
-
-        const user = result[0];
-
-        const checkPassword = await bcrypt.compare(
-            password,
-            user.password
-        );
-
-        if (!checkPassword) {
-            return res.status(401).json({
-                message: "帳號或密碼錯誤"
-            });
-        }
-
-        if (user.status === 'disabled') {
-            return res.status(403).json({
-                message: "帳號已停權，請聯絡管理員"
-            });
-        }
-
-        if (user.is_deleted === 1) {
-            return res.status(403).json({
-                message: "帳號或密碼錯誤"
-            });
-        }
-
-        const token = jwt.sign(
-            {
-                id: user.id,
-                email: user.email,
-                role: user.role
-            },
-            process.env.JWT_SECRET,
-            {
-                expiresIn: rememberMe ? '30d' : '2h'
-            }
-        );
-
-        const cookieOptions = {
-            httpOnly: true,
-            secure: true,
-            sameSite: 'none'
-        };
-
-        if (rememberMe) {
-            cookieOptions.maxAge = 30 * 24 * 60 * 60 * 1000;
-        }
-
-        res.cookie('token', token, cookieOptions);
-
-        res.json({
-            message: "登入成功",
-            user: {
-                id: user.id,
-                name: user.name,
-                email: user.email,
-                phone: user.phone,
-                role: user.role
-            }
-        });
-
-    });
-});
-app.get('/api/me', verifyToken, (req, res) => {
-
-    const sql = `
-        SELECT id, name, email, phone, role
-        FROM users
-        WHERE id = ?
-          AND is_deleted = 0
-          AND status != 'disabled'
-    `;
-
-    db.query(sql, [req.user.id], (err, result) => {
-
-        if (err) {
-            return res.status(500).json({
-                message: '資料庫錯誤'
-            });
-        }
-
-        if (result.length === 0) {
-            return res.status(401).json({
-                message: '使用者不存在'
-            });
-        }
-
-        res.json({
-            user: result[0]
-        });
-    });
-});
-app.post('/api/logout', (req, res) => {
-
-    res.clearCookie('token', {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'none'
-    });
-
-    res.json({
-        message: '登出成功'
-    });
-});
-app.post('/api/cart/add', (req, res) => {
-    const { user_id, product_id, quantity } = req.body;
-
-    if (!user_id || !product_id) {
-        return res.status(400).json({
-            message: "缺少必要資料"
-        });
-    }
-
-    const qty = quantity || 1;
-
-    // 先確認購物車是否已有此商品
-    const checkSql = `
-        SELECT * 
-        FROM cart_item
-        WHERE user_id = ? AND product_id = ?
-    `;
-
-    db.query(checkSql, [user_id, product_id], (err, result) => {
-
-        if (err) {
-            return res.status(500).json({
-                message: "資料庫錯誤",
-                error: err
-            });
-        }
-
-        // 已存在 -> 數量增加
-        if (result.length > 0) {
-
-            const updateSql = `
-                UPDATE cart_item
-                SET quantity = quantity + ?
-                WHERE user_id = ? AND product_id = ?
-            `;
-
-            db.query(
-                updateSql,
-                [qty, user_id, product_id],
-                (err) => {
-
-                    if (err) {
-                        return res.status(500).json({
-                            message: "更新購物車失敗"
-                        });
-                    }
-
-                    res.json({
-                        message: "商品數量已更新"
-                    });
-                }
-            );
-
-        } 
-        // 不存在 -> 新增
-        else {
-
-            const insertSql = `
-                INSERT INTO cart_item
-                (user_id, product_id, quantity)
-                VALUES (?, ?, ?)
-            `;
-
-            db.query(
-                insertSql,
-                [user_id, product_id, qty],
-                (err, result) => {
-
-                    if (err) {
-                        return res.status(500).json({
-                            message: "加入購物車失敗"
-                        });
-                    }
-
-                    res.json({
-                        message: "加入購物車成功",
-                        cart_id: result.insertId
-                    });
-                }
-            );
-        }
-    });
-});
-app.get('/api/cart/:user_id', (req, res) => {
-
-    const user_id = req.params.user_id;
-
-    const sql = `
-        SELECT 
-            cart_item.id,
-            products.id AS product_id,
-            products.name,
-            products.price,
-            products.image,
-            cart_item.quantity
-        FROM cart_item
-        JOIN products
-        ON cart_item.product_id = products.id
-        WHERE cart_item.user_id = ?
-    `;
-
-    db.query(sql, [user_id], (err, result) => {
-
-        if (err) {
-            console.log(err);
-
-            return res.status(500).json({
-                message: "取得購物車失敗"
-            });
-        }
-
-        res.json(result);
-
-    });
-
-});
-app.put('/api/cart/update/:id', (req, res) => {
-
-    const id = req.params.id;
-    const { quantity } = req.body;
-
-
-    const sql = `
-        UPDATE cart_item
-        SET quantity = ?
-        WHERE id = ?
-    `;
-
-
-    db.query(
-        sql,
-        [quantity, id],
-        (err, result) => {
-
-            if(err){
-                console.log(err);
-
-                return res.status(500).json({
-                    message:"更新失敗"
-                });
-            }
-
-
-            res.json({
-                message:"更新成功"
-            });
-
-        }
-    );
-
-});
-app.delete('/api/cart/:id', (req, res) => {
-
-    const id = req.params.id;
-
-
-    const sql = `
-        DELETE FROM cart_item
-        WHERE id = ?
-    `;
-
-
-    db.query(
-        sql,
-        [id],
-        (err, result) => {
-
-            if(err){
-
-                console.log(err);
-
-                return res.status(500).json({
-                    message:"刪除失敗"
-                });
-
-            }
-
-
-            res.json({
-                message:"刪除成功"
-            });
-
-        }
-    );
-
-});
-app.listen(3000, () => {
-  console.log("Server running on port 3000");
-});
+app.use('/api', require('./routes/auth').createAuthRouter({database:db,mailer:transporter}));
+app.use('/api/cart',require('./routes/cart'));
+if (require.main === module) {
+    const port = process.env.PORT || 3000;
+    (async()=>{
+      if(commercePolicy.enabled()){commercePolicy.assertConfiguration(process.env,skuProduction?.quoteKey||skuQuoteKey);await require('./services/commerce-store').transaction(db.promise(),async()=>{});}
+      if (localE2E) app.listen(port, '127.0.0.1', () => console.log('Local E2E server running on loopback'));
+      else app.listen(port, () => console.log('Server running'));
+    })().catch(()=>{console.error('Server preflight failed; no listener started');process.exitCode=1;db.end();});
+}
+module.exports=app;

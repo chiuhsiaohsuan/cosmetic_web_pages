@@ -1,0 +1,21 @@
+{
+  "kind": "new_baseline_proposal",
+  "version": 1,
+  "createdAt": "2026-10-20T15:17:00.486Z",
+  "origin": "newly_established_not_historically_verified",
+  "host": "127.0.0.1",
+  "port": 33307,
+  "database": "cosmetic_test_line_p3_1ab2076ee776d555",
+  "serverVersion": "8.4.11",
+  "serverUuid": "ec5a8106-cc6d-11f1-9085-bcfce7f2591c",
+  "realDataDirectory": "C:\\Users\\user\\Desktop\\網頁\\cosmetic\\tmp\\mysql8-p3\\data",
+  "autoCnfSha256": "cac6679a340a53f3ffb6f510e8f00300b825ec3e1d3ecbba365284daf1425f4b",
+  "binarySha256": "b83561f885785133b79cfe53f225dffbdbdec160ea54b5245cfb30cc7a440fa7",
+  "auditEvidenceSha256": "a29bc3025be3b202a93c72331859c2e82779a54d986f163a2638930ec293c89f",
+  "historicalVerification": "UNKNOWN",
+  "approval": {
+    "approved": false,
+    "reference": null,
+    "approvedAt": null
+  }
+}

@@ -25,7 +25,7 @@
 .certificate h2 {
     margin: 0;
     color: #354034;
-    font-family: "Noto Serif TC", "Times New Roman", serif;
+    font-family: var(--font-heading);
     font-size: clamp(34px, 4.4vw, 52px);
     font-weight: 500;
     letter-spacing: .08em;

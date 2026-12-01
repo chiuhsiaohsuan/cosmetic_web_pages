@@ -1,0 +1,41 @@
+<div class="overview">
+  <header class="overview-heading">
+    <div>
+      <h1>工作總覽</h1>
+    </div>
+    <span class="overview-date">{{ today }}</span>
+  </header>
+
+  <section class="overview-section" aria-labelledby="todo-title">
+    <div class="section-heading"><h2 id="todo-title">今日待辦</h2></div>
+    <div class="todo-grid">
+      @for (t of todos(); track t.key) {
+        <a class="todo-card" [routerLink]="t.path" [class.has-work]="(t.count ?? 0) !== 0 && t.count !== '—'">
+          <span class="todo-label">{{ t.label }}</span>
+          <strong class="todo-count">{{ t.count === null ? '…' : t.count }}</strong>
+          <small>{{ t.hint }}</small>
+        </a>
+      }
+    </div>
+  </section>
+
+  @for (group of groups; track group.label) {
+    <section class="overview-section" [attr.aria-labelledby]="'group-' + $index">
+      <div class="section-heading">
+        <div>
+          <h2 [id]="'group-' + $index">{{ group.label }}</h2>
+        </div>
+      </div>
+      <div class="operation-grid">
+        @for (item of group.items; track item.path) {
+          <a class="operation-card" [routerLink]="item.path"
+            ><span class="card-icon"><app-admin-icon [name]="item.icon" /></span>
+            <span class="card-text"><h3>{{ item.label }}</h3>
+            <p>{{ item.description }}</p></span>
+            <span class="card-link" aria-hidden="true"><app-admin-icon name="arrow" /></span
+          ></a>
+        }
+      </div>
+    </section>
+  }
+</div>

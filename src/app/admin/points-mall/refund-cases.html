@@ -1,0 +1,146 @@
+<main class="admin-workspace refund-cases">
+  <header class="page-header">
+    <div>
+      <h1>退款欠點歸屬案件</h1>
+      <p>只記錄已核實的 redeemed／reserved 歸屬，不會調整會員欠點。</p>
+    </div>
+    <a class="admin-secondary-link" routerLink="/admin/readiness">返回進階功能工作區</a>
+  </header>
+
+  <p class="admin-notice" role="note">
+    案件分類是不可變紀錄。請依來源流水及原預留證據核對；若需更正帳務，須另走獨立稽核交易。
+  </p>
+  @if (!canWrite()) {
+    <p class="admin-notice" role="status">
+      分類功能尚未開放。此頁不會變更會員點數；僅在伺服器核准查詢、原請求查核及分類能力後才能操作。
+    </p>
+  }
+  @if (message()) { <p class="refund-message" role="status">{{ message() }}</p> }
+  @if (error()) { <p class="refund-error" role="alert">{{ error() }}</p> }
+
+  @if (unknown()) {
+    <section class="admin-form-card request-status">
+      <h2>原請求結果尚未確認</h2>
+      <p>請使用下方原請求鍵查詢結果。不要重送分類或建立新請求。</p>
+    </section>
+  }
+
+  @if (capabilities()?.lookupEnabled) {
+    <section class="admin-form-card request-lookup">
+      <h2>查詢原請求結果</h2>
+      <p>查詢僅讀取同一管理員的原請求，不會重新送出分類。</p>
+      <label>
+        原請求鍵
+        <input [ngModel]="lookupKey()" (ngModelChange)="lookupKey.set($event)"
+          [disabled]="submitting() || lookupBusy()" autocomplete="off" />
+      </label>
+      <button type="button" class="secondary" (click)="lookup()"
+        [disabled]="submitting() || lookupBusy() || !lookupKey()">
+        {{ lookupBusy() ? '查詢中…' : '查詢原請求' }}
+      </button>
+      @if (lookupResult(); as result) {
+        <p role="status">
+          @if (result.status === 'committed') {
+            原請求已提交（退款 #{{ result.result.refundId }}，狀態：{{ result.result.status }}）。
+          } @else if (result.status === 'unresolved') {
+            原請求仍待確認；請勿重新提交。
+          } @else {
+            尚未查得原請求；請人工核對，不要重送。
+          }
+        </p>
+      }
+    </section>
+  }
+
+  @if (capabilities()?.readEnabled) {
+    <section class="admin-list-card">
+      <header class="admin-list-header">
+        <h2>待分類案件</h2>
+        <div>
+          <span>{{ items().length }} 筆（最多 100 筆）</span>
+          <button type="button" class="secondary" (click)="load()"
+            [disabled]="loading() || submitting() || unknown()">
+            {{ loading() ? '讀取中…' : '重新載入' }}
+          </button>
+        </div>
+      </header>
+      @if (loading()) {
+        <p class="empty-state" role="status">正在讀取案件…</p>
+      } @else if (!items().length) {
+        <p class="empty-state">目前沒有待分類案件。</p>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>退款</th><th>原訂單</th><th>會員</th><th>來源批次</th>
+                <th>未解點數</th><th>剩餘未分類</th><th>建立時間</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              @for (item of items(); track item.refundId) {
+                <tr>
+                  <td>#{{ item.refundId }}</td><td>#{{ item.orderId }}</td><td>#{{ item.userId }}</td>
+                  <td>#{{ item.sourceLotId }}</td><td>{{ item.unresolvedPoints }}</td>
+                  <td>{{ item.remainingPoints }}</td>
+                  <td>{{ item.createdAt | date:'yyyy/MM/dd HH:mm:ss':'GMT+8' }}</td>
+                  <td><button type="button" class="secondary" (click)="select(item)"
+                    [disabled]="submitting() || unknown()">核對歸屬</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+
+  @if (selectedCase(); as item) {
+    <section class="admin-form-card classify-card">
+      <h2>核對退款 #{{ item.refundId }} 歸屬</h2>
+      <p>來源批次 #{{ item.sourceLotId }} · 剩餘未分類 {{ item.remainingPoints }} 點</p>
+      <label>
+        歸屬類型
+        <select [ngModel]="classification()" (ngModelChange)="changeClassification($event)"
+          [disabled]="submitting() || unknown()">
+          <option value="redeemed">已兌換 redeemed</option>
+          <option value="reserved">仍預留 reserved</option>
+        </select>
+      </label>
+      @if (classification() === 'reserved') {
+        <label>
+          原預留訂單編號
+          <input inputmode="numeric" [ngModel]="holdOrderId()" (ngModelChange)="holdOrderId.set($event); changeEntry()"
+            [disabled]="submitting() || unknown()" />
+        </label>
+      }
+      <label>
+        歸屬點數
+        <input type="text" inputmode="numeric" [attr.maxlength]="10"
+          [ngModel]="pointsAmount()" (ngModelChange)="pointsAmount.set($event); changeEntry()"
+          [disabled]="submitting() || unknown()" />
+      </label>
+      <label>
+        核對原因
+        <textarea maxlength="500" rows="3" [ngModel]="reason()"
+          (ngModelChange)="reason.set($event); changeEntry()"
+          [disabled]="submitting() || unknown()"></textarea>
+      </label>
+      <button type="button" class="secondary" (click)="reviewEntry()"
+        [disabled]="submitting() || unknown() || !canWrite()">檢查分類資料</button>
+      @if (review(); as draft) {
+        <div class="review-box" aria-label="分類確認">
+          <h3>分類確認</h3>
+          <p>退款 #{{ draft.refundId }} · {{ draft.entry.classification }} ·
+            {{ draft.entry.points }} 點
+            @if (draft.entry.holdOrderId) { · 預留訂單 #{{ draft.entry.holdOrderId }} }
+          </p>
+          <p>{{ draft.entry.reason }}</p>
+          <p>只追加歸屬紀錄，不會修改會員欠點。</p>
+          <button type="button" (click)="submit()"
+            [disabled]="!canWrite() || submitting() || unknown() || loading() || lookupBusy()">
+            {{ submitting() ? '提交中…' : '確認並記錄歸屬' }}
+          </button>
+        </div>
+      }
+    </section>
+  }
+</main>

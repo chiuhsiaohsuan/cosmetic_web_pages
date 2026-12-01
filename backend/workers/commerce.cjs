@@ -1,0 +1,136 @@
+'use strict';
+// Production commerce worker (run under PM2 next to the API).
+// Each cycle runs commerce maintenance: unpaid orders past their payment deadline are cancelled
+// (stock restored), matured points activate, expired points lapse and expiry reminders are queued.
+// LINE delivery of commerce notifications runs only when COMMERCE_LINE_SEND_APPROVED=true.
+//
+// Exit codes: 0 = disabled or stopped by signal; 3 = configuration error; 1 = crash (PM2 may restart);
+//             2 = halted (unknown transaction outcome or wrong database). Do NOT auto-restart on 2:
+//             an operator must check the last logged event before starting it again.
+const P = require('../services/commerce-policy');
+const { createWorker, createLineSender } = require('../services/commerce-worker');
+
+const EXIT = Object.freeze({ STOPPED: 0, CONFIG: 3, HALTED: 2 });
+const MAX_DISPATCH_PER_CYCLE = 20;
+
+function settings(env) {
+  const seconds = env.COMMERCE_WORKER_INTERVAL_SECONDS === undefined ? 60 : Number(env.COMMERCE_WORKER_INTERVAL_SECONDS);
+  if (!Number.isInteger(seconds) || seconds < 15 || seconds > 600) throw configError('COMMERCE_WORKER_INTERVAL_SECONDS must be 15-600');
+  if (!env.DB_NAME) throw configError('DB_NAME required');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.COMMERCE_WORKER_DB_UUID || ''))
+    throw configError('COMMERCE_WORKER_DB_UUID must be the target @@server_uuid');
+  return { intervalMs: seconds * 1000, lineApproved: env.COMMERCE_LINE_SEND_APPROVED === 'true' };
+}
+function configError(message) { return Object.assign(Error(message), { code: 'WORKER_CONFIG' }); }
+
+// Every connection the worker uses must be the configured schema on the configured server.
+function targetVerifier(env) {
+  return async (c) => {
+    const [[row]] = await c.query('SELECT DATABASE() AS db, @@server_uuid AS uuid');
+    if (!row || row.db !== env.DB_NAME || String(row.uuid).toLowerCase() !== env.COMMERCE_WORKER_DB_UUID.toLowerCase())
+      throw Object.assign(Error('Worker database identity mismatch'), { code: 'WORKER_TARGET_MISMATCH' });
+  };
+}
+
+function createDaemon({ env, pool, log = (e) => console.log(JSON.stringify(e)), sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  now = () => new Date(), makeWorker = createWorker, makeSender = createLineSender, heartbeatMs = 15 * 60000 }) {
+  let stopping = false;
+  const stop = () => { stopping = true; };
+
+  async function run({ once = false } = {}) {
+    if (env.COMMERCE_WORKER_ENABLED !== 'true') { log({ kind: 'commerce_worker', status: 'disabled', reason: 'COMMERCE_WORKER_ENABLED' }); return EXIT.STOPPED; }
+    if (!P.enabled(env)) { log({ kind: 'commerce_worker', status: 'disabled', reason: 'COMMERCE_RELEASE_ENABLED' }); return EXIT.STOPPED; }
+    let cfg;
+    try { cfg = settings(env); } catch (e) { log({ kind: 'commerce_worker', status: 'config_error', message: e.message }); return EXIT.CONFIG; }
+    let sender = null;
+    if (cfg.lineApproved) {
+      try {
+        sender = makeSender({ token: env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN, siteUrl: env.LINE_SITE_URL, approved: true });
+      } catch { log({ kind: 'commerce_worker', status: 'config_error', message: 'LINE sender requires an access token and an https LINE_SITE_URL ending in /' }); return EXIT.CONFIG; }
+    }
+    const worker = makeWorker({ pool, sender, verifyTarget: targetVerifier(env), env });
+    log({ kind: 'commerce_worker', status: 'started', intervalSeconds: cfg.intervalMs / 1000, lineDelivery: sender ? 'line' : 'disabled' });
+    let lastBeat = now().getTime();
+    for (;;) {
+      const outcome = await cycle(worker, sender);
+      if (outcome.halted) { log({ kind: 'commerce_worker', status: 'halted', ...outcome.detail }); return EXIT.HALTED; }
+      // Log cycles that did something; otherwise a periodic heartbeat shows the worker is alive.
+      if (outcome.report) { log({ kind: 'commerce_worker', status: 'cycle', ...outcome.report }); lastBeat = now().getTime(); }
+      else if (now().getTime() - lastBeat >= heartbeatMs) { log({ kind: 'commerce_worker', status: 'heartbeat' }); lastBeat = now().getTime(); }
+      if (once || stopping) break;
+      await sleep(cfg.intervalMs);
+      if (stopping) break;
+    }
+    log({ kind: 'commerce_worker', status: 'stopped' });
+    return EXIT.STOPPED;
+  }
+
+  // One maintenance pass plus up to MAX_DISPATCH_PER_CYCLE deliveries.
+  async function cycle(worker, sender) {
+    const report = {};
+    try {
+      const m = await worker.maintenance();
+      if (m.status === 'halted') return halted('maintenance', m);
+      const counts = { expiredOrders: m.expiredOrders?.length || 0, activatedLots: m.activated?.length || 0,
+        expiredLots: m.expiredLots?.length || 0, reminders: m.reminders || 0 };
+      if (Object.values(counts).some(Boolean)) report.maintenance = counts;
+    } catch (e) {
+      if (fatal(e)) return halted('maintenance', e);
+      report.maintenanceError = errorSummary(e);
+    }
+    if (sender) {
+      const delivered = {};
+      for (let i = 0; i < MAX_DISPATCH_PER_CYCLE && !stopping; i++) {
+        let r;
+        try { r = await worker.dispatchOne(); } catch (e) {
+          if (fatal(e)) return halted('dispatch', e);
+          report.dispatchError = errorSummary(e); break;
+        }
+        if (!r || r.status === 'idle') break;
+        if (r.status === 'halted' || r.status === 'unknown') return halted('dispatch', r);
+        delivered[r.status] = (delivered[r.status] || 0) + 1;
+      }
+      if (Object.keys(delivered).length) report.dispatch = delivered;
+    }
+    return { report: Object.keys(report).length ? report : null };
+  }
+  const fatal = (e) => e?.outcome === 'unknown' || e?.retryAllowed === false || e?.code === 'WORKER_TARGET_MISMATCH';
+  const errorSummary = (e) => ({ code: e?.code || 'ERROR', message: String(e?.message || e).slice(0, 200) });
+  const halted = (stage, e) => ({ halted: true, detail: { stage, code: e?.code || e?.status || 'HALTED', reason: e?.reason, message: e?.message ? String(e.message).slice(0, 200) : undefined } });
+
+  return { run, stop, cycle };
+}
+
+async function main(argv = process.argv.slice(2)) {
+  const mode = argv[0];
+  if (argv.length !== 1 || !['--check', '--once', '--run'].includes(mode)) {
+    console.error('Usage: node workers/commerce.cjs --check | --once | --run');
+    return EXIT.CONFIG;
+  }
+  const db = require('../db'); // loads COSMETIC_ENV_FILE
+  const env = process.env;
+  if (env.NODE_ENV !== 'production') { console.error(JSON.stringify({ kind: 'commerce_worker', status: 'config_error', message: 'NODE_ENV=production required' })); db.end(); return EXIT.CONFIG; }
+  const pool = db.promise();
+  try {
+    if (mode === '--check') {
+      const cfg = settings(env);
+      const c = await pool.getConnection();
+      try { await targetVerifier(env)(c); } finally { c.release(); }
+      console.log(JSON.stringify({ kind: 'commerce_worker', status: 'check_ok', enabled: env.COMMERCE_WORKER_ENABLED === 'true' && P.enabled(env),
+        intervalSeconds: cfg.intervalMs / 1000, lineDelivery: cfg.lineApproved ? 'line' : 'disabled' }));
+      return EXIT.STOPPED;
+    }
+    const daemon = createDaemon({ env, pool });
+    process.once('SIGINT', daemon.stop);
+    process.once('SIGTERM', daemon.stop);
+    return await daemon.run({ once: mode === '--once' });
+  } catch (e) {
+    console.error(JSON.stringify({ kind: 'commerce_worker', status: e.code === 'WORKER_TARGET_MISMATCH' ? 'halted' : 'config_error', code: e.code || 'ERROR', message: String(e.message).slice(0, 200) }));
+    return e.code === 'WORKER_TARGET_MISMATCH' ? EXIT.HALTED : EXIT.CONFIG;
+  } finally {
+    await pool.end().catch(() => {});
+  }
+}
+
+if (require.main === module) main().then((code) => { process.exitCode = code; });
+module.exports = { createDaemon, targetVerifier, settings, main, EXIT };

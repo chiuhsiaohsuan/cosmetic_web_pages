@@ -1,0 +1,79 @@
+.shipping-admin {
+  display: grid;
+  gap: 16px;
+}
+.method-form {
+  border: 1px solid var(--admin-border, #d9d9d9);
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  background: #fff;
+}
+.method-form h3 {
+  margin: 0;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.form-grid label,
+.toggles label {
+  display: grid;
+  gap: 4px;
+}
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.toggles legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.toggles label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.readonly,
+.hint {
+  margin: 0;
+  color: #5f5f5f;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+.empty {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+tr.inactive td {
+  color: #8a8a8a;
+}
+code {
+  font-size: 0.9em;
+}
+.hint { margin: -8px 0 16px; color: #59655d; font-size: 13px; }
+
+/* ---- Tidy list and form ---- */
+.method-form { padding: 20px 22px; gap: 14px; }
+.form-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid #eef0ec; }
+.form-head h3 { margin: 0 6px 0 0; font-size: 17px; }
+.fact { padding: 2px 10px; border-radius: 999px; background: #eef0ec; color: #59655d; font-size: 12px; }
+.form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.actions { justify-content: flex-end; }
+.method-table td { vertical-align: middle; }
+.method-table td strong { display: block; font-weight: 500; }
+.method-table td small { display: block; margin-top: 2px; color: #6b766e; font-size: 12px; }
+.method-table .fee { font-variant-numeric: tabular-nums; font-weight: 500; }
+.scope { display: inline-block; margin: 0 6px 4px 0; padding: 2px 10px; border-radius: 999px; background: #eef3ec; color: #2f6b43; font-size: 12px; }
+.muted { color: #8a958d; font-size: 13px; }
+.method-table .ops { text-align: right; }
+@media (max-width: 760px) { .form-grid { grid-template-columns: 1fr; } }

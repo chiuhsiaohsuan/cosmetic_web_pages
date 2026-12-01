@@ -1,0 +1,28 @@
+'use strict';
+const crypto=require('node:crypto'),P=require('./commerce-policy');
+const TEMPLATES={order_created:'已收到訂單，請於當日付款期限前匯款。',payment_confirmed:'已確認收款，可至會員中心查詢訂單。',shipment_dispatched:'訂單已出貨，可至訂單明細查詢配送資料。',shipment_updated:'配送資料已更新，請至訂單明細查詢。',order_cancelled:'訂單已取消，取消不代表已完成退款。',points_pending:'本筆點數待生效，訂單完成滿七天且無退款處理時可使用。',points_available:'點數已生效，有效期限一年。',points_expiring_30:'部分點數將於三十天內到期。',points_expiring_7:'部分點數將於七天內到期。',points_recovered:'退款對應點數已回收；不足部分列為待補點數。',email_changed:'會員信箱已變更，若非本人操作請聯繫客服。',appointment_confirmed:'療程預約已確認，請至會員中心核對時間。',appointment_cancelled:'療程預約已取消，請透過官方 LINE 聯繫重新安排。',appointment_reminder:'您有即將開始的療程，請至會員中心確認預約時間。',refund_requested:'已收到退款申請，相關點數與療程預約將暫停處理。',refund_approved:'已登錄退款完成，請至會員中心查看。',refund_rejected:'退款申請審核完成，請聯繫客服了解結果。'};
+TEMPLATES.payment_report_rejected='付款申報尚未核對成功，請確認資料或聯繫客服。';
+TEMPLATES.booking_request_received='已收到療程預約申請，尚待確認；暫占期限請至會員中心查看。';
+TEMPLATES.booking_request_rejected='療程預約申請未獲確認，請至會員中心查看或聯繫客服。';
+TEMPLATES.booking_request_cancelled='療程預約申請已取消，暫占容量已釋放。';
+TEMPLATES.points_debt_settled='本次生效點數已優先抵扣待補點數，沒有新增可使用餘額；請至點數紀錄查看。';
+function notificationText(kind,details={}){
+ const base=TEMPLATES[kind];
+ if(!['appointment_confirmed','appointment_reminder'].includes(kind))return base;
+ const value=details.startsAt;
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)||!Number.isFinite(Date.parse(value)))return base;
+ const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(value));
+ const field=type=>parts.find(p=>p.type===type).value;
+ return base+' 預約時間（台北）：'+field('year')+'/'+field('month')+'/'+field('day')+' '+field('hour')+':'+field('minute')+'。';
+}
+async function enqueue(c,{userId,kind,eventKey,notBefore=new Date(),appointmentId=null,appointmentVersion=null,details={},inApp=true}){
+ if(!Object.hasOwn(TEMPLATES,kind)||typeof eventKey!=='string'||!/^[A-Za-z0-9:_-]{1,150}$/.test(eventKey))P.fail('NOTICE_EVENT_INVALID','通知事件不正確');
+ const payload={...details,text:notificationText(kind,details)};
+ // Deduplication is in the same transaction as the business event.
+ await c.query("INSERT INTO commerce_notifications(user_id,event_key,kind,payload,not_before,appointment_id,appointment_version,provider_key,created_at) VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE event_key=event_key",[userId,eventKey,kind,JSON.stringify(payload),P.sqlDate(notBefore),appointmentId,appointmentVersion,crypto.randomUUID()]);
+ if(inApp)await recordInApp(c,{userId,kind,eventKey,appointmentId,details});
+}
+async function recordInApp(c,{userId,kind,eventKey,appointmentId=null,details={}}){
+ const category=kind.startsWith('points_')?'points':kind==='email_changed'?'security':kind.startsWith('shipment_')?'shipment':kind.startsWith('refund_')||kind==='payment_confirmed'?'payment':'order';const hash=crypto.createHash('sha256').update(P.VERSION+':'+eventKey).digest('hex');await c.query('INSERT INTO member_notifications(user_id,event_key,kind,category,reference_id,title,summary,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE event_key=event_key',[userId,hash,kind,category,String(details.orderId||appointmentId||0),TEMPLATES[kind].slice(0,100),notificationText(kind,details)]);
+}
+module.exports={TEMPLATES,enqueue,recordInApp,notificationText};

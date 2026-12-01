@@ -1,0 +1,118 @@
+<div class="payment-container">
+
+    @if (!submitted()) {
+
+        <h2>付款資訊</h2>
+
+        <div class="order-info">
+
+            <p>
+                訂單編號：
+                <strong>{{ orderId() }}</strong>
+            </p>
+
+            <p>
+                應付金額：
+                <strong>{{ totalAmount() }} 元</strong>
+            </p>
+
+        </div>
+
+
+        <div class="bank-info">
+
+            <h3>匯款資訊</h3>
+
+            <p>銀行：展示用銀行（請勿匯款）</p>
+
+            <p>戶頭：合成展示戶（非真實帳戶）</p>
+
+            <p>銀行代碼：展示不適用</p>
+
+            <p>帳號：DEMO-NO-REAL-ACCOUNT</p>
+
+            <p>
+                僅模擬應付金額，請勿匯款
+                <strong>{{ totalAmount() }} 元</strong>
+            </p>
+
+        </div>
+
+
+        <div class="payment-form">
+
+            <label>
+                匯款人姓名
+            </label>
+
+            <input
+                type="text"
+                [ngModel]="payerName()"
+                (ngModelChange)="payerName.set($event)"
+                placeholder="請輸入匯款人姓名"
+            >
+
+
+            <label>
+                匯款後五碼
+            </label>
+
+            <input
+                type="text"
+                maxlength="5"
+                [ngModel]="accountLast5()"
+                (ngModelChange)="accountLast5.set($event)"
+                placeholder="請輸入後五碼"
+            >
+
+
+            <label>
+                匯款金額
+            </label>
+
+            <input
+                type="number"
+                [ngModel]="amount()"
+                (ngModelChange)="amount.set($event)"
+            >
+
+
+            <button (click)="submitPayment()" [disabled]="sending() || submitted()">
+                送出付款資訊
+            </button>
+
+            <a routerLink="/">
+                稍後付款
+            </a>
+
+        </div>
+
+    }
+
+    @else {
+
+        <div class="payment-success">
+
+            <h2>模擬付款資訊已記錄</h2>
+
+            <p>
+                訂單編號：{{ orderId() }}
+            </p>
+
+            <p>
+                目前付款狀態：待確認
+            </p>
+
+            <p>
+                僅存於本分頁記憶體，沒有收款、銀行查詢或真實訂單。
+            </p>
+
+            <a routerLink="/">
+                回首頁
+            </a>
+
+        </div>
+
+    }
+
+</div>

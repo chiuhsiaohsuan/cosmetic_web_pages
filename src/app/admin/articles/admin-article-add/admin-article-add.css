@@ -11,6 +11,27 @@
   margin-bottom: 30px;
 }
 
+.article-add > .page-header.admin-form-page-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 20px;
+}
+.article-add > .page-header > .article-back-button {
+  width: max-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 10px 18px;
+  justify-self: end;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .article-add > .page-header.admin-form-page-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .article-add > .page-header > .article-back-button { justify-self: start; }
+}
+
 .page-header h1 {
   margin: 0 0 8px;
   font-size: 30px;
@@ -24,14 +45,7 @@
   font-size: 15px;
 }
 
-/* 表單卡片 */
-form {
-  max-width: 850px;
-  padding: 35px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
-}
+/* The form itself has no card; the content and settings cards are in article-form.css. */
 
 /* 每一個欄位 */
 .form-group {
@@ -93,7 +107,7 @@ form {
   box-shadow: 0 0 0 3px rgba(24, 16, 40, 0.15);
 }
 
-button {
+form button {
   width: 100%;
   padding: 13px 20px;
   margin-top: 8px;

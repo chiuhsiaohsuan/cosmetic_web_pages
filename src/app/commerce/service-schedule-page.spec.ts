@@ -1,0 +1,84 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { ServiceSchedulePage } from './service-schedule-page';
+import { environment } from '../../enviroments/enviroment';
+describe('admin schedule UI (offline HTTP mocks)',()=>{
+ let page:ServiceSchedulePage,http:HttpTestingController;
+ const base=environment.apiUrl+'/commerce';
+ beforeEach(()=>{TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});page=TestBed.runInInjectionContext(()=>new ServiceSchedulePage());http=TestBed.inject(HttpTestingController);});
+ afterEach(()=>http.verify());
+ it('disabled capability does not query resources or orders',async()=>{const pending=page.load();http.expectOne(base+'/booking/capabilities').flush({enabled:false});await pending;expect(page.enabled()).toBe(false);http.expectNone(base+'/booking');});
+ it('converts Taipei input to explicit UTC and retains the mutation request key',async()=>{
+  page.resourceId='1';page.start='2099-01-02T09:00';page.end='2099-01-02T10:00';page.capacity=2;
+  const pending=page.addSlot();const req=http.expectOne(base+'/booking/slots');expect(req.request.body).toEqual({resourceId:'1',startsAt:'2099-01-02T01:00:00.000Z',endsAt:'2099-01-02T02:00:00.000Z',capacity:2});expect(req.request.headers.get('Idempotency-Key')).toBeTruthy();
+  req.flush({message:'resource conflict'},{status:409,statusText:'Conflict'});await pending;expect(page.error()).toBe('resource conflict');expect(page.unknown()).toBe(false);
+ });
+ it('unknown response stops all further mutations and keeps original key',async()=>{
+  const pending=page.mutate('/resources',{name:'Synthetic'});const req=http.expectOne(base+'/booking/resources'),key=req.request.headers.get('Idempotency-Key');req.flush({outcome:'unknown'},{status:503,statusText:'Unknown'});await pending;
+  expect(page.unknown()).toBe(true);expect(page.pendingKey).toBe(key);await page.mutate('/resources',{name:'Again'});await page.load();http.expectNone(base+'/booking/resources');http.expectNone(base+'/booking/capabilities');
+ });
+ it('locks stale actions after an acknowledged write until a complete refresh succeeds',async()=>{
+  const pending=page.mutate('/resources',{name:'Synthetic'});
+  http.expectOne(base+'/booking/resources').flush({id:'1',replayed:false});await Promise.resolve();
+  http.expectOne(base+'/booking/capabilities').flush({}, {status:503,statusText:'Unavailable'});await pending;
+  expect(page.unknown()).toBe(false);expect(page.refreshRequired()).toBe(true);expect(page.pendingKey).toBeNull();expect(page.notice()).toContain('操作已完成');
+  await page.mutate('/resources',{name:'Duplicate'});http.expectNone(base+'/booking/resources');
+  const retry=page.load();http.expectOne(base+'/booking/capabilities').flush({enabled:true});await Promise.resolve();
+  http.expectOne(base+'/booking').flush({resources:[],slots:[],rules:[],qualifications:[]});await Promise.resolve();
+  http.expectOne(base+'/admin/services').flush({items:[]});await Promise.resolve();
+  http.expectOne(base+'/booking/orders').flush({items:[]});await retry;
+  expect(page.refreshRequired()).toBe(false);expect(page.resources()).toEqual([]);
+ });
+ it('a failed initial read locks writes but permits another read',async()=>{
+  const pending=page.load();http.expectOne(base+'/booking/capabilities').flush({}, {status:503,statusText:'Unavailable'});await pending;
+  expect(page.refreshRequired()).toBe(true);await page.mutate('/resources',{name:'Blocked'});http.expectNone(base+'/booking/resources');
+  const retry=page.load();http.expectOne(base+'/booking/capabilities').flush({enabled:false});await retry;expect(page.refreshRequired()).toBe(false);
+ });
+ it('rejects malformed times and capacity without issuing HTTP',()=>{page.resourceId='1';page.start='invalid';page.end='invalid';page.addSlot();expect(page.error()).toBeTruthy();http.expectNone(base+'/booking/slots');});
+ it('confirmation carries exact slot times and existing appointment version',async()=>{
+  page.orderId='30';page.slotId='2';page.orders.set([{id:'30',appointment_version:'8',service_product_id:'11'}]);page.qualifications.set([{resource_id:'1',product_id:'11',is_active:1}]);page.rules.set([{product_id:'11',duration_minutes:60,buffer_before_minutes:0,buffer_after_minutes:0}]);page.slots.set([{id:'2',resource_id:'1',status:'open',starts_at:'2099-01-02T01:00:00.000Z',ends_at:'2099-01-02T02:00:00.000Z'}]);
+  const pending=page.assign(),req=http.expectOne(base+'/booking/orders/30/appointment');expect(req.request.body).toEqual({slotId:'2',startsAt:'2099-01-02T01:00:00.000Z',endsAt:'2099-01-02T02:00:00.000Z',expectedVersion:'8',cancel:false});req.flush({message:'full'},{status:409,statusText:'Conflict'});await pending;expect(page.error()).toBe('full');
+ });
+ it('renders disabled state without creating resources or appointments',async()=>{
+  const fixture=TestBed.createComponent(ServiceSchedulePage);fixture.detectChanges();http.expectOne(base+'/booking/capabilities').flush({enabled:false});await fixture.whenStable();fixture.detectChanges();expect(fixture.nativeElement.textContent).toContain('時段管理尚未啟用');
+ });
+ it('preview does not apply automatically and apply uses the reviewed snapshot despite input edits',async()=>{
+  page.resourceId='1';page.fromDate='2099-01-05';page.toDate='2099-01-05';page.capacity=2;
+  const preview=page.previewWeekly(),req=http.expectOne(base+'/booking/weekly/preview'),reviewed=req.request.body;
+  req.flush({count:1,previewHash:'review-hash',slots:[{resourceId:'1',startsAt:'2099-01-05T01:00:00.000Z',endsAt:'2099-01-05T02:00:00.000Z',capacity:2}]});await preview;
+  http.expectNone(base+'/booking/weekly/apply');page.resourceId='other';page.capacity=9;
+  const apply=page.applyWeekly(),write=http.expectOne(base+'/booking/weekly/apply');expect(write.request.body).toEqual({...reviewed,previewHash:'review-hash'});write.flush({message:'conflict'},{status:409,statusText:'Conflict'});await apply;expect(page.error()).toBe('conflict');
+ });
+ it('appointment preview and request exclude both resource buffers from service duration',async()=>{
+  page.orderId='30';page.slotId='2';page.orders.set([{id:'30',service_product_id:'11',appointment_version:null}]);page.qualifications.set([{resource_id:'1',product_id:'11',is_active:1}]);page.rules.set([{product_id:'11',duration_minutes:60,buffer_before_minutes:15,buffer_after_minutes:15}]);page.slots.set([{id:'2',resource_id:'1',status:'open',starts_at:'2099-01-02T01:00:00.000Z',ends_at:'2099-01-02T02:30:00.000Z'}]);
+  expect(page.appointmentPreview()).toEqual({startsAt:'2099-01-02T01:15:00.000Z',endsAt:'2099-01-02T02:15:00.000Z'});
+  const pending=page.assign(),req=http.expectOne(base+'/booking/orders/30/appointment');expect(req.request.body.startsAt).toBe('2099-01-02T01:15:00.000Z');req.flush({message:'changed'},{status:409,statusText:'Conflict'});await pending;
+  page.slots.set([{id:'2',resource_id:'1',status:'open',starts_at:'2099-01-02T01:00:00.000Z',ends_at:'2099-01-02T02:00:00.000Z'}]);expect(page.appointmentPreview()).toBeNull();page.assign();http.expectNone(base+'/booking/orders/30/appointment');
+ });
+ it('admin decisions carry request version, and rejection requires a reason',async()=>{
+  const r={id:'501',version:'8',draftReason:''};page.decide(r,false);http.expectNone(base+'/booking/requests/501/decision');expect(page.error()).toContain('拒絕原因');
+  const pending=page.decide(r,true),req=http.expectOne(base+'/booking/requests/501/decision');expect(req.request.body).toEqual({expectedVersion:'8',approved:true});req.flush({message:'expired'},{status:409,statusText:'Conflict'});await pending;expect(page.error()).toBe('expired');
+ });
+ it('unconfigured qualifications default off and saving carries the loaded version',async()=>{
+  page.qualificationResourceId='1';page.qualificationProductId='11';page.loadQualification();expect(page.qualificationActive).toBe(false);
+  page.qualifications.set([{resource_id:'1',product_id:'11',is_active:1,version:'9'}]);page.loadQualification();expect(page.qualificationActive).toBe(true);page.qualificationActive=false;
+  const pending=page.saveQualification(),req=http.expectOne(base+'/booking/qualifications');expect(req.request.body).toEqual({resourceId:'1',productId:'11',active:false,expectedVersion:'9'});req.flush({message:'reserved'},{status:409,statusText:'Conflict'});await pending;expect(page.error()).toBe('reserved');
+ });
+ it('slot picker excludes unqualified resources and blocks a forged slot selection',()=>{
+  page.orderId='30';page.slotId='2';page.orders.set([{id:'30',service_product_id:'11'}]);page.slots.set([{id:'2',resource_id:'1',status:'open',starts_at:'2099-01-02T01:00:00.000Z',ends_at:'2099-01-02T02:00:00.000Z'}]);page.rules.set([{product_id:'11',duration_minutes:60,buffer_before_minutes:0,buffer_after_minutes:0}]);expect(page.eligibleSlots()).toEqual([]);page.assign();http.expectNone(base+'/booking/orders/30/appointment');
+  page.qualifications.set([{resource_id:'1',product_id:'11',is_active:1}]);expect(page.eligibleSlots().length).toBe(1);page.qualifications.set([{resource_id:'1',product_id:'11',is_active:0}]);expect(page.appointmentPreview()).toBeNull();
+ });
+ it('groups slots by Taipei day and labels weekdays in Chinese',()=>{
+  page.slots.set([{id:'2',starts_at:'2099-01-02T17:00:00.000Z'},{id:'1',starts_at:'2099-01-02T01:00:00.000Z'}]);
+  const days=page.slotDays();expect(days.map(d=>d.slots.map((x:any)=>x.id))).toEqual([['1'],['2']]);
+  expect(page.when('2099-01-02T01:00:00.000Z')).toBe('01/02（五）09:00');expect(page.dayLabel(days[1].date)).toBe('2099/01/03（六）');
+ });
+ it('setup matrix saves one resource/treatment pair, and completing a treatment calls the commerce endpoint',async()=>{
+  page.qualifications.set([{resource_id:'1',product_id:'11',is_active:0,version:'4'}]);
+  const saving=page.setQualified('1','11',true),q=http.expectOne(base+'/booking/qualifications');
+  expect(q.request.body).toEqual({resourceId:'1',productId:'11',active:true,expectedVersion:'4'});q.flush({message:'x'},{status:409,statusText:'Conflict'});await saving;
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  const done=page.completeService({id:'30'}),c=http.expectOne(base+'/admin/orders/30/complete-service');c.flush({message:'not yet'},{status:409,statusText:'Conflict'});await done;expect(page.error()).toBe('not yet');
+ });
+});

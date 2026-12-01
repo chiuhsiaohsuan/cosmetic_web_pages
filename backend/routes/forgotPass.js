@@ -5,11 +5,13 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 
 const db = require('../db');
-const transporter = require('../mailer');
+const transporter = require('../middleware/mailer');
+const resetPolicy = require('../services/password-reset-token');
+const report = phase => console.error({event:'password_reset_failed',phase});
 
 router.post('/forgot-password', (req, res) => {
 
-    const { email } = req.body;
+    const email = require('../services/email-policy').normalizeEmail(req.body?.email);
 
     if (!email) {
         return res.status(400).json({
@@ -17,12 +19,14 @@ router.post('/forgot-password', (req, res) => {
         });
     }
 
-    const sql = 'SELECT id, email FROM users WHERE email = ?';
+    const sql = require('../middleware/verifyToken').securityEnabled()
+        ? "SELECT id, email FROM users WHERE email_canonical = ? AND status='active' AND is_deleted=0"
+        : "SELECT id, email FROM users WHERE email = ? AND status='active' AND is_deleted=0";
 
     db.query(sql, [email], (err, result) => {
 
         if (err) {
-            console.log(err);
+            report('lookup');
 
             return res.status(500).json({
                 message: '伺服器錯誤'
@@ -31,34 +35,37 @@ router.post('/forgot-password', (req, res) => {
 
         if (result.length === 0) {
             return res.status(200).json({
-                message: '如果此電子郵件已註冊，重設密碼信將會寄出'
+                accepted:true,message: resetPolicy.acceptedMessage
             });
         }
 
         const userId = result[0].id;
         const resetToken = crypto.randomBytes(32).toString('hex');
-        const expiry = new Date(Date.now() + 15 * 60 * 1000);
+        // u1 marks both a hashed bearer token and an explicitly UTC deadline.
+        const storedToken = resetPolicy.storedToken(resetToken);
+        const expiry = new Date(Date.now() + 15 * 60 * 1000).toISOString().slice(0,23).replace('T',' ');
 
         const updateSql = `
             UPDATE users
             SET reset_token = ?,
                 reset_token_expiry = ?
-            WHERE id = ?
+            WHERE id = ? AND email = ? AND status='active' AND is_deleted=0
         `;
 
         db.query(
             updateSql,
-            [resetToken, expiry, userId],
-            (err) => {
+            [storedToken, expiry, userId, result[0].email],
+            (err, updated) => {
 
                 if (err) {
-                    console.log(err);
+                    report('issue');
 
                     return res.status(500).json({
                         message: '伺服器錯誤'
                     });
                 }
 
+                if(updated.affectedRows!==1)return res.json({accepted:true,message:resetPolicy.acceptedMessage});
                 const resetUrl =
                     `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
 
@@ -137,26 +144,21 @@ router.post('/forgot-password', (req, res) => {
                         `
                     };
 
-                transporter.sendMail(
+                try { transporter.sendMail(
                     mailOptions,
                     (error, info) => {
 
                         if (error) {
-                            console.log(error);
-
-                            return res.status(500).json({
-                                message: '郵件寄送失敗'
-                            });
+                            report('mail');
+                            return res.json({accepted:true,message:resetPolicy.acceptedMessage});
                         }
 
-                        console.log('Email sent:', info.response);
-
                         return res.json({
-                            message: '已發送重設密碼信件，請檢查信箱。'
+                            accepted:true,message: resetPolicy.acceptedMessage
                         });
 
                     }
-                );
+                ); } catch { report('mail');return res.json({accepted:true,message:resetPolicy.acceptedMessage}); }
 
             }
         );
@@ -168,25 +170,27 @@ router.post('/forgot-password', (req, res) => {
 
 router.post('/reset-password', (req, res) => {
 
-    const { token, newPassword } = req.body;
+    const { token, newPassword } = req.body || {};
 
-    if (!token || !newPassword) {
+    if (!resetPolicy.validToken(token) || !resetPolicy.validPassword(newPassword)) {
         return res.status(400).json({
-            message: '資料不完整'
+            message: '連結格式不正確，或新密碼未符合至少 8 碼、最多 72 UTF-8 bytes 的限制'
         });
     }
 
     const sql = `
-        SELECT id
+        SELECT id, reset_token
         FROM users
-        WHERE reset_token = ?
-        AND reset_token_expiry > NOW()
+        WHERE ((reset_token = ? AND reset_token_expiry > UTC_TIMESTAMP(3))
+          OR (reset_token = ? AND reset_token_expiry > NOW()))
+          AND status='active' AND is_deleted=0
     `;
 
-    db.query(sql, [token], (err, result) => {
+    const currentToken=resetPolicy.storedToken(token);
+    db.query(sql, [currentToken,token], (err, result) => {
 
         if (err) {
-            console.log(err);
+            report('verify');
 
             return res.status(500).json({
                 message: '伺服器錯誤'
@@ -200,11 +204,14 @@ router.post('/reset-password', (req, res) => {
         }
 
         const userId = result[0].id;
+        const selectedToken=result[0].reset_token;
+        if(selectedToken!==currentToken&&selectedToken!==token)return res.status(503).json({code:'RESET_UNCONFIRMED',message:'重設資料尚未確認，請停止操作'});
+        const expiryClock=selectedToken===currentToken?'UTC_TIMESTAMP(3)':'NOW()';
 
         bcrypt.hash(newPassword, 10, (err, hashedPassword) => {
 
             if (err) {
-                console.log(err);
+                report('hash');
 
                 return res.status(500).json({
                     message: '密碼加密失敗'
@@ -216,23 +223,27 @@ router.post('/reset-password', (req, res) => {
                 SET password = ?,
                     reset_token = NULL,
                     reset_token_expiry = NULL
-                WHERE id = ?
+                    ${require('../middleware/verifyToken').securityEnabled() ? ', auth_version = auth_version + 1' : ''}
+                WHERE id = ? AND reset_token = ? AND reset_token_expiry > ${expiryClock}
+                  AND status='active' AND is_deleted=0
             `;
 
             db.query(
                 updateSql,
-                [hashedPassword, userId],
-                (err) => {
+                [hashedPassword, userId, selectedToken],
+                (err, result) => {
 
                     if (err) {
-                        console.log(err);
+                        report('consume');
 
-                        return res.status(500).json({
-                            message: '密碼更新失敗'
+                        return res.status(503).json({
+                            code:'RESET_OUTCOME_UNKNOWN',message: '密碼更新結果尚未確認，請停止送出並先核對登入狀態'
                         });
                     }
 
+                    if(result.affectedRows!==1)return res.status(400).json({message:'重設密碼連結已失效，請重新申請'});
                     return res.json({
+                        success:true,
                         message: '密碼重設成功，請重新登入。'
                     });
 

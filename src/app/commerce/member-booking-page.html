@@ -1,0 +1,448 @@
+<main class="booking-page" [class.focused-view]="treatmentsMode" aria-labelledby="booking-title">
+  @if(treatmentsMode && screen()!=='overview'){<button type="button" class="text-button back-to-treatments" (click)="navigateScreen('overview')" [disabled]="busy()||unknown()">← 返回我的療程</button>}
+  <header class="booking-hero">
+    <div class="hero-copy">
+      <p class="eyebrow">A MOMENT FOR YOURSELF</p>
+      <div class="hero-heading">
+        <h1 id="booking-title">{{treatmentsMode ? (screen()==='reserve'?'預約療程':screen()==='history'?'預約紀錄':'我的療程') : '療程體驗預約服務'}}</h1>
+        @if(!treatmentsMode){<span class="entry-label">{{ liffMode ? 'LINE 預約服務' : '會員預約服務' }}</span>}
+      </div>
+      <p class="hero-description">{{treatmentsMode ? (screen()==='reserve'?'選擇適合您的時段，送出後由服務人員確認。':screen()==='history'?'查看申請結果與過往預約。':'使用官網會員即可安排療程，不需綁定 LINE。') : '請選擇欲體驗的療程與合適的時段'}}</p>
+    </div>
+  </header>
+
+  @if(!treatmentsMode){<ol class="booking-steps" aria-label="預約流程">
+    <li
+      [class.is-complete]="!liffMode || lineReady()"
+      [class.is-current]="liffMode && !lineReady()"
+    >
+      <span class="step-index" aria-hidden="true">01</span>
+      <div>
+        <strong>確認會員身分</strong
+        ><small>{{ liffMode && !lineReady() ? '登入並驗證 LINE' : '安心使用會員服務' }}</small>
+      </div>
+    </li>
+    <li [class.is-current]="(!liffMode || lineReady()) && !hasPendingRequest()">
+      <span class="step-index" aria-hidden="true">02</span>
+      <div><strong>選擇預約時段</strong><small>找到適合您的時間</small></div>
+    </li>
+    <li [class.is-current]="hasPendingRequest()">
+      <span class="step-index" aria-hidden="true">03</span>
+      <div><strong>等候預約確認</strong><small>由服務人員為您安排</small></div>
+    </li>
+  </ol>}
+
+  @if (unknown()) {
+    <section class="feedback feedback-warning" role="alert">
+      <strong>操作結果確認中，請先不要重送</strong>
+      <p>請保留目前畫面，聯繫服務人員確認。再次送出可能產生重複申請。</p>
+      <details>
+        <summary>查看操作識別碼</summary>
+        <code>{{ pendingKey }}</code>
+      </details>
+    </section>
+  } @else if (error() || refreshRequired()) {
+    <section class="feedback feedback-error" role="alert">
+      <strong>暫時無法完成讀取</strong>
+      @if (error()) {
+        <p>{{ error() }}</p>
+      }
+      @if (lineReauthRequired()) {
+        <button type="button" class="primary-button line-reauth-button" (click)="reauthenticateLine()" [disabled]="busy() || unknown()">重新登入 LINE</button>
+      }
+      @if (refreshRequired()) {
+        <p>已暫停申請與取消操作。請重新載入資料，不要重送已完成的申請。</p>
+      }
+      <button type="button" class="text-button" (click)="load()" [disabled]="busy()">
+        重新載入資料 <span aria-hidden="true">↻</span>
+      </button>
+    </section>
+  }
+  @if (notice()) {
+    <div class="feedback feedback-success" role="status">
+      <span class="success-icon" aria-hidden="true">✓</span>
+      <p>{{ notice() }}</p>
+    </div>
+  }
+
+  @if (liffMode && !lineReady()) {
+    <section class="identity-card" aria-labelledby="identity-title">
+      <div class="identity-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z" />
+          <path d="m8 12 3 3 5-6" />
+        </svg>
+      </div>
+      <div class="identity-copy">
+        <h2 id="identity-title">請登入官網會員，並使用已綁定的同一個 LINE 帳號驗證。</h2>
+        <p>此步驟只確認會員身分，不會自動發送訊息或送出預約。</p>
+        <a class="website-booking-entry" routerLink="/member/booking">不使用 LINE？直接以官網會員預約 →</a>
+      </div>
+      <div class="identity-actions">
+        <button
+          type="button"
+          class="primary-button line-button"
+          (click)="connectLine()"
+          [disabled]="busy() || unknown() || !liffEnabled()"
+        >
+          {{ busy() ? (lineProgress() || '正在確認身分…') : '驗證 LINE 身分' }}<span aria-hidden="true">→</span></button
+        ><a routerLink="/login" [queryParams]="{ returnUrl: '/liff/booking' }"
+          >登入／切換官網會員</a
+        >
+      </div>
+    </section>
+  } @else if (liffMode) {
+    <div class="identity-confirmed">
+      <span class="success-icon" aria-hidden="true">✓</span><strong>LINE 身分已確認</strong
+      ><span>以下只顯示您的療程與預約紀錄。</span>
+    </div>
+  }
+
+  @if (!capabilityLoaded() && busy()) {
+    <section class="loading-card" role="status" aria-live="polite">
+      <span class="loading-dot" aria-hidden="true"></span>
+      <div>
+        <strong>正在準備您的預約資料</strong>
+        <p>請稍候，為您確認可預約的療程與時段。</p>
+      </div>
+    </section>
+  }
+  @if (capabilityLoaded() && !enabled()) {
+    <section class="empty-card">
+      <span class="empty-symbol" aria-hidden="true">◷</span>
+      <h2>預約服務尚未開放</h2>
+      <p>目前暫時無法線上申請，請稍後再來查看，或聯繫服務人員。</p>
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="load()"
+        [disabled]="busy() || unknown()"
+      >
+        重新整理
+      </button>
+    </section>
+  }
+
+  @if (enabled()) {
+    @if(treatmentsMode && screen()==='overview' && dataLoaded() && !refreshRequired()){
+      <section class="treatment-hub" aria-label="已購療程">
+        @if(nextTreatment();as next){<div class="next-visit"><p class="eyebrow">YOUR NEXT VISIT</p><h2>下一次療程</h2><p class="next-date">{{next.starts_at | date:'M 月 d 日 HH:mm':'+0800'}}</p><p>預約已確認，期待您的到訪。</p><button type="button" class="secondary-button" (click)="openTreatment(next)" [disabled]="busy()||unknown()">查看安排 →</button></div>}
+        <div class="section-heading"><h2>進行中的療程</h2><button type="button" class="text-button" (click)="load()" [disabled]="busy()||unknown()">更新狀態 ↻</button></div>
+        @for(o of activeTreatments();track o.order_id){
+          <article class="request-card"><div class="request-top"><h3>{{treatmentName(o)}}</h3><span class="status-badge">{{treatmentState(o)==='available'?'可預約':treatmentState(o)==='pending'?'待確認':treatmentState(o)==='scheduled'?'已預約':treatmentState(o)==='completed'?'已完成':'待客服確認'}}</span></div>
+            <p>購買訂單 #{{o.order_id}} · 已核對收款</p>
+            @if(o.starts_at){<p>預約時間：{{o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800'}}（台灣時間）</p>}
+            @if(treatmentState(o)==='available'){<button type="button" class="primary-button" (click)="openTreatment(o)" [disabled]="busy()||unknown()">選擇預約時段 →</button>}
+            @else if(treatmentState(o)==='pending'||treatmentState(o)==='scheduled'){<button type="button" class="secondary-button" (click)="openTreatment(o)" [disabled]="busy()||unknown()">查看預約進度 →</button>}
+            @else if(treatmentState(o)==='unavailable'){<p>目前無可用預約權益，請聯繫客服確認；請勿重新付款。</p>}
+          </article>
+        } @empty {<div class="history-empty"><p>目前沒有進行中的療程</p><small>已完成的安排可至預約紀錄查看；尚待核款的購買請至我的訂單查看。</small><p><a routerLink="/services">探索適合您的療程 →</a></p></div>}
+        <nav class="treatment-shortcuts" aria-label="療程相關服務"><button type="button" (click)="historyStatus.set('all'); navigateScreen('history')" [disabled]="busy()||unknown()"><strong>預約紀錄</strong><span>申請結果與過往安排 →</span></button><a routerLink="/orders"><strong>訂單與付款</strong><span>匯款核對、明細與退款 →</span></a><a href="https://liff.line.me/2012073444-QGPGCgq4" target="_blank" rel="noopener noreferrer" aria-label="在 LINE 開啟預約服務（另開視窗）"><strong>LINE 預約（選用）</strong><span>習慣使用 LINE？從這裡開啟 ↗</span></a></nav>
+      </section>
+    }
+    @if(!treatmentsMode || screen()!=='overview'){
+    <div class="booking-layout">
+      <div class="booking-main">
+        @if(!treatmentsMode || screen()==='reserve'){
+        <section class="selection-card" aria-labelledby="selection-title" [attr.aria-busy]="busy()">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">YOUR NEXT VISIT</p>
+              <h2 id="selection-title">
+                {{
+                  hasPendingRequest() && !orders().length && dataLoaded()
+                    ? '預約申請已送出'
+                    : '安排下一次療程'
+                }}
+              </h2>
+            </div>
+          </div>
+          @if (
+            hasPendingRequest() && !orders().length && dataLoaded() && (!liffMode || lineReady())
+          ) {
+            <div class="pending-overview">
+              <span class="success-icon" aria-hidden="true">✓</span>
+              <div>
+                <strong>不需要再次申請</strong>
+                <p>您的療程正在等候服務人員確認，可在下方查看保留期限與最新進度。</p>
+                <button type="button" class="history-link" (click)="viewHistory()">查看申請進度 ↓</button>
+              </div>
+            </div>
+          } @else {
+            <fieldset
+              class="booking-fields"
+              [disabled]="busy() || unknown() || refreshRequired() || (liffMode && !lineReady())"
+            >
+              <legend class="sr-only">選擇療程與時段</legend>
+              @if (liffMode && !lineReady()) {
+                <div class="locked-note">
+                  <span aria-hidden="true">◎</span>
+                  <p>完成上方 LINE 身分驗證後，即可查看您的可預約療程。</p>
+                </div>
+              }
+              <div class="field-heading">
+                <span class="field-number">01</span>
+                <div>
+                  <h3>選擇療程</h3>
+                  <p>僅顯示已確認收款、尚未預約的療程。</p>
+                </div>
+              </div>
+              <div class="course-options" role="radiogroup" aria-label="可預約療程">
+                @for (o of orders(); track o.id) {
+                  <label class="course-option" [class.is-selected]="orderId === o.id"
+                    ><input
+                      type="radio"
+                      name="booking-course"
+                      [value]="o.id"
+                      [(ngModel)]="orderId"
+                      (ngModelChange)="chooseOrder()" /><span class="option-copy"
+                      ><strong>{{ o.name }}</strong
+                      ><small>訂單 #{{ o.id }}<span class="paid-label">已付款</span></small></span
+                    ><span class="radio-mark" aria-hidden="true"></span
+                  ></label>
+                }
+              </div>
+              @if (
+                !orders().length && !busy() && !refreshRequired() && (!liffMode || lineReady())
+              ) {
+                <div class="inline-empty">
+                  <span aria-hidden="true">◷</span>
+                  @if (hasPendingRequest()) {
+                    <strong>您的療程已有待確認申請</strong>
+                    <p>不需要重新申請，可在下方查看您的目前進度。</p>
+                    <button type="button" class="history-link" (click)="viewHistory()">查看我的申請 ↓</button>
+                  } @else {
+                    <strong>目前沒有可提出新申請的已付款療程</strong>
+                    <p>已送件者請查看下方您的進度；需要改期時，請聯繫服務人員。</p>
+                    <a routerLink="/orders">查看療程訂單 →</a>
+                  }
+                </div>
+              }
+              @if (orderId) {
+                <div class="slot-section">
+                  <div class="field-heading">
+                    <span class="field-number">02</span>
+                    <div>
+                      <h3>選擇到訪時間</h3>
+                      <p>點選一個時段，確認您的療程安排。</p>
+                    </div>
+                  </div>
+                  @if (busy()) {
+                    <p class="inline-loading" role="status">正在確認可預約時段…</p>
+                  }
+                  <div class="slot-options" role="radiogroup" aria-label="可預約時段">
+                    @for (s of slots(); track s.id) {
+                      <label class="slot-option" [class.is-selected]="slotId === s.id"
+                        ><input
+                          type="radio"
+                          name="booking-slot"
+                          [value]="s.id"
+                          [(ngModel)]="slotId" /><span class="slot-date"
+                          >{{ s.startsAt | date: 'M 月 d 日' : '+0800'
+                          }}<small>{{ weekday(s.startsAt) }}</small></span
+                        ><span class="slot-time"
+                          >{{ s.startsAt | date: 'HH:mm' : '+0800'
+                          }}<span aria-hidden="true"> – </span
+                          >{{ s.endsAt | date: 'HH:mm' : '+0800' }}</span
+                        ><span class="slot-remaining">尚餘 {{ s.remaining }} 位</span
+                        ><span class="radio-mark" aria-hidden="true"></span
+                      ></label>
+                    }
+                  </div>
+                  @if (!busy() && !slots().length && !refreshRequired() && !error()) {
+                    <div class="inline-empty">
+                      <strong>目前沒有合適的開放時段</strong>
+                      <p>請稍後查看，或聯繫服務人員協助安排。</p>
+                    </div>
+                  }
+                </div>
+              }
+              @if (selectedSlot(); as selected) {
+                <div class="booking-summary" aria-live="polite">
+                  <span class="summary-label">確認這次的安排</span
+                  ><strong>{{ selectedOrder()?.name }}</strong>
+                  <p>
+                    {{ selected.startsAt | date: 'M 月 d 日' : '+0800' }}
+                    {{ weekday(selected.startsAt) }} ·
+                    {{ selected.startsAt | date: 'HH:mm' : '+0800' }}–{{
+                      selected.endsAt | date: 'HH:mm' : '+0800'
+                    }}
+                  </p>
+                  <small>送出後仍需服務人員確認，並非立即完成預約。</small>
+                </div>
+              }
+              <div class="submit-area">
+                <button
+                  type="button"
+                  class="primary-button submit-button"
+                  (click)="submit()"
+                  [disabled]="!orderId || !slotId"
+                >
+                  {{ busy() ? '正在處理…' : '送出預約申請' }}<span aria-hidden="true">→</span>
+                </button>
+                <p>送出後將暫占時段，最長保留 24 小時，最晚於時段開始時到期。</p>
+              </div>
+            </fieldset>
+          }
+        </section>
+
+        }
+        @if(!treatmentsMode || screen()==='history'){
+        <section #bookingHistory id="booking-history" tabindex="-1" class="history-section" aria-labelledby="history-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">YOUR RESERVATIONS</p>
+              <h2 id="history-title">我的申請</h2>
+            </div>
+            <button
+              type="button"
+              class="refresh-button"
+              (click)="load()"
+              [disabled]="busy() || unknown()"
+            >
+              <span aria-hidden="true">↻</span> 更新進度
+            </button>
+          </div>
+          <div class="history-filters" role="group" aria-label="依申請狀態篩選">
+            @for (filter of historyFilters; track filter.value) {
+              <button type="button" [attr.data-filter]="filter.value" [attr.aria-pressed]="historyStatus() === filter.value" (click)="historyStatus.set(filter.value); cancelTarget.set(null)">
+                {{ filter.label }} <span>{{ historyCounts()[filter.value] }}</span>
+              </button>
+            }
+          </div>
+          <p class="sr-only" role="status">{{ selectedStatusLabel() }}，{{ filteredRequests().length }} 筆申請</p>
+          @for (r of filteredRequests(); track r.id) {
+            <article class="request-card">
+              <div class="request-top">
+                <span class="request-reference">訂單 #{{ r.order_id }}</span
+                ><span class="status-badge" [attr.data-status]="r.status">{{
+                  statusLabel(r.status)
+                }}</span>
+              </div>
+              <h3>您的療程安排</h3>
+              <div class="request-time">
+                <span class="calendar-icon" aria-hidden="true"
+                  ><svg viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="5" width="18" height="16" rx="3" />
+                    <path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2" /></svg
+                ></span>
+                <div>
+                  <strong
+                    >{{ r.starts_at | date: 'yyyy 年 M 月 d 日' : '+0800'
+                    }}<small>{{ weekday(r.starts_at) }}</small></strong
+                  >
+                  <p>
+                    {{ r.starts_at | date: 'HH:mm' : '+0800' }} –
+                    {{ r.ends_at | date: 'HH:mm' : '+0800' }}<span>台灣時間</span>
+                  </p>
+                </div>
+              </div>
+              @if (r.status === 'pending') {
+                <div class="pending-note">
+                  <span class="pending-dot" aria-hidden="true"></span>
+                  <p>
+                    服務人員確認中。時段暫占至
+                    <strong>{{ r.expires_at | date: 'M/d HH:mm' : '+0800' }}</strong
+                    >，請留意您的申請進度。
+                  </p>
+                </div>
+                @if (cancelTarget() === r.id) {
+                  <div class="cancel-confirm" role="group" aria-label="確認取消申請">
+                    <p>取消後將釋放時段，確定要取消嗎？</p>
+                    <div>
+                      <button
+                        type="button"
+                        class="secondary-button"
+                        (click)="cancelTarget.set(null)"
+                        [disabled]="busy() || unknown()"
+                      >
+                        保留申請</button
+                      ><button
+                        type="button"
+                        class="danger-button"
+                        (click)="cancel(r); cancelTarget.set(null)"
+                        [disabled]="
+                          busy() || unknown() || refreshRequired() || (liffMode && !lineReady())
+                        "
+                      >
+                        確認取消
+                      </button>
+                    </div>
+                  </div>
+                } @else {
+                  <button
+                    type="button"
+                    class="cancel-button"
+                    (click)="cancelTarget.set(r.id)"
+                    [disabled]="
+                      busy() || unknown() || refreshRequired() || (liffMode && !lineReady())
+                    "
+                  >
+                    取消申請
+                  </button>
+                }
+              }
+              @if (r.status === 'approved') {
+                <p class="approved-note">
+                  預約已確認，期待您的到訪。如需調整時間，請聯繫服務人員。
+                </p>
+              }
+              @if (r.decision_reason) {
+                <p class="decision-note">處理說明：{{ r.decision_reason }}</p>
+              }
+            </article>
+          } @empty {
+            @if (dataLoaded() && !busy() && !refreshRequired()) {
+              <div class="history-empty">
+                <span aria-hidden="true">◷</span>
+                @if (requests().length) {
+                  <p>目前沒有「{{ selectedStatusLabel() }}」的申請</p>
+                  <small>可切換其他狀態或「全部」查看紀錄。</small>
+                } @else {
+                  <p>還沒有預約申請</p>
+                  <small>送出後，您的申請進度會顯示在這裡。</small>
+                }
+              </div>
+            } @else {
+              <p class="history-placeholder">完成身分驗證並載入資料後，即可查看申請進度。</p>
+            }
+          }
+        </section>}
+      </div>
+
+      @if(!treatmentsMode){
+      <aside class="booking-guide" aria-labelledby="guide-title">
+        <p class="eyebrow">BEFORE YOUR VISIT</p>
+        <h2 id="guide-title">注意事項</h2>
+        <ul>
+          <li>
+            <span>01</span>
+            <div>
+              <strong>已付款療程才能預約</strong>
+              <p>完成匯款核對後，療程才會出現在可選清單。</p>
+            </div>
+          </li>
+          <li>
+            <span>02</span>
+            <div>
+              <strong>送出後，等候確認</strong>
+              <p>申請將暫占時段，服務人員確認後才是正式預約。</p>
+            </div>
+          </li>
+          <li>
+            <span>03</span>
+            <div>
+              <strong>需要調整安排？</strong>
+              <p>待確認時可取消申請；已確認的預約，請聯繫服務人員協助改期。</p>
+            </div>
+          </li>
+        </ul>
+        <div class="guide-footer">所有日期與時間<strong>皆以台灣時間顯示</strong></div>
+      </aside>}
+    </div>
+    }
+  }
+  <footer class="booking-footer">
+    <span aria-hidden="true">✧</span> 每一次照顧，都值得好好安排。
+  </footer>
+</main>

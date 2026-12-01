@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <rect width="300" height="300" fill="#f3f5ef"/>
+  <circle cx="150" cy="137" r="77" fill="#e7eddf"/>
+  <g fill="none" stroke="#7f9475" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M150 176v-64m0 40c-27 0-42-17-42-43 26 0 42 16 42 43Zm0-12c0-30 18-47 47-47 0 28-18 47-47 47Z"/>
+  </g>
+  <text x="150" y="245" text-anchor="middle" font-family="Georgia,serif" font-size="14" letter-spacing="3" fill="#63755c">CHENG YI</text>
+</svg>

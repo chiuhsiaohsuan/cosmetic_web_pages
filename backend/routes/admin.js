@@ -10,7 +10,7 @@ router.get('/users',verifyToken, verifyAdmin, async (req, res)=>{
 
     try {
 
-        const [rows] = await db.query(
+        const [rows] = await db.promise().query(
             `
             SELECT 
                 id,

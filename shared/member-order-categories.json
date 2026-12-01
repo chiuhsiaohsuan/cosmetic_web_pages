@@ -1,0 +1,34 @@
+{
+  "categories": [
+    { "id": "all", "label": "全部" },
+    { "id": "awaiting_payment", "label": "待付款" },
+    { "id": "awaiting_shipment", "label": "待出貨" },
+    { "id": "shipped", "label": "已出貨" },
+    { "id": "completed", "label": "已完成" },
+    { "id": "cancelled", "label": "已取消" },
+    { "id": "after_sales", "label": "售後／退款" }
+  ],
+  "rules": [
+    { "category": "cancelled", "orderStatuses": ["已取消"] },
+    { "category": "completed", "orderStatuses": ["已完成"] },
+    { "category": "shipped", "orderStatuses": ["已出貨"] },
+    { "category": "awaiting_shipment", "orderStatuses": ["已成立"], "paymentMethods": ["points"] },
+    {
+      "category": "awaiting_shipment",
+      "orderStatuses": ["已成立"],
+      "paymentMethods": ["cash_on_delivery"]
+    },
+    {
+      "category": "awaiting_shipment",
+      "orderStatuses": ["已成立"],
+      "paymentMethods": ["bank_transfer"],
+      "paymentStatuses": ["已付款"]
+    },
+    {
+      "category": "awaiting_payment",
+      "orderStatuses": ["待付款", "已成立"],
+      "paymentMethods": ["bank_transfer"],
+      "paymentStatuses": ["未付款", "待確認"]
+    }
+  ]
+}

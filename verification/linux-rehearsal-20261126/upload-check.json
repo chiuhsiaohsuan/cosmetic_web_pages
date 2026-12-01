@@ -1,0 +1,90 @@
+{
+  "root": "/var/lib/cosmetic/uploads",
+  "results": [
+    {
+      "name": "UPLOAD_ROOT outside release",
+      "ok": true,
+      "detail": "/var/lib/cosmetic/uploads"
+    },
+    {
+      "name": "sharp png encode/decode",
+      "ok": true,
+      "detail": "204 bytes"
+    },
+    {
+      "name": "sharp jpeg encode/decode",
+      "ok": true,
+      "detail": "286 bytes"
+    },
+    {
+      "name": "sharp webp encode/decode",
+      "ok": true,
+      "detail": "76 bytes"
+    },
+    {
+      "name": "sharp png->webp convert",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "upload 3 formats accepted",
+      "ok": true,
+      "detail": "[\"products/b4935631-9b56-40bc-b57b-3f2ec5f504d6.png\",\"products/8007813b-851e-46d1-8797-7956cdc4f579.jpg\",\"products/728ca800-62a5-40a8-bf63-872c420c4986.webp\"]"
+    },
+    {
+      "name": "stored .png readable/decodable",
+      "ok": true,
+      "detail": "mode 640"
+    },
+    {
+      "name": "stored .png not world-writable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "stored .jpg readable/decodable",
+      "ok": true,
+      "detail": "mode 640"
+    },
+    {
+      "name": "stored .jpg not world-writable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "stored .webp readable/decodable",
+      "ok": true,
+      "detail": "mode 640"
+    },
+    {
+      "name": "stored .webp not world-writable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fake PNG rejected",
+      "ok": true,
+      "detail": "圖片內容與格式不符"
+    },
+    {
+      "name": "GIF rejected by type",
+      "ok": true,
+      "detail": "僅接受 PNG、JPEG 或 WebP 圖片"
+    },
+    {
+      "name": ">5 MiB rejected",
+      "ok": true,
+      "detail": "每張圖片不得超過 5 MiB"
+    },
+    {
+      "name": "uncommitted upload cleaned up",
+      "ok": true,
+      "detail": "files 3 -> 3"
+    },
+    {
+      "name": "private root writable by service user",
+      "ok": true,
+      "detail": "/var/lib/cosmetic/uploads.sku-private"
+    }
+  ]
+}

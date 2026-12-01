@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-10-20T15:24:37.818Z",
+  "approvedBaselineCreated": false,
+  "historicalUuidVerification": "UNKNOWN",
+  "auditEvidenceUnchanged": true,
+  "autoCnfMatchesProposal": true,
+  "binaryMatchesPriorObservation": true,
+  "newTests": {
+    "tests": 29,
+    "pass": 29,
+    "fail": 0,
+    "skip": 0,
+    "todo": 0
+  },
+  "backendTests": {
+    "tests": 184,
+    "pass": 184,
+    "fail": 0,
+    "skip": 0,
+    "todo": 0
+  },
+  "liveMysqlTestsExecuted": 0,
+  "accountsChanged": false,
+  "filesystemAclApplied": false,
+  "operationalReady": false
+}

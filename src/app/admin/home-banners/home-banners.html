@@ -1,0 +1,227 @@
+<section class="admin-workspace">
+  <header class="page-header">
+    <div>
+      <h1>首頁視覺</h1>
+    </div>
+    <button
+      type="button"
+      (click)="open()"
+      [disabled]="loading() || saving() || sorting() || needsReload() || !!error()"
+    >
+      ＋ 新增輪播圖片
+    </button>
+  </header>
+  @if (message()) {
+    <p role="status">{{ message() }}</p>
+  }
+  @if (sortError()) {
+    <div class="sort-error" role="alert">
+      <span>{{ sortError() }}</span
+      ><button type="button" class="secondary" (click)="load()" [disabled]="loading() || sorting()">
+        重新讀取
+      </button>
+    </div>
+  }
+  <p id="banner-sort-help" class="sr-only">
+    拖曳把手可調整順序；鍵盤可使用上、下方向鍵，或 Home、End 移至最前、最後。放開後自動儲存，Escape
+    取消拖曳。
+  </p>
+  <section class="admin-list-card">
+    <header class="admin-list-header">
+      <h2>輪播圖片</h2>
+      @if (!loading() && !error()) {
+        <span>依此順序在首頁輪播，拖曳左側把手調整 · 共 {{ rows().length }} 張</span>
+      }
+    </header>
+    @if (loading()) {
+      <app-admin-state kind="loading" title="正在讀取輪播圖片" />
+    } @else if (error()) {
+      <app-admin-state
+        kind="error"
+        title="無法顯示輪播圖片"
+        [detail]="error()"
+        action="重新讀取"
+        (activate)="load()"
+      />
+    } @else if (!rows().length) {
+      <app-admin-state
+        title="尚未新增輪播圖片"
+        detail="新增圖片並上架後，便會顯示於首頁。"
+        action="新增輪播圖片"
+        (activate)="open()"
+      />
+    } @else {
+      <div class="admin-table-scroll banner-table">
+        <table [attr.aria-busy]="sorting()">
+          <thead>
+            <tr>
+              <th class="banner-order">排序</th>
+              <th>圖片</th>
+              <th>圖片說明</th>
+              <th>狀態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.id; let index = $index) {
+              <tr
+                [attr.data-banner-id]="row.id"
+                [class.is-dragging]="dragging() === row.id"
+                [class.is-drop-target]="dropTarget() === row.id && dragging() !== row.id"
+              >
+                <td data-label="排序" class="banner-order">
+                  <div class="order-control">
+                    <button
+                      type="button"
+                      class="drag-handle"
+                      [attr.aria-label]="'拖曳排序：' + row.alt"
+                      aria-describedby="banner-sort-help"
+                      [disabled]="
+                        loading() || saving() || sorting() || needsReload() || rows().length < 2
+                      "
+                      (pointerdown)="startDrag($event, row)"
+                      (pointermove)="moveDrag($event)"
+                      (pointerup)="endDrag($event)"
+                      (pointercancel)="cancelDrag()"
+                      (lostpointercapture)="cancelDrag()"
+                      (keydown)="sortKey($event, row)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="8" cy="5" r="1.6" />
+                        <circle cx="16" cy="5" r="1.6" />
+                        <circle cx="8" cy="12" r="1.6" />
+                        <circle cx="16" cy="12" r="1.6" />
+                        <circle cx="8" cy="19" r="1.6" />
+                        <circle cx="16" cy="19" r="1.6" />
+                      </svg></button
+                    ><span>{{ index + 1 }}</span>
+                  </div>
+                </td>
+                <td data-label="圖片預覽">
+                  <img
+                    class="banner-thumb"
+                    [src]="api.imageUrl(row.image)"
+                    [alt]="row.alt"
+                    draggable="false"
+                  />
+                </td>
+                <td data-label="圖片說明">{{ row.alt }}</td>
+                <td data-label="狀態">
+                  <span class="admin-status" [attr.data-state]="row.active ? 'active' : 'paused'">{{
+                    row.active ? '上架中' : '未上架'
+                  }}</span>
+                </td>
+                <td data-label="操作">
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="secondary"
+                      (click)="open(row)"
+                      [disabled]="sorting() || saving() || needsReload()"
+                    >
+                      編輯</button
+                    ><button
+                      type="button"
+                      class="danger-outline"
+                      (click)="requestDelete(row)"
+                      [disabled]="sorting() || saving() || needsReload()"
+                    >
+                      刪除
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>
+@if (editor() || deleting()) {
+  <dialog
+    #dialog
+    class="banner-editor"
+    aria-labelledby="banner-dialog-title"
+    (cancel)="close($event)"
+  >
+    <header class="admin-dialog-header">
+      <h2 id="banner-dialog-title">
+        {{ deleting() ? '刪除輪播圖片' : original ? '編輯輪播圖片' : '新增輪播圖片' }}
+      </h2>
+      <button
+        type="button"
+        class="close-btn"
+        aria-label="關閉輪播視窗"
+        (click)="close()"
+        [disabled]="saving()"
+      >
+        ×
+      </button>
+    </header>
+    @if (deleting(); as row) {
+      <p>確定刪除「{{ row.alt }}」？此操作無法復原。</p>
+      @if (formError()) {
+        <p role="alert">{{ formError() }}</p>
+      }
+      <div class="form-actions">
+        <button type="button" class="secondary" (click)="close()" [disabled]="saving()">取消</button
+        ><button
+          type="button"
+          class="danger"
+          (click)="remove()"
+          [disabled]="saving() || uncertain()"
+        >
+          確認刪除
+        </button>
+      </div>
+    } @else {
+      <form #form="ngForm" (ngSubmit)="save()">
+        <fieldset [disabled]="saving() || uncertain()">
+          <div class="image-field">
+            <span class="field-title">輪播圖片</span>
+            <div class="image-frame">
+              @if (preview()) { <img class="banner-preview" [src]="preview()" alt="輪播圖片預覽" /> }
+              @else { <span class="placeholder">尚未選擇圖片</span> }
+            </div>
+            <div class="image-row">
+              <label class="file-button">{{ preview() ? '更換圖片' : '選擇圖片' }}<input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  (change)="selectImage($event)"
+              /></label>
+              <small>PNG、JPEG 或 WebP，最多 5 MiB；建議所有輪播圖使用相同的橫幅比例。</small>
+            </div>
+            @if (imageLoading()) { <p role="status">正在讀取圖片，完成後即可儲存。</p> }
+          </div>
+          <label
+            >圖片說明<small>圖片無法顯示時的替代文字，也供螢幕閱讀器朗讀</small><input
+              name="alt"
+              [(ngModel)]="draft.alt"
+              required
+              maxlength="150"
+              placeholder="例如：海鑽石系列新品"
+          /></label>
+          <label class="banner-check"
+            ><input type="checkbox" name="active" [(ngModel)]="draft.active" /><span
+              >上架至官網首頁</span
+            ></label
+          >
+        </fieldset>
+        @if (formError()) {
+          <p role="alert">{{ formError() }}</p>
+        }
+        <div class="form-actions">
+          <button type="button" class="secondary" (click)="close()" [disabled]="saving()">
+            取消</button
+          ><button
+            type="submit"
+            [disabled]="saving() || uncertain() || imageLoading() || form.invalid || (!original && !image)"
+          >
+            {{ saving() ? '儲存中…' : '儲存輪播' }}
+          </button>
+        </div>
+      </form>
+    }
+  </dialog>
+}

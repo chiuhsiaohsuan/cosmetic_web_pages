@@ -1,0 +1,90 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../enviroments/enviroment';
+
+export interface CommerceOrderRow {
+  id: number | string;
+  order_id: number | string;
+  kind: 'physical' | 'service';
+  order_status: string;
+  payment_status: string;
+  total_amount: string | number;
+  receiver_name: string;
+  created_at: string;
+  payment_due_at: string;
+  reported_at: string | null;
+  bank_received_at: string | null;
+  refund_state: string;
+  appointment_status?: string | null;
+  starts_at?: string | null;
+}
+export interface CommercePayment { id: number | string; payer_name: string; account_last5: string; amount: string | number; status: string; }
+export interface CommerceOrderDetail {
+  order: CommerceOrderRow & { shipping_paid?: number; goods_paid?: string };
+  items: { id: string; product_name_snapshot: string; quantity: number; price: string; goods_paid_snapshot: string }[];
+  payments: CommercePayment[];
+  refunds: CommerceRefund[];
+}
+export interface CommerceRefund {
+  id: string; order_id?: string; goods_amount: string | number; shipping_amount: string | number; reason: string; status: string;
+  refund_reference?: string | null; created_at?: string;
+  items?: { order_item_id: string; product_name_snapshot: string; quantity: number; goods_amount: string | number }[];
+}
+export interface CommerceService {
+  id: string; name: string; product_code: string; price: string; member_price: string | null; status: string;
+  family_id: string; sku_version: string; description: string; main_asset_id: string;
+}
+export interface CommerceNotification { id: string; kind: string; status: string; not_before: string; order_id?: string; inAppDelivered?: boolean; lineEnabled?: boolean; }
+
+/** Thrown when the server may or may not have applied a change; the page must reload instead of retrying. */
+export class OutcomeUnknownError extends Error {}
+
+/** Admin side of the commerce API (payments, refunds, treatments, notifications). */
+@Injectable({ providedIn: 'root' })
+export class CommerceAdminApi {
+  private readonly http = inject(HttpClient);
+  readonly base = environment.apiUrl + '/commerce';
+
+  orders() { return firstValueFrom(this.http.get<{ items: CommerceOrderRow[] }>(this.base + '/orders')).then((r) => r.items); }
+  order(id: string | number) { return firstValueFrom(this.http.get<CommerceOrderDetail>(this.base + '/orders/' + encodeURIComponent(String(id)))); }
+  refunds() { return firstValueFrom(this.http.get<{ items: CommerceRefund[] }>(this.base + '/admin/refunds')).then((r) => r.items); }
+  services() { return firstValueFrom(this.http.get<{ items: CommerceService[] }>(this.base + '/admin/services')).then((r) => r.items); }
+  notifications() { return firstValueFrom(this.http.get<{ items: CommerceNotification[] }>(this.base + '/admin/notifications')).then((r) => r.items); }
+
+  confirmPayment(id: string | number, bankReceivedAt: string) { return this.send('POST', `/admin/orders/${id}/confirm-payment`, { bankReceivedAt }); }
+  rejectPayment(id: string | number, reason: string) { return this.send('POST', `/admin/orders/${id}/reject-payment`, { reason }); }
+  decideRefund(id: string, approved: boolean, refundReference: string) {
+    return this.send('POST', `/admin/refunds/${id}/decision`, { approved, ...(approved ? { refundReference } : {}) });
+  }
+  createService(body: { name: string; description: string; code: string; categoryId: string; mainAssetId: string; price: string; memberPrice: string | null }) {
+    return this.send<{ productId: string; familyId: string }>('POST', '/admin/services', body);
+  }
+  setServiceStatus(service: CommerceService, status: 'active' | 'inactive') {
+    return this.send('PATCH', `/admin/services/${service.id}/status`, { expectedVersion: service.sku_version, status });
+  }
+  setServicePrice(service: { id: string; sku_version: string }, price: string, memberPrice: string | null) {
+    return this.send('PATCH', `/admin/services/${service.id}/price`, { expectedVersion: service.sku_version, price, memberPrice });
+  }
+  completeService(orderId: string | number) { return this.send('POST', `/admin/orders/${orderId}/complete-service`, {}); }
+
+  private async send<T = unknown>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> {
+    try {
+      return await firstValueFrom(this.http.request<T>(method, this.base + path, { body, headers: { 'Idempotency-Key': crypto.randomUUID() } }));
+    } catch (e) {
+      if (!(e instanceof HttpErrorResponse) || e.status === 0 || e.status >= 500 || e.error?.outcome === 'unknown')
+        throw new OutcomeUnknownError('無法確認操作是否完成。請重新整理頁面確認結果，不要重複送出。');
+      throw e;
+    }
+  }
+}
+
+/** Human-readable message for an API error. */
+export function commerceMessage(e: unknown, fallback = '操作未完成，請重新整理後再試。') {
+  if (e instanceof OutcomeUnknownError) return e.message;
+  if (e instanceof HttpErrorResponse) {
+    if (e.status === 503) return '交易功能目前未開放，請聯繫系統管理員。';
+    return e.error?.message || fallback;
+  }
+  return e instanceof Error ? e.message : fallback;
+}

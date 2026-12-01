@@ -1,313 +1,49 @@
-const express = require('express');
-const router = express.Router();
-
-const db = require('../db');
-// 提交付款資訊
-router.post('/', (req, res) => {
-
-    const {
-        order_id,
-        payer_name,
-        account_last5,
-        amount
-    } = req.body;
-
-    // 檢查資料
-    if (!order_id || !payer_name || !account_last5 || !amount) {
-        return res.status(400).json({
-            message: "缺少付款資料"
-        });
-    }
-
-    // 確認匯款後五碼格式
-    if (!/^\d{5}$/.test(account_last5)) {
-        return res.status(400).json({
-            message: "匯款後五碼必須是 5 位數字"
-        });
-    }
-
-    // 1. 先查詢訂單
-    const orderSql = `
-        SELECT
-            id,
-            user_id,
-            total_amount,
-            order_status,
-            payment_status
-        FROM orders
-        WHERE id = ?
-    `;
-
-    db.query(orderSql, [order_id], (err, orders) => {
-
-        if (err) {
-            console.error("查詢訂單失敗", err);
-
-            return res.status(500).json({
-                message: "查詢訂單失敗"
-            });
-        }
-
-        // 找不到訂單
-        if (orders.length === 0) {
-            return res.status(404).json({
-                message: "找不到訂單"
-            });
-        }
-
-        const order = orders[0];
-
-        // 訂單已取消
-        if (order.order_status === "已取消") {
-            return res.status(400).json({
-                message: "訂單已取消"
-            });
-        }
-
-        // 已經付款
-        if (order.payment_status === "已付款") {
-            return res.status(400).json({
-                message: "此訂單已付款"
-            });
-        }
-
-        // 確認金額
-        if (Number(amount) !== Number(order.total_amount)) {
-            return res.status(400).json({
-                message: `匯款金額錯誤，應付金額為 ${order.total_amount}`
-            });
-        }
-
-        // 2. 檢查是否已經送過付款資料
-        const checkPaymentSql = `
-            SELECT id
-            FROM payments
-            WHERE order_id = ?
-              AND status = '待確認'
-        `;
-
-        db.query(checkPaymentSql, [order_id], (err, payments) => {
-
-            if (err) {
-                console.error("查詢付款資料失敗", err);
-
-                return res.status(500).json({
-                    message: "查詢付款資料失敗"
-                });
-            }
-
-            if (payments.length > 0) {
-                return res.status(400).json({
-                    message: "此訂單已有待確認的付款資料"
-                });
-            }
-
-            // 3. 新增付款資料
-            const paymentSql = `
-                INSERT INTO payments
-                (
-                    order_id,
-                    payer_name,
-                    account_last5,
-                    amount,
-                    status
-                )
-                VALUES (?, ?, ?, ?, '待確認')
-            `;
-
-            db.query(
-                paymentSql,
-                [
-                    order_id,
-                    payer_name,
-                    account_last5,
-                    amount
-                ],
-                (err, result) => {
-
-                    if (err) {
-                        console.error("建立付款資料失敗", err);
-
-                        return res.status(500).json({
-                            message: "建立付款資料失敗"
-                        });
-                    }
-
-                    // 4. 更新訂單付款狀態
-                    const updateOrderSql = `
-                        UPDATE orders
-                        SET payment_status = '待確認'
-                        WHERE id = ?
-                    `;
-
-                    db.query(
-                        updateOrderSql,
-                        [order_id],
-                        (err) => {
-
-                            if (err) {
-                                console.error(
-                                    "更新訂單付款狀態失敗",
-                                    err
-                                );
-
-                                return res.status(500).json({
-                                    message: "更新訂單付款狀態失敗"
-                                });
-                            }
-
-                            res.status(201).json({
-                                message: "付款資訊已送出，等待後台確認",
-                                payment_id: result.insertId,
-                                order_id: order_id
-                            });
-
-                        }
-                    );
-
-                }
-            );
-
-        });
-
-    });
-
-});
-// 後台確認付款
-router.put('/:id/confirm', (req, res) => {
-
-    const paymentId = req.params.id;
-
-    db.beginTransaction((err) => {
-
-        if (err) {
-            console.error("Transaction 開始失敗", err);
-
-            return res.status(500).json({
-                message: "確認付款失敗"
-            });
-        }
-
-        const paymentSql = `
-            SELECT
-                p.id,
-                p.order_id,
-                p.amount,
-                p.status,
-                o.total_amount
-            FROM payments p
-            JOIN orders o
-                ON p.order_id = o.id
-            WHERE p.id = ?
-        `;
-
-        db.query(paymentSql, [paymentId], (err, results) => {
-
-            if (err) {
-                return db.rollback(() => {
-                    res.status(500).json({
-                        message: "查詢付款資料失敗"
-                    });
-                });
-            }
-
-            if (results.length === 0) {
-                return db.rollback(() => {
-                    res.status(404).json({
-                        message: "找不到付款資料"
-                    });
-                });
-            }
-
-            const payment = results[0];
-
-            if (payment.status === "已確認") {
-                return db.rollback(() => {
-                    res.status(400).json({
-                        message: "此付款已確認"
-                    });
-                });
-            }
-
-            if (Number(payment.amount) !== Number(payment.total_amount)) {
-                return db.rollback(() => {
-                    res.status(400).json({
-                        message: "付款金額與訂單金額不符"
-                    });
-                });
-            }
-
-            // 更新 payments
-            const updatePaymentSql = `
-                UPDATE payments
-                SET
-                    status = '已確認',
-                    confirmed_at = NOW()
-                WHERE id = ?
-            `;
-
-            db.query(
-                updatePaymentSql,
-                [paymentId],
-                (err) => {
-
-                    if (err) {
-                        return db.rollback(() => {
-                            res.status(500).json({
-                                message: "更新付款狀態失敗"
-                            });
-                        });
-                    }
-
-                    // 更新 orders
-                    const updateOrderSql = `
-                        UPDATE orders
-                        SET
-                            payment_status = '已付款',
-                            order_status = '已成立',
-                            paid_at = NOW()
-                        WHERE id = ?
-                    `;
-
-                    db.query(
-                        updateOrderSql,
-                        [payment.order_id],
-                        (err) => {
-
-                            if (err) {
-                                return db.rollback(() => {
-                                    res.status(500).json({
-                                        message: "更新訂單狀態失敗"
-                                    });
-                                });
-                            }
-
-                            db.commit((err) => {
-
-                                if (err) {
-                                    return db.rollback(() => {
-                                        res.status(500).json({
-                                            message: "確認付款失敗"
-                                        });
-                                    });
-                                }
-
-                                res.json({
-                                    message: "付款確認成功",
-                                    payment_id: paymentId,
-                                    order_id: payment.order_id
-                                });
-
-                            });
-                        }
-                    );
-                }
-            );
-
-        });
-
-    });
-
-});
-
+const router = require('express').Router();
+const s = require('../services/orders');
+const M = require('../services/money');
+router.use(require('../middleware/verifyToken'));
+router.post(
+  '/',
+  s.run((req) =>
+    s.transaction(async (c) => {
+      if (req.paymentAmountLexicalValid === false) s.fail('Invalid payment amount format', 400);
+      const b = req.body,
+        o = await s.locked(c, b.order_id, req.user.id);
+      if (o.payment_method === 'points') s.fail('點數兌換訂單不開放匯款申報', 409);
+      if (o.payment_method === 'cash_on_delivery') s.fail('貨到付款訂單不需申報銀行匯款', 409);
+      if (
+        typeof b.payer_name !== 'string' ||
+        !b.payer_name.trim() ||
+        b.payer_name.length > 50 ||
+        !/^\d{5}$/.test(b.account_last5) ||
+        M.parseMoneyToCents(b.amount) !== M.parseMoneyToCents(o.total_amount)
+      )
+        s.fail('付款資料或金額錯誤');
+      if (o.order_status !== '待付款' || o.payment_status !== '未付款')
+        s.fail('此訂單不可重複申報付款', 409);
+      const [r] = await c.query(
+        "INSERT INTO payments (order_id,payer_name,account_last5,amount,status) VALUES (?,?,?,?,'待確認')",
+        [o.id, b.payer_name, b.account_last5, M.formatCents(M.parseMoneyToCents(o.total_amount))],
+      );
+      await c.query("UPDATE orders SET payment_status='待確認' WHERE id=?", [o.id]);
+      return { payment_id: r.insertId, order_id: o.id, message: '付款資訊已送出，等待後台確認' };
+    }),
+  ),
+);
+router.put(
+  '/:id/confirm',
+  require('../middleware/verifyAdmin'),
+  s.run((req) =>
+    s.transaction(async (c) => {
+      const [rows] = await c.query('SELECT order_id FROM payments WHERE id=?', [req.params.id]);
+      if (!rows.length) s.fail('找不到付款資料', 404);
+      const o = await s.locked(c, rows[0].order_id);
+      const [[p]] = await c.query('SELECT * FROM payments WHERE id=? FOR UPDATE', [req.params.id]);
+      if (M.parseMoneyToCents(p.amount) !== M.parseMoneyToCents(o.total_amount) || !['待確認', '已確認'].includes(p.status))
+        s.fail('付款狀態或金額不符');
+      await s.confirmPayment(c, o);
+      return { order_id: o.id, message: '付款確認成功' };
+    }),
+  ),
+);
 module.exports = router;

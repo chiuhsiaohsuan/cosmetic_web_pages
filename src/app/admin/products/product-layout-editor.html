@@ -1,0 +1,214 @@
+<fieldset class="flexible-fields" [disabled]="disabled()">
+  @if (area() === 'basic') {
+    <div class="template-tools">
+      <div>
+        <label for="product-template">內容範本</label
+        ><select
+          id="product-template"
+          [ngModel]="selection"
+          (ngModelChange)="selection = $event"
+          [ngModelOptions]="{ standalone: true }"
+          [disabled]="working() || templateNotEnabled() || templateUnavailable()"
+        >
+          <option value="">{{ templatePrompt() }}</option>
+          @for (t of templates(); track t.id) {
+            <option [value]="t.id">{{ t.name }}</option>
+          }
+        </select>
+      </div>
+      <button
+        type="button"
+        class="secondary"
+        (click)="applyTemplate()"
+        [disabled]="!selection || working() || templateNotEnabled() || templateUnavailable()"
+      >
+        套用範本
+      </button>
+    </div>
+    <div class="template-actions">
+      <button
+        type="button"
+        class="secondary"
+        (click)="savingTemplate.set(!savingTemplate()); error.set('')"
+        [disabled]="working() || templateNotEnabled()"
+      >
+        儲存目前編排為範本</button
+      ><button type="button" class="secondary" (click)="loadTemplates()" [disabled]="working()">
+        重新載入範本
+      </button>
+      @if (selection) {
+        <button
+          type="button"
+          class="danger-outline"
+          (click)="deleteTemplate()"
+          [disabled]="working()"
+        >
+          刪除範本
+        </button>
+      }
+    </div>
+    @if (savingTemplate()) {
+      <div class="template-save">
+        <label
+          >範本名稱<input
+            [(ngModel)]="templateName"
+            [ngModelOptions]="{ standalone: true }"
+            maxlength="80"
+            placeholder="例如：節慶禮盒系列" /></label
+        ><label class="skin-toggle"
+          ><input
+            type="checkbox"
+            [(ngModel)]="includeText"
+            [ngModelOptions]="{ standalone: true }"
+          />包含常用文字（不包含商品名稱、價格、庫存及圖片）</label
+        >
+        <div class="template-actions">
+          <button
+            type="button"
+            class="secondary"
+            (click)="savingTemplate.set(false)"
+            [disabled]="working()"
+          >
+            取消</button
+          ><button
+            type="button"
+            (click)="saveTemplate()"
+            [disabled]="working() || !templateName.trim() || uncertain"
+          >
+            {{ working() ? '儲存中…' : '確認儲存範本' }}
+          </button>
+        </div>
+      </div>
+    }
+    @if (templateNotEnabled()) {
+      <p role="status" class="field-note">目前環境尚未開放範本功能，仍可自行編排並儲存商品。</p>
+    }
+    @if (error()) {
+      <p role="alert" class="template-error">{{ error() }}</p>
+    }
+    @if (message()) {
+      <p role="status" class="field-note">{{ message() }}</p>
+    }
+    <label class="skin-toggle"
+      ><input
+        type="checkbox"
+        [ngModel]="value().showSkinTypes"
+        (ngModelChange)="patch({ showSkinTypes: $event })"
+        [ngModelOptions]="{ standalone: true }"
+      />設定適用膚質（選填）</label
+    >
+    <div class="fields-heading">
+      <h4>其他基本資訊</h4>
+      <button
+        type="button"
+        class="secondary"
+        (click)="addAttribute()"
+        [disabled]="value().attributes.length >= 12"
+      >
+        ＋ 新增資訊
+      </button>
+    </div>
+    @for (row of value().attributes; track $index) {
+      <div class="attribute-row">
+        <label
+          >資訊名稱<input
+            [ngModel]="row.label"
+            (ngModelChange)="updateAttribute($index, 'label', $event)"
+            [ngModelOptions]="{ standalone: true }"
+            maxlength="60" /></label
+        ><label
+          >資訊內容<input
+            [ngModel]="row.value"
+            (ngModelChange)="updateAttribute($index, 'value', $event)"
+            [ngModelOptions]="{ standalone: true }"
+            maxlength="2000"
+        /></label>
+        @if (showErrors() && !row.label.trim()) { <small class="template-error" role="alert">請填寫資訊名稱</small> }
+        <div class="field-actions">
+          <button
+            type="button"
+            class="secondary"
+            [attr.aria-label]="'上移資訊 ' + row.label"
+            (click)="move('attributes', $index, -1)"
+            [disabled]="$first"
+          >
+            ↑</button
+          ><button
+            type="button"
+            class="secondary"
+            [attr.aria-label]="'下移資訊 ' + row.label"
+            (click)="move('attributes', $index, 1)"
+            [disabled]="$last"
+          >
+            ↓</button
+          ><button
+            type="button"
+            class="danger-outline"
+            [attr.aria-label]="'移除資訊 ' + row.label"
+            (click)="remove('attributes', $index)"
+          >
+            移除
+          </button>
+        </div>
+      </div>
+    }
+  } @else {
+    <div class="fields-heading">
+      <p>自訂標題與內容，依需要增減及排序。</p>
+      <button
+        type="button"
+        class="secondary"
+        (click)="addSection()"
+        [disabled]="value().sections.length >= 16"
+      >
+        ＋ 新增內容
+      </button>
+    </div>
+    @for (row of value().sections; track $index) {
+      <section class="content-field">
+        <label
+          >內容標題<input
+            [ngModel]="row.title"
+            (ngModelChange)="updateSection($index, 'title', $event)"
+            [ngModelOptions]="{ standalone: true }"
+            maxlength="80" /></label
+        ><label
+          >內容文字<textarea
+            [ngModel]="row.body"
+            (ngModelChange)="updateSection($index, 'body', $event)"
+            [ngModelOptions]="{ standalone: true }"
+            maxlength="8000"
+            rows="5"
+          ></textarea>
+        </label>
+        @if (showErrors() && !row.title.trim()) { <small class="template-error" role="alert">請填寫內容標題</small> }
+        <div class="field-actions">
+          <button
+            type="button"
+            class="secondary"
+            [attr.aria-label]="'上移內容 ' + row.title"
+            (click)="move('sections', $index, -1)"
+            [disabled]="$first"
+          >
+            ↑ 上移</button
+          ><button
+            type="button"
+            class="secondary"
+            [attr.aria-label]="'下移內容 ' + row.title"
+            (click)="move('sections', $index, 1)"
+            [disabled]="$last"
+          >
+            ↓ 下移</button
+          ><button
+            type="button"
+            class="danger-outline"
+            [attr.aria-label]="'移除內容 ' + row.title"
+            (click)="remove('sections', $index)"
+          >
+            移除
+          </button>
+        </div>
+      </section>
+    }
+  }
+</fieldset>

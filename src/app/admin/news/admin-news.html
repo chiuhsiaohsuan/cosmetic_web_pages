@@ -1,119 +1,150 @@
-<div class="admin-news">
-
-  <h2>
-    {{ isEditing() ? '修改新聞' : '新增新聞' }}
-  </h2>
-
-  <form (ngSubmit)="saveNews()">
-
+<section class="admin-news admin-workspace">
+  <header class="page-header">
     <div>
-      <label for="date">日期</label>
-
-      <input
-        id="date"
-        type="date"
-        name="date"
-        [ngModel]="newsDate()"
-        (ngModelChange)="newsDate.set($event)"
-        required
-      >
+      <h1>最新消息</h1>
     </div>
-
-
-    <div>
-      <label for="title">標題</label>
-
-      <input
-        id="title"
-        type="text"
-        name="title"
-        [ngModel]="newsTitle()"
-        (ngModelChange)="newsTitle.set($event)"
-        placeholder="請輸入新聞標題"
-        required
-      >
+    <button type="button" (click)="startCreate()" [disabled]="saving() || deleting() || needsReview() || loading()">＋ 新增消息</button>
+  </header>
+  @if (message()) {
+    <p role="status" class="admin-notice">{{ message() }}</p>
+  }
+  @if (needsReview()) {
+    <div class="admin-notice" role="alert">
+      <p>{{ uncertainMessage }}</p>
+      <button type="button" class="secondary" (click)="loadNews()" [disabled]="loading() || editorOpen() || !!pendingDelete()">重新讀取列表</button>
     </div>
-
-
-    <button type="submit">
-      {{ isEditing() ? '儲存修改' : '新增新聞' }}
-    </button>
-
-
-    @if (isEditing()) {
-
-      <button
-        type="button"
-        (click)="resetForm()"
-      >
-        取消修改
-      </button>
-
-    }
-
-  </form>
-
-
-  <hr>
-
-
-  <h2>新聞列表</h2>
-
-
-  <table>
-
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>日期</th>
-        <th>標題</th>
-        <th>操作</th>
-      </tr>
-    </thead>
-
-
-    <tbody>
-
-      @for (news of newsList(); track news.id) {
-
-        <tr>
-
-          <td>
-            {{ news.id }}
-          </td>
-
-          <td>
-            {{ news.date }}
-          </td>
-
-          <td>
-            {{ news.title }}
-          </td>
-
-          <td>
-
-            <button
-              type="button"
-              (click)="editNews(news)"
-            >
-              編輯
+  }
+  @if (editorOpen()) {
+    <dialog
+      #newsDialog
+      class="admin-form-card news-editor"
+      aria-labelledby="news-editor-heading"
+      (cancel)="cancelEditor($event)"
+    >
+      <header class="admin-dialog-header">
+        <h2 id="news-editor-heading">{{ isEditing() ? '編輯消息' : '新增消息' }}</h2>
+        <button
+          type="button"
+          class="close-btn"
+          aria-label="關閉消息編輯"
+          (click)="resetForm()"
+          [disabled]="saving() || deleting()"
+        >
+          ×
+        </button>
+      </header>
+      <form #form="ngForm" (ngSubmit)="saveNews()">
+        <fieldset [disabled]="saving() || deleting() || needsReview()" class="admin-form-grid">
+          <div class="admin-field">
+            <label for="news-title">標題 <span aria-hidden="true">*</span></label
+            ><input
+              id="news-title"
+              type="text"
+              name="title"
+              [ngModel]="newsTitle()"
+              (ngModelChange)="newsTitle.set($event)"
+              placeholder="例如：12 月門市營業時間調整"
+              maxlength="200"
+              required
+            />
+            <small class="field-hint">顯示在官網首頁與最新消息頁。</small>
+          </div>
+          <div class="admin-field">
+            <label for="news-date">日期 <span aria-hidden="true">*</span></label
+            ><input
+              id="news-date"
+              type="date"
+              name="date"
+              [ngModel]="newsDate()"
+              (ngModelChange)="newsDate.set($event)"
+              required
+            />
+          </div>
+          <div class="form-actions">
+            <button type="button" class="secondary" (click)="resetForm()">取消</button
+            ><button type="submit" [disabled]="form.invalid || saving() || !newsTitle().trim()">
+              {{ saving() ? '儲存中…' : '儲存消息' }}
             </button>
-
-            <button
-              type="button"
-              (click)="deleteNews(news.id)"
-            >
-              刪除
-            </button>
-
-          </td>
-
-        </tr>
-
+          </div>
+        </fieldset>
+      </form>
+      @if (formError()) { <p class="admin-field-error" role="alert">{{ formError() }}</p> }
+      @if (needsReview()) { <button type="button" class="secondary" (click)="resetForm()">關閉並核對列表</button> }
+    </dialog>
+  }
+  <section class="admin-list-card">
+    <header class="admin-list-header">
+      <h2 #listHeading tabindex="-1">消息列表</h2>
+      @if (!loading() && !error()) {
+        <span>共 {{ newsList().length }} 則</span>
       }
-
-    </tbody>
-
-  </table>
-
-</div>
+    </header>
+    @if (loading()) {
+      <app-admin-state kind="loading" title="正在讀取消息" />
+    } @else if (error()) {
+      <app-admin-state
+        kind="error"
+        title="無法顯示消息"
+        [detail]="error()"
+        action="重新讀取"
+        (activate)="loadNews()"
+      />
+    } @else if (!newsList().length) {
+      <app-admin-state
+        title="目前沒有消息"
+        detail="使用右上角新增消息，建立官網最新消息。"
+        action="新增消息"
+        (activate)="startCreate()"
+      />
+    } @else {
+      <div class="admin-table-scroll" role="region" aria-label="消息列表" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-date">日期</th>
+              <th>標題</th>
+              <th class="col-actions">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (news of newsList(); track news.id) {
+              <tr>
+                <td class="col-date">{{ news.date | date: 'yyyy/MM/dd' }}</td>
+                <td class="col-title">{{ news.title }}</td>
+                <td class="col-actions">
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="secondary"
+                      (click)="editNews(news)"
+                      [disabled]="saving() || deleting() || needsReview()"
+                    >
+                      編輯</button
+                    ><button
+                      type="button"
+                      class="danger-outline"
+                      (click)="deleteNews(news.id)"
+                      [disabled]="saving() || deleting() || needsReview()"
+                    >
+                      刪除
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+  <dialog #deleteDialog class="news-delete-dialog" aria-labelledby="news-delete-title"
+    aria-describedby="news-delete-description" [attr.aria-busy]="deleting()" (cancel)="cancelDelete($event)">
+    <h2 id="news-delete-title">刪除消息</h2>
+    <p id="news-delete-description">確定要刪除「{{ pendingDelete()?.title }}」嗎？刪除後無法從此頁復原。</p>
+    @if (deleteError()) { <p class="admin-field-error" role="alert">{{ deleteError() }}</p> }
+    <div class="form-actions">
+      <button type="button" class="secondary" autofocus (click)="cancelDelete()" [disabled]="deleting()">保留消息</button>
+      <button type="button" class="delete-btn" (click)="confirmDelete()" [disabled]="deleting() || !pendingDelete() || needsReview()">{{ deleting() ? '刪除中…' : '確認刪除' }}</button>
+    </div>
+  </dialog>
+</section>

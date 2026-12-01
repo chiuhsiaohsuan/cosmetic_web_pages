@@ -1,0 +1,73 @@
+{
+  "version": 2,
+  "database": "cosmetic_test_line_acceptance_5047e416bd5f3e3b",
+  "databaseId": "6d93dc7e-a124-4c8a-94b4-be9808c2929d",
+  "server": {
+    "host": "127.0.0.1",
+    "port": 33307,
+    "version": "8.4.11",
+    "uuid": "ec5a8106-cc6d-11f1-9085-bcfce7f2591c",
+    "dataDirectory": "C:\\Users\\user\\Desktop\\網頁\\cosmetic\\tmp\\mysql8-p3\\data"
+  },
+  "schemaProfile": "p3-clean-005-v1",
+  "ddlDigest": "71cffa78a04d1d35f18f38be15a945d97c5363aee6ab735f25c1072e3c8317c2",
+  "accounts": {
+    "readonly": {
+      "user": "p3_ro_5047e416",
+      "host": "127.0.0.1"
+    },
+    "service": {
+      "user": "p3_svc_5047e416",
+      "host": "127.0.0.1"
+    }
+  },
+  "paths": {
+    "root": "C:\\ProgramData\\CosmeticLineP3\\acceptance-5047e416",
+    "state": "C:\\ProgramData\\CosmeticLineP3\\acceptance-5047e416\\state",
+    "journal": "C:\\ProgramData\\CosmeticLineP3\\acceptance-5047e416\\journal",
+    "approval": "C:\\ProgramData\\CosmeticLineP3\\acceptance-5047e416\\approval",
+    "once": "C:\\ProgramData\\CosmeticLineP3\\acceptance-5047e416\\once",
+    "baseline": "C:\\ProgramData\\CosmeticLineP3\\acceptance-5047e416\\baseline"
+  },
+  "acl": {
+    "executorSids": [
+      "S-1-5-21-3424453350-3708514365-1616155733-1001"
+    ]
+  },
+  "approval": {
+    "approved": false,
+    "reference": null,
+    "approvedAt": null
+  },
+  "creationPolicy": {
+    "mustNotExist": true,
+    "copyRows": false,
+    "initialMemberCount": 0,
+    "seedProducts": false,
+    "automaticRollback": false
+  },
+  "historicalVerification": "not_claimed",
+  "privilegeDigest": "1cd627e8ca12aa3d600269ebeabcc26948e2e40bf8b1326e480e84eab0739b9e",
+  "privateParent": "C:\\ProgramData\\CosmeticLineP3",
+  "parentPolicy": {
+    "version": 1,
+    "target": "C:\\ProgramData\\CosmeticLineP3",
+    "executorSid": "S-1-5-21-3424453350-3708514365-1616155733-1001",
+    "operatorSid": "S-1-5-21-3424453350-3708514365-1616155733-1001",
+    "ownerSid": "S-1-5-32-544",
+    "inheritanceProtected": true,
+    "sddl": "O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;S-1-5-21-3424453350-3708514365-1616155733-1001)",
+    "creationMethod": "CreateDirectoryW-with-DirectorySecurity",
+    "mustNotExist": true,
+    "rejectAncestorReparse": true,
+    "readbackRequired": true,
+    "automaticRollback": false
+  },
+  "parentPolicyDigest": "1e79bb823ba927a32a82c3a8056785f44b932f27a6f2a00c8a214cdccdd64ea9",
+  "requestedApproval": {
+    "actions": [
+      "parent-create",
+      "storage-create"
+    ]
+  }
+}

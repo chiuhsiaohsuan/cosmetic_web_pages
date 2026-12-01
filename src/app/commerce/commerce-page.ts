@@ -1,0 +1,173 @@
+import { Component, inject, signal, computed } from '@angular/core';
+import { MemberPageHeader } from '../member/member-page-header';
+import { ProductContent } from '../shared/product-content-v2';
+import { CatalogApi } from '../catalog/catalog-api';
+import { ORDER_CATEGORIES, categoryFor } from '../orders/order-category';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
+import { DatePipe, DecimalPipe, DOCUMENT } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../enviroments/enviroment';
+import { AuthService } from '../services/auth';
+
+export function taipeiInputToUtc(input: string): string {
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?$/.test(input)) throw Error('請輸入台北日期與時間');
+  const date = new Date(input + (input.length===16?':00':'') + '+08:00');
+  if (!Number.isFinite(date.getTime()) || new Date(date.getTime() + 8 * 3600000).toISOString().slice(0, input.length) !== input) throw Error('日期不正確');
+  return date.toISOString();
+}
+export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null {
+  if(typeof exclusiveUtc!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(exclusiveUtc))return null;
+  const instant=new Date(exclusiveUtc);
+  if(!Number.isFinite(instant.getTime())||instant.toISOString()!==exclusiveUtc)return null;
+  return instant.toISOString();
+}
+@Component({
+  selector: 'app-commerce-page', imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent],
+  templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
+})
+export class CommercePage {
+  private document = inject(DOCUMENT);
+  browseServices(){this.document.querySelector('#commerce-services-panel')?.scrollIntoView({behavior:'smooth',block:'start'});}
+  readonly orderCategories = [...ORDER_CATEGORIES.slice(0,2),{id:'services',label:'療程'},...ORDER_CATEGORIES.slice(2)];
+  memberOrderCategory(o:any):string {
+    if(o.refund_state && o.refund_state !== 'none')return 'after_sales';
+    if(o.order_status==='已取消'||o.order_status==='已完成')return categoryFor(o);
+    if(o.kind==='service' && o.payment_status==='已付款')return 'services';
+    return categoryFor(o);
+  }
+  canBookService(o:any):boolean {
+    return o.kind==='service' && o.payment_status==='已付款' && o.order_status==='已成立' && (!o.refund_state||o.refund_state==='none');
+  }
+  orderCategory = signal('all');
+  orderSearch = signal('');
+  filteredMemberOrders = computed(() => this.orders().filter(o => {
+    const matches = this.orderCategory() === 'all' || this.memberOrderCategory(o) === this.orderCategory();
+    return matches && String(o.order_id).includes(this.orderSearch().trim().replace(/^#/,''));
+  }));
+  private router = inject(Router);
+  catalogMode() { return /^\/services(?:\/[^/]+)?$/.test(this.router.url.split(/[?#]/)[0]); }
+  serviceDetailMode() { return /^\/services\/[^/]+$/.test(this.router.url.split(/[?#]/)[0]); }
+  serviceReturnUrl(){const path=this.router.url.split(/[?#]/)[0];return /^\/services\/[1-9]\d{0,19}$/.test(path)?path:'/services';}
+  selectedService(){const id=this.serviceReturnUrl().split('/')[2];return this.services().find(s=>String(s.id)===id&&s.status==='active')||null;}
+  adminTab = signal<'orders'|'appointments'|'services'|'refunds'|'settings'|'notifications'>('orders');
+  readonly adminTabs = [
+    {key:'orders',label:'訂單與核款'}, {key:'appointments',label:'療程預約'}, {key:'refunds',label:'退款審核'},
+    {key:'services',label:'療程商品'}, {key:'settings',label:'配送設定'}, {key:'notifications',label:'通知紀錄'},
+  ] as const;
+  readonly paymentDeadlineForDisplay=paymentDeadlineForDisplay;
+  private http = inject(HttpClient);
+  auth = inject(AuthService);
+  readonly base = environment.apiUrl + '/commerce';
+  busy = signal(false); error = signal(''); notice = signal(''); unknown = signal(false);
+  private catalogApi = inject(CatalogApi);
+  /** Treatment images (main and introduction) through the public catalogue asset URL. */
+  img(value: string | null) { return this.catalogApi.image(value); }
+  images(service: { mediaUrls?: string[] }) { return (service.mediaUrls ?? []).map((u) => this.catalogApi.image(u)); }
+  capabilities = signal<any>(null); services = signal<any[]>([]); orders = signal<any[]>([]); refunds = signal<any[]>([]); notifications = signal<any[]>([]);
+  selected = signal<any>(null); quote = signal<any>(null);
+  name = ''; phone = ''; email = ''; amount = ''; payerName = ''; accountLast5 = '';
+  bankReceivedAt = ''; appointmentStart = ''; appointmentEnd = ''; refundGoods = 0; refundShipping = 0; refundReason = ''; refundReference = ''; cancelReason = ''; paymentRejectReason = '';
+  refundQuantities: Record<string, number> = {};
+  serviceForm = { name: '', description: '', code: '', categoryId: '', mainAssetId: '', price: '', memberPrice: '' };
+  familyId = ''; familyVersion = '';
+  private pendingKey: string | null = null;
+  user() { return this.auth.getUser(); }
+  admin() { return this.user()?.role === 'admin' && !this.catalogMode(); }
+  async ngOnInit() { if(!this.user())try{await firstValueFrom(this.auth.restoreSession());}catch{} await this.load(); }
+  async load() {
+    if (this.busy()) return; this.busy.set(true); this.error.set('');
+    try {
+      const cap = await firstValueFrom(this.http.get<any>(this.base + '/capabilities')); this.capabilities.set(cap);
+      if (!cap.enabled) return;
+      this.services.set((await firstValueFrom(this.http.get<any>(this.base + '/services'))).items);
+      if (this.user() && !this.catalogMode()) {
+        this.orders.set((await firstValueFrom(this.http.get<any>(this.base + '/orders'))).items);
+        if (this.admin()) {
+          this.services.set((await firstValueFrom(this.http.get<any>(this.base + '/admin/services'))).items);
+          this.refunds.set((await firstValueFrom(this.http.get<any>(this.base + '/admin/refunds'))).items);
+          this.notifications.set((await firstValueFrom(this.http.get<any>(this.base + '/admin/notifications'))).items);
+        }
+      }
+    } catch (e) { this.showError(e); } finally { this.busy.set(false); }
+  }
+  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);this.amount = String(r.order.total_amount);this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason=''; } catch (e) { this.showError(e); } }
+  async getQuote(id: string) { this.error.set('');try { this.quote.set(await firstValueFrom(this.http.post<any>(this.base + '/services/' + encodeURIComponent(id) + '/quote', {})));setTimeout(()=>this.document.getElementById('service-quote')?.scrollIntoView({behavior:'smooth',block:'start'}),0); } catch (e) { this.showError(e); } }
+  async mutate(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST') {
+    if (this.busy() || this.unknown()) return; this.busy.set(true); this.error.set('');this.notice.set('');
+    let succeeded=false;
+    // Keep the key on unknown; never automatically resubmit or manufacture a new one.
+    this.pendingKey ||= crypto.randomUUID();
+    try {
+      const response = await firstValueFrom(this.http.request<any>(method, this.base + path, { body, headers: { 'Idempotency-Key': this.pendingKey } }));
+      succeeded=true;
+      this.pendingKey = null; this.notice.set('操作已完成，請重新核對資料。'); this.selected.set(null); this.quote.set(null);return response;
+    } catch (e) {
+      if (!(e instanceof HttpErrorResponse) || e.status === 0 || e.status >= 500 || e.error?.outcome === 'unknown') { this.unknown.set(true);this.error.set('操作結果尚未確認。請停止操作並保留請求鍵：' + this.pendingKey); }
+      else { this.pendingKey = null;this.showError(e); }
+    } finally { this.busy.set(false);if (succeeded&&!this.unknown()) await this.load(); }
+  }
+  async buy() { const q = this.quote();if(q)await this.mutate('/service-orders', { quoteToken: q.quoteToken, name: this.name, phone: this.phone, email: this.email }); }
+  async report(id: string) { await this.mutate('/orders/' + id + '/payment', { amount: this.amount, payerName: this.payerName, accountLast5: this.accountLast5 }); }
+  async confirm(id: string) {
+    if(this.busy()||this.unknown())return;
+    this.error.set('');this.notice.set('');
+    try {
+      const order=this.selected()?.order,bankReceivedAt=taipeiInputToUtc(this.bankReceivedAt);
+      if(!order||String(order.order_id)!==String(id))throw Error('請先載入此訂單明細，再確認入帳時間。');
+      const created=Date.parse(order.created_at),due=Date.parse(order.payment_due_at),received=Date.parse(bankReceivedAt);
+      if(!Number.isFinite(created)||!Number.isFinite(due)||created>=due)throw Error('訂單時間資料尚未確認，請先重新載入明細。');
+      if(received<created)throw Error('銀行入帳時間不可早於訂單建立時間。');
+      if(received>=due)throw Error('銀行入帳時間已超過本單付款期限。請核對實際入帳時間，不能使用後台核帳時間代替。');
+      if(received>Date.now())throw Error('銀行入帳時間不可晚於目前時間。');
+      await this.mutate('/admin/orders/' + id + '/confirm-payment', { bankReceivedAt });
+    } catch (e) { this.showError(e); }
+  }
+  async rejectPayment(id: string) { await this.mutate('/admin/orders/' + id + '/reject-payment', { reason: this.paymentRejectReason }); }
+  async cancel(id: string) { await this.mutate('/orders/' + id + '/cancel', { reason: this.cancelReason }); }
+  async lookup() {if(!this.pendingKey||this.busy())return;this.busy.set(true);try{const result=await firstValueFrom(this.http.get<any>(this.base+'/requests/'+this.pendingKey));if(result.status==='committed'){this.unknown.set(false);this.pendingKey=null;this.error.set('');this.notice.set('已查到原請求提交紀錄；未重送交易。');}else this.error.set('原請求尚無可確認的提交紀錄，請保留現場，不要重送。');}catch(e){this.showError(e);}finally{this.busy.set(false);if(!this.unknown())await this.load();}}
+  maximumRefundable(item: any) {
+    const quantity=Number(item.quantity),refunded=Number(item.refunded_quantity||0);
+    return Number.isSafeInteger(quantity)&&Number.isSafeInteger(refunded)?Math.max(0,quantity-refunded):0;
+  }
+  canRequestRefund(detail: any) {
+    const order=detail.order;
+    const shippingRemaining=Number(order.shipping_paid)-Number(order.refunded_shipping);
+    return detail.order.payment_status==='已付款'&&detail.order.order_status!=='已取消'&&
+      (['none','partial'].includes(detail.order.refund_state)||
+        detail.order.refund_state==='full'&&Number.isSafeInteger(shippingRemaining)&&shippingRemaining>0)&&
+      !(detail.refunds||[]).some((refund:any)=>refund.status==='requested');
+  }
+  async requestRefund(detail: any) {
+    const order=detail.order;
+    const shipping=Number(this.refundShipping),reason=this.refundReason.trim();
+    if(!Number.isSafeInteger(shipping)||shipping<0){this.error.set('運費退款金額必須為非負整數。');return;}
+    if(!reason){this.error.set('請填寫退款原因。');return;}
+    let body: Record<string,unknown>;
+    if(order.kind==='physical'){
+      const orderItems=new Map((detail.items||[]).map((item:any)=>[String(item.id),item]));
+      const quantities=Object.entries(this.refundQuantities).map(([orderItemId,value])=>({orderItemId,quantity:Number(value)}));
+      if(quantities.some(item=>!Number.isSafeInteger(item.quantity)||item.quantity<0||!orderItems.has(item.orderItemId)||item.quantity>this.maximumRefundable(orderItems.get(item.orderItemId)))){this.error.set('商品退款數量不可超過各商品列尚可退款數量。');return;}
+      const items=quantities.filter(item=>item.quantity>0);
+      if(!items.length&&shipping===0){this.error.set('請選擇退款商品數量或填寫運費退款金額。');return;}
+      body={items,shippingAmount:shipping,reason};
+    }else{
+      const goods=Number(this.refundGoods);
+      if(!Number.isSafeInteger(goods)||goods<0){this.error.set('商品退款金額必須為非負整數。');return;}
+      if(goods===0&&shipping===0){this.error.set('請填寫商品或運費退款金額。');return;}
+      body={goodsAmount:goods,shippingAmount:shipping,reason};
+    }
+    await this.mutate('/orders/' + order.order_id + '/refunds',body);
+  }
+  async decide(id: string, approved: boolean) { await this.mutate('/admin/refunds/' + id + '/decision', { approved, ...(approved ? { refundReference: this.refundReference } : {}) }); }
+  async appointment(order: any, cancel = false) {
+    try { await this.mutate('/admin/orders/' + order.order_id + '/appointment', { expectedVersion: order.appointment_version || null, ...(cancel ? { cancel: true } : { startsAt: taipeiInputToUtc(this.appointmentStart), endsAt: taipeiInputToUtc(this.appointmentEnd) }) }); } catch (e) { this.showError(e); }
+  }
+  async complete(order: any) { await this.mutate((this.admin() && order.kind === 'service' ? '/admin/orders/' : '/orders/') + order.order_id + (order.kind === 'service' ? '/complete-service' : '/complete'), {}); }
+  async createService() { await this.mutate('/admin/services', { ...this.serviceForm, memberPrice: this.serviceForm.memberPrice || null }); }
+  async setServiceStatus(service: any) { await this.mutate('/admin/services/' + service.id + '/status', { expectedVersion: service.sku_version, status: service.status === 'active' ? 'inactive' : 'active' }, 'PATCH'); }
+  async approveDelivery() { if (!/^[1-9]\d*$/.test(this.familyId) || !/^[1-9]\d*$/.test(this.familyVersion)) { this.error.set('請輸入有效主檔 ID 與版本');return; }await this.mutate('/admin/families/' + this.familyId + '/delivery', { expectedVersion: this.familyVersion }); }
+  private showError(e: unknown) { this.error.set(e instanceof HttpErrorResponse ? e.error?.message || '資料載入失敗，請停止操作並核對連線。' : e instanceof Error ? e.message : '操作失敗'); }
+}

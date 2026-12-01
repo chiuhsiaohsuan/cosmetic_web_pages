@@ -1,13 +1,16 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 
-import { AdminMember } from './admin-member';
+import { AdminMemberService } from './admin-member';
 
-describe('AdminMember', () => {
-  let service: AdminMember;
+describe('AdminMemberService', () => {
+  let service: AdminMemberService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(AdminMember);
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],});
+    service = TestBed.inject(AdminMemberService);
   });
 
   it('should be created', () => {

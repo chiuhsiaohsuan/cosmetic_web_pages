@@ -1,0 +1,53 @@
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { distinctUntilChanged, filter, map } from 'rxjs';
+import { AuthService } from '../services/auth';
+import { COMMERCE_RELEASE_UI } from '../commerce/commerce-features';
+
+export const MEMBER_NAVIGATION = [
+  {url:'/member/profile',label:'個人資料',description:'帳號與收件設定',icon:'M4 20v-2a8 8 0 0 1 16 0v2 M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8'},
+  {url:'/orders',label:'我的訂單',description:'購物與配送紀錄',icon:'M6 3h12v18l-3-2-3 2-3-2-3 2V3 M9 7h6 M9 11h6'},
+  {url:'/member/skin-records',label:'肌膚檢測紀錄',description:'了解每一次變化',icon:'M12 3C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-12Z M9 16a3 3 0 0 0 3 3'},
+  {url:'/member/points',label:'我的點數',description:'回饋、效期與使用紀錄',icon:'M12 3 15 9l6 1-4.5 4.5 1 6.5L12 18l-5.5 3 1-6.5L3 10l6-1 3-6Z'},
+  {url:'/member/notifications',label:'通知中心',description:'重要消息，安心掌握',icon:'M6 9a6 6 0 0 1 12 0c0 6 3 6 3 8H3c0-2 3-2 3-8 M10 21h4'},
+];
+
+// Pages inside the member layout that are not sidebar entries.
+const POINTS_MALL_PAGE={url:'/points-mall',label:'點數商城',description:'以點數兌換商品',icon:''};
+
+@Component({selector:'app-member-layout',imports:[RouterOutlet,RouterLink,RouterLinkActive],host:{class:'member-surface'},template:`
+ <div class="member-shell">
+  <aside class="member-sidebar" aria-label="會員中心導覽">
+   <a class="member-brand" routerLink="/member/profile"><span>YOUR PERSONAL SPACE</span><strong>會員中心</strong></a>
+   <button class="member-menu-toggle" aria-label="會員中心選單" type="button" (click)="expanded.set(!expanded())" [attr.aria-expanded]="expanded()" aria-controls="member-navigation"><span>{{current().label}}</span><span aria-hidden="true">{{expanded()?'−':'＋'}}</span></button>
+   <nav id="member-navigation" [class.mobile-expanded]="expanded()" aria-label="會員功能">@for(item of items;track item.url){<a [routerLink]="item.url" routerLinkActive="active" [routerLinkActiveOptions]="{paths:item.url==='/member/points'||item.url==='/points-mall'?'subset':'exact',queryParams:'ignored',fragment:'ignored',matrixParams:'ignored'}" ariaCurrentWhenActive="page" (click)="expanded.set(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg><span>{{item.label}}<small>{{item.description}}</small></span><span class="member-nav-arrow" aria-hidden="true">›</span></a>}</nav>
+   <p class="member-sidebar-note">每一次照顧，<br>都是為自己留下的美好。</p>
+  </aside>
+  <div class="member-workspace"><nav class="member-breadcrumb" aria-label="麵包屑"><a routerLink="/">首頁</a><span aria-hidden="true">/</span><a routerLink="/member/profile">會員中心</a><span aria-hidden="true">/</span><span aria-current="page">{{current().label}}</span></nav>
+   @if(visible()){<router-outlet />}@else{<div class="member-state" role="status">登入身分已變更，正在重新確認會員資料。</div>}
+  </div>
+ </div>`})
+export class MemberLayout {
+ private router=inject(Router);private auth=inject(AuthService);private destroy=inject(DestroyRef);
+ items=inject(COMMERCE_RELEASE_UI)?[MEMBER_NAVIGATION[0],{...MEMBER_NAVIGATION[1],description:'付款、退款與配送紀錄'},{url:'/member/booking',label:'我的療程',description:'已購療程、預約與進度',icon:'M4 5h16v15H4z M8 3v4 M16 3v4 M4 10h16'},...MEMBER_NAVIGATION.slice(2)]:MEMBER_NAVIGATION;expanded=signal(false);visible=signal(true);current=signal(MEMBER_NAVIGATION[0]);
+ constructor(){
+  this.update();this.router.events.pipe(filter(e=>e instanceof NavigationEnd),takeUntilDestroyed(this.destroy)).subscribe(()=>{this.update();this.expanded.set(false);});
+  const owner=String(this.auth.getUser()?.id??'');
+  this.auth.loginStatus$.pipe(map(logged=>logged?String(this.auth.getUser()?.id??''):''),distinctUntilChanged(),takeUntilDestroyed(this.destroy)).subscribe(id=>{
+   if(id===owner)return;
+   this.visible.set(false);
+   if(id){this.requireLogin();return;}
+   // Let the existing logout action finish its public navigation; do not replace
+   // a pending homepage/login navigation with a second competing navigation.
+   queueMicrotask(()=>{
+    if(this.destroy.destroyed)return;
+    const navigation=this.router.getCurrentNavigation();
+    const destination=navigation?.extractedUrl.toString();
+    if(!destination||/^\/(member(?:\/|$)|orders(?:[/?#]|$)|points-mall\/\d+\/confirm)/.test(destination))this.requireLogin();
+   });
+  });
+ }
+ private requireLogin(){this.router.navigate(['/login'],{queryParams:{returnUrl:'/member/profile'}});}
+ private update(){const raw=this.router.url.split(/[?#]/)[0],path=raw==='/member/commerce'?'/orders':raw;this.current.set(this.items.find(i=>path===i.url||(i.url==='/member/points'&&path.startsWith(i.url+'/')))||(path.startsWith('/points-mall')?POINTS_MALL_PAGE:this.items[0]));}
+}

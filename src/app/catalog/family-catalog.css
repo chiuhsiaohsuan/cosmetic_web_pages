@@ -1,0 +1,62 @@
+.family-specs {
+  font-size: 13px;
+  color: #6a7267;
+  line-height: 1.6;
+  margin: 8px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.view-product {
+  text-decoration: none;
+  text-align: center;
+  box-sizing: border-box;
+}
+.search-control input {
+  padding-left: 16px;
+}
+.pagination button {
+  width: auto;
+  min-width: 100px;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 16px;
+  border-radius: 8px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.card:focus-within .view-product {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid #31533c;
+  outline-offset: 4px;
+}
+@media (hover: none) {
+  .view-product {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Empty / unavailable / error state actions sit side by side. */
+.state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.state-actions .secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+}
+.state-link {
+  text-decoration: underline;
+}

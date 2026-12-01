@@ -6,63 +6,9 @@ const verifyToken = require('../middleware/verifyToken');
 const bcrypt = require('bcrypt');
 
 
-router.put('/user/update', verifyToken, (req, res) => {
+const {legacyProfile} = require('./member').createMemberRouter({pool:db.promise(),verifyToken});
+router.put('/user/update', verifyToken, legacyProfile);
 
-
-// 從 JWT middleware 取得使用者 id
-const userId = req.user.id;
-
-const {
-    name,
-    email,
-    phone
-} = req.body;
-
-const sql = `
-    UPDATE users
-    SET
-        name = ?,
-        email = ?,
-        phone = ?
-    WHERE id = ?
-`;
-
-db.query(
-    sql,
-    [
-        name,
-        email,
-        phone,
-        userId
-    ],
-    (err, result) => {
-
-        // SQL 執行錯誤
-        if (err) {
-            console.log(err);
-
-            return res.status(500).json({
-                message: "伺服器錯誤"
-            });
-        }
-
-        // 找不到會員
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "找不到會員資料"
-            });
-        }
-
-        // 更新成功
-        res.json({
-            message: "會員資料更新成功"
-        });
-
-    }
-);
-
-
-});
 router.put('/user/password', verifyToken, (req, res) => {
 
     const userId = req.user.id;

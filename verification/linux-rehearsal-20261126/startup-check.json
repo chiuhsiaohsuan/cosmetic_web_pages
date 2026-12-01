@@ -1,0 +1,100 @@
+[
+  {
+    "name": "S1 all flags off starts; features report closed",
+    "expect": "listening",
+    "outcome": "listening",
+    "ok": true,
+    "detail": "/api/v2/catalog/capabilities 200 {\"source\":\"legacy\",\"readEnabled\":false,\"checkoutAllowed\":false} ; /api/commerce/capabilities 200 {\"enabled\":false,\"policyVersion\":\"commerce-completion-8d-v2\"} ; /api/v2/catalog/families 503 {\"code\":\"SKU_CATALOG_NOT_OPEN\",\"readEnabled\":false,\"checkoutAllowed\":false,\"message\":\"新商品目錄尚未開放\"}"
+  },
+  {
+    "name": "S2 non-empty SKU_TEST_* in production refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S3 flag on without approval file refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S4 approval file mode 0644 refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S5 approval file inside release dir refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S6 valid approval (publicRead+adminRead) starts",
+    "expect": "listening",
+    "outcome": "listening",
+    "ok": true,
+    "detail": "/api/v2/catalog/capabilities 200 {\"source\":\"v2\",\"readEnabled\":true,\"checkoutAllowed\":false}"
+  },
+  {
+    "name": "S7 expired approval refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S8 scope not in approval refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S9 dependency violation (cart without publicRead) refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S10 quote key reused as JWT_SECRET refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S11 quote key wrong length refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S12 valid quote key starts",
+    "expect": "listening",
+    "outcome": "listening",
+    "ok": true,
+    "detail": "/api/v2/catalog/capabilities 200 {\"source\":\"v2\",\"readEnabled\":true,\"checkoutAllowed\":false}"
+  },
+  {
+    "name": "S13 SKU_PROD flag under NODE_ENV=test refuses",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "S14 COMMERCE_RELEASE_ENABLED with incomplete config refuses (no listener)",
+    "expect": "refused",
+    "outcome": "refused",
+    "ok": true,
+    "detail": ""
+  }
+]

@@ -1,0 +1,348 @@
+===== 900 (root)
++----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| summary                                                                                                                                                                                                                    |
++----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| {"fk": 179, "rows": 0, "views": 1, "checks": 105, "tables": 87, "crossFK": 0, "routines": 1, "triggers": 55, "auditView": 2, "viewDefiner": "DEFINER cosmetic_v2_definer@localhost", "wrongDefiner": 0, "wrongRoutine": 0} |
++----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
++---------------------------------------------+------------------------------------------+---------------+--------------------+------------------------------------------------------------------+
+| TRIGGER_NAME                                | EVENT_OBJECT_TABLE                       | ACTION_TIMING | EVENT_MANIPULATION | body_sha256                                                      |
++---------------------------------------------+------------------------------------------+---------------+--------------------+------------------------------------------------------------------+
+| commerce_audit_no_delete                    | commerce_admin_audit                     | BEFORE        | DELETE             | 7a7ae9df35ceb86034d84f482bae3a98d97ba3ca48dd7d9ba4e6d56abfc3b448 |
+| commerce_audit_no_update                    | commerce_admin_audit                     | BEFORE        | UPDATE             | 7a7ae9df35ceb86034d84f482bae3a98d97ba3ca48dd7d9ba4e6d56abfc3b448 |
+| trg_mall_calendar_approval_no_delete        | points_mall_calendar_approvals           | BEFORE        | DELETE             | 0854c5c9511db468df18b06dae49593d20ebeacfb1059fa8fecdee1c3af3b3d4 |
+| trg_mall_calendar_approval_no_update        | points_mall_calendar_approvals           | BEFORE        | UPDATE             | 0854c5c9511db468df18b06dae49593d20ebeacfb1059fa8fecdee1c3af3b3d4 |
+| trg_mall_calendar_event_no_delete           | points_mall_calendar_selection_events    | BEFORE        | DELETE             | c78c58cdd670f89267612c2ba880dd226bbe841d1e85c04086800f5d1eb7ff31 |
+| trg_mall_calendar_event_no_update           | points_mall_calendar_selection_events    | BEFORE        | UPDATE             | c78c58cdd670f89267612c2ba880dd226bbe841d1e85c04086800f5d1eb7ff31 |
+| trg_mall_calendar_version_no_delete         | points_mall_calendar_versions            | BEFORE        | DELETE             | 3c36f5d6b2bba6ea302131c12696a7735adab1702dbf7754169667055b9a7559 |
+| trg_mall_calendar_version_no_update         | points_mall_calendar_versions            | BEFORE        | UPDATE             | 3c36f5d6b2bba6ea302131c12696a7735adab1702dbf7754169667055b9a7559 |
+| trg_mall_correction_no_delete               | points_mall_refund_hold_corrections      | BEFORE        | DELETE             | 6785e3c32e7e556064753cb83e89016f67780ccc927bad7675c21eeb2baa4cf4 |
+| trg_mall_correction_no_update               | points_mall_refund_hold_corrections      | BEFORE        | UPDATE             | 6785e3c32e7e556064753cb83e89016f67780ccc927bad7675c21eeb2baa4cf4 |
+| trg_mall_debt_part_no_delete                | points_mall_refund_debt_parts            | BEFORE        | DELETE             | 3a19c219fd205d2b0a1791eef42c2a2248e1d9d2acffac441367b245ce2671ee |
+| trg_mall_debt_part_no_update                | points_mall_refund_debt_parts            | BEFORE        | UPDATE             | 3a19c219fd205d2b0a1791eef42c2a2248e1d9d2acffac441367b245ce2671ee |
+| trg_mall_debt_settlement_no_delete          | points_mall_debt_settlements             | BEFORE        | DELETE             | 23ac2930fb7903004e1a11c479840f24b3bd55f492fc20041e3313ece5724b6a |
+| trg_mall_debt_settlement_no_update          | points_mall_debt_settlements             | BEFORE        | UPDATE             | 23ac2930fb7903004e1a11c479840f24b3bd55f492fc20041e3313ece5724b6a |
+| trg_mall_point_hold_lot_no_delete           | points_mall_point_hold_lots              | BEFORE        | DELETE             | 462a8213bc821cac76eef88d50d9c82e9811abf4edc93c8714c471767fc41378 |
+| trg_mall_point_hold_lot_no_update           | points_mall_point_hold_lots              | BEFORE        | UPDATE             | 462a8213bc821cac76eef88d50d9c82e9811abf4edc93c8714c471767fc41378 |
+| trg_mall_point_hold_no_delete               | points_mall_point_holds                  | BEFORE        | DELETE             | 158187df44732c3446e8045be8833636ca708c580e8129885f6e10207d957271 |
+| trg_mall_point_hold_transition              | points_mall_point_holds                  | BEFORE        | UPDATE             | 8c91c066f474426353ff5274f761392c8a3ac8103b97a063577aea50aa94d5ff |
+| trg_mall_refund_case_no_delete              | points_mall_refund_reconciliation_cases  | BEFORE        | DELETE             | a358e5e980616da9fd79911ae5b949a6b9a4d8ba836f8ecaa652c1d6fdc8db90 |
+| trg_mall_refund_case_no_update              | points_mall_refund_reconciliation_cases  | BEFORE        | UPDATE             | a358e5e980616da9fd79911ae5b949a6b9a4d8ba836f8ecaa652c1d6fdc8db90 |
+| trg_mall_refund_case_resolution_no_delete   | points_mall_refund_case_resolutions      | BEFORE        | DELETE             | ad47a686626ffb0822c7759e6608086474ce6d18134ea12b4e327fcee36c595b |
+| trg_mall_refund_case_resolution_no_update   | points_mall_refund_case_resolutions      | BEFORE        | UPDATE             | ad47a686626ffb0822c7759e6608086474ce6d18134ea12b4e327fcee36c595b |
+| trg_mall_refund_debt_source_no_delete       | points_mall_refund_debt_sources          | BEFORE        | DELETE             | 4b2ff1e6a5c8248b69ae5cd3ddc5073c66227a142e63cf06d84d789c350d95b0 |
+| trg_mall_refund_debt_source_no_update       | points_mall_refund_debt_sources          | BEFORE        | UPDATE             | 4b2ff1e6a5c8248b69ae5cd3ddc5073c66227a142e63cf06d84d789c350d95b0 |
+| trg_mall_refund_evaluation_no_delete        | points_mall_refund_evaluations           | BEFORE        | DELETE             | 148e7969942de62ec2352b21daaeadcac1da4fe040adcf3901ecd14a2ac22e6d |
+| trg_mall_refund_evaluation_no_update        | points_mall_refund_evaluations           | BEFORE        | UPDATE             | 148e7969942de62ec2352b21daaeadcac1da4fe040adcf3901ecd14a2ac22e6d |
+| trg_mall_refund_impact_no_delete            | points_mall_refund_hold_impacts          | BEFORE        | DELETE             | 2801680613718d8faf556ee5f92646860e6d28a065bf8dead9ce68b1ff41555d |
+| trg_mall_refund_impact_no_update            | points_mall_refund_hold_impacts          | BEFORE        | UPDATE             | 2801680613718d8faf556ee5f92646860e6d28a065bf8dead9ce68b1ff41555d |
+| trg_mall_refund_substitute_no_delete        | points_mall_refund_substitutes           | BEFORE        | DELETE             | 3ab0573010a8cd6b1d4eb4942771b143152144dacea59d8beba0fc911ea0ca85 |
+| trg_mall_refund_substitute_no_update        | points_mall_refund_substitutes           | BEFORE        | UPDATE             | 3ab0573010a8cd6b1d4eb4942771b143152144dacea59d8beba0fc911ea0ca85 |
+| trg_mall_release_case_no_delete             | points_mall_release_reconciliation_cases | BEFORE        | DELETE             | 7f743a4e1e2661ed5c2e0f4e2d8d528452e970584e67be9e578ae59ea9800ac5 |
+| trg_mall_release_case_no_update             | points_mall_release_reconciliation_cases | BEFORE        | UPDATE             | 7f743a4e1e2661ed5c2e0f4e2d8d528452e970584e67be9e578ae59ea9800ac5 |
+| trg_mall_release_event_no_delete            | points_mall_hold_release_events          | BEFORE        | DELETE             | e03b68bc5a278064755754b322e78cbdffed62373ca1984777e9450c9ca8abaf |
+| trg_mall_release_event_no_update            | points_mall_hold_release_events          | BEFORE        | UPDATE             | e03b68bc5a278064755754b322e78cbdffed62373ca1984777e9450c9ca8abaf |
+| trg_mall_release_expiry_no_delete           | points_mall_release_expiries             | BEFORE        | DELETE             | 89c78d2f15bb1664fa9dcc505cabe27afcd9709b37acfc1cd8eca7f9b852a846 |
+| trg_mall_release_expiry_no_update           | points_mall_release_expiries             | BEFORE        | UPDATE             | 89c78d2f15bb1664fa9dcc505cabe27afcd9709b37acfc1cd8eca7f9b852a846 |
+| trg_mall_release_reversal_no_delete         | points_mall_release_allocation_reversals | BEFORE        | DELETE             | a9aefe6b0d62d722a73d4cc31576ff4181bc0745df310f11f20dbaef4e181c6e |
+| trg_mall_release_reversal_no_update         | points_mall_release_allocation_reversals | BEFORE        | UPDATE             | a9aefe6b0d62d722a73d4cc31576ff4181bc0745df310f11f20dbaef4e181c6e |
+| trg_mall_stock_hold_no_delete               | points_mall_stock_holds                  | BEFORE        | DELETE             | 441f92333c15813c9c750ed1b9a86b163bf2c742713b6d8393583476c3b76d69 |
+| trg_mall_stock_hold_transition              | points_mall_stock_holds                  | BEFORE        | UPDATE             | 743b1a6c55076fad5ba0f5b7ce02aa0a345d8a24d61523feea040b6dffa5de7e |
+| trg_points_alloc_no_delete                  | points_allocations                       | BEFORE        | DELETE             | 33f77be57f88a16f5800c0fa8e3ee4cfbd2bf56a1d0521b49070f30f803681ad |
+| trg_points_alloc_no_update                  | points_allocations                       | BEFORE        | UPDATE             | 33f77be57f88a16f5800c0fa8e3ee4cfbd2bf56a1d0521b49070f30f803681ad |
+| trg_points_audit_no_delete                  | points_admin_audit                       | BEFORE        | DELETE             | b41c61da780c9f99cece07b15fae3281b8d7745c8cdca415390818ce29ea31ae |
+| trg_points_audit_no_update                  | points_admin_audit                       | BEFORE        | UPDATE             | b41c61da780c9f99cece07b15fae3281b8d7745c8cdca415390818ce29ea31ae |
+| trg_points_lot_pin                          | points_lots                              | BEFORE        | UPDATE             | b45a1822e6fa50996ff0ae9425eca04f073187818c4e0ff0c47ab064b99ecfe4 |
+| trg_points_mall_calendar_snapshot_no_delete | points_mall_payment_calendar_snapshots   | BEFORE        | DELETE             | a5a8095fa3b98399eca8539454b1d17a538c4d362c84bd7697b9bf743d62fa72 |
+| trg_points_mall_calendar_snapshot_no_update | points_mall_payment_calendar_snapshots   | BEFORE        | UPDATE             | a5a8095fa3b98399eca8539454b1d17a538c4d362c84bd7697b9bf743d62fa72 |
+| trg_points_mall_payment_event_no_delete     | points_mall_payment_events               | BEFORE        | DELETE             | a5ca892d4c73a5585e45273e5203e625cceadb2606337f9f114c60dcf4679534 |
+| trg_points_mall_payment_event_no_update     | points_mall_payment_events               | BEFORE        | UPDATE             | a5ca892d4c73a5585e45273e5203e625cceadb2606337f9f114c60dcf4679534 |
+| trg_points_mall_payment_report_insert_guard | payments                                 | BEFORE        | INSERT             | c5f95a88aac23061a56e746bfd7a989921e3779f4c9f7ab04119b10bbdc6295c |
+| trg_points_mall_payment_report_no_delete    | payments                                 | BEFORE        | DELETE             | e03eb079736ad74214eedf3dce49a90e7785b0729f37f8f34b5703a54702f81b |
+| trg_points_mall_payment_report_pin          | payments                                 | BEFORE        | UPDATE             | 48c5a46e07afd136c7bcf4c35a1b0ad5929a01513c9512749b4ef8eaf5e48e7c |
+| trg_points_redemption_bind_debit            | points_redemption_orders                 | BEFORE        | UPDATE             | 174447558aaa1e5bda8cb59ae5e34c71b13ff13f6cfa30c0eb43657541edb25d |
+| trg_points_txn_no_delete                    | points_transactions                      | BEFORE        | DELETE             | 4f8cc46d6e8a838dbf2452a3ee4c92ebed1765166dabd4f878a98e625134af33 |
+| trg_points_txn_no_update                    | points_transactions                      | BEFORE        | UPDATE             | 4f8cc46d6e8a838dbf2452a3ee4c92ebed1765166dabd4f878a98e625134af33 |
++---------------------------------------------+------------------------------------------+---------------+--------------------+------------------------------------------------------------------+
++------------------------------------------------------------------------------------------------------------------------+
+| Grants for cosmetic_v2_definer@localhost                                                                               |
++------------------------------------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `cosmetic_v2_definer`@`localhost`                                                                |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`commerce_admin_audit` TO `cosmetic_v2_definer`@`localhost`                     |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`payments` TO `cosmetic_v2_definer`@`localhost`                                 |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_admin_audit` TO `cosmetic_v2_definer`@`localhost`                       |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_allocations` TO `cosmetic_v2_definer`@`localhost`                       |
+| GRANT SELECT, UPDATE, TRIGGER ON `cosmetic_v2`.`points_lots` TO `cosmetic_v2_definer`@`localhost`                      |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_calendar_approvals` TO `cosmetic_v2_definer`@`localhost`           |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_calendar_selection_events` TO `cosmetic_v2_definer`@`localhost`    |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_calendar_versions` TO `cosmetic_v2_definer`@`localhost`            |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_debt_settlements` TO `cosmetic_v2_definer`@`localhost`             |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_hold_release_events` TO `cosmetic_v2_definer`@`localhost`          |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_payment_calendar_snapshots` TO `cosmetic_v2_definer`@`localhost`   |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_payment_events` TO `cosmetic_v2_definer`@`localhost`               |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_point_hold_lots` TO `cosmetic_v2_definer`@`localhost`              |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_point_holds` TO `cosmetic_v2_definer`@`localhost`                  |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_refund_case_resolutions` TO `cosmetic_v2_definer`@`localhost`      |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_refund_debt_parts` TO `cosmetic_v2_definer`@`localhost`            |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_refund_debt_sources` TO `cosmetic_v2_definer`@`localhost`          |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_refund_evaluations` TO `cosmetic_v2_definer`@`localhost`           |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_refund_hold_corrections` TO `cosmetic_v2_definer`@`localhost`      |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_refund_hold_impacts` TO `cosmetic_v2_definer`@`localhost`          |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_refund_reconciliation_cases` TO `cosmetic_v2_definer`@`localhost`  |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_refund_substitutes` TO `cosmetic_v2_definer`@`localhost`           |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_release_allocation_reversals` TO `cosmetic_v2_definer`@`localhost` |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_release_expiries` TO `cosmetic_v2_definer`@`localhost`             |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_release_reconciliation_cases` TO `cosmetic_v2_definer`@`localhost` |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_mall_stock_holds` TO `cosmetic_v2_definer`@`localhost`                  |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_redemption_orders` TO `cosmetic_v2_definer`@`localhost`                 |
+| GRANT SELECT, TRIGGER ON `cosmetic_v2`.`points_transactions` TO `cosmetic_v2_definer`@`localhost`                      |
+| GRANT EXECUTE ON FUNCTION `cosmetic_v2`.`commerce_audit_trigger_metadata_json` TO `cosmetic_v2_definer`@`localhost`    |
++------------------------------------------------------------------------------------------------------------------------+
++------------------------------------------------------------------------------------------------------------------+
+| Grants for cosmetic_v2_mall@127.0.0.1                                                                            |
++------------------------------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `cosmetic_v2_mall`@`127.0.0.1`                                                             |
+| GRANT SELECT ON `cosmetic_v2`.`business_divisions` TO `cosmetic_v2_mall`@`127.0.0.1`                             |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`commerce_admin_audit` TO `cosmetic_v2_mall`@`127.0.0.1`                   |
+| GRANT SELECT ON `cosmetic_v2`.`commerce_order_terms` TO `cosmetic_v2_mall`@`127.0.0.1`                           |
+| GRANT SELECT ON `cosmetic_v2`.`commerce_refunds` TO `cosmetic_v2_mall`@`127.0.0.1`                               |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`order_items` TO `cosmetic_v2_mall`@`127.0.0.1`                            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`order_requests` TO `cosmetic_v2_mall`@`127.0.0.1`                 |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`orders` TO `cosmetic_v2_mall`@`127.0.0.1`                         |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`payments` TO `cosmetic_v2_mall`@`127.0.0.1`                       |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_accounts` TO `cosmetic_v2_mall`@`127.0.0.1`                |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_allocations` TO `cosmetic_v2_mall`@`127.0.0.1`                     |
+| GRANT SELECT, UPDATE ON `cosmetic_v2`.`points_lots` TO `cosmetic_v2_mall`@`127.0.0.1`                            |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_approvals` TO `cosmetic_v2_mall`@`127.0.0.1`                 |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_selection_events` TO `cosmetic_v2_mall`@`127.0.0.1`          |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_selections` TO `cosmetic_v2_mall`@`127.0.0.1`                |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_versions` TO `cosmetic_v2_mall`@`127.0.0.1`                  |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_years` TO `cosmetic_v2_mall`@`127.0.0.1`                     |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_cancellation_lots` TO `cosmetic_v2_mall`@`127.0.0.1`                  |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_cancellations` TO `cosmetic_v2_mall`@`127.0.0.1`                      |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_debt_settlements` TO `cosmetic_v2_mall`@`127.0.0.1`                   |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_fulfillment` TO `cosmetic_v2_mall`@`127.0.0.1`                        |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_mall_hold_release_events` TO `cosmetic_v2_mall`@`127.0.0.1`        |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_mall_payment_calendar_snapshots` TO `cosmetic_v2_mall`@`127.0.0.1` |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_mall_payment_events` TO `cosmetic_v2_mall`@`127.0.0.1`             |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_mall_point_hold_lots` TO `cosmetic_v2_mall`@`127.0.0.1`            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_mall_point_holds` TO `cosmetic_v2_mall`@`127.0.0.1`        |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_case_resolutions` TO `cosmetic_v2_mall`@`127.0.0.1`            |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_debt_parts` TO `cosmetic_v2_mall`@`127.0.0.1`                  |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_debt_sources` TO `cosmetic_v2_mall`@`127.0.0.1`                |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_evaluations` TO `cosmetic_v2_mall`@`127.0.0.1`                 |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_hold_corrections` TO `cosmetic_v2_mall`@`127.0.0.1`            |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_hold_impacts` TO `cosmetic_v2_mall`@`127.0.0.1`                |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_reconciliation_cases` TO `cosmetic_v2_mall`@`127.0.0.1`        |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_substitutes` TO `cosmetic_v2_mall`@`127.0.0.1`                 |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_release_allocation_reversals` TO `cosmetic_v2_mall`@`127.0.0.1`       |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_mall_release_expiries` TO `cosmetic_v2_mall`@`127.0.0.1`           |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_release_reconciliation_cases` TO `cosmetic_v2_mall`@`127.0.0.1`       |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_shipping_receipts` TO `cosmetic_v2_mall`@`127.0.0.1`                  |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_mall_stock_holds` TO `cosmetic_v2_mall`@`127.0.0.1`        |
+| GRANT SELECT ON `cosmetic_v2`.`points_redemption_items` TO `cosmetic_v2_mall`@`127.0.0.1`                        |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_redemption_orders` TO `cosmetic_v2_mall`@`127.0.0.1`       |
+| GRANT SELECT ON `cosmetic_v2`.`points_rules` TO `cosmetic_v2_mall`@`127.0.0.1`                                   |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_transactions` TO `cosmetic_v2_mall`@`127.0.0.1`                    |
+| GRANT SELECT ON `cosmetic_v2`.`product_categories` TO `cosmetic_v2_mall`@`127.0.0.1`                             |
+| GRANT SELECT ON `cosmetic_v2`.`product_category_groups` TO `cosmetic_v2_mall`@`127.0.0.1`                        |
+| GRANT SELECT ON `cosmetic_v2`.`product_families` TO `cosmetic_v2_mall`@`127.0.0.1`                               |
+| GRANT SELECT ON `cosmetic_v2`.`product_media_assets` TO `cosmetic_v2_mall`@`127.0.0.1`                           |
+| GRANT SELECT, UPDATE ON `cosmetic_v2`.`products` TO `cosmetic_v2_mall`@`127.0.0.1`                               |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`shipments` TO `cosmetic_v2_mall`@`127.0.0.1`                      |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`sku_inventory_movements` TO `cosmetic_v2_mall`@`127.0.0.1`                |
+| GRANT SELECT ON `cosmetic_v2`.`users` TO `cosmetic_v2_mall`@`127.0.0.1`                                          |
++------------------------------------------------------------------------------------------------------------------+
++----------------------------------------------------------------------------------------------------------------------+
+| Grants for cosmetic_v2_app@127.0.0.1                                                                                 |
++----------------------------------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `cosmetic_v2_app`@`127.0.0.1`                                                                  |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`articles` TO `cosmetic_v2_app`@`127.0.0.1`                    |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`business_divisions` TO `cosmetic_v2_app`@`127.0.0.1`                  |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`cart_item` TO `cosmetic_v2_app`@`127.0.0.1`                   |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`catalog_admin_audit` TO `cosmetic_v2_app`@`127.0.0.1`                         |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`commerce_admin_audit` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT ON `cosmetic_v2`.`commerce_audit_trigger_metadata` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`commerce_notifications` TO `cosmetic_v2_app`@`127.0.0.1`              |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`commerce_order_terms` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, UPDATE (`refund_id`) ON `cosmetic_v2`.`commerce_refund_items` TO `cosmetic_v2_app`@`127.0.0.1` |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`commerce_refunds` TO `cosmetic_v2_app`@`127.0.0.1`                    |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`home_banners` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`line_binding_audit` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`line_bindings` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`line_link_requests` TO `cosmetic_v2_app`@`127.0.0.1`          |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`line_webhook_receipts` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`member_address_defaults` TO `cosmetic_v2_app`@`127.0.0.1`     |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`member_address_requests` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`member_addresses` TO `cosmetic_v2_app`@`127.0.0.1`            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`member_email_change_requests` TO `cosmetic_v2_app`@`127.0.0.1`        |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`member_mail_jobs` TO `cosmetic_v2_app`@`127.0.0.1`                    |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`member_notifications` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`member_security_audit` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`member_security_rates` TO `cosmetic_v2_app`@`127.0.0.1`               |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`news` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`notification_attempts` TO `cosmetic_v2_app`@`127.0.0.1`               |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`notification_mock_receipts` TO `cosmetic_v2_app`@`127.0.0.1`                  |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`notification_outbox` TO `cosmetic_v2_app`@`127.0.0.1`                 |
+| GRANT SELECT ON `cosmetic_v2`.`notification_send_reservations` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT, INSERT, UPDATE (`id`) ON `cosmetic_v2`.`order_items` TO `cosmetic_v2_app`@`127.0.0.1`                  |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`order_requests` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`orders` TO `cosmetic_v2_app`@`127.0.0.1`                              |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`payments` TO `cosmetic_v2_app`@`127.0.0.1`                            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_accounts` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_admin_audit` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_allocations` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_lots` TO `cosmetic_v2_app`@`127.0.0.1`                         |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_approvals` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_selection_events` TO `cosmetic_v2_app`@`127.0.0.1`               |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_selections` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_versions` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_years` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_cancellation_lots` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_cancellations` TO `cosmetic_v2_app`@`127.0.0.1`                           |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_debt_settlements` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_fulfillment` TO `cosmetic_v2_app`@`127.0.0.1`                             |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_hold_release_events` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_payment_calendar_snapshots` TO `cosmetic_v2_app`@`127.0.0.1`              |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_payment_events` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_point_hold_lots` TO `cosmetic_v2_app`@`127.0.0.1`                         |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_point_holds` TO `cosmetic_v2_app`@`127.0.0.1`                             |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_case_resolutions` TO `cosmetic_v2_app`@`127.0.0.1`                 |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_debt_parts` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_debt_sources` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_evaluations` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_hold_corrections` TO `cosmetic_v2_app`@`127.0.0.1`                 |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_hold_impacts` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_reconciliation_cases` TO `cosmetic_v2_app`@`127.0.0.1`             |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_substitutes` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_release_allocation_reversals` TO `cosmetic_v2_app`@`127.0.0.1`            |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_release_expiries` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_release_reconciliation_cases` TO `cosmetic_v2_app`@`127.0.0.1`            |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_shipping_receipts` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_stock_holds` TO `cosmetic_v2_app`@`127.0.0.1`                             |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_redemption_items` TO `cosmetic_v2_app`@`127.0.0.1`             |
+| GRANT SELECT ON `cosmetic_v2`.`points_redemption_orders` TO `cosmetic_v2_app`@`127.0.0.1`                            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_rules` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_transactions` TO `cosmetic_v2_app`@`127.0.0.1`                         |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`product_categories` TO `cosmetic_v2_app`@`127.0.0.1`          |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`product_category_groups` TO `cosmetic_v2_app`@`127.0.0.1`     |
+| GRANT SELECT, INSERT, DELETE ON `cosmetic_v2`.`product_content_templates` TO `cosmetic_v2_app`@`127.0.0.1`           |
+| GRANT SELECT, INSERT, DELETE ON `cosmetic_v2`.`product_detail_images` TO `cosmetic_v2_app`@`127.0.0.1`               |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`product_families` TO `cosmetic_v2_app`@`127.0.0.1`                    |
+| GRANT SELECT, INSERT, DELETE ON `cosmetic_v2`.`product_family_media` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`product_media_assets` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, DELETE ON `cosmetic_v2`.`product_skin_types` TO `cosmetic_v2_app`@`127.0.0.1`                  |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`products` TO `cosmetic_v2_app`@`127.0.0.1`                            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_appointments` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_booking_requests` TO `cosmetic_v2_app`@`127.0.0.1`            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_entitlements` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_resource_qualifications` TO `cosmetic_v2_app`@`127.0.0.1`     |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_schedule_resources` TO `cosmetic_v2_app`@`127.0.0.1`          |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_schedule_rules` TO `cosmetic_v2_app`@`127.0.0.1`              |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_schedule_slots` TO `cosmetic_v2_app`@`127.0.0.1`              |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`shipments` TO `cosmetic_v2_app`@`127.0.0.1`                           |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`skin_analysis_records` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`skin_types` TO `cosmetic_v2_app`@`127.0.0.1`                                          |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`sku_inventory_movements` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`users` TO `cosmetic_v2_app`@`127.0.0.1`                               |
++----------------------------------------------------------------------------------------------------------------------+
+===== 901 (cosmetic_v2_app@127.0.0.1 via TCP)
++--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| siteAccountCheck                                                                                                                                                                                             |
++--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| {"account": "cosmetic_v2_app@127.0.0.1", "auditRows": 2, "auditRowsText": "commerce_audit_no_delete|BEFORE|DELETE|commerce_admin_audit|ROW;commerce_audit_no_update|BEFORE|UPDATE|commerce_admin_audit|ROW"} |
++--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
++----------------------------------------------------------------------------------------------------------------------+
+| Grants for cosmetic_v2_app@127.0.0.1                                                                                 |
++----------------------------------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `cosmetic_v2_app`@`127.0.0.1`                                                                  |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`articles` TO `cosmetic_v2_app`@`127.0.0.1`                    |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`business_divisions` TO `cosmetic_v2_app`@`127.0.0.1`                  |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`cart_item` TO `cosmetic_v2_app`@`127.0.0.1`                   |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`catalog_admin_audit` TO `cosmetic_v2_app`@`127.0.0.1`                         |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`commerce_admin_audit` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT ON `cosmetic_v2`.`commerce_audit_trigger_metadata` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`commerce_notifications` TO `cosmetic_v2_app`@`127.0.0.1`              |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`commerce_order_terms` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, UPDATE (`refund_id`) ON `cosmetic_v2`.`commerce_refund_items` TO `cosmetic_v2_app`@`127.0.0.1` |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`commerce_refunds` TO `cosmetic_v2_app`@`127.0.0.1`                    |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`home_banners` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`line_binding_audit` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`line_bindings` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`line_link_requests` TO `cosmetic_v2_app`@`127.0.0.1`          |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`line_webhook_receipts` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`member_address_defaults` TO `cosmetic_v2_app`@`127.0.0.1`     |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`member_address_requests` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`member_addresses` TO `cosmetic_v2_app`@`127.0.0.1`            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`member_email_change_requests` TO `cosmetic_v2_app`@`127.0.0.1`        |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`member_mail_jobs` TO `cosmetic_v2_app`@`127.0.0.1`                    |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`member_notifications` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`member_security_audit` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`member_security_rates` TO `cosmetic_v2_app`@`127.0.0.1`               |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`news` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`notification_attempts` TO `cosmetic_v2_app`@`127.0.0.1`               |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`notification_mock_receipts` TO `cosmetic_v2_app`@`127.0.0.1`                  |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`notification_outbox` TO `cosmetic_v2_app`@`127.0.0.1`                 |
+| GRANT SELECT ON `cosmetic_v2`.`notification_send_reservations` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT, INSERT, UPDATE (`id`) ON `cosmetic_v2`.`order_items` TO `cosmetic_v2_app`@`127.0.0.1`                  |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`order_requests` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`orders` TO `cosmetic_v2_app`@`127.0.0.1`                              |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`payments` TO `cosmetic_v2_app`@`127.0.0.1`                            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_accounts` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_admin_audit` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_allocations` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_lots` TO `cosmetic_v2_app`@`127.0.0.1`                         |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_approvals` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_selection_events` TO `cosmetic_v2_app`@`127.0.0.1`               |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_selections` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_versions` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_calendar_years` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_cancellation_lots` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_cancellations` TO `cosmetic_v2_app`@`127.0.0.1`                           |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_debt_settlements` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_fulfillment` TO `cosmetic_v2_app`@`127.0.0.1`                             |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_hold_release_events` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_payment_calendar_snapshots` TO `cosmetic_v2_app`@`127.0.0.1`              |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_payment_events` TO `cosmetic_v2_app`@`127.0.0.1`                          |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_point_hold_lots` TO `cosmetic_v2_app`@`127.0.0.1`                         |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_point_holds` TO `cosmetic_v2_app`@`127.0.0.1`                             |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_case_resolutions` TO `cosmetic_v2_app`@`127.0.0.1`                 |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_debt_parts` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_debt_sources` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_evaluations` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_hold_corrections` TO `cosmetic_v2_app`@`127.0.0.1`                 |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_hold_impacts` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_reconciliation_cases` TO `cosmetic_v2_app`@`127.0.0.1`             |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_refund_substitutes` TO `cosmetic_v2_app`@`127.0.0.1`                      |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_release_allocation_reversals` TO `cosmetic_v2_app`@`127.0.0.1`            |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_release_expiries` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_release_reconciliation_cases` TO `cosmetic_v2_app`@`127.0.0.1`            |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_shipping_receipts` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`points_mall_stock_holds` TO `cosmetic_v2_app`@`127.0.0.1`                             |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_redemption_items` TO `cosmetic_v2_app`@`127.0.0.1`             |
+| GRANT SELECT ON `cosmetic_v2`.`points_redemption_orders` TO `cosmetic_v2_app`@`127.0.0.1`                            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`points_rules` TO `cosmetic_v2_app`@`127.0.0.1`                        |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`points_transactions` TO `cosmetic_v2_app`@`127.0.0.1`                         |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`product_categories` TO `cosmetic_v2_app`@`127.0.0.1`          |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cosmetic_v2`.`product_category_groups` TO `cosmetic_v2_app`@`127.0.0.1`     |
+| GRANT SELECT, INSERT, DELETE ON `cosmetic_v2`.`product_content_templates` TO `cosmetic_v2_app`@`127.0.0.1`           |
+| GRANT SELECT, INSERT, DELETE ON `cosmetic_v2`.`product_detail_images` TO `cosmetic_v2_app`@`127.0.0.1`               |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`product_families` TO `cosmetic_v2_app`@`127.0.0.1`                    |
+| GRANT SELECT, INSERT, DELETE ON `cosmetic_v2`.`product_family_media` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`product_media_assets` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, DELETE ON `cosmetic_v2`.`product_skin_types` TO `cosmetic_v2_app`@`127.0.0.1`                  |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`products` TO `cosmetic_v2_app`@`127.0.0.1`                            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_appointments` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_booking_requests` TO `cosmetic_v2_app`@`127.0.0.1`            |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_entitlements` TO `cosmetic_v2_app`@`127.0.0.1`                |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_resource_qualifications` TO `cosmetic_v2_app`@`127.0.0.1`     |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_schedule_resources` TO `cosmetic_v2_app`@`127.0.0.1`          |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_schedule_rules` TO `cosmetic_v2_app`@`127.0.0.1`              |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`service_schedule_slots` TO `cosmetic_v2_app`@`127.0.0.1`              |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`shipments` TO `cosmetic_v2_app`@`127.0.0.1`                           |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`skin_analysis_records` TO `cosmetic_v2_app`@`127.0.0.1`                       |
+| GRANT SELECT ON `cosmetic_v2`.`skin_types` TO `cosmetic_v2_app`@`127.0.0.1`                                          |
+| GRANT SELECT, INSERT ON `cosmetic_v2`.`sku_inventory_movements` TO `cosmetic_v2_app`@`127.0.0.1`                     |
+| GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.`users` TO `cosmetic_v2_app`@`127.0.0.1`                               |
++----------------------------------------------------------------------------------------------------------------------+
+===== app via socket/localhost must fail:
+ERROR 1045 (28000): Access denied for user 'cosmetic_v2_app'@'localhost' (using password: YES)

@@ -29,7 +29,42 @@
             ]
           },
           "configurations": {
+            "release": {
+              "browser": "src/main.release.ts",
+              "optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": true }, "fonts": false }
+            },
+            "release-local": {
+              "browser": "src/main.release.ts",
+              "fileReplacements": [{ "replace": "src/enviroments/enviroment.ts", "with": "src/enviroments/enviroment.local.ts" }],
+              "optimization": false,
+              "sourceMap": false
+            },
+            "feature-local": {
+              "browser": "src/main.feature-local.ts",
+              "fileReplacements": [{ "replace": "src/enviroments/enviroment.ts", "with": "src/enviroments/enviroment.local.ts" }],
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": false
+            },
+            "https-test": {
+              "fileReplacements": [
+                {
+                  "replace": "src/enviroments/enviroment.ts",
+                  "with": "src/enviroments/enviroment.local.ts"
+                }
+              ],
+              "outputPath": "dist/https-test",
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": false },
+                "fonts": false
+              },
+              "sourceMap": false,
+              "extractLicenses": true,
+              "outputHashing": "all"
+            },
             "production": {
+              "browser": "src/main.release.ts",
               "budgets": [
                 {
                   "type": "initial",
@@ -39,15 +74,57 @@
                 {
                   "type": "anyComponentStyle",
                   "maximumWarning": "11kB",
-                  "maximumError": "15kB"
+                  "maximumError": "24kB"
                 }
               ],
               "outputHashing": "all"
             },
             "development": {
+              "fileReplacements": [
+                {
+                  "replace": "src/enviroments/enviroment.ts",
+                  "with": "src/enviroments/enviroment.local.ts"
+                }
+              ],
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "demo": {
+              "browser": "src/main.demo.ts",
+              "index": "src/demo/index.html",
+              "outputPath": "dist/points-demo",
+              "assets": [
+                {
+                  "glob": "**/*",
+                  "input": "public"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "src/demo/assets",
+                  "output": "uploads"
+                }
+              ],
+              "styles": [
+                "src/styles.css",
+                "src/demo/website.css"
+              ],
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              },
+              "sourceMap": false,
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/enviroments/enviroment.ts",
+                  "with": "src/enviroments/enviroment.local.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -55,6 +132,10 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "configurations": {
+            "release-local": { "buildTarget": "cosmetic:build:release-local" },
+            "feature-local": {
+              "buildTarget": "cosmetic:build:feature-local"
+            },
             "production": {
               "buildTarget": "cosmetic:build:production"
             },
@@ -64,7 +145,10 @@
           },
           "defaultConfiguration": "development",
           "options": {
-            "allowedHosts": ["dev.chengyi-group.com.tw"]
+            "proxyConfig": "proxy.conf.json",
+            "allowedHosts": [
+              "dev.chengyi-group.com.tw"
+            ]
           }
         },
         "test": {

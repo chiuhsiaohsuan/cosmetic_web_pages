@@ -2,6 +2,8 @@ import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api';
 import { Router, RouterLink } from '@angular/router';
+import { normalizeEmail } from '../services/email-policy';
+import { validResetPassword } from '../shared/password-reset';
 
 @Component({
   selector: 'app-register',
@@ -32,6 +34,13 @@ export class Register {
   ) {}
 
   register() {
+    if (!validResetPassword(this.password)) {
+      alert('密碼須至少 8 碼、最多 72 UTF-8 bytes，不限制大小寫或特殊符號組合。');
+      return;
+    }
+    const email = normalizeEmail(this.email);
+    if (!email) { alert('請輸入有效的 Email（最多 254 字元）'); return; }
+    this.email = email;
 
     // 尚未驗證 Email
     if (!this.emailVerified) {
@@ -78,6 +87,9 @@ export class Register {
 
   // 發送 Email 驗證碼
   sendVerificationCode() {
+    const email = normalizeEmail(this.email);
+    if (!email) { alert('請輸入有效的 Email（最多 254 字元）'); return; }
+    this.email = email;
 
     if (!this.email) {
       alert('請先輸入電子郵件');
@@ -114,6 +126,9 @@ export class Register {
 
   // 驗證 Email
   verifyEmail() {
+    const email = normalizeEmail(this.email);
+    if (!email) { alert('請輸入有效的 Email（最多 254 字元）'); return; }
+    this.email = email;
 
     if (!this.verificationCode) {
       alert('請輸入驗證碼');

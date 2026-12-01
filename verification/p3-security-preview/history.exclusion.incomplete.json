@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "database": "cosmetic_test_line_p3_1ab2076ee776d555",
+  "source": "previous_readonly_report_not_current_database",
+  "sourceDigest": "8148aa6bc6e3b309a45edce2afce1263f32df29856bdbaa831b3bf8709dd2877",
+  "outboxIds": [],
+  "orderIds": [],
+  "memberIds": [],
+  "outboxIdHashes": [
+    "3d6fa5bde3ed8004e504daa437677255ec037d5565e7a31b77903c6631d2fb09",
+    "5fdc982c28b6e164df28b735810f5bb8cb67bda83bfd9126d749865f8d6af723",
+    "3e89117eb7f951b8a2b0fd804e1177e1b0e9308d8b6c18de20b26c8dd184ec7b",
+    "bbd2b23358e8d0c466724fb5f15efa309cf1dd871da0d52d716efd2bfed3312d",
+    "f4d7735a502914e42af7962316c66fd7b44aa944614f47a278085341df73b167",
+    "1b0585559c1effff11ba0a24faf43b7f01fb5f7203de7e499a40befffed00231",
+    "ed52dbdd0c03fee63129a64db1efe118ded74bd7f7a68a9e809091855d4ba9ea",
+    "9634a26f1c5aad6be784442a206e75c2cf0f849f20c6444f71205b49a89cbf62",
+    "530b863fb6eea7a2c4d1506627f4b94a23e10e4e2924723056d63604ed8023e8"
+  ],
+  "orderIdHashes": [
+    "d8740621e8ca0e2e68927e89c2fbad8807cd1682a49c58ddf50fb081a3672255",
+    "8a6ca191d2c190aebd846372494d279c7889434b5db66b6a11e104e3bbd3ea04",
+    "2abb9ffca60ad31ace9456c0cbcca81281605e434043511e0226e61eb17db91f",
+    "83550d5824d92ae91db1261de8aa1d0aad610266cc5403596f8af7cc4cfe9418",
+    "e8e91db9508b2b88505fd61263c162fa8d055b1b66d219d0328737d32732b0f0",
+    "0b5b8b886335aef411c5aaa0c88c923fe80ff749f340a4bb066ab825c8996cd3",
+    "75ef03e65f47bd992d119ee48f4185e96c56c6469192aff4a19fcff72b23e69a",
+    "75cc509f557f913bfec41db6becf758fbae0425ebdb848fe36f0ce7a67550122",
+    "ac2e18078c449ab5b1c066567e6629fb97f354edb97617c8ab05bbd158bbd784"
+  ],
+  "memberIdHashes": [
+    "37d76ab7f4a0bdc1be1a8d85b64b27a7ad5573ed8a878f1f65413c6add725cd6",
+    "53233770abf788a5323ff0bc5970de90a506a3748a7a167bf397a0d72e3445b0",
+    "9d86f76fbda969b2030063468debc0447a80e8ada28b4870aacf8577c55be896",
+    "2e63dac92ef27f37f61af2a89753af2beb6e310500690751b57d5b2f643d89fd",
+    "25f1a38de9694d3a328df5a8e16f999f402c27f859d25f8fad046326294d9e78"
+  ],
+  "hashNotice": "comparison-only pseudonyms, not proof of anonymization or provenance; no raw IDs in preview",
+  "historicalRetryKeysComplete": false,
+  "historicalMembersComplete": false,
+  "expected": {
+    "attempts": 9,
+    "reservations": 7,
+    "outboxes": 9
+  },
+  "findingsRetained": 11,
+  "privacyProvenance": "unproven",
+  "runtimeGuardIntegrated": false
+}

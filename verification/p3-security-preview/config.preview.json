@@ -1,0 +1,48 @@
+{
+  "previewOnly": true,
+  "version": 1,
+  "target": {
+    "host": "127.0.0.1",
+    "port": 33307,
+    "database": "cosmetic_test_line_p3_1ab2076ee776d555",
+    "serverUuid": "ec5a8106-cc6d-11f1-9085-bcfce7f2591c"
+  },
+  "allowedDatabases": [
+    "cosmetic_test_line_p3_1ab2076ee776d555"
+  ],
+  "baselineDigest": null,
+  "dbReservation": true,
+  "reservationStrategy": "db",
+  "schedulerEnabled": false,
+  "memberId": null,
+  "syntheticMemberRequired": true,
+  "memberEmailDomain": "example.test",
+  "site": null,
+  "callback": null,
+  "httpsApproval": {
+    "approved": false,
+    "reference": null
+  },
+  "loginChannelId": null,
+  "messagingChannelId": null,
+  "companyBotId": null,
+  "association": {
+    "operatorConfirmed": false,
+    "reference": null
+  },
+  "privateRootDirectory": null,
+  "privateStateDirectory": null,
+  "paths": {
+    "journal": null,
+    "approval": null,
+    "once": null,
+    "baseline": null
+  },
+  "historyPolicy": {
+    "excludeAllExistingRuns": true,
+    "requiresCompleteApprovedSnapshot": true,
+    "repairEnabled": false,
+    "automaticRetry": false
+  },
+  "runtimeIntegrationReady": false
+}

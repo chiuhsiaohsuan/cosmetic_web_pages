@@ -1,0 +1,147 @@
+<section class="products" [attr.data-division]="divisionSlug">
+  <header class="product-heading">
+    <p class="eyebrow">{{ division?.eyebrow || 'PRODUCTS & SERVICES' }}</p>
+    <h1>{{ title }}</h1>
+    <p class="heading-note">{{ division?.intro || '美妝、飲食與土地，探索承檍的三大業務。' }}</p>
+  </header>
+  <section class="catalog-navigation" aria-label="商品分類導覽">
+    <div class="navigation-row">
+      <span class="navigation-label">商品類型</span>
+      <nav class="catalog-groups">
+        <button type="button" [class.active]="!groupId()" (click)="chooseGroup('')">
+          全部商品
+        </button>
+        @for (g of groups(); track g.groupId) {
+          <button
+            type="button"
+            [class.active]="groupId() === g.groupId"
+            (click)="chooseGroup(g.groupId)"
+          >
+            {{ g.name }}
+          </button>
+        }
+      </nav>
+    </div>
+    @if (groupId() && categories().length) {
+      <div class="navigation-row subcategory-row">
+        <span class="navigation-label">商品分類</span>
+        <nav class="category">
+          <button [class.active]="!categoryId()" (click)="change({ categoryId: null })">
+            所有系列
+          </button>
+          @for (c of categories(); track c.categoryId) {
+            <button
+              [class.active]="categoryId() === c.categoryId"
+              (click)="change({ categoryId: c.categoryId })"
+            >
+              {{ c.name }}
+            </button>
+          }
+        </nav>
+      </div>
+    }
+  </section>
+  <div class="product-toolbar">
+    <div class="search-control">
+      <input
+        aria-label="搜尋商品"
+        type="search"
+        [value]="search()"
+        (input)="queueSearch($any($event.target).value)"
+        placeholder="搜尋商品名稱或編號"
+      />
+    </div>
+    <span class="result-count" aria-live="polite">
+      @if (page(); as p) {
+        共 {{ p.total }} 件商品
+      }
+    </span>
+    <div class="sort-control">
+      <label for="family-sort">排序</label
+      ><select
+        id="family-sort"
+        [value]="sort()"
+        (change)="change({ sort: $any($event.target).value })"
+      >
+        <option value="default">預設排序</option>
+        <option value="price-asc">價格由低到高</option>
+        <option value="price-desc">價格由高到低</option>
+      </select>
+    </div>
+  </div>
+  @if (loading()) {
+    <div class="catalog-state" role="status">
+      <span class="loading-ring"></span>
+      <h2>正在準備商品</h2>
+    </div>
+  } @else if (unavailable()) {
+    <div class="catalog-state" role="status">
+      <h2>專區即將開放</h2>
+      <p>商品正在準備中，歡迎先看看其他系列。</p>
+      <div class="state-actions"><a class="state-link" routerLink="/products">瀏覽全部商品</a></div>
+    </div>
+  } @else if (error()) {
+    <div class="catalog-state" role="alert">
+      <h2>無法載入商品</h2>
+      <p>{{ error() }}</p>
+      <div class="state-actions">
+        <button (click)="retry()">重新載入</button>
+        @if (search() || groupId() || categoryId()) { <button class="secondary" (click)="clear()">清除條件</button> }
+      </div>
+    </div>
+  } @else if (!page()?.items?.length) {
+    <div class="catalog-state" role="status">
+      <h2>{{ search() || groupId() || categoryId() ? '沒有符合條件的商品' : '目前尚無商品' }}</h2>
+      @if (search() || groupId() || categoryId()) {
+        <p>試試其他關鍵字或分類。</p>
+        <button (click)="clear()">清除篩選條件</button>
+      } @else {
+        <p>商品陸續上架中，歡迎稍後再來看看。</p>
+      }
+    </div>
+  } @else {
+    <div class="product-grid">
+      @for (f of page()!.items; track f.familyId) {
+        <article class="card" [attr.data-family]="f.familyId" [attr.data-division]="f.division">
+          <div class="image-wrapper">
+            <img
+              [src]="api.image(f.imageUrl)"
+              [alt]="f.name"
+              width="300"
+              height="300"
+              loading="lazy"
+              draggable="false"
+              (error)="failed($event)"
+            />
+            @if (f.availability === 'sold_out') {
+              <span class="sold-out">售完</span>
+            }
+            <a
+              class="view-product"
+              [routerLink]="['/products/family', f.familyId]"
+              [attr.aria-label]="'查看商品：' + f.name"
+              >查看商品</a
+            >
+          </div>
+          <div class="product-info">
+            <h3>
+              <a [routerLink]="['/products/family', f.familyId]">{{ f.name }}</a>
+            </h3>
+            <p class="family-specs" [title]="f.labels.join('／')">
+              {{ f.variantCount }} 種規格 · {{ f.labels.join('／') }}
+            </p>
+            <app-product-price [summary]="price(f)" [compact]="true" [catalogMode]="true" />
+          </div>
+        </article>
+      }
+    </div>
+    @if (cursor() || page()?.nextCursor) {
+      <nav class="pagination" aria-label="商品分頁">
+        @if (cursor()) {
+          <button (click)="first()">回第一頁</button>
+        }
+        <button [disabled]="!page()?.nextCursor" (click)="next()">下一頁</button>
+      </nav>
+    }
+  }
+</section>

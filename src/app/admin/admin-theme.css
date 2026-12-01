@@ -1,0 +1,776 @@
+/* Shared admin primitives. Scoped to the admin shell; storefront styles are untouched.
+   Important declarations intentionally replace legacy per-page colour/shape rules.
+   Page-specific grid, image, modal positioning and responsive layouts remain local. */
+app-admin-layout {
+  --admin-ink: #31483a;
+  --admin-muted: #687761;
+  --admin-border: #e1e7dd;
+  --admin-paper: #ffffff;
+  --admin-soft: #f0f4eb;
+  --admin-primary: #29533e;
+  --admin-danger: #b42332;
+  --admin-info: #2563a6;
+  --admin-success: #29533e;
+  --admin-warning: #8a570c;
+}
+app-admin-layout .content > section > :not(router-outlet) {
+  display: block;
+  min-width: 0;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: 0 !important;
+  background: transparent !important;
+}
+app-admin-layout
+  .content
+  :is(
+    .articles-page,
+    .article-add,
+    .article-edit-page,
+    .admin-news,
+    .admin-orders-container,
+    .admin-order-add-container
+  ) {
+  padding: 0;
+  min-height: 0;
+  max-width: 100%;
+  background: transparent;
+  box-shadow: none;
+}
+app-admin-layout .content .categories-admin {
+  max-width: 100%;
+}
+app-admin-layout
+  .content
+  :is(.product-form, .form-left, .form-right, .form-section, .form-card, .form-group) {
+  min-width: 0;
+}
+app-admin-layout .content .product-form {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+app-admin-layout .content h1 {
+  margin-top: 0;
+  color: var(--admin-ink) !important;
+  font-size: 28px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+app-admin-layout .content h2 {
+  color: var(--admin-ink);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+}
+app-admin-layout .content h3 {
+  color: var(--admin-ink);
+  font-size: 18px;
+  font-weight: 500;
+}
+app-admin-layout .content .page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+app-admin-layout .content .page-header :is(h1, p) {
+  margin: 0;
+}
+app-admin-layout .content .page-header p {
+  margin-top: 8px;
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+app-admin-layout .content :is(.filter-box, .filter-card, .form-section, .form-card, .article-card) {
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-paper) !important;
+  box-shadow: 0 3px 12px #43434304 !important;
+}
+app-admin-layout .content :is(.filter-box, .filter-card) {
+  padding: 20px;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+app-admin-layout .content :is(.search-box, .category-box, .status-box) {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+app-admin-layout
+  .content
+  :is(.article-add form, .admin-news form, .admin-order-add-container form) {
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-paper);
+  box-shadow: 0 3px 12px #43434304;
+  padding: 24px;
+}
+app-admin-layout .content .admin-news form {
+  flex-wrap: wrap;
+}
+app-admin-layout .content :is(input, select, textarea, button) {
+  font-family: inherit !important;
+}
+app-admin-layout
+  .content
+  :is(input:not([type='checkbox']):not([type='radio']):not([type='file']), select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--admin-border) !important;
+  border-radius: 8px !important;
+  background: var(--admin-paper) !important;
+  color: var(--admin-ink) !important;
+  font-size: 14px;
+  padding: 10px 13px;
+  min-height: 44px;
+}
+app-admin-layout .content textarea {
+  line-height: 1.7;
+  resize: vertical;
+}
+app-admin-layout .content :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--admin-primary);
+}
+app-admin-layout .content :is(input, select, textarea):focus-visible {
+  outline: 2px solid #868686 !important;
+  outline-offset: 2px;
+  box-shadow: none !important;
+}
+app-admin-layout .content button {
+  min-height: 40px;
+  padding: 9px 18px;
+  border: 1px solid var(--admin-primary) !important;
+  border-radius: 6px !important;
+  background: var(--admin-primary) !important;
+  color: var(--admin-paper) !important;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+app-admin-layout .content button:hover:not(:disabled) {
+  background: #214632 !important;
+  border-color: #214632 !important;
+  transform: none;
+}
+app-admin-layout .content button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+app-admin-layout .content button:focus-visible,
+app-admin-layout .content a:focus-visible {
+  outline: 2px solid #868686;
+  outline-offset: 3px;
+}
+app-admin-layout
+  .content
+  :is(button.secondary, button.cancel-btn, button.back-btn, .pagination button) {
+  background: transparent !important;
+  border-color: #c4c4c4 !important;
+  color: #656565 !important;
+}
+app-admin-layout
+  .content
+  :is(button.secondary, button.cancel-btn, button.back-btn, .pagination button):hover:not(
+    :disabled
+  ) {
+  background: var(--admin-soft) !important;
+  color: #505050 !important;
+  border-color: #868686 !important;
+}
+app-admin-layout .content :is(button.danger-outline, button.delete-btn) {
+  background: #fff5f5 !important;
+  color: var(--admin-danger) !important;
+  border-color: #e6aab1 !important;
+}
+app-admin-layout .content :is(button.danger, button.confirm-cancel-btn) {
+  background: var(--admin-danger) !important;
+  border-color: var(--admin-danger) !important;
+  color: white !important;
+}
+app-admin-layout
+  .content
+  :is(button.danger-outline, button.delete-btn, button.danger, button.confirm-cancel-btn):hover:not(
+    :disabled
+  ) {
+  background: #921b28 !important;
+  border-color: #921b28 !important;
+  color: white !important;
+}
+app-admin-layout .content :is(button.close-btn, button.remove-detail-image) {
+  min-height: 30px;
+  min-width: 30px;
+  padding: 2px 6px;
+}
+app-admin-layout .content button.close-btn {
+  background: transparent !important;
+  color: var(--admin-ink) !important;
+  border-color: transparent !important;
+}
+app-admin-layout .content button.close-btn:hover:not(:disabled) {
+  background: var(--admin-soft) !important;
+  color: var(--admin-ink) !important;
+}
+app-admin-layout .content input[type='file']::file-selector-button {
+  padding: 9px 16px;
+  margin-right: 12px;
+  border: 1px solid #c4c4c4;
+  border-radius: 999px;
+  background: var(--admin-soft);
+  color: var(--admin-ink);
+  font: inherit;
+  cursor: pointer;
+}
+app-admin-layout .content :is(table, thead, th) {
+  background: var(--admin-paper) !important;
+}
+app-admin-layout .content table {
+  width: 100%;
+  border-collapse: collapse;
+  box-shadow: none;
+  border-radius: 12px;
+  font-size: 14px;
+}
+app-admin-layout .content th {
+  background: #f3f6ef !important;
+  color: #7c8b72 !important;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 15px 14px;
+  border-bottom: 1px solid var(--admin-border);
+}
+app-admin-layout .content td {
+  color: var(--admin-ink);
+  padding: 14px;
+  border-bottom: 1px solid #e9e9e9;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+app-admin-layout .content tr:hover {
+  background: #f7faf3 !important;
+}
+app-admin-layout .content td:last-child {
+  white-space: normal;
+}
+app-admin-layout .content td button {
+  margin: 3px;
+}
+app-admin-layout .content .admin-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-paper);
+}
+app-admin-layout .content .admin-table-scroll:focus-visible {
+  outline: 2px solid #868686;
+  outline-offset: 2px;
+}
+app-admin-layout .content .product-admin-table {
+  table-layout: fixed;
+  min-width: 820px;
+}
+app-admin-layout .content .order-admin-table {
+  min-width: 1080px;
+}
+app-admin-layout .content .table-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+app-admin-layout .content .admin-status {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #efefef;
+  color: #6a6a6a;
+  font-size: 12px;
+  white-space: nowrap;
+}
+app-admin-layout .content .admin-status.muted {
+  background: #eeeeee;
+  color: #7b7b7b;
+}
+app-admin-layout .content .action-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+app-admin-layout .content :is(.detail-modal, .cancel-modal, .modal, .category-delete-dialog) {
+  background: var(--admin-paper);
+  color: var(--admin-ink);
+  border: 1px solid var(--admin-border);
+  border-radius: 16px;
+}
+app-admin-layout .content .modal-header {
+  background: var(--admin-soft);
+  border-color: var(--admin-border);
+}
+app-admin-layout .content .modal-header h2 {
+  font-size: 20px !important;
+}
+app-admin-layout .content .clickable-order-id {
+  color: #696969;
+}
+app-admin-layout .content :is(.loading, .empty, .modal-loading) {
+  background: #efefef;
+  color: #707070;
+}
+app-admin-layout .content :is(.error, .modal-error) {
+  background: #fff1f2;
+  color: var(--admin-danger);
+}
+/* Semantic accents: neutral page chrome, consistent actions and labelled states. */
+app-admin-layout .content :is(button.action-info, button.edit-btn) {
+  background: var(--admin-info) !important;
+  border-color: var(--admin-info) !important;
+  color: white !important;
+}
+app-admin-layout .content :is(button.action-info, button.edit-btn):hover:not(:disabled) {
+  background: #1d4f87 !important;
+  border-color: #1d4f87 !important;
+}
+app-admin-layout
+  .content
+  :is(
+    button.action-success,
+    button.save-btn,
+    button.submit-btn,
+    button[type='submit'],
+    form button:not([type])
+  ) {
+  background: var(--admin-success) !important;
+  border-color: var(--admin-success) !important;
+  color: white !important;
+}
+app-admin-layout
+  .content
+  :is(
+    button.action-success,
+    button.save-btn,
+    button.submit-btn,
+    button[type='submit'],
+    form button:not([type])
+  ):hover:not(:disabled) {
+  background: #195b39 !important;
+  border-color: #195b39 !important;
+}
+app-admin-layout .content button.action-warning {
+  background: #fff6e5 !important;
+  border-color: #d6b779 !important;
+  color: var(--admin-warning) !important;
+}
+app-admin-layout .content button.action-warning:hover:not(:disabled) {
+  background: #ffedc6 !important;
+  border-color: #b88838 !important;
+}
+app-admin-layout .content .admin-status[data-state] {
+  border: 1px solid transparent;
+  font-weight: 500;
+}
+app-admin-layout
+  .content
+  .admin-status:is([data-state='active'], [data-state='已付款'], [data-state='已完成']) {
+  background: #e9f5ed;
+  color: #216340;
+  border-color: #c5e4d0;
+}
+app-admin-layout .content .admin-status:is([data-state='已成立'], [data-state='已出貨']) {
+  background: #eaf2fc;
+  color: #235b95;
+  border-color: #c9ddf4;
+}
+app-admin-layout
+  .content
+  .admin-status:is([data-state='待付款'], [data-state='未付款'], [data-state='待確認']) {
+  background: #fff4db;
+  color: #83530b;
+  border-color: #ecd5a4;
+}
+app-admin-layout .content .admin-status:is([data-state='已取消'], [data-state='disabled']) {
+  background: #fcecef;
+  color: #a1283b;
+  border-color: #edc7cf;
+}
+app-admin-layout .content .admin-status[data-state='inactive'] {
+  background: #f0f1f3;
+  color: #59616c;
+  border-color: #dce0e5;
+}
+app-admin-layout .content app-articles .category {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eef0ec;
+  color: #4d5d52;
+  font-size: 12px;
+}
+app-admin-layout .content .count-badge {
+  background: #f1ebfc;
+  color: #6940a0;
+}
+app-admin-layout .content .notice.success {
+  background: #e9f5ed;
+  color: #216340;
+  border-color: #c5e4d0;
+}
+app-admin-layout .content .clickable-order-id {
+  color: var(--admin-info);
+}
+app-admin-layout .content .admin-status svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: middle;
+}
+app-admin-layout .content .admin-status svg path {
+  fill: currentColor;
+}
+@media (max-width: 768px) {
+  app-admin-layout .content .product-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  app-admin-layout .content :is(.filter-box, .filter-card) {
+    gap: 14px;
+    padding: 16px;
+  }
+  app-admin-layout
+    .content
+    :is(.article-add form, .admin-news form, .admin-order-add-container form, .form-card) {
+    padding: 16px;
+  }
+  app-admin-layout .content button {
+    min-height: 44px;
+  }
+  app-admin-layout .content .admin-news form > div {
+    width: 100%;
+    min-width: 0;
+  }
+  app-admin-layout .content .admin-news input {
+    width: 100%;
+  }
+  app-admin-layout
+    .content
+    .admin-table-scroll
+    > table:not(.product-admin-table):not(.order-admin-table) {
+    min-width: 640px;
+  }
+}
+/* Unified admin layout, toolbar and action sizing. Match the eight-column catalog. */
+app-admin-layout .content {
+  min-width: 0;
+  width: auto;
+}
+app-admin-layout .content > section {
+  width: 100%;
+  padding: 28px;
+}
+app-admin-layout .content > section > :not(router-outlet) {
+  width: 100%;
+}
+app-admin-layout .content button,
+app-admin-layout .content .admin-primary-link {
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+app-admin-layout .content .admin-primary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: var(--admin-primary);
+  border: 1px solid var(--admin-primary);
+  color: white;
+  text-decoration: none;
+  font-size: 14px;
+}
+app-admin-layout .content .admin-secondary-link {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:42px;
+  box-sizing:border-box;
+  padding:10px 14px;
+  border:1px solid var(--admin-border);
+  border-radius:8px;
+  background:var(--admin-paper);
+  color:#607655;
+  font-size:12px;
+  line-height:1.5;
+  text-decoration:none;
+}
+app-admin-layout .content .admin-secondary-link:hover { background:var(--admin-soft);border-color:#b3c4a7;color:var(--admin-primary); }
+app-admin-layout .content .header-actions { display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap; }
+app-admin-layout .content .admin-legacy-actions .admin-secondary-link { margin:8px 8px 0 0; }
+app-admin-layout .content :is(.admin-toolbar, .admin-workflow-toolbar) {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 20px;
+  margin: 0 0 24px;
+  background: white;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+}
+app-admin-layout .content .admin-workflow-toolbar > form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex: 1;
+  min-width: 240px;
+}
+app-admin-layout .content :is(.admin-toolbar, .admin-workflow-toolbar) label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+}
+app-admin-layout .content :is(.filter-box, .filter-card) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 16px;
+  margin: 0 0 24px;
+}
+app-admin-layout .content :is(.filter-box, .filter-card) > * {
+  min-width: 0;
+  width: 100%;
+}
+app-admin-layout .content :is(.filter-box, .filter-card) label {
+  font-size: 14px;
+  font-weight: 500;
+}
+app-admin-layout .content :is(.filter-box, .filter-card) :is(input, select) {
+  width: 100%;
+  height: 46px;
+}
+app-admin-layout .content .row-actions {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+app-admin-layout .content .product-admin-table {
+  min-width: 1120px;
+  table-layout: fixed;
+  overflow: visible;
+  border-radius: 0;
+}
+app-admin-layout .content .product-admin-table :is(th, td) {
+  box-sizing: border-box;
+  text-align: left;
+  vertical-align: middle;
+}
+app-admin-layout .content .product-admin-table :is(th, td):nth-child(1) {
+  width: 100px;
+}
+app-admin-layout .content .product-admin-table :is(th, td):nth-child(2) {
+  width: 240px;
+}
+app-admin-layout .content .product-admin-table :is(th, td):nth-child(3) {
+  width: 170px;
+}
+app-admin-layout .content .product-admin-table :is(th, td):nth-child(4) {
+  width: 90px;
+}
+app-admin-layout .content .product-admin-table :is(th, td):nth-child(5),
+app-admin-layout .content .product-admin-table :is(th, td):nth-child(6) {
+  width: 70px;
+}
+app-admin-layout .content .product-admin-table :is(th, td):nth-child(7) {
+  width: 110px;
+}
+app-admin-layout .content .product-admin-table :is(th, td):nth-child(8) {
+  width: 250px;
+}
+app-admin-layout .content table td button {
+  margin: 0;
+}
+app-admin-layout .content .category-actions {
+  justify-content: flex-start;
+  gap: 8px;
+}
+app-admin-layout .content :is(.order-tabs, .admin-tabs) {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+}
+app-admin-layout .content .admin-toolbar .admin-tabs {
+  margin: 0;
+  align-self: center;
+  flex: 1;
+}
+app-admin-layout .content .admin-tabs [aria-selected='false'] {
+  background: #fff !important;
+  color: var(--admin-ink) !important;
+  border-color: var(--admin-border) !important;
+}
+app-admin-layout .content .action-hint {
+  line-height: 1.8;
+  margin: 16px 0 24px;
+}
+app-admin-layout .content .mall-admin > label,
+app-admin-layout .content app-member > label {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+app-admin-layout .content :is(.loading, .empty) {
+  padding: 24px;
+  border-radius: 12px;
+  line-height: 1.7;
+}
+app-admin-layout .content th {
+  background: #f3f6ef !important;
+  text-align: left;
+}
+app-admin-layout .content .table-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 768px) {
+  app-admin-layout .content {
+    width: 100%;
+  }
+  app-admin-layout .content > section {
+    padding: 18px 12px;
+  }
+  app-admin-layout .content :is(.filter-box, .filter-card) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  app-admin-layout .content .admin-workflow-toolbar > form {
+    min-width: 0;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+  app-admin-layout .content .product-admin-table {
+    display: table;
+    white-space: normal;
+    overflow: visible;
+  }
+  app-admin-layout .content .admin-primary-link {
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  app-admin-layout .content :is(.filter-box, .filter-card) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  app-admin-layout .content :is(.admin-toolbar, .admin-workflow-toolbar) {
+    padding: 16px;
+  }
+  app-admin-layout .content .admin-workflow-toolbar > form label {
+    flex-basis: 100%;
+  }
+  app-admin-layout .content .admin-workflow-toolbar > form button {
+    width: 100%;
+  }
+}
+app-admin-layout .content :is(.mall-toolbar-actions, .form-actions) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+app-admin-layout .content td > button {
+  margin: 4px !important;
+}
+app-admin-layout .content .admin-workflow-toolbar + label {
+  display: grid;
+  gap: 8px;
+  max-width: 320px;
+  margin: 0 0 20px;
+}
+app-admin-layout .content .admin-news form {
+  display: flex;
+  gap: 16px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+app-admin-layout .content .admin-news form > div {
+  flex: 1 1 220px;
+  display: grid;
+  gap: 8px;
+}
+app-admin-layout .content table:not(.product-admin-table):not(.order-admin-table) td:last-child {
+  min-width: 170px;
+}
+app-admin-layout .content :is(.category-dialog, .editor) label {
+  display: grid;
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  app-admin-layout .content .category-table-scroll table td:last-child,
+  app-admin-layout .content .mall-admin .table-scroll td:last-child {
+    min-width: 0;
+  }
+  app-admin-layout .content .mall-toolbar-actions > button {
+    flex: 1 1 180px;
+  }
+}
+app-admin-layout .content button {
+  border-radius: 8px !important;
+}
+app-admin-layout .content :is(button.action-info, button.edit-btn) {
+  background: #fff !important;
+  border-color: var(--admin-border) !important;
+  color: var(--admin-ink) !important;
+}
+app-admin-layout .content :is(button.action-info, button.edit-btn):hover:not(:disabled) {
+  background: var(--admin-soft) !important;
+  color: var(--admin-primary) !important;
+  border-color: #8fa38b !important;
+}
+app-admin-layout .content .catalog-channel {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--admin-muted);
+}
+
+/* Sidebar title links back to the overview without looking like a text link. */
+.admin-sidebar .admin-home-link {
+  color: inherit;
+  text-decoration: none;
+}
+.admin-sidebar .admin-home-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+/* Text-link buttons and small icon buttons (shared by admin pages). */
+app-admin-layout .content button.link {
+  min-height: auto; padding: 0; border: 0 !important; background: none !important;
+  color: var(--admin-primary) !important; text-decoration: underline; text-underline-offset: 3px;
+}
+app-admin-layout .content button.link:hover:not(:disabled) { background: none !important; color: #214632 !important; }
+app-admin-layout .content button.icon {
+  min-height: 32px; min-width: 32px; padding: 0 8px; background: #fff !important;
+  border-color: #d6ddd8 !important; color: var(--admin-primary) !important;
+}
+app-admin-layout .content button.icon:hover:not(:disabled) { background: var(--admin-soft) !important; border-color: #b3c4a7 !important; }
+app-admin-layout .content button.icon.danger { color: var(--admin-danger) !important; }

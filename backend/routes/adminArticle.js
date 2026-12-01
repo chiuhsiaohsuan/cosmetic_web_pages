@@ -1,419 +1,81 @@
-const express = require('express');
-const router = express.Router();
-const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
-const db = require('../db');
-
-const uploadDir = path.join(
-    __dirname,
-    '../uploads/articles'
+const router = require('express').Router();
+const { pool, run, transaction, fail } = require('../services/orders');
+const files = require('../services/uploads');
+router.get(
+  '/',
+  run(async () => {
+    const [rows] = await pool.query('SELECT * FROM articles ORDER BY date DESC');
+    return rows;
+  }),
 );
-
-
-// 如果資料夾不存在就建立
-if (!fs.existsSync(uploadDir)) {
-
-    fs.mkdirSync(uploadDir, {
-        recursive: true
-    });
-
+router.get(
+  '/:id',
+  run(async (req) => {
+    const [[row]] = await pool.query('SELECT * FROM articles WHERE id=?', [req.params.id]);
+    if (!row) fail('找不到此文章', 404);
+    return row;
+  }),
+);
+// Public read-only mounts may reuse this router; writes always verify permissions here.
+const auth = [require('../middleware/verifyToken'), require('../middleware/verifyAdmin')];
+function fields(b) {
+  for (const key of ['title', 'description', 'context', 'category', 'date'])
+    if (typeof b[key] !== 'string' || !b[key].trim()) fail('請填寫完整文章資料');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date)) fail('文章日期格式錯誤');
+  return [b.title, b.description, b.context, b.category, b.date];
 }
-
-const storage = multer.diskStorage({
-
-    destination: (req, file, cb) => {
-
-        cb(null, uploadDir);
-
-    },
-
-    filename: (req, file, cb) => {
-
-        const ext = path.extname(
-            file.originalname
-        );
-
-        const filename =
-            `${Date.now()}-${Math.round(Math.random() * 1E9)}${ext}`;
-
-        cb(null, filename);
-
-    }
-
-});
-
-const upload = multer({
-
-    storage: storage,
-
-    fileFilter: (req, file, cb) => {
-
-        if (file.mimetype.startsWith('image/')) {
-
-            cb(null, true);
-
-        } else {
-
-            cb(new Error('只能上傳圖片'));
-
-        }
-
-    }
-
-});
-// 取得所有文章
-router.get('/', (req, res) => {
-
-    const sql = `
-        SELECT *
-        FROM articles
-        ORDER BY date DESC
-    `;
-
-    db.query(sql, (err, result) => {
-
-        if (err) {
-            console.error(err);
-
-            return res.status(500).json({
-                message: '取得文章失敗'
-            });
-        }
-
-        res.json(result);
+router.post(
+  '/',
+  ...auth,
+  files.uploader('articles', 'image'),
+  files.operation(async (req) => {
+    const values = fields(req.body);
+    if (!req.file) fail('請選擇文章圖片');
+    const result = await transaction(async (c) => {
+      const [r] = await c.query(
+        'INSERT INTO articles(title,description,context,category,date,image) VALUES(?,?,?,?,?,?)',
+        [...values, req.file.storedPath],
+      );
+      return r;
     });
-});
-// 取得單篇文章
-router.get('/:id', (req, res) => {
-
-  const { id } = req.params;
-
-  const sql = 'SELECT * FROM articles WHERE id = ?';
-
-  db.query(sql, [id], (err, result) => {
-
-    if (err) {
-      console.error('取得文章失敗:', err);
-
-      return res.status(500).json({
-        message: '取得文章失敗'
-      });
-    }
-
-    if (result.length === 0) {
-      return res.status(404).json({
-        message: '找不到此文章'
-      });
-    }
-
-    res.status(200).json(result[0]);
-
-  });
-
-});
-
-// 新增文章
-router.post('/', upload.single('image'), (req, res) => {
-
-    const {
-        title,
-        description,
-        context,
-        category,
-        date
-    } = req.body;
-
-    // 檢查文字資料
-    if (!title || !description || !context || !category || !date) {
-        return res.status(400).json({
-            message: '請填寫完整文章資料'
-        });
-    }
-
-    // 檢查圖片
-    if (!req.file) {
-        return res.status(400).json({
-            message: '請選擇文章圖片'
-        });
-    }
-
-    // Multer 上傳後產生的檔名
-     const image = `articles/${req.file.filename}`;
-
-    const sql = `
-        INSERT INTO articles
-        (title, description, context, category, date, image)
-        VALUES (?, ?, ?, ?, ?, ?)
-    `;
-
-    const values = [
-        title,
-        description,
-        context,
-        category,
-        date,
-        image
-    ];
-
-    db.query(sql, values, (err, result) => {
-
-        if (err) {
-            console.error('新增文章失敗:', err);
-
-            return res.status(500).json({
-                message: '新增文章失敗'
-            });
-        }
-
-        res.status(201).json({
-            message: '文章新增成功',
-            articleId: result.insertId,
-            image: image
-        });
-
+    return {
+      status: 201,
+      body: { message: '文章新增成功', articleId: result.insertId, image: req.file.storedPath },
+    };
+  }),
+);
+router.put(
+  '/:id',
+  ...auth,
+  files.uploader('articles', 'image'),
+  files.operation(async (req) => {
+    const values = fields(req.body);
+    return transaction(async (c) => {
+      const [[row]] = await c.query('SELECT image FROM articles WHERE id=? FOR UPDATE', [
+        req.params.id,
+      ]);
+      if (!row) fail('找不到此文章', 404);
+      const image = req.file?.storedPath || row.image;
+      await c.query(
+        'UPDATE articles SET title=?,description=?,context=?,category=?,date=?,image=? WHERE id=?',
+        [...values, image, req.params.id],
+      );
+      return { body: { message: '文章編輯成功', image }, oldImages: req.file ? [row.image] : [] };
     });
-
-});
-
-// 編輯文章
-router.put('/:id', upload.single('image'), (req, res) => {
-
-    const { id } = req.params;
-
-    const {
-        title,
-        description,
-        context,
-        category,
-        date
-    } = req.body;
-
-    if (!title || !description || !context || !category || !date) {
-        return res.status(400).json({
-            message: '請填寫完整文章資料'
-        });
-    }
-
-    // 如果有重新上傳圖片
-    if (req.file) {
-
-        // 先取得舊圖片
-        const selectSql = `
-            SELECT image
-            FROM articles
-            WHERE id = ?
-        `;
-
-        db.query(selectSql, [id], (err, result) => {
-
-            if (err) {
-                console.error('取得舊圖片失敗:', err);
-
-                return res.status(500).json({
-                    message: '編輯文章失敗'
-                });
-            }
-
-            if (result.length === 0) {
-                fs.unlink(req.file.path, () => {});
-
-                return res.status(404).json({
-                    message: '找不到此文章'
-                });
-            }
-
-            const oldImage = result[0].image;
-
-            const newImage = `articles/${req.file.filename}`;
-
-            const sql = `
-                UPDATE articles
-                SET
-                    title = ?,
-                    description = ?,
-                    context = ?,
-                    category = ?,
-                    date = ?,
-                    image = ?
-                WHERE id = ?
-            `;
-
-            const values = [
-                title,
-                description,
-                context,
-                category,
-                date,
-                newImage,
-                id
-            ];
-
-            db.query(sql, values, (err, result) => {
-
-                if (err) {
-                    console.error('編輯文章失敗:', err);
-
-                    fs.unlink(req.file.path, () => {});
-
-                    return res.status(500).json({
-                        message: '編輯文章失敗'
-                    });
-                }
-
-                // 刪除舊圖片
-                if (oldImage) {
-
-                    const oldImagePath = path.join(
-                        uploadDir,
-                        path.basename(oldImage)
-                    );
-
-                    fs.unlink(oldImagePath, (err) => {
-
-                        if (err && err.code !== 'ENOENT') {
-                            console.error(
-                                '刪除舊圖片失敗:',
-                                err
-                            );
-                        }
-
-                    });
-
-                }
-
-                res.status(200).json({
-                    message: '文章編輯成功'
-                });
-
-            });
-
-        });
-
-    } else {
-
-        // 沒有重新上傳圖片
-        const sql = `
-            UPDATE articles
-            SET
-                title = ?,
-                description = ?,
-                context = ?,
-                category = ?,
-                date = ?
-            WHERE id = ?
-        `;
-
-        const values = [
-            title,
-            description,
-            context,
-            category,
-            date,
-            id
-        ];
-
-        db.query(sql, values, (err, result) => {
-
-            if (err) {
-                console.error('編輯文章失敗:', err);
-
-                return res.status(500).json({
-                    message: '編輯文章失敗'
-                });
-            }
-
-            if (result.affectedRows === 0) {
-                return res.status(404).json({
-                    message: '找不到此文章'
-                });
-            }
-
-            res.status(200).json({
-                message: '文章編輯成功'
-            });
-
-        });
-
-    }
-
-});
-
-// 刪除文章
-router.delete('/:id', (req, res) => {
-
-    const { id } = req.params;
-
-    const selectSql = `
-        SELECT image
-        FROM articles
-        WHERE id = ?
-    `;
-
-    db.query(selectSql, [id], (err, result) => {
-
-        if (err) {
-            console.error('取得文章失敗:', err);
-
-            return res.status(500).json({
-                message: '取得文章失敗'
-            });
-        }
-
-        // 找不到文章
-        if (result.length === 0) {
-            return res.status(404).json({
-                message: '找不到此文章'
-            });
-        }
-
-        const image = result[0].image;
-
-        // 刪除資料庫中的文章
-        const deleteSql = `
-            DELETE FROM articles
-            WHERE id = ?
-        `;
-
-        db.query(deleteSql, [id], (err, result) => {
-
-            if (err) {
-                console.error('刪除文章失敗:', err);
-
-                return res.status(500).json({
-                    message: '刪除文章失敗'
-                });
-            }
-
-            // 刪除圖片
-            if (image) {
-
-                const imagePath = path.join(
-                    uploadDir,
-                    path.basename(image)
-                );
-
-                fs.unlink(imagePath, (err) => {
-
-                    if (err) {
-
-                        // 找不到圖片不影響文章刪除
-                        if (err.code !== 'ENOENT') {
-                            console.error('刪除文章圖片失敗:', err);
-                        }
-
-                    }
-
-                });
-            }
-
-            res.status(200).json({
-                message: '文章刪除成功'
-            });
-
-        });
-
-    });
-
-});
+  }),
+);
+router.delete(
+  '/:id',
+  ...auth,
+  files.operation((req) =>
+    transaction(async (c) => {
+      const [[row]] = await c.query('SELECT image FROM articles WHERE id=? FOR UPDATE', [
+        req.params.id,
+      ]);
+      if (!row) fail('找不到此文章', 404);
+      await c.query('DELETE FROM articles WHERE id=?', [req.params.id]);
+      return { body: { message: '文章刪除成功' }, oldImages: [row.image] };
+    }),
+  ),
+);
 module.exports = router;

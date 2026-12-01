@@ -1,359 +1,500 @@
-<div class="admin-orders-container">
-  <h1>訂單管理</h1>
-
-  @if (loading()) {
-    <div class="loading">讀取中...</div>
-  }
-
-  @if (errorMessage()) {
-    <div class="error">{{ errorMessage() }}</div>
-  }
-
-  @if (!loading() && !errorMessage() && orders().length === 0) {
-    <div class="empty">目前沒有任何訂單資料。</div>
-  }
-
-  @if (!loading() && orders().length > 0) {
-    <table>
-      <thead>
-        <tr>
-          <th>訂單編號</th>
-          <th>會員</th>
-          <th>收件人</th>
-          <th>金額</th>
-          <th>訂單狀態</th>
-          <th>付款狀態</th>
-          <th>建立時間</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        @for (order of orders(); track order.id) {
-          <tr>
-            <td
-              class="clickable-order-id"
-              (click)="showOrderDetail(order)"
-            >
-              #{{ order.id }}
-            </td>
-
-            <td>{{ order.user_name || '無' }}</td>
-
-            <td>{{ order.receiver_name }}</td>
-
-            <td>{{ order.total_amount }}</td>
-
-            <td>{{ order.order_status }}</td>
-
-            <td>{{ order.payment_status }}</td>
-
-            <td>
-              {{ order.created_at | date:'yyyy/MM/dd HH:mm' }}
-            </td>
-
-            <td>
-              <div class="action-cell">
-
-                <!-- 訂單狀態 -->
-                <div class="status-actions">
-                  <button
-                    (click)="updateStatus(order, '已成立')"
-                    [disabled]="order.order_status === '已成立'"
-                  >
-                    已成立
-                  </button>
-
-                  <button
-                    (click)="updateStatus(order, '已出貨')"
-                    [disabled]="order.order_status === '已出貨'"
-                  >
-                    已出貨
-                  </button>
-
-                  <button
-                    (click)="openCancelModal(order)"
-                    [disabled]="order.order_status === '已取消'"
-                  >
-                    已取消
-                  </button>
-                </div>
-
-                <!-- 付款狀態 -->
-                <div class="payment-actions">
-                  <button
-                    (click)="updatePaymentStatus(order, '已付款')"
-                    [disabled]="order.payment_status === '已付款'"
-                  >
-                    標記為已付款
-                  </button>
-
-                  <button
-                    (click)="updatePaymentStatus(order, '待確認')"
-                    [disabled]="order.payment_status === '待確認'"
-                  >
-                    標記為待確認
-                  </button>
-
-                  <button
-                    (click)="updatePaymentStatus(order, '未付款')"
-                    [disabled]="order.payment_status === '未付款'"
-                  >
-                    標記為未付款
-                  </button>
-                </div>
-
-              </div>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-
-    <!-- 分頁 -->
-    <div class="pagination">
-      <button
-        (click)="prevPage()"
-        [disabled]="currentPage() === 1"
+<div class="admin-orders-container orders-page">
+  <header class="orders-page-header page-header">
+    <div>
+      <h1>訂單管理</h1>
+    </div>
+    <div class="orders-primary-action">
+      @if(releaseUI){<a class="admin-primary-link" routerLink="/admin/payments">付款核對</a>}@else{<a class="admin-primary-link" routerLink="/admin/orders/add"
+        ><span aria-hidden="true">＋</span> 新增訂單</a
+      >}
+    </div>
+  </header>
+  <form class="order-filter-card" aria-label="訂單搜尋與篩選" (ngSubmit)="searchById()">
+    <div class="order-filter-field">
+      <label for="order-id-filter">訂單編號</label
+      ><input
+        id="order-id-filter"
+        name="orderId"
+        type="search"
+        [ngModel]="orderIdSearch()"
+        (ngModelChange)="orderIdSearch.set($event)"
+        placeholder="輸入編號，例如 #801"
+        [disabled]="loading() || saving()"
+        autocomplete="off"
+      />
+    </div>
+    <div class="order-filter-field">
+      <label for="order-type-filter">訂單類型</label
+      ><select
+        id="order-type-filter"
+        name="orderType"
+        [ngModel]="orderType()"
+        (ngModelChange)="changeType($event)"
+        [disabled]="saving() || loading()"
       >
-        上一頁
-      </button>
-
-      <span>
-        第 {{ currentPage() }} / {{ totalPages() }} 頁
-      </span>
-
-      <button
-        (click)="nextPage()"
-        [disabled]="currentPage() === totalPages()"
+        <option value="all">全部類型</option>
+        <option value="cash">一般訂單</option>
+        <option value="points_redemption">點數兌換訂單</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" [disabled]="loading() || saving()">查詢訂單</button
+      ><button
+        type="button"
+        class="secondary"
+        (click)="clearSearch()"
+        [disabled]="loading() || saving() || !hasDraftFilters()"
       >
-        下一頁
+        清除條件
       </button>
     </div>
+  </form>
+  <nav class="order-tabs" aria-label="訂單分區">
+    <button
+      type="button"
+      [class.secondary]="scope() !== 'ongoing'"
+      [attr.aria-pressed]="scope() === 'ongoing'"
+      aria-controls="orders-results"
+      (click)="changeScope('ongoing')"
+      [disabled]="loading() || saving()"
+    >
+      進行中訂單
+    </button>
+    <button
+      type="button"
+      [class.secondary]="scope() !== 'history'"
+      [attr.aria-pressed]="scope() === 'history'"
+      aria-controls="orders-results"
+      (click)="changeScope('history')"
+      [disabled]="loading() || saving()"
+    >
+      歷史訂單（已完成收貨）
+    </button>
+    <button
+      type="button"
+      [class.secondary]="scope() !== 'cancelled'"
+      [attr.aria-pressed]="scope() === 'cancelled'"
+      aria-controls="orders-results"
+      (click)="changeScope('cancelled')"
+      [disabled]="loading() || saving()"
+    >
+      已取消訂單
+    </button>
+  </nav>
+  <section
+    id="orders-results"
+    class="order-results"
+    aria-labelledby="order-list-title"
+    [attr.aria-busy]="loading()"
+  >
+    <header class="order-list-heading">
+      <h2 id="order-list-title">訂單列表</h2>
+      <p>
+        {{ scopeLabel() }}分區
+        @if (!loading() && !errorMessage()) {
+          <span>· 符合條件 {{ total() }} 筆</span>
+        }
+      </p>
+    </header>
+    @if (loading()) {
+      <div class="order-state order-loading" role="status">
+        <span class="loading-ring" aria-hidden="true"></span>
+        <h3>正在查詢訂單</h3>
+        <p>正在讀取所選分區與搜尋條件，請稍候。</p>
+      </div>
+    } @else if (errorMessage()) {
+      <div class="order-state order-error" role="alert">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v6m0 3v1" />
+        </svg>
+        <h3>暫時無法讀取訂單</h3>
+        <p>{{ errorMessage() }}</p>
+        <button type="button" class="secondary" (click)="loadOrders()" [disabled]="saving()">
+          重新讀取
+        </button>
+      </div>
+    } @else if (orders().length === 0) {
+      <div class="order-state order-empty" role="status">
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <rect x="11" y="9" width="26" height="33" rx="4" />
+          <path d="M19 9V6h10v3M18 20h12M18 27h8M18 34h6" />
+        </svg>
+        <h3>
+          {{ hasAppliedFilters() ? '沒有符合條件的訂單' : '目前沒有' + scopeLabel() + '訂單' }}
+        </h3>
+        <p>
+          {{
+            hasAppliedFilters()
+              ? '試著調整訂單編號或類型，或清除條件再查看此分區。'
+              : releaseUI
+                ? '此分區尚無可顯示的訂單。會員匯款後，請先到「付款核對」確認收款。'
+                : '此分區尚無可顯示的訂單。可切換其他分區，或人工建立一般訂單。'
+          }}
+        </p>
+        @if (hasAppliedFilters()) {
+          <button type="button" class="secondary" (click)="clearSearch()" [disabled]="saving()">
+            清除搜尋條件
+          </button>
+        } @else if (releaseUI) {
+          <a routerLink="/admin/payments" class="empty-create-link"
+            >前往付款核對 <span aria-hidden="true">→</span></a
+          >
+        } @else {
+          <a routerLink="/admin/orders/add" class="empty-create-link"
+            >新增人工訂單 <span aria-hidden="true">→</span></a
+          >
+        }
+      </div>
+    }
+    @if (!loading() && !errorMessage() && orders().length > 0) {
+      <p class="table-scroll-hint">小螢幕可左右滑動表格查看完整訂單與操作。</p>
+      <div class="admin-table-scroll" tabindex="0" role="region" aria-label="訂單列表，可左右捲動">
+        <table class="order-admin-table">
+          <thead>
+            <tr>
+              <th>訂單編號</th>
+              <th>會員</th>
+              <th>收件人</th>
+              <th>金額</th>
+              <th>訂單狀態</th>
+              <th>付款狀態</th>
+              <th>建立時間</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (order of orders(); track order.id) {
+              <tr>
+                <td>
+                  <button
+                    type="button"
+                    class="order-id-link clickable-order-id"
+                    (click)="showOrderDetail(order)"
+                    [disabled]="saving()"
+                    [attr.aria-label]="'查看訂單 #' + order.id"
+                  >
+                    #{{ order.id }}</button
+                  >
+                  <span class="order-tags">
+                    <span class="order-kind" [class.points-kind]="order.payment_method === 'points'">{{ order.payment_method === 'points' ? '點數兌換' : '一般訂單' }}</span>
+                    @if (order.linked_order_id) { <span class="order-kind linked-kind" [title]="'與訂單 #' + order.linked_order_id + ' 合併寄送'">合併寄送 #{{ order.linked_order_id }}</span> }
+                  </span>
+                </td>
+
+                <td>
+                  {{ order.user_name || '訪客' }}
+                  @if (order.user_id) {
+                    <small>會員 #{{ order.user_id }}</small>
+                  }
+                </td>
+
+                <td>{{ order.receiver_name }}</td>
+
+                <td>
+                  @if (order.redemption; as r) {
+                    <strong class="amount">{{ r.points_spent | number }} 點</strong>
+                    <small>{{ +r.shipping_fee ? '運費 NT$ ' + (r.shipping_fee | number:'1.0-0') : '免運' }}</small>
+                  } @else {
+                    <strong class="amount">NT$ {{ order.total_amount | number:'1.0-0' }}</strong>
+                  }
+                </td>
+
+                <td>
+                  <span class="admin-status" [attr.data-state]="order.order_status">{{
+                    order.order_status
+                  }}</span>
+                </td>
+
+                <td>
+                  <span
+                    class="admin-status"
+                    [attr.data-state]="order.payment_method === 'points' ? 'points' : order.payment_status"
+                    >{{ order.payment_method === 'points' ? '點數支付' : order.payment_status }}</span
+                  >
+                  @if (order.payment_method !== 'points') { <small>{{ order.payment_method === 'cash_on_delivery' ? '貨到付款' : '銀行匯款' }}</small> }
+                </td>
+
+                <td>
+                  {{ order.created_at | date: 'yyyy/MM/dd' }}
+                  <small>{{ order.created_at | date: 'HH:mm' }}</small>
+                </td>
+
+                <td>
+                  <div class="action-cell">
+                    <!-- 訂單狀態 -->
+                    <div class="status-actions">
+                      <button
+                        class="action-info"
+                        (click)="showOrderDetail(order)"
+                        [disabled]="saving()"
+                      >
+                        查看明細
+                      </button>
+
+                      @if (
+                        !releaseUI && order.payment_method !== 'points' &&
+                        (order.order_status === '待付款' || order.order_status === '已成立')
+                      ) {
+                        <button
+                          class="danger-outline"
+                          (click)="openCancelModal(order)"
+                          [disabled]="
+                            saving() ||
+                            (order.order_status !== '待付款' && order.order_status !== '已成立')
+                          "
+                        >
+                          取消訂單
+                        </button>
+                      }
+                    </div>
+
+                    <!-- 付款狀態 -->
+                    <div class="payment-actions">
+                      @if (canConfirmPayment(order)) {
+                        <button
+                          (click)="updatePaymentStatus(order, '已付款')"
+                          class="action-success"
+                          [attr.aria-describedby]="'payment-reminder-' + order.id"
+                          [disabled]="saving() || order.payment_status === '已付款'"
+                        >
+                          {{
+                            order.payment_method === 'cash_on_delivery'
+                              ? '確認貨到付款收款'
+                              : '標記為已付款'
+                          }}
+                        </button>
+
+                        <p class="action-hint payment-reminder" [id]="'payment-reminder-' + order.id">
+                          {{
+                            order.payment_method === 'cash_on_delivery'
+                              ? '請核對物流收現／結算紀錄，顧客收貨不代表已結清。'
+                              : '請核對實際銀行入帳；申報付款不代表已收到款項。'
+                          }}
+                        </p>
+                      }
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 分頁 -->
+      <div class="pagination">
+        <button (click)="prevPage()" [disabled]="loading() || saving() || currentPage() === 1">
+          上一頁
+        </button>
+
+        <span> 第 {{ currentPage() }} / {{ totalPages() }} 頁 </span>
+
+        <button
+          (click)="nextPage()"
+          [disabled]="loading() || saving() || currentPage() === totalPages()"
+        >
+          下一頁
+        </button>
+      </div>
+    }
+  </section>
+  @if (!releaseUI) {
+  <aside class="order-guidance" aria-label="付款與配送作業說明">
+    <div class="guidance-heading">
+      <h2>付款與配送作業說明</h2>
+      <p>需要時展開查看，依實際入帳與已儲存的配送資料操作。</p>
+    </div>
+    <details>
+      <summary>銀行匯款處理流程</summary>
+      <p>核對銀行實際入帳 → 確認收款 → 儲存配送資料 → 確認出貨。</p>
+      <p>會員申報匯款不代表已收款；填寫託運單號也不代表已交寄。</p>
+    </details>
+    <details>
+      <summary>貨到付款處理流程</summary>
+      <p>訂單成立後先儲存配送資料並確認出貨，再依物流回報的收現／結算紀錄確認收款。</p>
+      <p>顧客收貨不代表款項已結清。歷史訂單中未結清的貨到付款，仍可依原流程確認收款。</p>
+    </details>
+    <details>
+      <summary>點數兌換訂單的特殊限制</summary>
+      <p>點數與現金運費分開呈現。免運訂單以兌換快照的「無須付款」為準，不標記為現金已付款。</p>
+      <p>
+        運費核帳、取消、退款（退還點數與庫存）請到「點數商城 › 兌換訂單」處理；運費現金退款需另行匯回。
+      </p>
+      <p>出貨仍須符合既有配送資料、訂單狀態與版本核對流程。</p>
+    </details>
+  </aside>
   }
   <!-- 訂單詳細資料 Modal -->
   @if (showDetailModal()) {
+    <div class="modal-backdrop" (click)="closeDetailModal()"></div>
 
-    <div
-      class="modal-backdrop"
-      (click)="closeDetailModal()"
-    ></div>
-
-    <div class="detail-modal">
-
-      <!-- Modal Header -->
+    <div class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="order-detail-title">
       <div class="modal-header">
-        <h2>
-          訂單明細 #{{ selectedOrder()?.id }}
-        </h2>
-
-        <button
-          class="close-btn"
-          (click)="closeDetailModal()"
-        >
-          ×
-        </button>
+        <div class="detail-title">
+          <h2 id="order-detail-title">訂單 #{{ selectedOrder()?.id }}</h2>
+          @if (selectedOrder(); as o) {
+            <span class="admin-status" [attr.data-state]="o.order_status">{{ o.order_status }}</span>
+            <span class="admin-status" [attr.data-state]="o.payment_method === 'points' ? 'points' : o.payment_status">{{ o.payment_method === 'points' ? '點數支付' : o.payment_status }}</span>
+          }
+        </div>
+        <button class="close-btn" (click)="closeDetailModal()" aria-label="關閉">×</button>
       </div>
+      @if (selectedOrder()?.linked_order_id) {
+        <p class="linked-note">與{{ selectedOrder()?.payment_method === 'points' ? '一般訂單' : '點數兌換單' }} #{{ selectedOrder()?.linked_order_id }} 合併寄送，請一起出貨。</p>
+      }
 
       @if (detailLoading()) {
-
-        <div class="modal-loading">
-          讀取中...
-        </div>
-
+        <div class="modal-loading">讀取中...</div>
       } @else {
-
         @if (detailError()) {
-
           <div class="modal-error">
             {{ detailError() }}
           </div>
-
         } @else {
-
-          @if (selectedOrder()) {
-
+          @if (selectedOrder(); as o) {
             <div class="modal-content">
-
-              <!-- 會員 -->
-              <div class="detail-row">
-                <span>會員</span>
-                <strong>
-                  {{ selectedOrder()?.user_name || '無' }}
-                </strong>
+              <!-- 訂單與收件資訊 -->
+              <div class="detail-grid">
+                <section class="detail-card">
+                  <h3>訂單資訊</h3>
+                  <dl>
+                    <div><dt>建立時間</dt><dd>{{ o.created_at | date: 'yyyy/MM/dd HH:mm' }}</dd></div>
+                    <div><dt>付款方式</dt><dd>{{ o.payment_method === 'points' ? '點數兌換' : o.payment_method === 'cash_on_delivery' ? '貨到付款（現金）' : '銀行匯款' }}</dd></div>
+                    @if (o.payment_method !== 'points') {
+                      <div><dt>確認收款</dt><dd>{{ o.paid_at ? (o.paid_at | date: 'yyyy/MM/dd HH:mm') : '尚未確認' }}</dd></div>
+                    }
+                    <div><dt>{{ o.redemption ? '使用點數' : '訂單金額' }}</dt><dd class="strong">{{ o.redemption ? (o.redemption.points_spent | number) + ' 點' : 'NT$ ' + (o.total_amount | number: '1.0-0') }}</dd></div>
+                    @if (o.order_status === '已取消') {
+                      <div><dt>取消原因</dt><dd>{{ o.cancel_reason || '未提供' }}</dd></div>
+                    }
+                  </dl>
+                </section>
+                <section class="detail-card">
+                  <h3>收件資訊</h3>
+                  <dl>
+                    <div><dt>會員</dt><dd>{{ o.user_name || '訪客' }}@if (o.user_id) { <small>（#{{ o.user_id }}）</small> }</dd></div>
+                    <div><dt>收件人</dt><dd>{{ o.receiver_name }}</dd></div>
+                    <div><dt>電話</dt><dd>{{ o.receiver_phone }}</dd></div>
+                    <div><dt>Email</dt><dd>{{ o.receiver_email }}</dd></div>
+                    <div><dt>地址</dt><dd>{{ o.receiver_address || '—' }}</dd></div>
+                  </dl>
+                </section>
               </div>
-
-              <!-- 收件人 -->
-              <div class="detail-row">
-                <span>收件人</span>
-                <strong>
-                  {{ selectedOrder()?.receiver_name }}
-                </strong>
-              </div>
-
-              <!-- 電話 -->
-              <div class="detail-row">
-                <span>電話</span>
-                <strong>
-                  {{ selectedOrder()?.receiver_phone }}
-                </strong>
-              </div>
-
-              <!-- Email -->
-              <div class="detail-row">
-                <span>電子郵件</span>
-                <strong>
-                  {{ selectedOrder()?.receiver_email }}
-                </strong>
-              </div>
-
-              <!-- 地址 -->
-              <div class="detail-row">
-                <span>地址</span>
-                <strong>
-                  {{ selectedOrder()?.receiver_address }}
-                </strong>
-              </div>
-
-              <!-- 訂單狀態 -->
-              <div class="detail-row">
-                <span>訂單狀態</span>
-                <strong>
-                  {{ selectedOrder()?.order_status }}
-                </strong>
-              </div>
-
-              <!-- 付款狀態 -->
-              <div class="detail-row">
-                <span>付款狀態</span>
-                <strong>
-                  {{ selectedOrder()?.payment_status }}
-                </strong>
-              </div>
-
-              <!-- 總金額 -->
-              <div class="detail-row">
-                <span>總金額</span>
-                <strong>
-                  {{ selectedOrder()?.total_amount }}
-                </strong>
-              </div>
-
-              <!-- 建立時間 -->
-              <div class="detail-row">
-                <span>建立時間</span>
-                <strong>
-                  {{ selectedOrder()?.created_at | date:'yyyy/MM/dd HH:mm' }}
-                </strong>
-              </div>
-
-              <!-- 付款時間 -->
-              <div class="detail-row">
-                <span>確認付款時間</span>
-                <strong>
-                  {{
-                    selectedOrder()?.paid_at
-                      ? (selectedOrder()?.paid_at | date:'yyyy/MM/dd HH:mm')
-                      : '尚未確認'
-                  }}
-                </strong>
-              </div>
-              @if (selectedOrder()?.order_status === '已取消') {
-                <div class="detail-row">
-                  <span>取消原因</span>
-                  <strong>
-                    {{ selectedOrder()?.cancel_reason || '未提供' }}
-                  </strong>
-                </div>
-              }
 
               <!-- 商品明細 -->
-              <div class="items-table">
-
-                <div class="items-title">
-                  商品明細
-                </div>
-
-                <table>
+              <section class="detail-card">
+                <h3>商品明細</h3>
+                <table class="items-table">
                   <thead>
-                    <tr>
-                      <th>商品</th>
-                      <th>數量</th>
-                      <th>單價</th>
-                      <th>小計</th>
-                    </tr>
+                    <tr><th>商品</th><th>數量</th><th>單價</th><th>小計</th></tr>
                   </thead>
-
                   <tbody>
-                    @for (
-                      item of selectedOrder()?.items || [];
-                      track item.product_id
-                    ) {
+                    @for (item of o.items || []; track item.product_id) {
                       <tr>
-
                         <td>
                           {{ item.product_name }}
+                          @if (item.sku_snapshot?.label) { <small>{{ item.sku_snapshot.label }}</small> }
                         </td>
-
-                        <td>
-                          {{ item.quantity }}
-                        </td>
-
-                        <td>
-                          {{ item.price }}
-                        </td>
-
-                        <td>
-                          {{ item.subtotal }}
-                        </td>
-
+                        <td>{{ item.quantity }}</td>
+                        @if (o.redemption; as r) {
+                          <!-- Multi-item redemptions do not record points per item. -->
+                          <td>{{ r.points_each != null ? (r.points_each | number) + ' 點' : (o.items?.length === 1 ? ((r.points_spent / item.quantity) | number: '1.0-0') + ' 點' : '—') }}</td>
+                          <td>{{ r.points_each != null ? ((r.points_each * item.quantity) | number) + ' 點' : (o.items?.length === 1 ? (r.points_spent | number) + ' 點' : '—') }}</td>
+                        } @else {
+                          <td>NT$ {{ item.price | number: '1.0-0' }}</td>
+                          <td>NT$ {{ item.subtotal | number: '1.0-0' }}</td>
+                        }
                       </tr>
                     }
                   </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colspan="3">{{ o.redemption ? '使用點數' : '訂單總額（含運費）' }}</td>
+                      <td>{{ o.redemption ? (o.redemption.points_spent | number) + ' 點' : 'NT$ ' + (o.total_amount | number: '1.0-0') }}</td>
+                    </tr>
+                    @if (o.redemption; as r) {
+                      <tr class="sub"><td colspan="3">運費</td><td>{{ +r.shipping_fee ? 'NT$ ' + (r.shipping_fee | number: '1.0-0') : '免運' }}</td></tr>
+                    }
+                  </tfoot>
                 </table>
+              </section>
 
-              </div>
+              <!-- 收款核對 -->
+              <section class="detail-card">
+                <h3>收款核對</h3>
+                @if (o.redemption; as r) {
+                  <p>扣點交易 #{{ r.debit_txn_id }}：共 {{ r.points_spent | number }} 點@if (r.points_each != null) {（{{ r.points_each | number }} 點 × {{ r.quantity }}）}。</p>
+                  <p class="muted">運費核帳、取消與退款請到「點數商城 › 兌換訂單」處理。</p>
+                }
+                @for (payment of o.payments || []; track payment.id) {
+                  <div class="payment-line">
+                    <span>匯款人 {{ payment.payer_name }} · 帳號後五碼 {{ payment.account_last5 }}</span>
+                    <span>NT$ {{ payment.amount | number: '1.0-0' }} · {{ payment.status }}</span>
+                    <small>申報時間 {{ payment.submitted_at | date: 'yyyy/MM/dd HH:mm' }}</small>
+                  </div>
+                } @empty {
+                  @if (!o.redemption) {
+                    <p class="muted">{{ o.payment_method === 'cash_on_delivery' ? '依物流回報的收現／結算紀錄人工確認，不需匯款申報。' : '尚無匯款申報紀錄；請依銀行實際入帳核對。' }}</p>
+                  }
+                }
+              </section>
 
+              <!-- 出貨 -->
+              <section class="detail-card shipment-panel">
+                <h3>出貨</h3>
+                <form #deliveryForm="ngForm" (ngSubmit)="saveDelivery()">
+                  <fieldset [disabled]="saving() || o.order_status === '已取消'">
+                    <div class="shipment-grid">
+                      <label>宅配公司<input name="carrier" [(ngModel)]="shipmentForm.carrier_name" maxlength="200" required /></label>
+                      <label>託運單號<input name="tracking" [(ngModel)]="shipmentForm.tracking_number" maxlength="200" required /></label>
+                      <label>公司代碼（選填）<input name="code" [(ngModel)]="shipmentForm.carrier_code" maxlength="200" /></label>
+                      <label>物流狀態
+                        <select name="status" [(ngModel)]="shipmentForm.logistics_status">
+                          @for (status of logisticsStatuses; track status) { <option [value]="status">{{ status }}</option> }
+                        </select>
+                      </label>
+                      <label class="wide">查件網址（選填，https:// 開頭）<input name="url" type="url" [(ngModel)]="shipmentForm.tracking_url" maxlength="2048" pattern="https://.+" /></label>
+                    </div>
+                    <div class="shipment-actions">
+                      <button type="submit" [disabled]="deliveryForm.invalid || saving()">{{ saving() ? '處理中…' : '儲存配送資料' }}</button>
+                      <button type="button" (click)="openDispatchConfirmation($event)" class="action-info"
+                        [disabled]="saving() || o.order_status !== '已成立' || !o.shipments?.length">確認出貨</button>
+                    </div>
+                  </fieldset>
+                </form>
+                <p class="muted">先儲存配送資料，交寄後再按「確認出貨」；填入託運單號不代表已交寄。</p>
+                @for (shipment of o.shipments || []; track shipment.id) {
+                  <dl class="shipment-log">
+                    <div><dt>出貨</dt><dd>{{ shipmentTimeLabel(shipment.shipped_at, '尚未交寄') }}</dd></div>
+                    <div><dt>送達</dt><dd>{{ shipmentTimeLabel(shipment.delivered_at, '尚無紀錄') }}</dd></div>
+                    <div><dt>貨態更新</dt><dd>{{ shipmentTimeLabel(shipment.status_updated_at, '尚無紀錄') }} · {{ shipment.source === 'manual' ? '人工更新' : '物流介接' }}</dd></div>
+                  </dl>
+                }
+                <p role="status">{{ shipmentMessage() }}</p>
+              </section>
             </div>
           }
         }
       }
-
     </div>
   }
   @if (showCancelModal()) {
-
-    <div
-      class="modal-backdrop"
-      (click)="closeCancelModal()"
-    ></div>
+    <div class="modal-backdrop" (click)="closeCancelModal()"></div>
 
     <div class="cancel-modal">
-
       <div class="modal-header">
-
         <h2>取消訂單</h2>
 
-        <button
-          class="close-btn"
-          type="button"
-          (click)="closeCancelModal()"
-        >
-          ×
-        </button>
-
+        <button class="close-btn" type="button" (click)="closeCancelModal()">×</button>
       </div>
 
-
       <div class="modal-body">
-
         <div class="cancel-order-info">
-
           <p>
             訂單編號：
-            <strong>
-              #{{ selectedCancelOrder()?.id }}
-            </strong>
+            <strong> #{{ selectedCancelOrder()?.id }} </strong>
           </p>
 
           <p>
@@ -362,15 +503,10 @@
               {{ selectedCancelOrder()?.order_status }}
             </strong>
           </p>
-
         </div>
 
-
         <div class="form-group">
-
-          <label for="cancelReason">
-            取消原因
-          </label>
+          <label for="cancelReason"> 取消原因 </label>
 
           <textarea
             id="cancelReason"
@@ -381,38 +517,136 @@
           ></textarea>
 
           @if (cancelReasonError()) {
-
             <p class="error-message">
               {{ cancelReasonError() }}
             </p>
-
           }
-
         </div>
 
-
         <div class="modal-actions">
-
-          <button
-            type="button"
-            class="cancel-btn"
-            (click)="closeCancelModal()"
-          >
-            返回
-          </button>
+          <button type="button" class="cancel-btn" (click)="closeCancelModal()">返回</button>
 
           <button
             type="button"
             class="confirm-cancel-btn"
             (click)="confirmCancelOrder()"
+            [disabled]="saving()"
           >
             確認取消
           </button>
-
         </div>
-
       </div>
-
     </div>
   }
 </div>
+
+<dialog
+  #dispatchDialog
+  class="dispatch-confirm-dialog"
+  aria-modal="true"
+  aria-labelledby="dispatch-confirm-title"
+  aria-describedby="dispatch-confirm-note dispatch-confirm-message"
+  [attr.aria-busy]="dispatchChecking() || saving()"
+  tabindex="-1"
+  (cancel)="onDispatchCancel($event)"
+  (close)="onDispatchDialogClosed()"
+  (keydown)="onDispatchKeydown($event)"
+>
+  <div class="dispatch-confirm-header">
+    <div>
+      <p class="dispatch-eyebrow">人工出貨確認</p>
+      <h2 id="dispatch-confirm-title">
+        {{ dispatchCompleted() ? '訂單已出貨' : '確認商品已實際交寄' }}
+      </h2>
+    </div>
+    <button
+      type="button"
+      data-dispatch-close
+      class="close-btn"
+      aria-label="關閉出貨確認視窗"
+      [disabled]="saving()"
+      (click)="closeDispatchConfirmation()"
+    >
+      ×
+    </button>
+  </div>
+
+  @if (dispatchOrder(); as order) {
+    <dl class="dispatch-summary">
+      <div>
+        <dt>訂單編號</dt>
+        <dd>#{{ order.id }}</dd>
+      </div>
+      <div>
+        <dt>訂單狀態</dt>
+        <dd>{{ order.order_status }}</dd>
+      </div>
+      <div>
+        <dt>物流公司</dt>
+        <dd>{{ order.shipments?.[0]?.carrier_name }}</dd>
+      </div>
+      <div>
+        <dt>貨運單號</dt>
+        <dd class="dispatch-tracking">{{ order.shipments?.[0]?.tracking_number }}</dd>
+      </div>
+    </dl>
+  }
+
+  <p id="dispatch-confirm-note" class="dispatch-note">
+    確認出貨後，系統將依會員 LINE 綁定及通知設定處理通知。
+  </p>
+  <p
+    id="dispatch-confirm-message"
+    class="dispatch-feedback"
+    aria-live="polite"
+    aria-atomic="true"
+    [class.dispatch-feedback-error]="
+      dispatchBlocked() && !dispatchChecking() && !dispatchCompleted()
+    "
+  >
+    {{ dispatchMessage() }}
+  </p>
+
+  @if (!dispatchCompleted()) {
+    <label class="dispatch-acknowledgement">
+      <input
+        type="checkbox"
+        [checked]="dispatchAcknowledged()"
+        [disabled]="saving() || dispatchChecking() || dispatchBlocked()"
+        (change)="dispatchAcknowledged.set($any($event.target).checked)"
+      />
+      <span>我已確認商品實際交寄，且物流資訊正確。</span>
+    </label>
+  }
+
+  <div class="dispatch-confirm-actions">
+    <button
+      type="button"
+      class="dispatch-back"
+      [disabled]="saving()"
+      (click)="closeDispatchConfirmation(!dispatchCompleted())"
+    >
+      {{ dispatchCompleted() ? '關閉' : '返回配送資料' }}
+    </button>
+    @if (dispatchOutcomeUnknown()) {
+      <button
+        type="button"
+        class="dispatch-refresh"
+        [disabled]="saving() || dispatchChecking()"
+        (click)="refreshDispatchStatus()"
+      >
+        僅查詢出貨狀態
+      </button>
+    }
+    @if (!dispatchCompleted()) {
+      <button
+        type="button"
+        class="dispatch-submit"
+        [disabled]="!dispatchAcknowledged() || dispatchBlocked() || dispatchChecking() || saving()"
+        (click)="confirmDispatch()"
+      >
+        {{ saving() ? '處理中，請勿重複操作…' : '確認出貨' }}
+      </button>
+    }
+  </div>
+</dialog>

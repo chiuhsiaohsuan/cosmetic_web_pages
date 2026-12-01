@@ -1,15 +1,23 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ArticleService } from '../../../services/admin-article';
+import { adminWriteUncertain } from '../../admin-state';
 
 @Component({
   selector: 'app-article-add',
   imports: [FormsModule, RouterLink],
   templateUrl: './admin-article-add.html',
-  styleUrl: './admin-article-add.css'
+  styleUrls: ['./admin-article-add.css', '../article-form.css']
 })
 export class AdminArticleAddComponent {
+  submitting = signal(false);
+  formError = signal('');
+  needsReview = signal(false);
+  imageError = signal('');
+  private previewCleanup = inject(DestroyRef).onDestroy(() => {
+    if (this.imagePreview) URL.revokeObjectURL(this.imagePreview);
+  });
 
   private articleService = inject(ArticleService);
   private router = inject(Router);
@@ -27,14 +35,21 @@ export class AdminArticleAddComponent {
   };
 
   addArticle(): void {
+    if (this.submitting() || this.needsReview()) return;
+    this.formError.set('');
+    if (![this.article.title, this.article.description, this.article.context, this.article.date].every(value => value.trim()) || !['trend', 'share'].includes(this.article.category)) {
+      this.formError.set('請填寫標題、描述、內容、分類與發布日期。');
+      return;
+    }
 
     if (!this.selectedFile) {
 
-      alert('請選擇文章圖片');
+      this.formError.set('請選擇文章圖片。');
 
       return;
     }
 
+    this.submitting.set(true);
     this.articleService.addArticle(
       this.article.title,
       this.article.description,
@@ -46,6 +61,7 @@ export class AdminArticleAddComponent {
     .subscribe({
 
       next: (res) => {
+        this.submitting.set(false);
 
         console.log('新增文章成功:', res);
 
@@ -56,12 +72,14 @@ export class AdminArticleAddComponent {
       },
 
       error: (err) => {
+        this.submitting.set(false);
 
         console.error('新增文章失敗:', err);
 
-        alert(
-          err.error?.message || '文章新增失敗'
-        );
+        this.needsReview.set(adminWriteUncertain(err));
+        this.formError.set(this.needsReview()
+          ? '新增結果不明，請先返回文章管理核對，不要重複提交。'
+          : err.error?.message || '文章新增失敗，請稍後再試。');
 
       }
 
@@ -69,28 +87,20 @@ export class AdminArticleAddComponent {
 
   }
   onFileSelected(event: Event): void {
-
+    if (this.submitting() || this.needsReview()) return;
     const input = event.target as HTMLInputElement;
-
-    if (!input.files || input.files.length === 0) {
-      return;
-    }
-
-    const file = input.files[0];
-
-    // 確認是圖片
-    if (!file.type.startsWith('image/')) {
-
-      alert('請選擇圖片檔案');
-
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size === 0) {
+      this.imageError.set('請選擇非空白的 PNG、JPEG 或 WebP 圖片。');
       input.value = '';
-
       return;
     }
-
+    if (this.imagePreview) URL.revokeObjectURL(this.imagePreview);
     this.selectedFile = file;
-
-    // 直接產生圖片預覽
     this.imagePreview = URL.createObjectURL(file);
+    this.imageError.set('');
   }
+
+
 }

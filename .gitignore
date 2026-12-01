@@ -1,53 +1,36 @@
-# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
-
-# Compiled output
-**/dist/
-/tmp
-/out-tsc
-/bazel-out
-
-# Node
+# Dependencies and generated output
 **/node_modules/
-npm-debug.log
-yarn-error.log
+**/dist/
+.angular/
+**/.angular/
+coverage/
+**/coverage/
+.tmp/
+tmp/
 
-# IDEs and editors
-.idea/
-.project
-.classpath
-.c9/
-*.launch
-.settings/
-*.sublime-workspace
+# Secrets and local environment
+.env
+**/.env
+.env.*
+**/.env.*
+!backend/.env.example
 
-# Visual Studio Code
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-!.vscode/mcp.json
-.history/*
+# Runtime uploads and local data
+backend/uploads/
+**/uploads/
+*.log
+npm-debug.log*
 
-# Miscellaneous
-/.angular/cache
-.sass-cache/
-/connect.lock
-/coverage
-/libpeerconnection.log
-testem.log
-/typings
-__screenshots__/
+# Firebase local state
+.firebase/
+**/.firebase/
 
-# System files
+# OS/editor artifacts
 .DS_Store
 Thumbs.db
+.idea/
+.history/
 
-# Environment variables
-.env
-
-# Firebase
-.firebase/**
-
-# Logs
-*.log
+# Portable local test tools: never version runtime copies or synthetic reports.
+tools/phase4-web/uploads.sku-private/
+tools/phase4-simple/S4-*.json

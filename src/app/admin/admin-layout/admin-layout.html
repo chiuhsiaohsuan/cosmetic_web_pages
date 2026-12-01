@@ -1,61 +1,76 @@
 <div class="admin-container">
+  <a class="admin-skip" href="#admin-main">跳至主要內容</a>
+  @if (mobileNavOpen()) {
+    <button
+      class="admin-nav-backdrop"
+      tabindex="-1"
+      aria-label="關閉功能導覽"
+      (click)="closeMenu()"
+    ></button>
+  }
+  <aside
+    #sidebar
+    id="admin-navigation"
+    class="admin-sidebar"
+    [class.is-open]="mobileNavOpen()"
+    [attr.role]="mobileNavOpen() ? 'dialog' : null"
+    [attr.aria-modal]="mobileNavOpen() ? 'true' : null"
+    aria-label="管理後台功能導覽"
+  >
+    <button class="nav-close" type="button" aria-label="關閉導覽" (click)="closeMenu()"><app-admin-icon name="close" /></button>
+    <h2>後台管理</h2>
+    <div class="site-switch"><a class="admin-home-link" routerLink="/admin/overview" (click)="closeMenu()">↗ 前往工作總覽</a></div>
 
 
-  <!-- 側邊欄 -->
-  <aside class="sidebar">
-
-
-    <h2>
-      後台管理
-    </h2>
-
-
-    <nav>
-
-
-      <a routerLink="/admin/products">
-        商品管理
-      </a>
-
-      <a routerLink="/admin/orders/add">新增訂單</a>
-
-
-      <a routerLink="/admin/orders">
-        訂單管理
-      </a>
-
-
-      <a routerLink="/admin/members">
-        會員管理
-      </a>
-
-      <a routerLink="/admin/articles">
-        文章管理
-      </a>
-
-      <a routerLink="/admin/news">
-        消息管理
-      </a>
-
+    <nav class="admin-nav" aria-label="後台功能選單">
+      @for (group of navGroups; track group.label) {
+        <p class="nav-group">{{ group.label }}</p>
+        @for (item of group.items; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.path === '/admin/points-mall' }" ariaCurrentWhenActive="page">{{ item.label }}</a>
+          @if (item.path === '/admin/points-mall') {
+            @if (mallShipping) {
+              <a class="sub" routerLink="/admin/points-mall/orders" routerLinkActive="active" ariaCurrentWhenActive="page">兌換訂單</a>
+            }
+            @if (refundCasesUI) {
+              <a class="sub" routerLink="/admin/points-mall/refund-cases" routerLinkActive="active" ariaCurrentWhenActive="page">退款欠點案件</a>
+            }
+          }
+        }
+      }
     </nav>
 
 
   </aside>
-
-
-
-  <!-- 內容區 -->
-
-  <main class="content">
-
-    <section>
-
-      <router-outlet></router-outlet>
-
-    </section>
-
-
+  <main id="admin-main" class="content" tabindex="-1" [attr.inert]="mobileNavOpen() ? '' : null">
+    <header class="workspace-topbar">
+      <div class="topbar-location">
+        <button
+          #menuToggle
+          type="button"
+          class="nav-toggle"
+          aria-label="開啟功能導覽"
+          aria-controls="admin-navigation"
+          [attr.aria-expanded]="mobileNavOpen()"
+          (click)="openMenu()"
+        >
+          <app-admin-icon name="menu" />
+        </button>
+        <nav class="admin-breadcrumb" aria-label="目前位置">
+          <a routerLink="/admin/overview">管理後台</a><app-admin-icon name="chevron" /><span>{{
+            context().group
+          }}</span
+          ><app-admin-icon name="chevron" />@if (context().parent; as p) {<a [routerLink]="p.path">{{ p.label }}</a><app-admin-icon name="chevron" />}<strong aria-current="page">{{
+            context().label
+          }}</strong>
+        </nav>
+      </div>
+      <a class="storefront-link" routerLink="/product"
+        >前往商品前台 <app-admin-icon name="external"
+      /></a>
+    </header>
+    <section class="workspace-body"><router-outlet></router-outlet></section>
+    <footer class="workspace-footer">
+      <span>承檍管理工作區</span><span>操作前請核對資料，狀態以各功能頁面為準。</span>
+    </footer>
   </main>
-
-
 </div>

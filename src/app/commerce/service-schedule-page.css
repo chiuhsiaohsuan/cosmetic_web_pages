@@ -1,0 +1,88 @@
+.sub { margin: 4px 0 0; color: #59655d; font-size: 13px; }
+.plain-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 20px; }
+.admin-form-card h2 { margin: 0 0 14px; font-size: 18px; }
+.hint { color: #59655d; font-size: 13px; margin: 8px 0 12px; }
+.count.warn { background: #f6ebe9; color: #8b3d35; }
+.admin-notice .link { margin-left: 8px; }
+
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #e3e8e4; }
+.item:first-of-type { border-top: 0; }
+.item-main { display: grid; gap: 2px; font-size: 14px; }
+.item-main small { color: #59655d; font-size: 12px; }
+.item-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.item-actions input { min-height: 40px; width: 200px; border: 1px solid #c9d1cc; border-radius: 6px; padding: 6px 10px; font: inherit; }
+.pill { justify-self: start; margin-top: 4px; padding: 2px 10px; border-radius: 999px; background: #f3efe4; color: #6a5a32; font-size: 12px; }
+.pill.on { background: #e3efe4; color: #2f6b43; }
+.picker { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px; border: 1px solid #d6ddd8; border-radius: 8px; background: #fbfcfa; }
+.picker small { color: #59655d; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row input { min-height: 40px; border: 1px solid #c9d1cc; border-radius: 6px; padding: 6px 10px; font: inherit; min-width: 220px; }
+
+label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; min-width: 0; }
+input:not([type=checkbox]), select, textarea { box-sizing: border-box; width: 100%; min-height: 40px; border: 1px solid #c9d1cc; border-radius: 6px; padding: 7px 10px; background: #fff; font: inherit; font-weight: 400; }
+.form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 4px; }
+.form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wide { grid-column: 1 / -1; }
+.weekdays { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 0; padding: 6px 14px; border: 1px solid #c9d1cc; border-radius: 999px; background: #fff; cursor: pointer; font-weight: 400; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip.on { background: #2f4b3c; border-color: #2f4b3c; color: #fff; }
+.preview { margin-top: 16px; padding: 14px; border: 1px solid #b3c4a7; border-radius: 8px; background: #f6f9f4; }
+.preview h3 { margin: 0 0 10px; font-size: 15px; }
+.slot-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; font-size: 13px; }
+.slot-chips li { padding: 3px 10px; border-radius: 6px; background: #fff; border: 1px solid #d6ddd8; }
+.single { margin-top: 16px; }
+.single summary { cursor: pointer; color: #2f6b43; font-size: 14px; margin-bottom: 10px; }
+
+.day { margin: 18px 0 6px; font-size: 14px; color: #42524a; }
+.slot-list { list-style: none; margin: 0; padding: 0; }
+.slot-list li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 190px auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid #eef1ee; font-size: 14px; }
+.slot-list li.closed { color: #8a958d; }
+.slot-list li.closed .time { text-decoration: line-through; }
+.time { font-weight: 500; }
+.cap { width: 64px !important; min-height: 32px !important; padding: 2px 6px !important; margin-left: 2px; }
+:host .small { min-height: 32px; padding: 4px 12px; }
+
+.tags { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; }
+.tags li { padding: 4px 12px; border-radius: 999px; background: #e9eee5; font-size: 14px; }
+.tags .empty-tag { background: none; color: #8a958d; padding-left: 0; }
+.table-scroll { overflow-x: auto; }
+.matrix { width: 100%; border-collapse: collapse; font-size: 14px; }
+.matrix th, .matrix td { padding: 10px 12px; border-top: 1px solid #e3e8e4; text-align: left; white-space: nowrap; }
+.matrix th { color: #59655d; font-weight: 500; border-top: 0; }
+.matrix td.check, .matrix th:nth-child(n+3) { text-align: center; }
+.matrix input[type=checkbox] { width: 18px; height: 18px; }
+.matrix small { color: #59655d; }
+.missing { color: #8b3d35; }
+.empty { color: #59655d; padding: 12px 0; }
+
+@media (max-width: 900px) {
+  .form-grid, .form-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .item { grid-template-columns: minmax(0, 1fr); }
+  .item-actions { justify-content: flex-start; }
+  .slot-list li { grid-template-columns: 90px minmax(0, 1fr); }
+}
+@media (max-width: 560px) { .form-grid, .form-grid.three { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- Tidy layout ---- */
+.plain-fieldset { gap: 16px; }
+.schedule-page .admin-form-card { margin: 0; padding: 22px 24px; }
+.schedule-page .admin-form-card h2 { padding-bottom: 12px; border-bottom: 1px solid #eef0ec; }
+.form-grid { align-items: end; margin-bottom: 14px; }
+.field-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.field-label { font-size: 14px; font-weight: 500; }
+.field-block { margin-bottom: 14px; }
+.field-block small { color: #59655d; font-size: 12px; font-weight: 400; }
+.form-actions-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.form-actions-row .hint { margin: 0; }
+.slot-cols, .slot-list li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 220px 100px; gap: 12px; align-items: center; }
+.slot-cols { padding: 8px 0; color: #59655d; font-size: 13px; font-weight: 500; border-bottom: 1px solid #e3e8e4; }
+.slot-cols span:last-child, .slot-list li > button { justify-self: end; }
+.day { margin: 16px 0 4px; padding: 4px 10px; border-radius: 6px; background: #f4f6f2; font-size: 13px; }
+.cap-cell { display: flex; align-items: center; gap: 6px; }
+.cap-cell small { margin-left: 6px; color: #59655d; font-size: 12px; }
+.schedule-page .add-row input { flex: 0 1 420px; max-width: 420px !important; }
+@media (max-width: 900px) {
+  .slot-cols { display: none; }
+  .slot-list li { grid-template-columns: 100px minmax(0, 1fr); }
+}

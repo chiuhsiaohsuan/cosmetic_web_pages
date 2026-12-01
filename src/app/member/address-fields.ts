@@ -1,0 +1,177 @@
+import { Component, input, output } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RecipientAddress } from './member-api';
+import { ADDRESS_DATA_VERSION, TAIWAN_POSTAL_AREAS } from './taiwan-postal-areas';
+
+// The source contains three special postal areas which are not county/town addresses.
+export const RECIPIENT_AREAS = TAIWAN_POSTAL_AREAS.filter(
+  (x) => x.district && !['東沙群島', '南沙群島'].includes(x.district),
+);
+
+export const emptyAddress = (): RecipientAddress => ({
+  recipientName: '',
+  phone: '',
+  county: '',
+  district: '',
+  detail: '',
+  postalCode: '',
+  dataVersion: ADDRESS_DATA_VERSION,
+});
+export const phoneValid = (phone: string) =>
+  /^(09\d{8}|0[2-8]\d{7,8}(?:#\d{1,6})?)$/.test(phone.replace(/[\s()-]/g, ''));
+export function addressErrors(a: RecipientAddress): string[] {
+  const errors: string[] = [];
+  if (!a.recipientName.trim() || a.recipientName.trim().length > 50)
+    errors.push('收件人姓名請填寫 1～50 字。');
+  if (!phoneValid(a.phone)) errors.push('請輸入有效的台灣手機或市話。');
+  const area = RECIPIENT_AREAS.find((x) => x.county === a.county && x.district === a.district);
+  if (!area || area.postalCode !== a.postalCode) errors.push('請重新選擇有效的縣市與鄉鎮市區。');
+  if (a.dataVersion !== ADDRESS_DATA_VERSION) errors.push('地址資料版本已變更，請重新選擇行政區。');
+  if (a.detail.trim().length < 3 || a.detail.trim().length > 150 || /[\x00-\x1f<>]/.test(a.detail))
+    errors.push('詳細地址請填寫 3～150 字，不可包含控制字元或標籤。');
+  return errors;
+}
+export const fullAddress = (a: RecipientAddress) =>
+  a.postalCode + ' ' + a.county + a.district + a.detail.trim();
+@Component({
+  selector: 'app-address-fields',
+  imports: [FormsModule],
+  template: ` <div class="fields">
+      <label
+        >收件人姓名<input
+          autocomplete="shipping name"
+          maxlength="50"
+          [ngModel]="value().recipientName"
+          (ngModelChange)="change('recipientName', $event)"
+          required
+      /></label>
+      <label
+        >收件人電話<input
+          type="tel"
+          autocomplete="shipping tel"
+          maxlength="24"
+          [ngModel]="value().phone"
+          (ngModelChange)="change('phone', $event)"
+          required
+      /></label>
+      <label
+        >縣市<select
+          aria-label="縣市"
+          autocomplete="shipping address-level1"
+          [ngModel]="value().county"
+          (ngModelChange)="countyChanged($event)"
+          required
+        >
+          <option value="">請選擇縣市</option>
+          @for (c of counties; track c) {
+            <option [value]="c">{{ c }}</option>
+          }
+        </select></label
+      >
+      <label
+        >鄉鎮市區<select
+          aria-label="鄉鎮市區"
+          autocomplete="shipping address-level2"
+          [ngModel]="value().district"
+          (ngModelChange)="districtChanged($event)"
+          [disabled]="!value().county"
+          required
+        >
+          <option value="">請選擇鄉鎮市區</option>
+          @for (d of districts(); track d.district) {
+            <option [value]="d.district">{{ d.district }}</option>
+          }
+        </select></label
+      >
+      <label
+        >郵遞區號（三碼）<input
+          [value]="value().postalCode"
+          readonly
+          aria-describedby="postal-help"
+      /></label>
+      <label class="wide"
+        >詳細地址<input
+          autocomplete="shipping street-address"
+          maxlength="150"
+          [ngModel]="value().detail"
+          (ngModelChange)="change('detail', $event)"
+          placeholder="道路、門牌、樓層或村里地址"
+          required
+      /></label>
+    </div>
+    <p id="postal-help" class="hint">
+      選擇縣市與鄉鎮市區後，系統會自動填入三碼郵遞區號。
+    </p>`,
+  styles: [
+    `
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .wide {
+        grid-column: 1/-1;
+      }
+      label {
+        display: grid;
+        gap: 8px;
+      }
+      input,
+      select {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 44px;
+        padding: 10px;
+        border: 1px solid #a9b4ab;
+        border-radius: 6px;
+        font: inherit;
+        background: white;
+      }
+      input:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #78907a;
+        outline-offset: 2px;
+      }
+      .hint {
+        font-size: 0.85rem;
+        color: #59665e;
+        line-height: 1.6;
+      }
+      @media (max-width: 600px) {
+        .fields {
+          grid-template-columns: 1fr;
+        }
+      }
+    `,
+  ],
+})
+export class AddressFields {
+  value = input.required<RecipientAddress>();
+  valueChange = output<RecipientAddress>();
+  readonly version = ADDRESS_DATA_VERSION;
+  readonly counties = [...new Set(RECIPIENT_AREAS.map((x) => x.county))];
+  districts() {
+    return RECIPIENT_AREAS.filter((x) => x.county === this.value().county);
+  }
+  change(key: keyof RecipientAddress, value: string) {
+    this.valueChange.emit({ ...this.value(), [key]: value });
+  }
+  countyChanged(county: string) {
+    this.valueChange.emit({
+      ...this.value(),
+      county,
+      district: '',
+      postalCode: '',
+      dataVersion: ADDRESS_DATA_VERSION,
+    });
+  }
+  districtChanged(district: string) {
+    const area = this.districts().find((x) => x.district === district);
+    this.valueChange.emit({
+      ...this.value(),
+      district,
+      postalCode: area?.postalCode || '',
+      dataVersion: ADDRESS_DATA_VERSION,
+    });
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "directory": null,
+  "executorSids": [],
+  "administratorSids": [
+    "S-1-5-18",
+    "S-1-5-32-544"
+  ],
+  "beforeSddl": null
+}

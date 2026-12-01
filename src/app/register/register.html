@@ -15,7 +15,7 @@
             <label for="email">電子郵件</label>
 
             <div class="email-group">
-                <input
+                <input maxlength="254"
                     type="email"
                     id="email"
                     [(ngModel)]="email"
@@ -67,7 +67,7 @@
         </div>
 
         <div class="input-group">
-            <label for="password">密碼</label>
+            <label for="password">密碼（至少 8 碼、最多 72 UTF-8 bytes）</label>
             <input type="password" id="password" [(ngModel)]="password" name="password" placeholder="請輸入密碼" autocomplete="new-password">
         </div>
 

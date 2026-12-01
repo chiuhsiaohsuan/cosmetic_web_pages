@@ -1,143 +1,65 @@
 <section class="article-add">
+  <header class="page-header admin-form-page-header">
+    <div><h1>新增文章</h1></div>
+    <button type="button" class="secondary article-back-button" routerLink="/admin/articles" [disabled]="submitting()">返回文章列表</button>
+  </header>
 
-  <div class="page-header">
+  <form #articleForm="ngForm" [attr.aria-busy]="submitting()" (ngSubmit)="addArticle()">
+    <fieldset class="article-fields" [disabled]="submitting() || needsReview()">
+      <div class="article-layout">
+        <section class="article-card">
+          <h2>文章內容</h2>
+          <div class="article-fields">
+            <div class="field">
+              <label for="title">文章標題</label>
+              <input id="title" type="text" name="title" [(ngModel)]="article.title" placeholder="例如：換季保濕的三個重點" maxlength="200" required>
+            </div>
+            <div class="field">
+              <label for="description">摘要</label>
+              <small>顯示在文章列表與分享預覽，建議 1～2 句。</small>
+              <textarea id="description" name="description" [(ngModel)]="article.description" rows="3" required></textarea>
+            </div>
+            <div class="field">
+              <label for="context">內文</label>
+              <textarea id="context" class="content" name="context" [(ngModel)]="article.context" required></textarea>
+            </div>
+          </div>
+        </section>
 
-    <h1>新增文章</h1>
-
-    <p>建立新的美妝部落格文章</p>
-
-  </div>
-
-
-  <form (ngSubmit)="addArticle()">
-
-    <div class="form-group">
-
-      <label for="title">
-        文章標題
-      </label>
-
-      <input
-        id="title"
-        type="text"
-        name="title"
-        [(ngModel)]="article.title"
-        placeholder="請輸入文章標題"
-        required>
-
-    </div>
-
-
-    <div class="form-group">
-
-      <label for="description">
-        文章描述
-      </label>
-
-      <textarea
-        id="description"
-        name="description"
-        [(ngModel)]="article.description"
-        placeholder="請輸入文章描述"
-        rows="5"
-        required>
-      </textarea>
-
-    </div>
-      <div class="form-group">
-
-      <label for="context">
-        文章內容
-      </label>
-
-      <textarea
-        id="context"
-        name="context"
-        [(ngModel)]="article.context"
-        placeholder="請輸入文章內容"
-        rows="5"
-        required>
-      </textarea>
-
-    </div>
-
-    <div class="form-group">
-
-      <label for="category">
-        分類
-      </label>
-
-      <select
-        id="category"
-        name="category"
-        [(ngModel)]="article.category">
-
-        <option value="trend">
-          趨勢話題
-        </option>
-        <option value="share">
-          美麗分享
-        </option>
-
-      </select>
-
-    </div>
-
-
-    <div class="form-group">
-
-      <label for="date">
-        發布日期
-      </label>
-
-      <input
-        id="date"
-        type="date"
-        name="date"
-        [(ngModel)]="article.date"
-        required>
-
-    </div>
-
-
-    <div class="form-group">
-
-      <label for="image">
-        圖片
-      </label>
-
-    <input
-        id="image"
-        type="file"
-        accept="image/*"
-        (change)="onFileSelected($event)"
-    >
-
-    </div>
-    @if (imagePreview) {
-
-    <div class="image-preview">
-
-        <p>圖片預覽</p>
-
-        <img
-        [src]="imagePreview"
-        alt="圖片預覽"
-        >
-
-    </div>
-
-    }
-    <div class="form-actions">
-      <button type="button" class="cancel-btn" routerLink="/admin/articles">
-        取消
-      </button>
-      <button type="submit">
-        新增文章
-      </button>
-    </div>
-
-
+        <aside class="article-side">
+          <section class="article-card">
+            <h2>發布設定</h2>
+            <div class="article-fields">
+              <div class="field">
+                <label for="category">分類</label>
+                <select id="category" name="category" [(ngModel)]="article.category">
+                  <option value="trend">趨勢話題</option>
+                  <option value="share">美麗分享</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="date">發布日期</label>
+                <input id="date" type="date" name="date" [(ngModel)]="article.date" required>
+              </div>
+              <div class="field">
+                <label for="image">封面圖片</label>
+                <div class="cover">
+                  @if (imagePreview) { <img [src]="imagePreview" alt="封面圖片預覽"> } @else { 尚未選擇圖片 }
+                </div>
+                <label class="file-button">{{ imagePreview ? '更換圖片' : '選擇圖片' }}<input id="image" type="file" accept="image/png,image/jpeg,image/webp"
+                  aria-describedby="article-image-help" [attr.aria-invalid]="imageError() ? 'true' : null" (change)="onFileSelected($event)"></label>
+                <small id="article-image-help">PNG、JPEG 或 WebP。</small>
+                @if (imageError()) { <p role="alert" class="admin-field-error">{{ imageError() }}原先已選圖片會保留。</p> }
+              </div>
+            </div>
+          </section>
+          @if (formError()) { <p class="admin-field-error" role="alert">{{ formError() }}</p> }
+          <div class="side-actions">
+            <button type="submit" [disabled]="submitting() || needsReview() || articleForm.invalid">{{ submitting() ? '儲存中…' : '發布文章' }}</button>
+            <button type="button" class="secondary" routerLink="/admin/articles">取消</button>
+          </div>
+        </aside>
+      </div>
+    </fieldset>
   </form>
-
 </section>

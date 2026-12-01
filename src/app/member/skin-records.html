@@ -1,0 +1,117 @@
+<div class="member-content">
+  <app-member-page-header title="肌膚檢測紀錄" description="記錄每一次肌膚的變化，找到更適合自己的日常照顧。" eyebrow="MEMBER / SKIN JOURNAL"><a class="member-button member-button-primary" routerLink="/analysis">開始肌膚檢測</a></app-member-page-header>
+  @if (error()) {
+    <div class="member-state" role="alert"><p>{{ error() }}</p></div>
+  }
+  @if (loading()) {
+    <div class="member-state" role="status">正在讀取肌膚檢測紀錄…</div>
+  }
+  @if (!loading() && !error()) {
+    <section class="skin-record-section">
+      <h2>您的肌膚紀錄</h2>
+
+      @if (skinRecords().length === 0) {
+        <div class="empty-record">
+          <svg class="member-state-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6C16 16 12 22 12 29a12 12 0 0 0 24 0c0-7-4-13-12-23Z M18 30a6 6 0 0 0 6 6" /></svg>
+
+          <h3>目前沒有肌膚檢測紀錄</h3>
+
+          <p>完成肌膚檢測後，結果會顯示在這裡。</p>
+
+          <a class="member-button member-button-primary" routerLink="/analysis"> 開始肌膚檢測 </a>
+        </div>
+      } @else {
+        <div class="skin-record-list">
+          @for (record of skinRecords(); track record.id) {
+            <div class="skin-record-card">
+              <!-- 日期＋膚質 -->
+
+              <div class="record-header">
+                <div>
+                  <span class="record-label"> 檢測日期 </span>
+
+                  <h3>
+                    {{ record.created_at | date: 'yyyy/MM/dd HH:mm' }}
+                  </h3>
+                </div>
+
+                <span class="skin-type">
+                  {{ record.skin_type }}
+                </span>
+              </div>
+
+              <!-- 年齡 -->
+
+              <div class="record-info">
+                <div class="info-item">
+                  <span> 檢測時年齡 </span>
+
+                  <strong>
+                    {{ getAgeText(record.age) }}
+                  </strong>
+                </div>
+
+                <div class="info-item">
+                  <span> 肌膚類型 </span>
+
+                  <strong>
+                    {{ record.skin_type }}
+                  </strong>
+                </div>
+              </div>
+
+              <!-- 肌膚感受 -->
+
+              <div class="record-content">
+                <div class="content-item">
+                  <h4>肌膚感受</h4>
+
+                  <p>
+                    {{ getFeelText(record.feel) }}
+                  </p>
+                </div>
+
+                <!-- 肌膚問題 -->
+
+                <div class="content-item">
+                  <h4>目前肌膚問題</h4>
+
+                  @if (record.problem?.length) {
+                    <ul>
+                      @for (item of record.problem; track $index) {
+                        <li>
+                          {{ getProblemText(item) }}
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p>無特別肌膚問題</p>
+                  }
+                </div>
+
+                <!-- 保養習慣 -->
+
+                <div class="content-item">
+                  <h4>日常保養</h4>
+
+                  @if (record.routine?.length) {
+                    <ul>
+                      @for (item of record.routine; track $index) {
+                        <li>
+                          {{ getRoutineText(item) }}
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p>尚未建立保養習慣</p>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+        <a routerLink="/analysis" class="skin-test-button">重新進行肌膚檢測</a>
+      }
+    </section>
+  }
+</div>

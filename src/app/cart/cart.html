@@ -1,58 +1,154 @@
 <div class="cart-container">
-    <h2>購物車</h2>
-    @if(cartItems().length === 0){
-
-        <div class="empty-cart">
-
-            <h3>🛒 購物車是空的</h3>
-
-            <p>
-                目前還沒有加入任何商品
-            </p>
-
-            <a routerLink="/product">
-                繼續購物
-            </a>
-
-        </div>
-
-
-    }
-    @else {
-
-        @for(item of cartItems(); track item.id){
-
-            <div class="cart-item">
-
-                <h3>{{item.name}}</h3>
-
-                <p>價格：{{item.price}}</p>
-
-                <div>
-
-                    <button (click)="decrease(item.id)">-</button>
-
-                    <span>{{item.quantity}}</span>
-
-                    <button (click)="increase(item.id)">+</button>
-
-                </div>
-
-                <p>小計：{{item.price * item.quantity}}</p>
-
-                <button class="delete-btn" (click)="remove(item.id)">刪除</button>
-
+  <header class="cart-heading">
+    <div>
+      <p class="eyebrow">YOUR SHOPPING BAG</p>
+      <h2>購物車</h2>
+    </div>
+    <a routerLink="/product">繼續選購 →</a>
+  </header>
+  @if (cartService.message()) {
+    <p role="status">{{ cartService.message() }}</p>
+  }
+  @if (!cartService.isMember()) {
+    <aside class="member-offer">
+      <div>
+        <h3>加入會員，享專屬會員價</h3>
+        <p>
+          登入後套用會員價，並保留本次選購商品。
+          @if (cartService.potentialSavings() > 0) {
+            本次購物可省 NT$ {{ cartService.potentialSavings() | number: '1.2-2' }}。
+          }
+        </p>
+      </div>
+      <div class="offer-actions">
+        <a routerLink="/login" [queryParams]="{ returnUrl: '/cart' }">會員登入</a
+        ><a routerLink="/register">加入會員</a>
+      </div>
+    </aside>
+  }
+  @if (cartService.error()) {
+    <div role="alert" class="cart-error">
+      <p>{{ cartService.error() }}</p>
+      @if (cartService.isMember()) {
+        <button
+          type="button"
+          (click)="reload()"
+          [disabled]="cartService.loading() || cartService.busy()"
+        >
+          重新讀取
+        </button>
+      }
+      @if (cartService.canRetryMerge()) {
+        <button type="button" (click)="cartService.mergeGuest()" [disabled]="cartService.busy()">
+          確認合併訪客商品
+        </button>
+      }
+      @if (cartService.hasGuestMerge()) {
+        <button type="button" (click)="cartService.discardGuest()" [disabled]="cartService.busy()">
+          略過訪客暫存，保留會員購物車
+        </button>
+      }
+    </div>
+  }
+  @if (cartService.loading() || cartService.busy()) {
+    <p role="status">正在更新購物車…</p>
+  }
+  @if (
+    !cartItems().length && !cartService.loading() && !cartService.error() && !cartService.busy()
+  ) {
+    <div class="empty-cart">
+      <h3>購物車還沒有商品</h3>
+      <p>探索適合自己的日常保養。</p>
+      <a routerLink="/product">前往選購</a>
+    </div>
+  } @else if (cartItems().length) {
+    <div class="cart-layout">
+      <section class="cart-lines" aria-label="選購商品">
+        @for (item of cartItems(); track item.id) {
+          <article class="cart-line">
+            <div class="line-title">
+              <h3>{{ item.name }}</h3>
+              @if(item.variant_label){<p>規格：{{item.variant_label}}@if(item.product_code){ · {{item.product_code}}}</p>}
+              <button
+                type="button"
+                class="remove-link"
+                (click)="remove(item.id)"
+                [disabled]="cartService.busy() || cartService.loading()"
+              >
+                移除
+              </button>
             </div>
-
+            <div class="line-prices">
+              <span>一般單價 NT$ {{ cartService.regularPrice(item) | number: '1.2-2' }}</span>
+              @if (
+                cartService.isMember() &&
+                cartService.unitPrice(item) < cartService.regularPrice(item)
+              ) {
+                <span class="discount"
+                  >會員折扣 −NT$
+                  {{
+                    cartService.lineDiscount(item)
+                      | number: '1.2-2'
+                  }}</span
+                >
+              }
+            </div>
+            <div class="line-bottom">
+              <div class="quantity-control">
+                <button
+                  type="button"
+                  (click)="decrease(item.id)"
+                  [attr.aria-label]="'減少' + item.name + '數量'"
+                  [disabled]="cartService.busy() || cartService.loading()"
+                >
+                  −</button
+                ><span>{{ item.quantity }}</span
+                ><button
+                  type="button"
+                  (click)="increase(item.id)"
+                  [attr.aria-label]="'增加' + item.name + '數量'"
+                  [disabled]="cartService.busy() || cartService.loading()"
+                >
+                  ＋
+                </button>
+              </div>
+              <strong
+                >小計 NT$
+                {{ cartService.lineTotal(item) | number: '1.2-2' }}</strong
+              >
+            </div>
+          </article>
         }
-        <hr>
-        <div class="cart-summary">
-
-            <p>商品數量：{{totalQuantity()}}</p>
-
-            <p>總金額：{{totalPrice()}}</p>
-            
-            <a routerLink="/checkout" class="checkout-btn">確認訂單</a>
-        </div>
-    }
+      </section>
+      <aside class="cart-summary-card">
+        <h3>訂單摘要</h3>
+        <dl>
+          <div>
+            <dt>商品數量</dt>
+            <dd>{{ totalQuantity() }} 件</dd>
+          </div>
+          <div>
+            <dt>商品原價</dt>
+            <dd>NT$ {{ cartService.regularTotal() | number: '1.2-2' }}</dd>
+          </div>
+          @if (cartService.isMember()) {
+            <div class="discount">
+              <dt>會員折扣</dt>
+              <dd>−NT$ {{ cartService.memberDiscount() | number: '1.2-2' }}</dd>
+            </div>
+          }
+          <div class="total">
+            <dt>商品總額</dt>
+            <dd>NT$ {{ totalPrice() | number: '1.2-2' }}</dd>
+          </div>
+        </dl>
+        <p>實際金額與配送費用，以結帳確認為準。</p>
+        @if (!cartService.busy() && !cartService.loading() && !cartService.error()) {
+          <a routerLink="/checkout" class="checkout-btn">{{
+            cartService.isMember() ? '前往結帳' : '登入後結帳'
+          }}</a>
+        }
+      </aside>
+    </div>
+  }
 </div>

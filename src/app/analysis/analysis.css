@@ -1,6 +1,6 @@
 :host {
   --sage: #78907a;
-  --green: #6b8f71;
+  --green: var(--color-brand);
   --mist: #9fb8a3;
   --pale: #eef3ef;
   --ink: #404040;

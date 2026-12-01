@@ -125,9 +125,9 @@
 
 
 .blog-category button.active {
-    border-color: #778878;
+    border-color: var(--color-brand);
 
-    background: #778878;
+    background: var(--color-brand);
 
     color: #ffffff;
 }

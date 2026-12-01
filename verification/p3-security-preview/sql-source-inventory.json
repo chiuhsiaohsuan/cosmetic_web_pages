@@ -1,0 +1,427 @@
+{
+  "generatedAt": "2026-10-20T15:17:00.491Z",
+  "files": [
+    {
+      "file": "backend/services/line.js",
+      "sha256": "ca7e2572e178ed56e165679da0451ededc7a5b287a3d2ec15c47ecb46915f319",
+      "literals": [
+        {
+          "line": 35,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,status,is_deleted FROM users WHERE id=? FOR UPDATE"
+        },
+        {
+          "line": 37,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT IGNORE INTO line_bindings(user_id,binding_version) VALUES(?,?)"
+        },
+        {
+          "line": 38,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT * FROM line_bindings WHERE user_id=? FOR UPDATE"
+        },
+        {
+          "line": 42,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_outbox SET status='cancelled',last_result='binding_or_consent_changed',finished_at=NOW(3),lease_token=NULL,lease_until=NULL WHERE user_id=? AND status IN ('pending','retry','processing')"
+        },
+        {
+          "line": 43,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_attempts a JOIN notification_outbox n ON n.id=a.outbox_id SET a.outcome='cancelled_before_completion',a.finished_at=NOW(3) WHERE n.user_id=? AND n.status='cancelled' AND a.outcome='started'"
+        },
+        {
+          "line": 46,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT INTO line_binding_audit(user_id,binding_version,action,consent_version) VALUES(?,?,?,?)"
+        },
+        {
+          "line": 50,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT line_user_id,notifications_enabled,consent_at,consent_version,bound_at,blocked FROM line_bindings WHERE user_id=?"
+        },
+        {
+          "line": 59,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "DELETE FROM line_link_requests WHERE user_id=?"
+        },
+        {
+          "line": 60,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT INTO line_link_requests(state_hash,user_id,session_hash,nonce,code_verifier,expected_version,expires_at) VALUES(?,?,?,?,?,?,DATE_ADD(NOW(3),INTERVAL 10 MINUTE))"
+        },
+        {
+          "line": 70,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT *,expires_at>NOW(3) AS valid FROM line_link_requests WHERE state_hash=? FOR UPDATE"
+        },
+        {
+          "line": 72,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE line_link_requests SET consumed_at=NOW(3) WHERE state_hash=?"
+        },
+        {
+          "line": 80,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT expires_at>NOW(3) AS valid FROM line_link_requests WHERE state_hash=?"
+        },
+        {
+          "line": 83,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE line_bindings SET line_user_id=?,binding_version=?,notifications_enabled=TRUE,consent_at=NOW(3),consent_version=?,bound_at=NOW(3),blocked=FALSE WHERE user_id=?"
+        },
+        {
+          "line": 97,
+          "scope": "shared_change_webhook_not_exposed_by_P3",
+          "sql": "UPDATE line_bindings SET line_user_id=?,binding_version=?,notifications_enabled=?,consent_at=?,consent_version=? WHERE user_id=?"
+        },
+        {
+          "line": 98,
+          "scope": "shared_change_webhook_not_exposed_by_P3",
+          "sql": "DELETE FROM line_link_requests WHERE user_id=?"
+        },
+        {
+          "line": 109,
+          "scope": "shared_change_webhook_not_exposed_by_P3",
+          "sql": "INSERT IGNORE INTO line_webhook_receipts(event_id) VALUES(?)"
+        },
+        {
+          "line": 110,
+          "scope": "shared_change_webhook_not_exposed_by_P3",
+          "sql": "SELECT user_id FROM line_bindings WHERE line_user_id=?"
+        },
+        {
+          "line": 112,
+          "scope": "shared_change_webhook_not_exposed_by_P3",
+          "sql": "SELECT id FROM users WHERE id=? FOR UPDATE"
+        },
+        {
+          "line": 113,
+          "scope": "shared_change_webhook_not_exposed_by_P3",
+          "sql": "SELECT * FROM line_bindings WHERE user_id=? FOR UPDATE"
+        },
+        {
+          "line": 116,
+          "scope": "shared_change_webhook_not_exposed_by_P3",
+          "sql": "UPDATE line_bindings SET blocked=TRUE,notifications_enabled=FALSE,binding_version=? WHERE user_id=?"
+        }
+      ]
+    },
+    {
+      "file": "backend/services/line-p3-config.js",
+      "sha256": "22fae92a26972de693c7cfcd81f3227b5e89fc103b99a7491d93933ea65448d6",
+      "literals": [
+        {
+          "line": 19,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT DATABASE() AS db,@@port AS port,@@bind_address AS bind_address,@@server_uuid AS server_uuid"
+        },
+        {
+          "line": 23,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,email,role,status,is_deleted,password FROM users WHERE id=?"
+        },
+        {
+          "line": 25,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT COUNT(*) n FROM orders WHERE user_id=?"
+        }
+      ]
+    },
+    {
+      "file": "backend/services/line-p3-binding.js",
+      "sha256": "d59f559027637e0c6f21161d66ff54a6be26c8ce5f42cdb17d4addc56857eb57",
+      "literals": [
+        {
+          "line": 15,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT binding_version FROM line_bindings WHERE user_id=?"
+        }
+      ]
+    },
+    {
+      "file": "backend/services/line-push-worker.js",
+      "sha256": "8d3ebf8f5e245c37ad7b111af4735751bf3f9f766042b45b5247f378be2dfbdd",
+      "literals": [
+        {
+          "line": 58,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,order_id,user_id FROM notification_outbox WHERE id=?"
+        },
+        {
+          "line": 60,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,user_id,order_status FROM orders WHERE id=? FOR UPDATE"
+        },
+        {
+          "line": 61,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,status,is_deleted FROM users WHERE id=? FOR UPDATE"
+        },
+        {
+          "line": 62,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT line_user_id,binding_version,notifications_enabled,consent_at,blocked FROM line_bindings WHERE user_id=? FOR UPDATE"
+        },
+        {
+          "line": 63,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,order_id,carrier_name,tracking_number,shipped_at FROM shipments WHERE order_id=? ORDER BY id LIMIT 1 FOR UPDATE"
+        },
+        {
+          "line": 64,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT * FROM notification_outbox WHERE id=? FOR UPDATE"
+        },
+        {
+          "line": 68,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_outbox SET status='cancelled',last_result=?,finished_at=NOW(3),lease_token=NULL,lease_until=NULL WHERE id=? AND status IN ('pending','retry')"
+        },
+        {
+          "line": 72,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_outbox SET status='uncertain',last_result='retry_budget_or_window_exhausted',finished_at=NOW(3),lease_token=NULL,lease_until=NULL WHERE id=?"
+        },
+        {
+          "line": 82,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_outbox SET status='processing',sender_mode='line',attempts=?,lease_token=?,lease_until=DATE_ADD(NOW(3),INTERVAL 60 SECOND),first_attempt_at=COALESCE(first_attempt_at,NOW(3)) WHERE id=? AND status IN ('pending','retry')"
+        },
+        {
+          "line": 84,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT INTO notification_attempts(outbox_id,lease_token,sender_mode,outcome,phase,retry_key) VALUES(?,?,'line','started','claimed',?)"
+        },
+        {
+          "line": 92,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_attempts SET phase=? WHERE lease_token=? AND finished_at IS NULL"
+        },
+        {
+          "line": 96,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT INTO notification_send_reservations(retry_key,outbox_id,lease_token) VALUES(?,?,?)"
+        },
+        {
+          "line": 115,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_attempts SET outcome=?,phase=?,http_status=?,request_id=?,error_class=?,finished_at=NOW(3) WHERE lease_token=?"
+        },
+        {
+          "line": 116,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_outbox SET status=?,last_result=?,lease_token=NULL,lease_until=NULL,finished_at=NOW(3) WHERE id=? AND status='processing' AND lease_token=?"
+        },
+        {
+          "line": 119,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT status,last_result,lease_token FROM notification_outbox WHERE id=?"
+        }
+      ]
+    },
+    {
+      "file": "backend/services/line-push-schema.js",
+      "sha256": "58dd9003ac6dfb4423faaaf019d3ebe0fdb3bef7e7e760787224871563738df1",
+      "literals": [
+        {
+          "line": 7,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT DATABASE() AS database_name, VERSION() AS server_version, @@server_uuid AS server_uuid"
+        },
+        {
+          "line": 8,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT table_name AS table_name,engine AS engine FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN (${tableList})"
+        },
+        {
+          "line": 9,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT table_name AS table_name,column_name AS column_name,column_type AS column_type,is_nullable AS is_nullable,column_default AS column_default,character_set_name AS character_set_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN (${tableList})"
+        },
+        {
+          "line": 10,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT table_name AS table_name,index_name AS index_name,non_unique AS non_unique,column_name AS column_name,seq_in_index AS seq_in_index,sub_part AS sub_part FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name IN (${tableList})"
+        },
+        {
+          "line": 11,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT k.table_name AS table_name,k.column_name AS column_name,k.referenced_table_name AS referenced_table_name,k.referenced_column_name AS referenced_column_name,r.delete_rule AS delete_rule FROM information_schema.key_column_usage k JOIN information_schema.referential_constraints r ON r.constraint_schema=k.constraint_schema AND r.constraint_name=k.constraint_name AND r.table_name=k.table_name WHERE k.table_schema=DATABASE() AND k.table_name IN (${tableList}) AND k.referenced_table_name IS NOT NULL"
+        }
+      ]
+    },
+    {
+      "file": "backend/services/line-push-diagnostics.js",
+      "sha256": "f161c9f051166299c001b1b3cfa9ee149f4568a6a2028dc7551d0d5ac553cff9",
+      "literals": [
+        {
+          "line": 6,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,status,lease_token,retry_key,attempts,(lease_until IS NULL OR lease_until<NOW(3)) AS lease_expired FROM notification_outbox WHERE sender_mode='line'"
+        },
+        {
+          "line": 7,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,outbox_id,lease_token,retry_key,phase,outcome,http_status,error_class,finished_at FROM notification_attempts WHERE sender_mode='line'"
+        },
+        {
+          "line": 8,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT retry_key,outbox_id,lease_token FROM notification_send_reservations"
+        }
+      ]
+    },
+    {
+      "file": "backend/tools/line-p3-context.cjs",
+      "sha256": "16a66b240b5b9c9b7dfbbd56d4c5dce6b68a6ffee3fdb8902d8903edc790941e",
+      "literals": [
+        {
+          "line": 18,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT binding_version,notifications_enabled,consent_at,blocked,line_user_id FROM line_bindings WHERE user_id=?"
+        },
+        {
+          "line": 30,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT (SELECT COUNT(*) FROM notification_attempts) AS attempts,(SELECT COUNT(*) FROM notification_send_reservations) AS reservations"
+        },
+        {
+          "line": 31,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT line_user_id,notifications_enabled,consent_at,blocked FROM line_bindings WHERE user_id=?"
+        }
+      ]
+    },
+    {
+      "file": "backend/tools/line-p3-binding-server.cjs",
+      "sha256": "9538e0aaf78a69385d3b14757de1eaff4196af915b3ed17f9cc4075f7310a11f",
+      "literals": []
+    },
+    {
+      "file": "backend/test/line-push-acceptance.cjs",
+      "sha256": "a4f7adc572a83a61ab58ef47f3e00d3a08826c84e5823380a507d8e65cedd2d5",
+      "literals": [
+        {
+          "line": 34,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT * FROM notification_outbox WHERE id=?"
+        },
+        {
+          "line": 36,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,user_id,order_status FROM orders WHERE id=?"
+        },
+        {
+          "line": 37,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,order_id,shipped_at FROM shipments WHERE id=?"
+        },
+        {
+          "line": 38,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT id,email,status,is_deleted,role FROM users WHERE id=?"
+        },
+        {
+          "line": 44,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT lease_token,retry_key,phase,outcome,http_status,error_class,finished_at FROM notification_attempts WHERE outbox_id=? ORDER BY id"
+        },
+        {
+          "line": 45,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT retry_key,outbox_id,lease_token,created_at FROM notification_send_reservations WHERE outbox_id=? OR retry_key=?"
+        },
+        {
+          "line": 62,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT INTO users(id,name,email,password,role,status,is_deleted) VALUES(?,'P3 synthetic',?,?,'user','active',0)"
+        },
+        {
+          "line": 63,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT INTO line_bindings(user_id,line_user_id,binding_version,notifications_enabled,consent_at,bound_at) VALUES(?,?,?,1,NOW(3),NOW(3))"
+        },
+        {
+          "line": 65,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT email,role,status,is_deleted FROM users WHERE id=? FOR UPDATE"
+        },
+        {
+          "line": 66,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT line_user_id,binding_version,notifications_enabled,consent_at,blocked FROM line_bindings WHERE user_id=? FOR UPDATE"
+        },
+        {
+          "line": 67,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT COUNT(*) n FROM orders WHERE user_id=?"
+        },
+        {
+          "line": 72,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT INTO orders(id,user_id,receiver_name,receiver_phone,receiver_email,receiver_address,total_amount,order_status,payment_method,payment_status,shipped_at) VALUES(?,?,'P3 synthetic','0000000000','','Synthetic only',0,'已出貨','cash_on_delivery','待付款',NOW())"
+        },
+        {
+          "line": 73,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT INTO shipments(id,order_id,carrier_name,tracking_number,shipped_at) VALUES(?,?,'Synthetic',?,NOW())"
+        },
+        {
+          "line": 74,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "INSERT INTO notification_outbox(id,event_key,order_id,user_id,recipient_id,binding_version,payload,sender_mode,status,retry_key) VALUES(?,?,?,?,?,?,?,'line','pending',?)"
+        },
+        {
+          "line": 82,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT line_user_id,binding_version,notifications_enabled,consent_at,blocked FROM line_bindings WHERE user_id=?"
+        },
+        {
+          "line": 131,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_outbox SET status=?,last_result="
+        },
+        {
+          "line": 154,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT line_user_id,binding_version,notifications_enabled,consent_at,blocked FROM line_bindings WHERE user_id=?"
+        },
+        {
+          "line": 171,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT status FROM notification_outbox WHERE id=? FOR UPDATE"
+        },
+        {
+          "line": 175,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE notification_outbox SET user_id=NULL,recipient_id=NULL,binding_version=NULL,payload=JSON_OBJECT('type','text','text','[REDACTED P3 ACCEPTANCE]') WHERE id=?"
+        },
+        {
+          "line": 176,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE orders SET user_id=NULL,receiver_name='Synthetic',receiver_phone='0000000000',receiver_email='',receiver_address='Synthetic only' WHERE id=?"
+        },
+        {
+          "line": 178,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE line_bindings SET notifications_enabled=0,line_user_id=NULL WHERE user_id=?"
+        },
+        {
+          "line": 179,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "UPDATE users SET status='disabled',is_deleted=1 WHERE id=?"
+        },
+        {
+          "line": 191,
+          "scope": "reviewed_P3_or_metadata_or_mock_literal",
+          "sql": "SELECT DATABASE() db,@@port port,@@bind_address bind_address"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "literal inventory includes mock-only branches and startsWith fragments; see human reachability review",
+    "existing runtime does not yet enforce the new approved baseline/history snapshot"
+  ]
+}

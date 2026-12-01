@@ -1,0 +1,92 @@
+@if (legacy()) {
+  <app-product-detail />
+} @else {
+  <div class="detail-toolbar">
+    <button class="back-btn" aria-label="返回商品列表" (click)="back()">←</button
+    ><a routerLink="/products">商品與服務</a>
+  </div>
+  @if (loading()) {
+    <p class="detail-state" role="status">正在載入商品…</p>
+  } @else if (error()) {
+    <div class="detail-state" role="alert">
+      <p>{{ error() }}</p>
+      <button (click)="retry()">重新讀取</button> <a routerLink="/products">返回商品列表</a>
+    </div>
+  } @else if (family(); as f) {
+    @if (selected(); as s) {
+      <article class="product-summary">
+        <div class="product-detail">
+          <figure class="product-media">
+            <img
+              [src]="api.image(s.imageUrl || f.imageUrl)"
+              [alt]="f.name + ' ' + s.label"
+              (error)="failed($event)"
+            />
+          </figure>
+          <div class="info">
+            <p class="product-category">{{ f.group.name }}／{{ f.category.name }}</p>
+            <h1>{{ f.name }}</h1>
+            <div class="selected-price" aria-live="polite">
+              <app-product-price [product]="selectedPrice()" [compact]="true" [detail]="true" />
+            </div>
+            <div class="selection-panel has-variants">
+              <fieldset class="variant-options">
+                <legend>選擇容量／規格</legend>
+                @for (option of f.skus; track option.skuId) {
+                  <button
+                    [class.selected]="s.skuId === option.skuId"
+                    [attr.aria-pressed]="s.skuId === option.skuId"
+                    (click)="choose(option)"
+                  >
+                    <span class="variant-label">{{ option.label }}</span>
+                    @if (option.availability === 'sold_out') {
+                      <span class="sold-out">缺貨</span>
+                    }
+                  </button>
+                }
+              </fieldset>
+              <p class="selected-sku" aria-live="polite">
+                已選擇：{{ s.label }}｜{{
+                  s.availability === 'available' ? '有庫存' : '售完・不可購買'
+                }}
+              </p>
+              <div class="purchase-row">
+                <div class="quantity">
+                  <button aria-label="減少數量" [disabled]="quantity() <= 1" (click)="adjust(-1)">
+                    −</button
+                  ><span aria-live="polite">{{ quantity() || '—' }}</span
+                  ><button
+                    aria-label="增加數量"
+                    [disabled]="quantity() >= s.maxQuantity"
+                    (click)="adjust(1)"
+                  >
+                    ＋
+                  </button>
+                </div>
+                @if (quantity()) {
+                  <p class="sku-subtotal" aria-live="polite">
+                    預估小計 NT$ {{ subtotal() | number: '1.2-2' }}
+                  </p>
+                }
+              </div>
+              @if(skuCart.enabled() && f.productKind==='fixed_physical'){
+                <button class="add-cart" (click)="addSku()" [disabled]="skuCart.busy()||skuCart.loading()||!quantity()||s.availability!=='available'">加入購物車</button>
+                <a class="view-cart" routerLink="/cart">查看購物車</a>
+                @if(skuCart.message()){<p role="status">{{skuCart.message()}}</p>}
+                @if(skuCart.error()){<p role="alert">{{skuCart.error()}}</p>}
+              } @else {<button class="add-cart" disabled>
+                {{
+                  f.productKind === 'fixed_physical' ? '商品展示・尚未開放下單' : '尚未開放線上預約'
+                }}
+              </button>}
+            </div>
+          </div>
+        </div>
+        @if (f.contentLayout && f.description) {
+          <p class="family-description">{{ f.description }}</p>
+        }
+        <app-product-content [layout]="f.contentLayout" [images]="galleryUrls()" [description]="f.description" [name]="f.name" />
+      </article>
+    }
+  }
+}

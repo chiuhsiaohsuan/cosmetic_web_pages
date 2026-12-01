@@ -1,158 +1,389 @@
-<h2>新增商品</h2>
-
-<form [formGroup]="productForm" class="product-form">
-
-  <div class="form-left">
-
-    <div class="form-section">
-      <h3>基本資訊</h3>
-
-      <input type="text" formControlName="name" placeholder="商品名稱"/>
-
-      <input type="text" formControlName="category" placeholder="分類"/>
-
-      <label>適用膚質</label>
-
-      <div class="skin-type-list">
-
-        @for (skin of skinTypes; track skin.id) {
-
-          <label>
-            <input
-              type="checkbox"
-              [value]="skin.id"
-              (change)="onSkinTypeChange($event, skin.id)"
-            />
-
-            {{ skin.name }}
-          </label>
-
-        }
-
-      </div>
-
-      <label>價格</label>
-
-      <input type="number" formControlName="price" placeholder="價格"/>
-
-      <label>庫存</label>
-
-      <input type="number" formControlName="stock" placeholder="庫存"/>
-
-      <label class="hot-product">
-
-        <input type="checkbox" formControlName="isHot"/>
-
-        熱門商品
-
-      </label>
-
-    </div>
-
-    <div class="form-section">
-
-      <h3>商品圖片</h3>
-
-      <label>商品主圖</label>
-
-      <input type="file" accept="image/*" (change)="onMainImageSelected($event)"/>
-
-      @if (mainImagePreview()) {
-
-        <div class="image-preview">
-
-          <p>主圖預覽</p>
-
-          <img [src]="mainImagePreview()" alt="商品主圖預覽"/>
-
+﻿<header class="page-header">
+  <div>
+    <h2>{{ isEdit ? '修改商品' : '新增商品' }}</h2>
+    <p>整理商品資訊、圖片與規格，一次完成設定。</p>
+  </div>
+  @if (isEdit && skuFamilyId()) { <a class="admin-secondary-link" [routerLink]="['/admin/products/families', skuFamilyId()]">編輯此 Family / SKU</a> } @else if (!isEdit) { <a class="admin-secondary-link" routerLink="/admin/products/families/add">使用 Family / SKU 管理器</a> }
+  <button type="button" class="secondary" (click)="cancel()" [disabled]="submitting()">
+    返回商品管理
+  </button>
+</header>
+@if (loading()) { <p class="form-section" role="status">商品資料載入中…</p> }
+@else if (loadError()) { <div class="form-section" role="alert"><p>{{loadError()}}</p><button type="button" class="secondary" (click)="reload()">重新載入</button></div> }
+@else {
+@if (businessDemo || rows().length > 1) {
+  <p class="demo-notice">隔離 Demo／合成資料 · 規格預覽不會建立正式商品。</p>
+}
+<form
+  [formGroup]="productForm"
+  class="product-form"
+  (ngSubmit)="currentStep() === 3 ? (businessDemo ? saveDemo() : addProduct()) : goStep(currentStep() + 1)"
+  (input)="onFormInput()"
+>
+  <nav class="stepper" aria-label="商品編輯步驟">
+    @for (step of steps; track $index; let i = $index) {
+      <button type="button" [class.current]="currentStep() === i" [class.invalid]="stepStatus(i) === '有錯誤'" [attr.aria-current]="currentStep() === i ? 'step' : null" [attr.aria-controls]="'product-step-' + i" (click)="goStep(i)" [disabled]="submitting()">
+        <span class="step-number">{{ i + 1 }}</span><span>{{ step }}<small>{{ stepStatus(i) }}</small></span>
+      </button>
+    }
+  </nav>
+  <fieldset [disabled]="locked">
+    <section class="form-section step-panel" id="product-step-0" [hidden]="currentStep() !== 0">
+      <h3>商品基本資訊</h3>
+      <div class="field-grid">
+        <div class="field">
+          <label for="product-name">商品名稱 <span aria-hidden="true">*</span></label
+          ><input
+            id="product-name"
+            formControlName="name"
+            maxlength="100"
+            placeholder="輸入商品名稱"
+            [attr.aria-invalid]="
+              (attempted() || productForm.controls.name.touched) && !productForm.value.name?.trim()
+            "
+          />
+          @if (
+            (attempted() || productForm.controls.name.touched) && !productForm.value.name?.trim()
+          ) {
+            <small class="error">請填寫商品名稱</small>
+          }
         </div>
-
-      }
-
-    </div>
-
-    <div class="form-section">
-
-      <label>產品特色</label>
-
-      <input type="file" accept="image/*" multiple (change)="onDetailImagesSelected($event)"/>
-
-      @if (detailImagePreviews().length > 0) {
-
-        <div class="detail-image-preview">
-
-          <p>產品特色圖片預覽</p>
-
-          <div class="detail-image-list">
-
-            @for (
-              image of detailImagePreviews();
-              track $index
-            ) {
-
-              <div
-                class="detail-image-item"
-                draggable="true"
-                (dragstart)="onDetailImageDragStart($index)"
-                (dragover)="$event.preventDefault()"
-                (drop)="onDetailImageDrop($event, $index)"
-                (dragend)="onDetailImageDragEnd()"
-              >
-
-                <img
-                  [src]="image"
-                  alt="產品特色圖片"
-                />
-
-                <button
-                  type="button"
-                  class="remove-detail-image"
-                  aria-label="刪除產品特色圖片"
-                  (click)="removeDetailImage($index)"
-                >
-                  ×
-                </button>
-
-              </div>
-
+        <div class="field">
+          <label for="business-division">所屬業務</label
+          ><select
+            id="business-division"
+            aria-label="所屬業務"
+            [value]="productForm.value.division_slug"
+            [disabled]="!businessDemo || locked"
+            (change)="changeDivision($any($event.target).value)"
+          >
+            <option value="" disabled>業務分區尚未開放</option>
+            @for (d of divisions; track d.slug) {
+              <option [value]="d.slug">{{ d.name }}</option>
             }
-
-          </div>
-
+          </select>
+          @if (!businessDemo) {
+            <small>正式業務歸屬尚未啟用，仍使用既有商品分類。</small>
+          }
         </div>
-
+        <div class="field">
+          <app-category-select
+            formControlName="category_id"
+            [retainedId]="originalCategoryId()"
+            [division]="businessDemo ? productForm.value.division_slug || '' : ''"
+          />
+          @if (categoryMessage()) {
+            <small role="status">{{ categoryMessage() }}</small>
+          }
+          @if (
+            (attempted() || productForm.controls.category_id.touched) &&
+            !productForm.value.category_id
+          ) {
+            <small class="error">請選擇商品分類</small>
+          }
+        </div>
+        <div class="field">
+          <label for="product-description">商品介紹（選填）</label
+          ><textarea
+            id="product-description"
+            formControlName="description"
+            maxlength="3000"
+            rows="3"
+            placeholder="簡短介紹商品特色"
+          ></textarea>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" formControlName="isHot" />熱門商品</label>
+    </section>
+    <section class="form-section step-panel" id="product-step-1" [hidden]="currentStep() !== 1">
+      <h3>共用圖片</h3>
+      <div class="upload-row">
+        <div class="preview">
+          @if (mainImagePreview()) {
+            <img [src]="mainImagePreview()" alt="共用主圖預覽" />
+          } @else {
+            <span>商品共用主圖</span>
+          }
+        </div>
+        <div class="field">
+          <label for="product-image">商品共用主圖 {{ businessDemo ? '（選填）' : '*' }}</label
+          ><input
+            id="product-image"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            (change)="onMainImageSelected($event)"
+          /><small>PNG、JPEG、WebP，每張最多5 MiB。</small>
+          @if(mainImage){<button type="button" class="secondary" (click)="revertMainImage()">{{ isEdit ? '還原原本主圖' : '移除尚未儲存的主圖' }}</button>}
+          @if (attempted() && !mainImage && !businessDemo && !isEdit) {
+            <small class="error">請上傳商品主圖</small>
+          }
+        </div>
+      </div>
+    </section>
+    <section class="form-section step-panel" id="product-step-2" [hidden]="currentStep() !== 2">
+      <div class="section-header">
+        <div>
+          <h3>規格與價格</h3>
+          <p>{{ rows().length }} 筆規格</p>
+        </div>
+        <button
+          type="button"
+          class="secondary"
+          (click)="addSku()"
+          [disabled]="!demoAvailable || locked || rows().length >= 30"
+          [title]="demoAvailable ? '增加一筆尚未儲存的規格' : '多規格新增僅限隔離 Demo'"
+        >
+          ＋ 新增規格
+        </button>
+      </div>
+      @if (!demoAvailable) {
+        <p class="hint">目前可儲存單一規格；多規格與個別規格圖片尚未開放。</p>
       }
-
+      <div class="sku-cards">
+        @if (attempted() && legacyVariantError) { <p class="error" role="alert">{{ legacyVariantError }}</p> }
+        @for (row of rows(); track row; let i = $index) {
+          <article class="sku-card" [formGroup]="row">
+            <div class="sku-header">
+              <h4>規格 {{ i + 1 }} <small>{{ rowState(row) }}</small></h4>
+              @if (canRemove(row)) {
+                <button type="button" class="danger-outline" (click)="removeSku(row)">
+                  移除規格 {{ i + 1 }}
+                </button>
+              }
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label [for]="'code-' + i">SKU 代碼 *</label
+                ><input
+                  [id]="'code-' + i"
+                  [attr.aria-label]="'SKU 代碼 ' + (i + 1)"
+                  formControlName="product_code"
+                  maxlength="64"
+                  placeholder="例如 CY-SERUM-30"
+                  [attr.aria-invalid]="!!showError(row, 'product_code')"
+                />
+                @if (showError(row, 'product_code')) {
+                  <small class="error">{{ showError(row, 'product_code') }}</small>
+                }
+              </div>
+              <div class="field">
+                <label [for]="'label-' + i"
+                  >規格名稱或容量 {{ rows().length > 1 ? '*' : '（選填）' }}</label
+                ><input
+                  [id]="'label-' + i"
+                  [attr.aria-label]="'規格名稱 ' + (i + 1)"
+                  formControlName="variant_label"
+                  maxlength="80"
+                  placeholder="例如 30ml、200ml、標準規格"
+                />
+                @if (showError(row, 'variant_label')) {
+                  <small class="error">{{ showError(row, 'variant_label') }}</small>
+                }
+              </div>
+              @if(!businessDemo && row === productForm && (productForm.value.variant_label || productForm.value.variant_group)){
+                <div class="field legacy-variant-group"><label for="legacy-variant-group">既有同款商品群組</label><input id="legacy-variant-group" formControlName="variant_group" maxlength="64" placeholder="沿用既有單規格群組代碼"/><small>群組與規格名稱需同時填寫；不會建立新 SKU Family。</small>@if(attempted()&&!productForm.value.variant_group){<small class="error">請填寫群組代碼，或清空選填的規格名稱。</small>}</div>
+              }
+              <div class="field">
+                <label [for]="'price-' + i">一般售價（NT$）*</label
+                ><input
+                  [id]="'price-' + i"
+                  [attr.aria-label]="'一般售價 ' + (i + 1)"
+                  type="number"
+                  formControlName="price"
+                  min="0"
+                  step="0.01"
+                />
+                @if (showError(row, 'price')) {
+                  <small class="error">{{ showError(row, 'price') }}</small>
+                }
+              </div>
+              <div class="field">
+                <label [for]="'member-' + i">會員售價（NT$）</label
+                ><input
+                  [id]="'member-' + i"
+                  [attr.aria-label]="'會員售價 ' + (i + 1)"
+                  type="number"
+                  formControlName="member_price"
+                  min="0"
+                  step="0.01"
+                  placeholder="留空沿用一般價"
+                /><small>留空沿用一般價；0 為零元。</small>
+                @if (showError(row, 'member_price')) {
+                  <small class="error">{{ showError(row, 'member_price') }}</small>
+                }
+              </div>
+              <div class="field">
+                <label [for]="'stock-' + i">{{
+                  stockReadOnly(row) ? '目前庫存（件）' : businessDemo ? '初始庫存（Demo）' : '新商品初始庫存（件）'
+                }}</label
+                ><input
+                  [id]="'stock-' + i"
+                  [attr.aria-label]="'初始庫存 ' + (i + 1)"
+                  type="number"
+                  formControlName="stock"
+                  [readonly]="stockReadOnly(row)"
+                  min="0"
+                  step="1"
+                />
+                @if (showError(row, 'stock')) {
+                  <small class="error">{{ showError(row, 'stock') }}</small>
+                }
+                @if (stockReadOnly(row)) { <small>庫存請由獨立調整流程修改。</small> }
+              </div>
+              <div class="field sku-status">
+                <label>啟用狀態</label>
+                @if (demoAvailable) {
+                  <label class="check"
+                    ><input type="checkbox" formControlName="active" />啟用此規格（Demo）</label
+                  >
+                } @else {
+                  <p class="hint">{{ isEdit ? (row.value.active ? '上架中 · 由列表調整' : '已下架 · 由列表調整') : '沿用商品新增的上架設定' }}</p>
+                }
+              </div>
+            </div>
+            <div class="upload-row sku-upload">
+              <div class="preview">
+                @if (previewImage(row)) {
+                  <img [src]="previewImage(row)" [alt]="'規格 ' + (i + 1) + ' 圖片預覽'" />
+                } @else {
+                  <span>使用共用主圖</span>
+                }
+              </div>
+              <div class="field">
+                <label [for]="'sku-image-' + i">規格圖片</label
+                ><input
+                  [id]="'sku-image-' + i"
+                  [attr.aria-label]="'規格圖片 ' + (i + 1)"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  [disabled]="!demoAvailable || locked"
+                  (change)="onSkuImage($event, row)"
+                /><button
+                  type="button"
+                  class="secondary"
+                  (click)="useCommon(row)"
+                  [disabled]="!hasOwnImage(row)"
+                >
+                  使用共用主圖
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+    <section class="form-section advanced step-panel" id="product-step-3" [hidden]="currentStep() !== 3">
+      <h3>商品展示內容（選填）</h3>
+      <app-product-layout-editor
+        area="basic"
+        [showErrors]="attempted()"
+        [value]="contentLayout()"
+        (valueChange)="layoutChanged($event)"
+        [disabled]="locked"
+      />
+      @if (contentLayout().showSkinTypes) {
+        <div class="skin-type-list">
+          @for (skin of skinTypes; track skin.id) {
+            <label class="check"
+              ><input type="checkbox" [checked]="selectedSkinTypes.includes(skin.id)" (change)="onSkinTypeChange($event, skin.id)" />{{
+                skin.name
+              }}</label
+            >
+          }
+        </div>
+      }
+      <app-product-layout-editor
+        area="content"
+        [showErrors]="attempted()"
+        [value]="contentLayout()"
+        (valueChange)="layoutChanged($event)"
+        [disabled]="locked"
+      />
+      <div class="field detail-upload">
+        <label for="detail-images">商品介紹圖片（最多10張）</label
+        ><input
+          id="detail-images"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          multiple
+          (change)="onDetailImagesSelected($event)"
+        />
+      </div>
+      <div class="detail-image-list">
+        @for (image of existingDetails(); track $index; let i = $index) {
+          <div class="existing-image"><img [src]="imageUrl(image)" alt="既有介紹圖片"/><div class="actions"><button type="button" (click)="moveExistingImage(i,-1)" [disabled]="i===0" aria-label="圖片向前">←</button><button type="button" (click)="moveExistingImage(i,1)" [disabled]="i===existingDetails().length-1" aria-label="圖片向後">→</button><button type="button" (click)="removeExistingImage(i)" aria-label="移除既有圖片">×</button></div></div>
+        }
+        @for (image of detailImagePreviews(); track image; let i = $index) {
+          <div
+            class="detail-image-item"
+            draggable="true"
+            (dragstart)="onDetailImageDragStart(i)"
+            (dragover)="$event.preventDefault()"
+            (drop)="onDetailImageDrop($event, i)"
+            (dragend)="onDetailImageDragEnd()"
+          >
+            <img [src]="image" alt="商品介紹圖片" /><button
+              type="button"
+              (click)="removeDetailImage(i)"
+              aria-label="移除介紹圖片"
+            >
+              ×
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+  </fieldset>
+  @if (contentError()) {
+    <p class="feedback error" role="alert">{{ contentError() }}</p>
+    @if(isEdit){<button type="button" class="secondary" (click)="reload()" [disabled]="submitting()">重新載入商品（捨棄修改）</button>}
+  }
+  @if (message()) {
+    <p class="feedback" role="status">{{ message() }}</p>
+  }
+  @if (createdProductId()) {
+    <p role="status">
+      商品{{isEdit ? '資訊已儲存' : '已建立'}}；重試僅處理介紹圖片，不再更新商品或庫存。
+    </p>
+  }
+  <footer class="save-bar">
+    <p role="status">
+      {{
+        submitting()
+          ? '正在提交…'
+          : demoProductId()
+            ? 'Demo 預覽已建立'
+            : createdProductId()
+              ? '商品已建立，介紹圖片待處理'
+              : !complete
+                ? '表單尚未完成'
+                : dirty() || productForm.dirty
+                  ? '尚有未儲存的變更'
+                  : '可儲存商品'
+      }}
+    </p>
+    <div class="actions">
+      <button type="button" class="secondary" (click)="cancel()" [disabled]="submitting()">
+        取消／返回
+      </button>
+      @if (currentStep() > 0) {
+        <button type="button" class="secondary" (click)="goStep(currentStep() - 1)" [disabled]="submitting()">上一步</button>
+      }
+      @if (currentStep() < 3) {
+        <button type="button" class="primary" (click)="goStep(currentStep() + 1)" [disabled]="submitting()">下一步</button>
+      } @else if (demoAvailable) {
+        <button type="button" class="primary" (click)="saveDemo()" [disabled]="locked">
+          Demo 預覽
+        </button>
+      } @else {
+        <button type="submit" class="primary" [disabled]="saveDisabled">
+          {{ createdProductId() ? '重試介紹圖片' : submitting() ? '儲存中…' : '儲存商品' }}
+        </button>
+      }
+      @if (demoProductId()) {
+        <a class="secondary" [routerLink]="['/product', demoProductId()]">查看前台預覽</a>
+      }
     </div>
-
-  </div>
-
-  <div class="form-right">
-
-    <div class="form-section">
-
-      <h3>商品內容</h3>
-
-      <textarea formControlName="specification" placeholder="產品規格"></textarea>
-
-      <textarea formControlName="storage" placeholder="保存方式"></textarea>
-
-      <textarea formControlName="usage" placeholder="使用說明"></textarea>
-
-      <textarea formControlName="notice" placeholder="注意事項"></textarea>
-
-    </div>
-
-    <button
-      type="button"
-      class="submit-btn"
-      (click)="addProduct()"
-      [disabled]="submitting()"
-    >
-
-      {{ submitting() ? '新增中...' : '新增商品' }}
-
-    </button>
-
-  </div>
+  </footer>
 </form>
+}

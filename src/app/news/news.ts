@@ -17,6 +17,9 @@ export class News {
 
   currentPage = signal(1);
 
+  // loading → loaded / failed; drives the empty and error messages.
+  state = signal<'loading' | 'loaded' | 'failed'>('loading');
+
 
   ngOnInit(): void {
     this.loadNews();
@@ -28,9 +31,9 @@ export class News {
 
       next: (data) => {
 
-        console.log('取得新聞：', data);
-
         this.newsList.set(data);
+
+        this.state.set('loaded');
 
         this.currentPage.set(1);
 
@@ -39,6 +42,8 @@ export class News {
       error: (err) => {
 
         console.error('取得新聞失敗:', err);
+
+        this.state.set('failed');
 
       }
 
