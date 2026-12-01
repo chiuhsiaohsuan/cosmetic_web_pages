@@ -38,9 +38,9 @@
     "reviewDeadline": "2027-01-05T15:59:59.000Z"
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewedAt": null,
-    "note": "A human reviewer compares the files with the official publication before any DB import. Approval in the DB is a separate, explicit operation."
+    "status": "approved",
+    "reviewer": "網站負責人",
+    "reviewedAt": "2026-12-01",
+    "note": "Reviewer compared both raw files with the DGPA publication (re-downloaded 2026-12-01, SHA-256 unchanged) and signed REVIEW-CHECKLIST.md. DB import/approve/select remain separate operations run by the DBA in the maintenance window."
   }
 }
