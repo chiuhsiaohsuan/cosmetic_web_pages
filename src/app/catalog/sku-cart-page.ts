@@ -3,6 +3,7 @@ import { Component, ElementRef, computed, effect, inject, input, signal } from '
 import { focusFirstInvalid } from '../shared/form-guard';
 import { ServiceCartStore, ServiceCheckoutResult } from '../commerce/service-cart';
 import { AuthService } from '../services/auth';
+import { GuestCheckoutService, guestError } from '../services/guest-checkout';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MallCartStore } from '../points-mall/mall-cart';
@@ -35,6 +36,23 @@ export class SkuCartPage {
   // Treatments: same cart page, their own checkout (one treatment order each; no shipping).
   services = inject(ServiceCartStore);
   private auth = inject(AuthService);
+  readonly guest = inject(GuestCheckoutService);
+  readonly guestBusy = signal(false);
+  readonly guestError = signal('');
+  /** 訪客結帳: become a guest buyer (the cart moves along) and continue to the checkout form. */
+  async startGuest() {
+    if (this.guestBusy()) return;
+    this.guestBusy.set(true);
+    this.guestError.set('');
+    try {
+      await this.guest.start();
+      void this.router.navigate(['/checkout']);
+    } catch (e) {
+      this.guestError.set(guestError(e, '訪客結帳暫時無法使用，請稍後再試或登入會員'));
+    } finally {
+      this.guestBusy.set(false);
+    }
+  }
   serviceContact = { name: this.auth.getUser()?.name ?? '', phone: '', email: this.auth.getUser()?.email ?? '' };
   readonly serviceBusy = signal(false);
   readonly serviceResult = signal<ServiceCheckoutResult | null>(null);

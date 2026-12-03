@@ -38,7 +38,7 @@
     </div>
   } @else if (category() === 'after_sales') {
     <div class="empty">
-      <h2>線上售後／退款服務尚未提供</h2>
+      <h2>線上售後 / 退款服務尚未提供</h2>
       <p>如有退貨或退款需求，請透過官網既有客服管道聯絡公司。取消訂單不代表已退款。</p>
     </div>
   } @else if (!filteredOrders().length) {
@@ -120,7 +120,7 @@
             {{ detailId() === order.id ? '收合詳情' : '查看詳情' }}
           </button>
           @if (canPay(order)) {
-            <a class="primary" [routerLink]="['/payment', order.id]">查看匯款／申報付款</a>
+            <a class="primary" [routerLink]="['/payment', order.id]">查看匯款 / 申報付款</a>
           }
           @if (order.order_status === '已出貨') {
             <button

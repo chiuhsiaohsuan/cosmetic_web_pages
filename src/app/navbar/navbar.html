@@ -154,7 +154,7 @@
 
                     </svg>
 
-                    <span>{{userName}}</span>
+                    <span>{{isGuest() ? '訪客' : userName}}</span>
                     <span class="member-arrow" [class.expanded]="showMemberMenu">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                     </span>
@@ -169,6 +169,9 @@
 
                         @if(isAdmin()){
                           <a routerLink="/admin">前往後台</a>
+                        }@else if(isGuest()){
+                          <a routerLink="/orders">訪客訂單</a>
+                          <a routerLink="/login">登入 / 加入會員</a>
                         }@else{
                         <a routerLink="/member">
                             會員中心

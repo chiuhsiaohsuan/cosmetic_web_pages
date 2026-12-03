@@ -170,7 +170,7 @@
           max="2147483647"
           step="1" /></label
       ><label
-        >庫存配置／調整原因<input
+        >庫存配置 / 調整原因<input
           name="reason"
           [(ngModel)]="draft.stockReason"
           maxlength="200"
@@ -211,7 +211,7 @@
       /></label>
       <label
         >運費模式<select name="shipping" [(ngModel)]="draft.shippingMode">
-          <option value="restricted">特殊配送／尚未開放</option>
+          <option value="restricted">特殊配送 / 尚未開放</option>
           <option value="free">明確配置免運</option>
           <option value="fixed">固定運費（付款政策未決）</option>
           <option value="free_over_points">點數門檻免運（政策未決）</option>

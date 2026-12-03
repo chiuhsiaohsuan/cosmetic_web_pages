@@ -123,7 +123,7 @@ async function create(
   )
     V.fail('SKU_ORDER_INPUT_INVALID', '付款、商品或聯絡資料不完整');
   const r = await request(c, owner, key, input);
-  await Cart.actor(c, owner, 'share');
+  const buyer = await Cart.actor(c, owner, 'share');
   if (r.result) return { ...r.result, replayed: true };
   Q.policy(policy);
   if (!codec) V.fail('SKU_ORDER_POLICY_NOT_READY', '報價驗證金鑰尚未核准', 503);
@@ -207,8 +207,8 @@ async function create(
         regularPrice: s.regularPrice,
         memberPrice: s.memberPrice ?? s.regularPrice,
         unitPrice: l.unitPrice,
-        priceBasis: 'member',
-        eligibility: { source: 'database_active_member', buyerId: owner },
+        priceBasis: buyer.member ? 'member' : 'regular',
+        eligibility: { source: buyer.member ? 'database_active_member' : 'guest_checkout', buyerId: owner },
         division: f.division,
         group: f.group,
         category: f.category,

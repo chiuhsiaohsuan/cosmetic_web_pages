@@ -226,8 +226,8 @@
                 </td>
 
                 <td>
-                  {{ order.user_name || '訪客' }}
-                  @if (order.user_id) {
+                  @if (order.buyer_role === 'guest') { <span class="guest-tag">訪客</span> } @else { {{ order.user_name || '訪客' }} }
+                  @if (order.user_id && order.buyer_role !== 'guest') {
                     <small>會員 #{{ order.user_id }}</small>
                   }
                 </td>
@@ -314,7 +314,7 @@
                         <p class="action-hint payment-reminder" [id]="'payment-reminder-' + order.id">
                           {{
                             order.payment_method === 'cash_on_delivery'
-                              ? '請核對物流收現／結算紀錄，顧客收貨不代表已結清。'
+                              ? '請核對物流收現 / 結算紀錄，顧客收貨不代表已結清。'
                               : '請核對實際銀行入帳；申報付款不代表已收到款項。'
                           }}
                         </p>
@@ -358,7 +358,7 @@
     </details>
     <details>
       <summary>貨到付款處理流程</summary>
-      <p>訂單成立後先儲存配送資料並確認出貨，再依物流回報的收現／結算紀錄確認收款。</p>
+      <p>訂單成立後先儲存配送資料並確認出貨，再依物流回報的收現 / 結算紀錄確認收款。</p>
       <p>顧客收貨不代表款項已結清。歷史訂單中未結清的貨到付款，仍可依原流程確認收款。</p>
     </details>
     <details>
@@ -419,7 +419,7 @@
                 <section class="detail-card">
                   <h3>收件資訊</h3>
                   <dl>
-                    <div><dt>會員</dt><dd>{{ o.user_name || '訪客' }}@if (o.user_id) { <small>（#{{ o.user_id }}）</small> }</dd></div>
+                    <div><dt>會員</dt><dd>@if (o.buyer_role === 'guest') { <span class="guest-tag">訪客結帳</span> } @else { {{ o.user_name || '訪客' }} }@if (o.user_id && o.buyer_role !== 'guest') { <small>（#{{ o.user_id }}）</small> }</dd></div>
                     <div><dt>收件人</dt><dd>{{ o.receiver_name }}</dd></div>
                     <div><dt>電話</dt><dd>{{ o.receiver_phone }}</dd></div>
                     <div><dt>Email</dt><dd>{{ o.receiver_email }}</dd></div>
@@ -481,7 +481,7 @@
                   </div>
                 } @empty {
                   @if (!o.redemption) {
-                    <p class="muted">{{ o.payment_method === 'cash_on_delivery' ? '依物流回報的收現／結算紀錄人工確認，不需匯款申報。' : '尚無匯款申報紀錄；請依銀行實際入帳核對。' }}</p>
+                    <p class="muted">{{ o.payment_method === 'cash_on_delivery' ? '依物流回報的收現 / 結算紀錄人工確認，不需匯款申報。' : '尚無匯款申報紀錄；請依銀行實際入帳核對。' }}</p>
                   }
                 }
               </section>

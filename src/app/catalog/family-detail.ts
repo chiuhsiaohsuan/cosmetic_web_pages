@@ -1,6 +1,7 @@
 import { multiplyMoney } from '../shared/money';
-import { ProductContent } from '../shared/product-content-v2';
-import { Component, computed, DestroyRef, Injector, inject, signal } from '@angular/core';
+import { ProductContent, ProductFacts } from '../shared/product-content-v2';
+import { Component, computed, DestroyRef, effect, Injector, inject, signal, untracked } from '@angular/core';
+import { AuthService } from '../services/auth';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DecimalPipe, Location } from '@angular/common';
 import {
@@ -15,14 +16,13 @@ import {
 } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CatalogApi, PublicFamily, PublicSku } from './catalog-api';
-import { ProductPrice } from '../shared/product-price';
 import { ProductDetail } from '../product-detail/product-detail';
 import { CartService } from '../services/cart';
 import { SkuCartStore } from './sku-cart';
 import { divisionFor } from '../shared/business-divisions';
 @Component({
   selector: 'app-family-detail',
-  imports: [ProductContent, ProductPrice, ProductDetail, RouterLink, DecimalPipe],
+  imports: [ProductContent, ProductFacts, ProductDetail, RouterLink, DecimalPipe],
   templateUrl: './family-detail.html',
   styleUrls: ['../product-detail/product-detail.css', './family-detail.css'],
 })
@@ -31,6 +31,33 @@ export class FamilyDetail {
   get skuCart(){return this.injector.get(SkuCartStore);}
   ngOnInit(){this.skuCart.init();}
   addSku(){const f=this.family(),s=this.selected();if(f&&s)this.skuCart.add(f,s,this.quantity());}
+  private auth = inject(AuthService);
+  /** 立即購買: put the selection in the cart, then go to checkout (members and guest buyers) or the cart (choose how to check out). */
+  readonly buying = signal(false);
+  buyNow() {
+    const f = this.family(), s = this.selected();
+    if (!f || !s || this.buying()) return;
+    this.skuCart.error.set('');
+    this.buying.set(true);
+    this.skuCart.add(f, s, this.quantity());
+  }
+  private readonly afterBuy = effect(() => {
+    const busy = this.skuCart.busy();
+    if (!this.buying() || busy) return;
+    untracked(() => {
+      this.buying.set(false);
+      if (this.skuCart.error()) return;
+      const user = this.auth.getUser();
+      void this.router.navigate([user?.id && user.role !== 'admin' ? '/checkout' : '/cart']);
+    });
+  });
+  /** Member price applies to signed-in members only (guest buyers pay the regular price). */
+  readonly memberPricing = computed(() => this.pricing.isMember());
+  regularPrice() { return Number(this.selected()?.regularPrice ?? 0); }
+  memberPrice() { const m = this.selected()?.memberPrice; return m === null || m === undefined ? null : Number(m); }
+  hasMemberPrice() { const m = this.memberPrice(); return m !== null && m < this.regularPrice(); }
+  unitPrice() { return this.memberPricing() && this.hasMemberPrice() ? this.memberPrice()! : this.regularPrice(); }
+  currentUrl() { return this.router.url; }
   api = inject(CatalogApi);
   private route = inject(ActivatedRoute);
   private router = inject(Router);

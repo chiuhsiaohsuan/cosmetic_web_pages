@@ -19,7 +19,7 @@
     } @else if (!rows().length) {
       <p class="empty">{{ filter() === 'reported' ? '目前沒有待核對的匯款。' : filter() === 'waiting' ? '沒有等待匯款的訂單。' : '尚無已收款訂單。' }}</p>
     } @else {
-      <div class="row-cols" aria-hidden="true"><span>訂單</span><span>類型</span><span>收件人</span><span>金額</span><span>{{ filter() === 'paid' ? '入帳時間' : '申報／期限' }}</span><span></span></div>
+      <div class="row-cols" aria-hidden="true"><span>訂單</span><span>類型</span><span>收件人</span><span>金額</span><span>{{ filter() === 'paid' ? '入帳時間' : '申報 / 期限' }}</span><span></span></div>
       <ul class="rows">
         @for (o of rows(); track o.order_id) {
           <li [class.open]="openId() === '' + o.order_id">

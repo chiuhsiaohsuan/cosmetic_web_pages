@@ -13,8 +13,8 @@
  <label class="family-description">商品介紹<textarea name="family-description" [(ngModel)]="d.description" maxlength="3000" rows="3"></textarea></label>
  <label>共用主圖<input type="file" accept="image/png,image/jpeg,image/webp" (change)="image($event)"/><img class="sku-thumb" [src]="api.getImageUrl(d.image)" alt="共用主圖預覽"/></label>
  </div><details class="sku-content"><summary>商品展示內容（選填）</summary><app-product-layout-editor area="basic" [value]="d.contentLayout" (valueChange)="d.contentLayout=$event"/><app-product-layout-editor area="content" [value]="d.contentLayout" (valueChange)="d.contentLayout=$event"/></details></section>
- <section class="admin-list-card"><header class="admin-list-header"><h2 aria-label="規格／SKU 列表">規格／SKU 列表 <small aria-hidden="true">（{{d.skus.length}} 項）</small></h2><button type="button" class="secondary" (click)="add()" [disabled]="d.skus.length>=30">新增展示規格</button></header>
- <div class="admin-table-scroll"><table><thead><tr><th>規格代碼</th><th>容量／規格名稱</th><th>一般售價</th><th>會員售價</th><th>庫存</th><th>狀態</th><th>規格圖片</th><th>操作</th></tr></thead>
+ <section class="admin-list-card"><header class="admin-list-header"><h2 aria-label="規格 / SKU 列表">規格 / SKU 列表 <small aria-hidden="true">（{{d.skus.length}} 項）</small></h2><button type="button" class="secondary" (click)="add()" [disabled]="d.skus.length>=30">新增展示規格</button></header>
+ <div class="admin-table-scroll"><table><thead><tr><th>規格代碼</th><th>容量 / 規格名稱</th><th>一般售價</th><th>會員售價</th><th>庫存</th><th>狀態</th><th>規格圖片</th><th>操作</th></tr></thead>
  <tbody>@for(s of d.skus;track $index;let i=$index){<tr>
  <td><input [name]="'code-'+i" [attr.aria-label]="'規格代碼 '+(i+1)" [(ngModel)]="s.code" required maxlength="64" pattern="[-A-Za-z0-9_]{1,64}"/><small>{{s.id?'系統 #'+s.id:'尚未建立（Demo）'}}</small></td>
  <td><input [name]="'label-'+i" [attr.aria-label]="'規格名稱 '+(i+1)" [(ngModel)]="s.label" required maxlength="80"/></td>

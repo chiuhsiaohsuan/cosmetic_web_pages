@@ -57,7 +57,7 @@ function dtoSku(s) {
       pointsOnly: s.catalog_visibility === 'points_only',
     };
   } catch {
-    V.fail('SKU_DATA_INVALID', 'SKU 資料與已核對的型別／價格契約不符', 503);
+    V.fail('SKU_DATA_INVALID', 'SKU 資料與已核對的型別 / 價格契約不符', 503);
   }
 }
 async function family(c, id, lock = false) {

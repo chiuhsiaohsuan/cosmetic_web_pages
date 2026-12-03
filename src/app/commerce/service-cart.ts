@@ -22,6 +22,10 @@ export interface ServiceCheckoutResult { created: { serviceId: string; name: str
 @Injectable({ providedIn: 'root' })
 export class ServiceCartStore {
   private readonly auth = inject(AuthService);
+  constructor() {
+    // Keep the list in step with who is signed in (a template may only read it).
+    this.auth.loginStatus$?.subscribe(() => queueMicrotask(() => this.sync()));
+  }
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl + '/commerce';
   private owner = '';
@@ -54,7 +58,8 @@ export class ServiceCartStore {
     if (!this.items().some((i) => i.serviceId === item.serviceId)) this.save([...this.items(), item]);
     return true;
   }
-  has(serviceId: string) { this.sync(); return this.items().some((i) => i.serviceId === String(serviceId)); }
+  /** Read-only (templates call it while rendering, where writing a signal is not allowed); the list follows the sign-in via the constructor. */
+  has(serviceId: string) { return this.items().some((i) => i.serviceId === String(serviceId)); }
   remove(serviceId: string) { this.save(this.items().filter((i) => i.serviceId !== serviceId)); }
 
   /**

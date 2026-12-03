@@ -60,11 +60,11 @@ export class Analysis {
       description: '可複選，建議選擇一至三項最在意的問題。',
       multiple: true,
       options: [
-        { value: 'A', title: '乾燥缺水／粗糙', description: '膚觸不平滑、容易乾燥脫屑' },
-        { value: 'B', title: '出油／毛孔明顯', description: '油光、粉刺或毛孔較為明顯' },
-        { value: 'C', title: '暗沉／膚色不均', description: '肌膚缺乏光澤、看起來疲憊' },
-        { value: 'D', title: '細紋／彈性下降', description: '在意細紋、鬆弛或輪廓變化' },
-        { value: 'E', title: '敏感泛紅／不穩定', description: '肌膚容易泛紅、刺癢或不適' },
+        { value: 'A', title: '乾燥缺水 / 粗糙', description: '膚觸不平滑、容易乾燥脫屑' },
+        { value: 'B', title: '出油 / 毛孔明顯', description: '油光、粉刺或毛孔較為明顯' },
+        { value: 'C', title: '暗沉 / 膚色不均', description: '肌膚缺乏光澤、看起來疲憊' },
+        { value: 'D', title: '細紋 / 彈性下降', description: '在意細紋、鬆弛或輪廓變化' },
+        { value: 'E', title: '敏感泛紅 / 不穩定', description: '肌膚容易泛紅、刺癢或不適' },
       ],
     },
     {

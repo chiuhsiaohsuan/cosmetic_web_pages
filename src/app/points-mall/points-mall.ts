@@ -197,7 +197,7 @@ export class PointsMall implements OnInit {
             <p class="meta">每筆訂單最多兌換 {{ d.item.perOrderLimit }} 件</p>
             @if(d.item.fulfillmentType==='manual_review'){<p class="notice">折價券或體驗的提供方式尚待確認，目前只展示內容，不會發券、預約或建立真實交易。</p>}
             @if (shippingReady()) {
-              <p class="notice">商品全額以點數兌換；運費另行銀行匯款。宅配通 125 元、郵局 80 元、7-11／全家 60 元。商品及運費均不累點。</p>
+              <p class="notice">商品全額以點數兌換；運費另行銀行匯款。宅配通 125 元、郵局 80 元、7-11 / 全家 60 元。商品及運費均不累點。</p>
               <p class="meta">取消將退回原點數批次；已過期點數不延長期限，也不提供寬限期。已付運費需由客服另行核對退款。</p>
             } @else {<p>
               配送：{{ shipping(d.item.shipping.mode) }}

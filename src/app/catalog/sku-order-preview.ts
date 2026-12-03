@@ -8,6 +8,7 @@ import { BUSINESS_DEMO } from '../shared/business-divisions';
 import { environment } from '../../enviroments/enviroment';
 import { MallCartStore } from '../points-mall/mall-cart';
 import { ServiceCartStore } from '../commerce/service-cart';
+import { GuestCheckoutService } from '../services/guest-checkout';
 @Component({
   selector: 'app-sku-order-preview',
   imports: [FormsModule, DecimalPipe, RouterLink],
@@ -16,13 +17,14 @@ import { ServiceCartStore } from '../commerce/service-cart';
       <section class="order-preview">
         <h3>{{ demo ? 'D2-D 訂單模擬' : '付款與聯絡資料' }}</h3>
         @if (demo) {
-          <p>模擬資料／非真實交易。僅示範銀行轉帳待付款，不會核款或發訊息。</p>
+          <p>模擬資料 / 非真實交易。僅示範銀行轉帳待付款，不會核款或發訊息。</p>
         }
         @if (!result() && !pending()) {
           <label
             >聯絡 Email<input type="email" aria-label="訂單聯絡 Email" [(ngModel)]="email" required
           /></label>
           @if (email && !validEmail()) { <p role="alert">請填寫有效的聯絡 Email。</p> }
+          @if (guest.isGuest()) { <p class="field-hint">訂單確認信、匯款資訊與訂單查詢連結會寄到這個 Email，請確認正確。</p> }
           <label>付款方式<select aria-label="付款方式" [(ngModel)]="paymentMethod">
             @for (method of paymentMethods(); track method) {
               <option [value]="method">{{ method === 'bank_transfer' ? '銀行轉帳' : '貨到付款' }}</option>
@@ -147,6 +149,7 @@ import { ServiceCartStore } from '../commerce/service-cart';
 })
 export class SkuOrderPreview {
   cart = inject(SkuCartStore);
+  readonly guest = inject(GuestCheckoutService);
   private http = inject(HttpClient);
   private router = inject(Router);
   demo = inject(BUSINESS_DEMO);
@@ -187,7 +190,13 @@ export class SkuOrderPreview {
       }
       if (this.serviceError()) return;
     }
-    if (!this.demo) this.router.navigate(['/orders'], { queryParams: { orderId, created: '1', ...(groupId ? { group: groupId } : {}), ...(this.mallResult() ? { mallOrderId: this.mallResult()!.orderId } : {}) } });
+    // 訪客結帳: e-mail the order and its access link (the guest has no member center to come back to).
+    let guestMail: string | null = null;
+    if (!this.demo && this.guest.isGuest()) {
+      try { guestMail = (await this.guest.mailOrder(orderId)).sent ? 'sent' : 'failed'; }
+      catch { guestMail = 'failed'; }
+    }
+    if (!this.demo) this.router.navigate(['/orders'], { queryParams: { orderId, created: '1', ...(guestMail ? { guest: guestMail } : {}), ...(groupId ? { group: groupId } : {}), ...(this.mallResult() ? { mallOrderId: this.mallResult()!.orderId } : {}) } });
   }
   enabled = signal(false);
   busy = signal(false);

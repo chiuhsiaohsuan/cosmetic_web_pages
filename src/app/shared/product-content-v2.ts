@@ -51,6 +51,39 @@ export function cleanLayout(layout: ContentLayout): ContentLayout | null {
 }
 
 /**
+ * Basic info (適合膚質 as chips, then the typed rows) for the info column of a storefront detail page.
+ * Styled by the global storefront-detail.css (.sf-facts).
+ */
+@Component({
+  selector: 'app-product-facts',
+  template: `
+    @if (items().length) {
+      <dl class="sf-facts">
+        @for (r of items(); track r.label) {
+          <div><dt>{{ r.label }}</dt><dd>@if (r.chips) { @for (c of r.chips; track c) { <span class="sf-chip">{{ c }}</span> } } @else { {{ r.value }} }</dd></div>
+        }
+      </dl>
+    }`,
+})
+export class ProductFacts {
+  readonly layout = input<ContentLayout | null | undefined>(null);
+  /** Rows the page adds itself (e.g. 兌換期限), shown first. */
+  readonly extra = input<ContentAttribute[]>([]);
+  readonly items = computed(() => {
+    const skins = skinTypeLabels(this.layout()?.skinTypes);
+    // Admin-entered text may use a full-width slash; the site writes it as " / ".
+    const tidy = (s: string) => s.replace(/\s*\uFF0F\s*/g, ' / ');
+    const rows = (this.layout()?.attributes ?? []).filter((a) => a.label && a.value && !(skins.length && a.label === '適合膚質'))
+      .map((a) => ({ label: tidy(a.label), value: tidy(a.value) }));
+    return [
+      ...this.extra().map((a) => ({ ...a, chips: null as string[] | null })),
+      ...(skins.length ? [{ label: '適合膚質', value: '', chips: skins }] : []),
+      ...rows.map((a) => ({ ...a, chips: null as string[] | null })),
+    ];
+  });
+}
+
+/**
  * Storefront product content: basic-info rows, then tabs (one per block). Without a layout it shows
  * the plain description and the introduction images, as before.
  */
@@ -59,7 +92,7 @@ export function cleanLayout(layout: ContentLayout): ContentLayout | null {
   styleUrl: './product-content-v2.css',
   template: `
     @if (layout(); as l) {
-      @if (rows().length || skins().length) {
+      @if (showAttributes() && (rows().length || skins().length)) {
         <dl class="attributes">
           @if (skins().length) { <dt>適合膚質</dt><dd>{{ skins().join('、') }}</dd> }
           @for (a of rows(); track $index) { <dt>{{ a.label }}</dt><dd>{{ a.value }}</dd> }
@@ -91,6 +124,8 @@ export class ProductContent {
   readonly images = input<string[]>([]);
   readonly description = input('');
   readonly name = input('');
+  /** Detail pages show the basic info next to the price (app-product-facts) instead. */
+  readonly showAttributes = input(true);
   readonly active = signal(0);
   readonly skins = computed(() => skinTypeLabels(this.layout()?.skinTypes));
   /** Basic-info rows; a typed-in 「適合膚質」 row gives way to the checked skin types. */

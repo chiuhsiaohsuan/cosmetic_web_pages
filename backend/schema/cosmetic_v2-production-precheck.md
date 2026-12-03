@@ -84,6 +84,11 @@
 - [ ] `COMMERCE_BANK_TRANSFER_INSTRUCTIONS`（正式匯款資訊經人工核對）、`POINTS_MALL_SHIPPING_RULE`、SMTP 正式寄件設定、LINE 相關設定（未啟用者保持關閉）。
       - 2026-12-01 公司資料已齊（實際值與 secret 不記錄於本 repo）：匯款資訊已由網站負責人核對；SMTP 使用 Brevo（`MAIL_PORT=587`，加密欄位留空；登入與專用 SMTP key 取自 Brevo 後台的 SMTP 分頁），寄件人 `service@chengyi-group.com.tw`，網域已在 Brevo 驗證（DKIM、DMARC），測試信已收到；網域 DNS 由 Cloudflare 管理，回信以 Cloudflare Email Routing 轉寄。LINE Login channel、兩個 LIFF（`/liff/member`、`/liff/booking`）、Bot User ID、預約連結（`lin.ee`）已提供並通過程式格式檢查。
       - `TRUSTED_CARRIER_HOSTS`（主機名稱須完全相符、僅 https）：`fmec.famiport.com.tw`（全家，已確認）；黑貓 `www.t-cat.com.tw`、郵局 `postserv.post.gov.tw`、7-11 交貨便 `eservice.7-11.com.tw` 待以實際查詢頁核對。未列入的查詢連結不會顯示給會員，貨號仍會顯示。
+- [ ] **訪客結帳（2026-12-03 決定首發包含；不需資料表變更）：** 未登入的顧客可在購物車選「以訪客身分結帳」購買一般商品（點數兌換與療程仍限會員）。後端為每次訪客結帳建立一個無法登入的「訪客購買身分」（`users.role='guest'`，Email 為保留網域 `@guest.invalid`），沿用既有購物車、報價、成立訂單與匯款申報流程，以一般售價計價、不累積點數、不出現在後台會員管理列表；後台訂單列表以「訪客」標示。
+      - `FRONTEND_URL` 必須是正式網站網址（例如 `https://<網站網域>`，結尾不加 `/`）：訪客訂單確認信中的「查看訂單與申報匯款」連結（`/guest-order?t=…&o=…`，90 天有效）以此組成；忘記密碼信也使用同一設定。
+      - 確認信透過正式 SMTP 寄出，內含訂單編號、應付金額、匯款期限與 `COMMERCE_BANK_TRANSFER_INSTRUCTIONS`。寄送失敗時訂單仍成立，頁面會提示顧客記下訂單編號並聯絡客服。
+      - 緊急關閉：`.env` 加 `GUEST_CHECKOUT_ENABLED=false` 後 `pm2 restart cosmetic-api`，購物車會提示「目前未開放訪客結帳，請登入會員」；已成立的訪客訂單與連結不受影響。
+      - 演練站已驗證（2026-12-03）：商品頁「立即購買」→ 購物車「以訪客身分結帳」→ 成立訂單（#13–#15，NT$ 960＝一般價 880＋郵局 80）→ Mailpit 收到確認信 → 以另一個瀏覽器開啟信中連結直接打開該筆訂單 → 申報匯款後為「待確認」；訪客開啟會員中心其他頁面會被導向登入；後台訂單列表顯示「訪客」。
 - [ ] **LINE 會員專區（2026-11-27 決定首發包含）**，需在 LINE Developers 與官方帳號後台準備：
       - LINE Login channel（與官方帳號同一個 Provider，否則 LINE 使用者 ID 對不上綁定）：`LINE_LOGIN_CHANNEL_ID`／`SECRET`、`LINE_CALLBACK_URL=https://<API 網域>/api/line/callback`、`LINE_SITE_URL=https://<網站網域>/`、`LINE_BINDING_ENABLED=true`；Messaging API 的 `LINE_MESSAGING_CHANNEL_SECRET`、`LINE_BOT_USER_ID`（綁定時查核好友）。
       - 在同一個 LINE Login channel 新增 LIFF app：Endpoint `https://<網站網域>/liff/member`、Scope 含 `openid`、Size Full。填入 `LINE_LIFF_MEMBER_ID`（LIFF ID）、`LINE_LIFF_CHANNEL_ID`（該 channel ID，須等於 LIFF ID 的前段）、`LINE_LIFF_LOGIN_ENABLED=true`。
@@ -225,7 +230,7 @@
 4. [ ] 合併發布 PR 到 `main`，等待 GitHub Actions 部署完成。從非白名單網路開啟網站，確認顯示「新版網站尚未準備完成」；從公司 IP 開啟，確認是新版完整網站。
 5. [ ] 建立第一位管理員（E 節程序），到後台「配送方式」建立通路並確認運費，上架事業部、分類、商品／SKU、療程、排班、文章、新聞、Banner。
    - [ ] 點數商城：DBA 以管理員 ID 對 2026、2027 日曆執行 `import` → `approve --source-confirmed` → `select`；在環境檔設定 `POINTS_MALL_CHECKOUT_ENABLED=true` 後 `pm2 restart cosmetic-api`；API 日誌**沒有**「points mall checkout stays closed」，且 `/api/points-mall/checkout-capabilities` 回傳 `enabled: true`。若仍關閉且日誌沒有原因，代表是設定檢查未通過（例如漏設 `POINTS_MALL_CHECKOUT_DB_NAME`），以 `services/points-mall-checkout-production.js` 的 `config()` 對同一份環境檔檢查原因（演練站的 `mall-on` 會自動顯示）。接著上架兌換商品與點數設定。
-6. [ ] 公司 IP 端到端驗收：註冊與 Email 驗證、登入、商品購買→匯款→後台核款→出貨、取消、退款；點數商城兌換（扣點與庫存保留→運費匯款申報→後台核帳→出貨；會員取消返點與回補庫存；後台退款；逾期未付以「檢查逾期」批次處理後返點與回補庫存）；療程預約（含無 LINE 會員）、改期／取消、LINE 綁定與 LIFF 預約；**合併匯款**（購物車同時放商品與療程 → 一次結帳 → 我的訂單顯示合計並申報一次 → 後台「確認整筆收款」後所有訂單已付款、療程可預約；另測「只換點數商品＋療程」，確認兌換單運費一併核帳並扣點）；會員與管理員權限隔離。驗收用的訂單與帳號於對外開放前取消或標記，不留下會被誤認為真實交易的資料。
+6. [ ] 公司 IP 端到端驗收：註冊與 Email 驗證、登入、商品購買→匯款→後台核款→出貨、取消、退款；點數商城兌換（扣點與庫存保留→運費匯款申報→後台核帳→出貨；會員取消返點與回補庫存；後台退款；逾期未付以「檢查逾期」批次處理後返點與回補庫存）；療程預約（含無 LINE 會員）、改期／取消、LINE 綁定與 LIFF 預約；**合併匯款**（購物車同時放商品與療程 → 一次結帳 → 我的訂單顯示合計並申報一次 → 後台「確認整筆收款」後所有訂單已付款、療程可預約；另測「只換點數商品＋療程」，確認兌換單運費一併核帳並扣點）；**訪客結帳**（無痕視窗加入商品 → 購物車「以訪客身分結帳」→ 以一般價成立訂單 → 確認信寄達且連結指向正式網址 → 用另一台裝置開啟連結並申報匯款 → 後台核款與出貨，訂單列表顯示「訪客」）；商品／療程／點數商城頁面以手機與電腦各看一次（版面已於 12-03 統一）；會員與管理員權限隔離。驗收用的訂單與帳號於對外開放前取消或標記，不留下會被誤認為真實交易的資料。
 7. [ ] 產生正式 sitemap（E 節），commit 後經 PR 合併（會再部署一次前端）。
 8. [ ] `pm2 ls` 確認 `cosmetic-api` 與 `cosmetic-commerce-worker` 都在執行；`pm2 logs cosmetic-commerce-worker` 有 `started`，沒有 `halted`／`config_error`。第 6 步驗收時建立一筆未付款訂單並將期限調到過去（或等期限經過），確認 worker 會自動取消並回補庫存。
 9. [ ] 移除 Nginx 維護設定並 `reload`；從非白名單網路與手機行動網路確認網站正常。宣布維護結束。

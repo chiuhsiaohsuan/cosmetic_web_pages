@@ -207,7 +207,7 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     actorId: actor,
     buyerId: actor,
     authVersion,
-    member: true,
+    member: cart.member !== false,
     cartRevision: cart.revision,
     addressDigest,
     policyDigest: V.digest(p),

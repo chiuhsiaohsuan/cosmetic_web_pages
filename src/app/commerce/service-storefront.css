@@ -71,7 +71,7 @@
 }
 
 /* ==== 2026-12-02: treatments use the same page language as 商品與服務 and the product page ==== */
-.service-storefront .care-hero { max-width: 1200px; margin: 0 auto; padding: 72px 24px 36px; text-align: center; }
+.service-storefront .care-hero { max-width: 1200px; margin: 0 auto; padding: 40px 24px 32px; text-align: center; }
 .care-eyebrow { margin: 0 0 14px; color: var(--color-muted); font-size: 13px; letter-spacing: .14em; }
 .service-storefront .care-hero h1 { margin: 0; font-family: var(--font-heading); font-size: clamp(36px, 5vw, 56px); font-weight: 400; letter-spacing: .06em; color: var(--color-ink); }
 .service-storefront .care-hero p:last-child { margin: 16px 0 0; color: var(--color-muted); font-size: 14px; }
@@ -151,3 +151,8 @@
 .service-storefront .care-buy .care-secondary:hover:not(:disabled) { background: #eef3ea; }
 .service-storefront .care-buy .care-secondary:disabled { opacity: .7; }
 .service-storefront .care-grid .care-card { margin: 0; padding: 0; }
+
+/* Detail page uses the shared storefront layout (.sf-detail); it brings its own width and spacing. */
+.service-storefront:has(> .sf-detail) { max-width: none; padding: 0; margin: 0; }
+.service-storefront .sf-detail .care-story { max-width: none; margin: 0; padding: 0 0 24px; }
+.service-storefront .sf-detail .sf-hint { margin-top: 14px; }

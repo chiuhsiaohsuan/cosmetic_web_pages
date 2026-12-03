@@ -1,39 +1,44 @@
 <main class="commerce-page" [class.service-storefront]="catalogMode() && !admin()">
   @if(serviceDetailMode() && !admin()) {
-    <nav class="care-crumbs" aria-label="麵包屑"><a routerLink="/services">療程與預約</a><span aria-hidden="true">/</span><span aria-current="page">{{selectedService()?.name || '療程詳情'}}</span></nav>
+    <div class="sf-detail">
+    <nav class="sf-crumbs" aria-label="麵包屑"><a routerLink="/services">療程與預約</a><span aria-hidden="true">/</span><span aria-current="page">{{selectedService()?.name || '療程詳情'}}</span></nav>
     @if(selectedService();as service){
-      <article class="care-detail">
-        <figure class="care-media">@if(service.imageUrl){<img [src]="img(service.imageUrl)" [alt]="service.name" />}@else{<div class="care-placeholder" aria-hidden="true">✧</div>}</figure>
-        <div class="care-info">
-          <p class="care-eyebrow">PERSONAL CARE・療程服務</p>
-          <h1>{{service.name}}</h1>
-          @if(service.description){<p class="care-lead">{{service.description}}</p>}
-          <div class="care-price"><span>會員價</span><strong>NT$ {{(service.member_price || service.price) | number:'1.0-0'}}</strong>@if(service.member_price && service.member_price !== service.price){<small>一般價格 NT$ {{service.price | number:'1.0-0'}}</small>}</div>
-          <ul class="care-facts"><li>不需寄送、不收運費</li><li>銀行匯款，專人核對</li><li>付款核對後線上預約時段</li></ul>
-          <div class="care-buy">
-            @if(user()?.role==='member'){
-              <div class="care-buy-row">
-                <button type="button" class="care-primary" (click)="buyNow(service)">立即購買</button>
-                <button type="button" class="care-secondary" (click)="addService(service)" [disabled]="serviceCart.has(service.id)">{{serviceCart.has(service.id)?'已在購物車':'加入購物車'}}</button>
-                <a class="cart-icon" routerLink="/cart" fragment="cart-treatments" aria-label="查看購物車" data-tip="查看購物車"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /><circle cx="9.5" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></svg>@if(serviceCart.count()){<span class="cart-count">{{serviceCart.count()}}</span>}</a>
-              </div>
-              @if(serviceAdded()){<p class="care-note" role="status">已加入購物車。<a routerLink="/cart" fragment="cart-treatments">前往購物車結帳 →</a></p>}
-            } @else if(user()) {
-              <p class="care-note">管理員帳號無法購買療程，請以會員帳號登入。</p>
-            } @else {
-              <a class="care-primary wide" routerLink="/login" [queryParams]="{returnUrl:serviceReturnUrl()}">登入會員後購買</a>
-            }
+      <div class="sf-main">
+        <figure class="sf-media">@if(service.imageUrl){<img [src]="img(service.imageUrl)" [alt]="service.name" />}@else{<div class="sf-placeholder" aria-hidden="true">✧</div>}</figure>
+        <div class="sf-info">
+          <p class="sf-eyebrow">療程服務・到店體驗</p>
+          <h1 class="sf-title">{{service.name}}</h1>
+          @if(service.description){<p class="sf-lead">{{service.description}}</p>}
+          <app-product-facts [layout]="service.contentLayout" />
+          <div class="sf-price" aria-live="polite">
+            <p class="sf-price-now">NT$ {{(service.member_price || service.price) | number:'1.0-0'}}</p>
           </div>
-          <a class="care-owned" routerLink="/member/booking">已購買？前往我的療程預約時段 →</a>
+          <div class="sf-panel">
+            @if(user()?.role==='member'){
+              <div class="sf-buy">
+                <button type="button" class="sf-btn outline" (click)="addService(service)" [disabled]="serviceCart.has(service.id)">@if(serviceCart.has(service.id)){已在購物車}@else{加入購物車}</button>
+                <button type="button" class="sf-btn solid" (click)="buyNow(service)">立即購買</button>
+                <a class="sf-cart" routerLink="/cart" fragment="cart-treatments" aria-label="查看購物車" data-tip="查看購物車"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /><circle cx="9.5" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></svg>@if(serviceCart.count()){<span class="sf-cart-count">{{serviceCart.count()}}</span>}</a>
+              </div>
+              @if(serviceAdded()){<p class="sf-note ok" role="status">已加入購物車。<a routerLink="/cart" fragment="cart-treatments">前往購物車結帳 →</a></p>}
+            } @else if(user()?.role==='admin') {
+              <p class="sf-note">管理員帳號無法購買療程，請以會員帳號登入。</p>
+            } @else {
+              <div class="sf-buy"><a class="sf-btn solid" routerLink="/login" [queryParams]="{returnUrl:serviceReturnUrl()}">登入會員後購買</a></div>
+              <p class="sf-hint-text">療程需以會員身分購買，付款核對後即可線上預約時段。</p>
+            }
+            @if(user()?.role==='member'){<a class="sf-hint" routerLink="/member/booking">已購買？前往我的療程預約時段 →</a>}
+          </div>
         </div>
-      </article>
+      </div>
       <section class="care-story">
-        @if(service.contentLayout){<app-product-content [layout]="service.contentLayout" [images]="images(service)" [name]="service.name" />}
+        @if(service.contentLayout){<app-product-content class="sf-content" [layout]="service.contentLayout" [images]="images(service)" [name]="service.name" [showAttributes]="false" />}
         <div class="care-steps-block"><p class="care-eyebrow">HOW TO BOOK</p><h2>購買之後，如何預約？</h2>
-          <ol class="care-steps"><li><span>01</span><strong>加入購物車並結帳</strong><p>在購物車的「療程結帳」確認聯絡資料，建立療程訂單。</p></li><li><span>02</span><strong>匯款並等候核對</strong><p>依訂單資訊匯款並申報，服務人員確認收款。</p></li><li><span>03</span><strong>線上選擇時段</strong><p>到會員中心「我的療程」申請時段，等候服務人員確認。</p></li></ol>
+          <ol class="care-steps"><li><span>01</span><strong>加入購物車並結帳</strong><p>在購物車確認聯絡資料，建立療程訂單。</p></li><li><span>02</span><strong>匯款並等候核對</strong><p>依訂單資訊匯款並申報，服務人員確認收款。</p></li><li><span>03</span><strong>線上選擇時段</strong><p>到會員中心「我的療程」申請時段，等候服務人員確認。</p></li></ol>
         </div>
       </section>
     } @else if(!busy() && capabilities()?.enabled && !error()) {<section class="service-unavailable" role="status"><h1>此療程目前未開放</h1><p>療程可能已下架，請返回列表查看目前開放的項目。</p><a routerLink="/services">返回療程列表 →</a></section>}
+    </div>
   } @else if(!admin() && !catalogMode()) {
     <app-member-page-header title="我的訂單" description="從每一次選購，到安心送達。查閱您的訂單、付款與配送資訊。" eyebrow="MEMBER / ORDERS">
       <button type="button" (click)="load()" [disabled]="busy() || unknown()">重新整理</button>
@@ -62,10 +67,10 @@
       @if(admin()){<nav class="admin-tabs commerce-tabs" aria-label="交易工作分區">@for(tab of adminTabs;track tab.key){<button type="button" [class.secondary]="adminTab()!==tab.key" [attr.aria-pressed]="adminTab()===tab.key" [attr.aria-controls]="'commerce-'+tab.key+'-panel'" (click)="adminTab.set(tab.key)">{{tab.label}}</button>}</nav>}
       @if (!user() && !serviceDetailMode()) { <p class="service-login-note"><a routerLink="/login" [queryParams]="{returnUrl:catalogMode()?'/services':'/orders'}">登入官網會員</a>後即可查看購買資訊；瀏覽療程不需登入。</p> }
       <div id="commerce-services-panel" class="commerce-panel" [hidden]="admin() ? adminTab() !== 'services' : !catalogMode() || serviceDetailMode()">@if(admin()){<div class="service-list-heading"><div><h2>療程商品清單</h2></div></div>}@else{<div class="care-toolbar"><span>共 {{ services().length }} 項療程</span><span>付款核對後開放預約</span></div>}
-      <div class="cards" [class.care-grid]="!admin()">
+      <div class="cards" [class.care-grid]="!admin()" [class.sf-grid]="!admin()">
         @for (s of services(); track s.id) {
           @if(admin()){<article class="service-product-card"><div class="service-card-content"><h3>{{ s.name }}</h3><p class="service-description">{{ s.description }}</p><div class="service-price"><span>會員價</span><strong>NT$ {{ (s.member_price || s.price) | number:'1.0-0' }}</strong><small>一般價格 NT$ {{ s.price | number:'1.0-0' }}</small></div><a [routerLink]="['/admin/products/families',s.family_id]">編輯療程介紹</a><button [disabled]="busy() || unknown()" (click)="setServiceStatus(s)">{{ s.status === 'active' ? '下架療程' : '上架療程' }}</button></div></article>}
-          @else{<a class="care-card" [routerLink]="['/services',s.id]"><span class="care-card-image">@if(s.imageUrl){<img [src]="img(s.imageUrl)" [alt]="s.name" loading="lazy" />}@else{<span class="care-placeholder" aria-hidden="true">✧</span>}</span><span class="care-card-body"><strong class="care-card-name">{{ s.name }}</strong>@if(s.description){<span class="care-card-desc">{{ s.description }}</span>}<span class="care-card-price">@if(s.member_price && s.member_price !== s.price){<small>NT$ {{ s.price | number:'1.0-0' }}</small>}<b>會員價 NT$ {{ (s.member_price || s.price) | number:'1.0-0' }}</b></span></span></a>}
+          @else{<a class="care-card sf-card" [routerLink]="['/services',s.id]"><span class="care-card-image sf-card-image">@if(s.imageUrl){<img [src]="img(s.imageUrl)" [alt]="s.name" loading="lazy" />}@else{<span class="care-placeholder" aria-hidden="true">✧</span>}</span><span class="care-card-body sf-card-body"><strong class="care-card-name sf-card-name">{{ s.name }}</strong>@if(s.description){<span class="care-card-desc sf-card-meta">{{ s.description }}</span>}<span class="care-card-price sf-card-price"><b>NT$ {{ (s.member_price || s.price) | number:'1.0-0' }}</b></span></span></a>}
         } @empty { @if(!busy() && !error()) { <p>目前沒有開放的療程。</p> } }
       </div>
       </div>
@@ -101,7 +106,7 @@
         @if(admin()) {
         <div class="table-scroll"><table><thead><tr><th>訂單</th><th>類型</th><th>金額</th><th>狀態</th><th>付款截止（台北）</th><th>操作</th></tr></thead><tbody>
           @for (o of orders(); track o.order_id) {
-            <tr><td>#{{ o.order_id }}</td><td>{{ o.kind === 'service' ? '療程' : '實體商品' }}</td><td>NT$ {{ o.total_amount | number:'1.0-0' }}</td><td>{{ o.order_status }}／{{ o.payment_status }}</td><td>{{ paymentDeadlineForDisplay(o.payment_due_at) | date:'yyyy/MM/dd HH:mm:ss':'+0800' }}</td><td><button (click)="detail(o.order_id)" [disabled]="busy()">明細／處理</button></td></tr>
+            <tr><td>#{{ o.order_id }}</td><td>{{ o.kind === 'service' ? '療程' : '實體商品' }}</td><td>NT$ {{ o.total_amount | number:'1.0-0' }}</td><td>{{ o.order_status }} / {{ o.payment_status }}</td><td>{{ paymentDeadlineForDisplay(o.payment_due_at) | date:'yyyy/MM/dd HH:mm:ss':'+0800' }}</td><td><button (click)="detail(o.order_id)" [disabled]="busy()">明細 / 處理</button></td></tr>
           } @empty { @if(!busy() && !error()) { <tr><td colspan="6">目前沒有此版本訂單。</td></tr> } }
         </tbody></table></div>
         }
@@ -150,19 +155,19 @@
         }
         </div>
         @if (admin()) {
-          <section id="commerce-appointments-panel" class="commerce-panel" [hidden]="adminTab()!=='appointments'"><h2>療程預約（官方 LINE 確認後登錄）</h2><label>開始（台北）<span class="field-hint">儲存／改期時必填</span><input id="appointment-start" type="datetime-local" [(ngModel)]="appointmentStart" /></label><label>結束（台北）<span class="field-hint">儲存／改期時必填</span><input id="appointment-end" type="datetime-local" [(ngModel)]="appointmentEnd" /></label>
+          <section id="commerce-appointments-panel" class="commerce-panel" [hidden]="adminTab()!=='appointments'"><h2>療程預約（官方 LINE 確認後登錄）</h2><label>開始（台北）<span class="field-hint">儲存 / 改期時必填</span><input id="appointment-start" type="datetime-local" [(ngModel)]="appointmentStart" /></label><label>結束（台北）<span class="field-hint">儲存 / 改期時必填</span><input id="appointment-end" type="datetime-local" [(ngModel)]="appointmentEnd" /></label>
             @for (o of orders(); track o.order_id) {
               @if (o.kind === 'service' && o.payment_status === '已付款' && o.order_status === '已成立') {
-                <article><h3>訂單 #{{ o.order_id }}</h3><p>{{ o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800' }}／{{ o.appointment_status || '尚未預約' }}</p>
-                  <button (click)="appointment(o)" [disabled]="busy() || unknown()">儲存／改期</button>
+                <article><h3>訂單 #{{ o.order_id }}</h3><p>{{ o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800' }} / {{ o.appointment_status || '尚未預約' }}</p>
+                  <button (click)="appointment(o)" [disabled]="busy() || unknown()">儲存 / 改期</button>
                   <button (click)="appointment(o,true)" [disabled]="busy() || unknown() || o.appointment_status !== 'scheduled'">取消預約</button>
                   <button (click)="complete(o)" [disabled]="busy() || unknown() || o.appointment_status !== 'scheduled'">確認療程已完成</button>
                 </article>
               }
             }
           </section>
-          <section id="commerce-refunds-panel" class="commerce-panel" [hidden]="adminTab()!=='refunds'"><h2>退款審核</h2><label>實際退款憑證／參考號碼<span class="field-hint">核准退款時必填</span><input id="refund-reference" [(ngModel)]="refundReference" maxlength="100" /></label>
-            @for (r of refunds(); track r.id) { <article><p>訂單 #{{ r.order_id }}／退款 #{{ r.id }}：商品 {{ r.goods_amount }} 元、運費 {{ r.shipping_amount }} 元，原因：{{ r.reason }}，{{ r.status }}</p>
+          <section id="commerce-refunds-panel" class="commerce-panel" [hidden]="adminTab()!=='refunds'"><h2>退款審核</h2><label>實際退款憑證 / 參考號碼<span class="field-hint">核准退款時必填</span><input id="refund-reference" [(ngModel)]="refundReference" maxlength="100" /></label>
+            @for (r of refunds(); track r.id) { <article><p>訂單 #{{ r.order_id }} / 退款 #{{ r.id }}：商品 {{ r.goods_amount }} 元、運費 {{ r.shipping_amount }} 元，原因：{{ r.reason }}，{{ r.status }}</p>
               @if (r.items?.length) { <ul>@for(item of r.items;track item.order_item_id){<li>{{ item.product_name_snapshot }} × {{ item.quantity }}，退款 {{ item.goods_amount }} 元</li>}</ul> }
               @if(r.status === 'requested'){<button (click)="decide(r.id,true)" [disabled]="busy() || unknown()">確認已退款並回收點數</button><button (click)="decide(r.id,false)" [disabled]="busy() || unknown()">拒絕申請</button>}</article> }
           </section>

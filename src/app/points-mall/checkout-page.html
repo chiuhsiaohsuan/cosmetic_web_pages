@@ -42,7 +42,7 @@
                   <div class="pm-product-info">
                     <h3>{{ p.name }}</h3>
                     @if (p.label) { <p class="pm-meta">{{ p.label }}</p> }
-                    <p class="pm-points"><strong>{{ p.pointsEach | number }}</strong> 點／件</p>
+                    <p class="pm-points"><strong>{{ p.pointsEach | number }}</strong> 點 / 件</p>
                     <p class="pm-meta">@if (max(p) === 0) { 已無庫存 } @else { 每筆最多 {{ max(p) }} 件・提交時重新核對庫存 }</p>
                   </div>
                   <div class="pm-stepper" role="group" [attr.aria-label]="p.name + ' 數量'">

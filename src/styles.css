@@ -3,6 +3,7 @@
 @import './app/admin/admin-workspace.css';
 @import './app/admin/admin-refinements.css';
 @import './app/admin/admin-unify.css';
+@import './app/shared/storefront-detail.css';
 
 /*
  * Site-wide type and colour tokens.

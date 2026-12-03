@@ -30,7 +30,7 @@ export const PRODUCT_TEMPLATES = [
   },
   {
     id: 'treatment',
-    name: '療程／服務',
+    name: '療程 / 服務',
     skin: false,
     attributes: ['服務時間', '服務地點'],
     sections: ['療程介紹', '服務流程', '預約說明', '注意事項'],

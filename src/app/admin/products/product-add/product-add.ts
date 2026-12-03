@@ -340,7 +340,7 @@ export class ProductAdd implements OnDestroy {
       file.size > 5 * 1024 * 1024 ||
       file.size === 0
     ) {
-      this.contentError.set('圖片限 PNG／JPEG／WebP，每張最多5 MiB');
+      this.contentError.set('圖片限 PNG / JPEG / WebP，每張最多5 MiB');
       return false;
     }
     return true;

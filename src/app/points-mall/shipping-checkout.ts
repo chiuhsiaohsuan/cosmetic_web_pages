@@ -13,7 +13,7 @@ import { DeliveryCode, PointsMallShippingApi, ShippingCapabilities, ShippingQuot
   template: `<main class="redeem"><a routerLink="/points-mall">← 回點數商城</a><h1>點數兌換與配送確認</h1>
     @if(!canSubmitMode()){<p class="notice" role="status">兌換尚未開放，目前只核對點數與配送費，不扣點、不保留庫存或建立訂單。</p>}
     @if(unknown()){<p role="alert">提交結果尚未確認，請保留請求鍵 {{pendingKey}}，不要重送。</p><button [disabled]="busy()||identityChanged()" (click)="lookup()">查詢原請求結果</button>}
-    @if(receipt();as r){<p role="status">兌換訂單 #{{r.orderId}} 已建立，使用 {{r.pointsSpent}} 點；運費 {{r.shippingFee}} 元尚待匯款核對。請勿再次提交。</p><a [routerLink]="['/member/points/mall/orders',r.orderId]">查看最新訂單／取消規則</a>}
+    @if(receipt();as r){<p role="status">兌換訂單 #{{r.orderId}} 已建立，使用 {{r.pointsSpent}} 點；運費 {{r.shippingFee}} 元尚待匯款核對。請勿再次提交。</p><a [routerLink]="['/member/points/mall/orders',r.orderId]">查看最新訂單 / 取消規則</a>}
     @if (error()) { <p role="alert">{{ error() }}</p> }
     @if (capabilities()?.readEnabled && !identityChanged()) {
       <fieldset [disabled]="busy()||unknown()||!!receipt()"><legend>兌換資料</legend>

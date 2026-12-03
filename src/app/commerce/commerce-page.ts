@@ -1,6 +1,6 @@
 import { Component, Injector, inject, signal, computed } from '@angular/core';
 import { MemberPageHeader } from '../member/member-page-header';
-import { ProductContent } from '../shared/product-content-v2';
+import { ProductContent, ProductFacts } from '../shared/product-content-v2';
 import { CatalogApi } from '../catalog/catalog-api';
 import { ORDER_CATEGORIES, categoryFor } from '../orders/order-category';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -29,7 +29,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent],
+  selector: 'app-commerce-page', imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {
@@ -92,7 +92,7 @@ export class CommercePage {
     await this.load();
     // Right after checkout (/orders?orderId=…&created=1[&group=…]) open that order so the payment details are in view.
     const q=this.route.snapshot?.queryParamMap, id=q?.get('orderId');
-    if(id&&/^[1-9][0-9]*$/.test(id)&&!this.catalogMode()&&!this.admin()){await this.detail(id);if(q?.get('created'))this.notice.set(q.get('group')?'訂單已建立。請依下方「合併匯款」金額一次匯款並申報。':'訂單已建立，請依下方資訊匯款並申報。');}
+    if(id&&/^[1-9][0-9]*$/.test(id)&&!this.catalogMode()&&!this.admin()){await this.detail(id);if(q?.get('created'))this.notice.set(q.get('guest')==='sent'?'訂單已建立。確認信（含匯款資訊與訂單查詢連結）已寄到您填寫的 Email，完成匯款後請在下方申報。':q.get('guest')==='failed'?'訂單 #'+id+' 已建立，但確認信未能寄出。請記下訂單編號，依下方資訊匯款並申報；如需協助請聯絡客服。':q.get('group')?'訂單已建立。請依下方「合併匯款」金額一次匯款並申報。':'訂單已建立，請依下方資訊匯款並申報。');}
   }
   async load() {
     if (this.busy()) return; this.busy.set(true); this.error.set('');

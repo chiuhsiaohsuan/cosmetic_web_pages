@@ -32,6 +32,7 @@ const dto = (owner = '1000', items = [line()]): SkuCartDto => ({
 describe('D2-C exact SKU cart and quote isolation', () => {
   let h: HttpTestingController, s: SkuCartStore, user: any, login: BehaviorSubject<boolean>;
   beforeEach(() => {
+    localStorage.clear();
     user = null;
     login = new BehaviorSubject(false);
     TestBed.configureTestingModule({
@@ -121,19 +122,18 @@ describe('D2-C exact SKU cart and quote isolation', () => {
     s.set('901', 0);
     expect(s.lines()).toEqual([]);
   });
-  it('login requires explicit guest merge and uses max absolute quantity not sum', () => {
+  it('login merges the guest cart automatically, using max absolute quantity not sum', () => {
     enable();
     s.add(family, family.skus[0], 2);
     member();
     h.expectOne((r) => r.url.endsWith('/cart')).flush(dto());
-    expect(s.pendingMerge()).toBe(true);
-    s.merge();
     const req = h.expectOne((r) => r.url.endsWith('/cart/merge'));
     expect(req.request.method).toBe('PUT');
     expect(req.request.body.items).toEqual([{ skuId: '901', quantity: 2 }]);
     expect(req.request.headers.has('Idempotency-Key')).toBe(true);
     req.flush(dto('1000', [line('901', 2)]));
     expect(s.pendingMerge()).toBe(false);
+    expect(localStorage.getItem('cosmetic.sku-guest-cart.v1')).toBeNull();
   });
   it('logout/account switch clears member rows, quotes and guest merge candidates', () => {
     enable();

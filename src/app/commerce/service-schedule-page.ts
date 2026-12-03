@@ -65,7 +65,7 @@ import { taipeiInputToUtc } from './commerce-page';
      </div>
      @if(orderId===o.id){
       <div class="picker">
-       <label>選擇時段<select [(ngModel)]="slotId"><option value="">請選擇</option>@for(s of eligibleSlots();track s.id){<option [value]="s.id">{{when(s.starts_at)}} · {{resourceLabel(s.resource_id)}}（已約 {{s.reserved}}／{{s.capacity}}）</option>}</select></label>
+       <label>選擇時段<select [(ngModel)]="slotId"><option value="">請選擇</option>@for(s of eligibleSlots();track s.id){<option [value]="s.id">{{when(s.starts_at)}} · {{resourceLabel(s.resource_id)}}（已約 {{s.reserved}} / {{s.capacity}}）</option>}</select></label>
        @if(!eligibleSlots().length){<small>沒有可承接此療程的開放時段。請到「時段排班」開放時段，或在「初始設定」勾選可承接人員。</small>}
        @if(appointmentPreview();as p){<small>療程時間：{{p.startsAt | date:'MM/dd HH:mm':'+0800'}} – {{p.endsAt | date:'HH:mm':'+0800'}}</small>}
        <div class="row"><button type="button" (click)="assign()">確認預約</button><button type="button" class="secondary" (click)="orderId='';slotId=''">取消</button></div>
@@ -122,7 +122,7 @@ import { taipeiInputToUtc } from './commerce-page';
   <section class="admin-form-card">
    <h2>已開放的時段</h2>
    <p class="hint">時段建立後不能改時間；如需調整請關閉後重新開放新時段。關閉只停止新預約，不會取消已有預約。</p>
-   @if(slotDays().length){<div class="slot-cols" aria-hidden="true"><span>時間</span><span>服務人員</span><span>名額／已約</span><span></span></div>}
+   @if(slotDays().length){<div class="slot-cols" aria-hidden="true"><span>時間</span><span>服務人員</span><span>名額 / 已約</span><span></span></div>}
    @for(day of slotDays();track day.date){
     <h3 class="day">{{dayLabel(day.date)}}</h3>
     <ul class="slot-list">
@@ -154,7 +154,7 @@ import { taipeiInputToUtc } from './commerce-page';
     <thead><tr><th>療程</th><th>時長</th>@for(r of resources();track r.id){<th>{{r.name}}</th>}</tr></thead>
     <tbody>@for(p of services();track p.id){<tr>
      <td>{{p.name}}</td>
-     <td>@if(ruleFor(p.id);as r){<span>{{r.duration_minutes}} 分</span>@if(r.buffer_before_minutes||r.buffer_after_minutes){<small>（前 {{r.buffer_before_minutes}}／後 {{r.buffer_after_minutes}}）</small>}}@else{<span class="missing">未設定</span>} <button type="button" class="link" (click)="ruleProductId=p.id;loadRule()">設定</button></td>
+     <td>@if(ruleFor(p.id);as r){<span>{{r.duration_minutes}} 分</span>@if(r.buffer_before_minutes||r.buffer_after_minutes){<small>（前 {{r.buffer_before_minutes}} / 後 {{r.buffer_after_minutes}}）</small>}}@else{<span class="missing">未設定</span>} <button type="button" class="link" (click)="ruleProductId=p.id;loadRule()">設定</button></td>
      @for(r of resources();track r.id){<td class="check"><input type="checkbox" [checked]="qualified(r.id,p.id)" (change)="setQualified(r.id,p.id,$any($event.target).checked)" [attr.aria-label]="r.name+' 可承接 '+p.name"></td>}
     </tr>}</tbody>
    </table></div>

@@ -17,6 +17,12 @@ export const MEMBER_NAVIGATION = [
 const POINTS_MALL_PAGE={url:'/points-mall',label:'點數商城',description:'以點數兌換商品',icon:''};
 
 @Component({selector:'app-member-layout',imports:[RouterOutlet,RouterLink,RouterLinkActive],host:{class:'member-surface'},template:`
+ @if(guest()){
+ <div class="member-shell guest-shell"><div class="member-workspace">
+  <p class="guest-banner" role="note">您正以<strong>訪客身分</strong>查看訂單。日後可用確認信中的「查看訂單與申報匯款」連結回到這裡。<a routerLink="/register">加入會員</a>，下次購物享會員價與點數回饋。</p>
+  @if(visible()){<router-outlet />}@else{<div class="member-state" role="status">登入身分已變更，正在重新確認。</div>}
+ </div></div>
+ } @else {
  <div class="member-shell">
   <aside class="member-sidebar" aria-label="會員中心導覽">
    <a class="member-brand" routerLink="/member/profile"><span>YOUR PERSONAL SPACE</span><strong>會員中心</strong></a>
@@ -27,13 +33,14 @@ const POINTS_MALL_PAGE={url:'/points-mall',label:'點數商城',description:'以
   <div class="member-workspace"><nav class="member-breadcrumb" aria-label="麵包屑"><a routerLink="/">首頁</a><span aria-hidden="true">/</span><a routerLink="/member/profile">會員中心</a><span aria-hidden="true">/</span><span aria-current="page">{{current().label}}</span></nav>
    @if(visible()){<router-outlet />}@else{<div class="member-state" role="status">登入身分已變更，正在重新確認會員資料。</div>}
   </div>
- </div>`})
+ </div>
+ }`,styles:[`.guest-shell{display:block;max-width:1200px}.guest-banner{margin:8px 0 24px;padding:14px 18px;border:1px solid #d6dfcf;border-radius:12px;background:#f4f7f0;color:#3d4a3a;font-size:14px;line-height:1.7}.guest-banner a{margin-left:4px;color:#2f5a3f;font-weight:600}`]})
 export class MemberLayout {
  private router=inject(Router);private auth=inject(AuthService);private destroy=inject(DestroyRef);
- items=inject(COMMERCE_RELEASE_UI)?[MEMBER_NAVIGATION[0],{...MEMBER_NAVIGATION[1],description:'付款、退款與配送紀錄'},{url:'/member/booking',label:'我的療程',description:'已購療程、預約與進度',icon:'M4 5h16v15H4z M8 3v4 M16 3v4 M4 10h16'},...MEMBER_NAVIGATION.slice(2)]:MEMBER_NAVIGATION;expanded=signal(false);visible=signal(true);current=signal(MEMBER_NAVIGATION[0]);
+ items=inject(COMMERCE_RELEASE_UI)?[MEMBER_NAVIGATION[0],{...MEMBER_NAVIGATION[1],description:'付款、退款與配送紀錄'},{url:'/member/booking',label:'我的療程',description:'已購療程、預約與進度',icon:'M4 5h16v15H4z M8 3v4 M16 3v4 M4 10h16'},...MEMBER_NAVIGATION.slice(2)]:MEMBER_NAVIGATION;expanded=signal(false);visible=signal(true);guest=signal(false);current=signal(MEMBER_NAVIGATION[0]);
  constructor(){
   this.update();this.router.events.pipe(filter(e=>e instanceof NavigationEnd),takeUntilDestroyed(this.destroy)).subscribe(()=>{this.update();this.expanded.set(false);});
-  const owner=String(this.auth.getUser()?.id??'');
+  const owner=String(this.auth.getUser()?.id??'');this.guest.set(this.auth.getUser()?.role==='guest');
   this.auth.loginStatus$.pipe(map(logged=>logged?String(this.auth.getUser()?.id??''):''),distinctUntilChanged(),takeUntilDestroyed(this.destroy)).subscribe(id=>{
    if(id===owner)return;
    this.visible.set(false);

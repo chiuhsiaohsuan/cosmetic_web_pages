@@ -7,7 +7,7 @@
 
   <form [formGroup]="orderForm" (ngSubmit)="createOrder()">
     <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
-    <label for="member-search">查找會員（編號／姓名／Email）</label><input id="member-search" type="search" [value]="memberSearch()" (input)="memberSearch.set($any($event.target).value)" />
+    <label for="member-search">查找會員（編號 / 姓名 / Email）</label><input id="member-search" type="search" [value]="memberSearch()" (input)="memberSearch.set($any($event.target).value)" />
     <label for="order-member">會員（可空）</label>
     <select id="order-member" formControlName="user_id">
       <option value="">不指定會員（訪客訂單）</option>

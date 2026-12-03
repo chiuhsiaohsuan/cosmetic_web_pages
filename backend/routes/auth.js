@@ -332,8 +332,10 @@ function createAuthRouter({
         });
       }
 
+      // A guest buyer's placeholder e-mail is never shown or used as a contact address.
+      const user = result[0];
       res.json({
-        user: result[0],
+        user: user.role === 'guest' ? { ...user, email: '' } : user,
       });
     });
   });
@@ -392,6 +394,82 @@ function createAuthRouter({
         res.json({ message: '登入成功', user: { id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role } });
       },
     );
+  });
+
+  // ---- 訪客結帳 (guest checkout): see services/guest-buyers.js ----
+  const Guest = require('../services/guest-buyers');
+  const guestStarts = Guest.limiter(10, 60 * 60 * 1000),
+    guestAccess = Guest.limiter(20, 60 * 60 * 1000),
+    guestMails = Guest.limiter(5, 60 * 60 * 1000);
+  const clientKey = (req) => String(req.ip || req.socket?.remoteAddress || 'unknown');
+  function guestSession(res, id) {
+    queryWithIdentity(db, 'SELECT * FROM users WHERE id=? AND role=? AND is_deleted=0', [id, Guest.ROLE], (err, result) => {
+      if (res.headersSent) return;
+      const user = result?.[0];
+      if (err || !user) return res.status(503).json({ code: 'GUEST_SESSION_UNAVAILABLE', message: '訪客結帳暫時無法使用，請稍後再試' });
+      const versionedSession = securityEnabled();
+      if (versionedSession && (!Number.isSafeInteger(Number(user.auth_version)) || user.auth_version == null))
+        return res.status(503).json({ message: '會員安全資料結構尚未準備完成' });
+      issueSession(res, user, false, versionedSession);
+      res.json({ user: { id: user.id, name: user.name, email: '', phone: user.phone, role: user.role } });
+    });
+  }
+  // Start a guest checkout: creates the guest buyer and signs the browser in as that buyer (2 h session).
+  app.post('/guest-checkout/session', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (env.GUEST_CHECKOUT_ENABLED === 'false') return res.status(503).json({ code: 'GUEST_CHECKOUT_DISABLED', message: '目前未開放訪客結帳，請登入會員' });
+    if (!guestStarts(clientKey(req))) return res.status(429).json({ code: 'GUEST_RATE_LIMITED', message: '操作過於頻繁，請稍後再試' });
+    let hash;
+    try { hash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10); } catch { return res.status(503).json({ message: '訪客結帳暫時無法使用' }); }
+    db.query("INSERT INTO users(name,email,password,role,status) VALUES(?,?,?,?,'active')",
+      [Guest.guestName(req.body?.name), Guest.guestEmail(), hash, Guest.ROLE], (err, result) => {
+        if (err || !result?.insertId) return res.status(503).json({ code: 'GUEST_SESSION_UNAVAILABLE', message: '訪客結帳暫時無法使用，請稍後再試' });
+        guestSession(res, result.insertId);
+      });
+  });
+  // Back from the order e-mail: the link token signs the browser in as that guest buyer again.
+  app.post('/guest-checkout/access', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!guestAccess(clientKey(req))) return res.status(429).json({ code: 'GUEST_RATE_LIMITED', message: '操作過於頻繁，請稍後再試' });
+    const token = req.body?.token;
+    if (!Guest.validAccessToken(token)) return res.status(400).json({ code: 'GUEST_LINK_INVALID', message: '訂單連結不正確或已失效' });
+    db.query('SELECT id FROM users WHERE reset_token=? AND role=? AND is_deleted=0 AND reset_token_expiry>UTC_TIMESTAMP(3)',
+      [Guest.storedAccess(token), Guest.ROLE], (err, rows) => {
+        if (err) return res.status(503).json({ message: '查詢暫時無法完成' });
+        if (!rows?.[0]) return res.status(404).json({ code: 'GUEST_LINK_INVALID', message: '訂單連結不正確或已失效' });
+        guestSession(res, rows[0].id);
+      });
+  });
+  // Right after a guest order: e-mail the order, transfer instructions and a fresh access link to the order e-mail.
+  app.post('/guest-checkout/orders/:id/mail', verifyToken, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (req.user?.role !== Guest.ROLE) return res.status(403).json({ code: 'GUEST_ONLY', message: '僅限訪客訂單' });
+    if (!/^[1-9][0-9]{0,18}$/.test(String(req.params.id))) return res.status(404).json({ message: '找不到訂單' });
+    if (!guestMails(String(req.user.id))) return res.status(429).json({ code: 'GUEST_RATE_LIMITED', message: '寄送過於頻繁，請稍後再試' });
+    db.query("SELECT o.id,o.receiver_name,o.receiver_email,o.total_amount,DATE_FORMAT(t.payment_due_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS due_at FROM orders o LEFT JOIN commerce_order_terms t ON t.order_id=o.id WHERE o.id=? AND o.user_id=?",
+      [req.params.id, req.user.id], (err, rows) => {
+        const order = rows?.[0];
+        if (err) return res.status(503).json({ message: '寄送暫時無法完成' });
+        if (!order || !order.receiver_email) return res.status(404).json({ message: '找不到訂單' });
+        db.query('SELECT product_name_snapshot AS name,sku_label_snapshot AS label,quantity FROM order_items WHERE order_id=? ORDER BY id', [order.id], (itemErr, items) => {
+          if (itemErr) return res.status(503).json({ message: '寄送暫時無法完成' });
+          const token = Guest.newAccessToken();
+          db.query('UPDATE users SET reset_token=?,reset_token_expiry=UTC_TIMESTAMP(3)+INTERVAL ? DAY WHERE id=? AND role=?',
+            [Guest.storedAccess(token), Guest.ACCESS_DAYS, req.user.id, Guest.ROLE], async (updateErr) => {
+              if (updateErr) return res.status(503).json({ message: '寄送暫時無法完成' });
+              const origin = String(env.FRONTEND_URL || req.get('origin') || '').replace(/\/+$/, '');
+              const mail = Guest.orderMail({ order, items: items || [], dueAt: order.due_at,
+                instructions: require('../services/commerce-policy').transferInstructions(env), link: origin + '/guest-order?t=' + token + '&o=' + order.id });
+              try {
+                await transporter.sendMail({ from: `"${env.MAIL_FROM_NAME}"<${env.MAIL_FROM}>`, to: order.receiver_email, subject: mail.subject, html: mail.html });
+                res.json({ sent: true, to: order.receiver_email });
+              } catch (e) {
+                console.error('Guest order mail failed:', e?.code || e?.message);
+                res.status(503).json({ code: 'GUEST_MAIL_FAILED', message: '訂單確認信寄送失敗，請記下訂單編號並聯絡客服' });
+              }
+            });
+        });
+      });
   });
 
   return app;

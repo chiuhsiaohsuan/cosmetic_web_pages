@@ -444,7 +444,7 @@ export class AdminOrders implements OnDestroy {
     }
     if (!this.canConfirmPayment(order)) return;
     if (!confirm(order.payment_method === 'cash_on_delivery'
-      ? `確認訂單 #${order.id} 已依物流收現／結算紀錄收到 ${order.total_amount} 元？`
+      ? `確認訂單 #${order.id} 已依物流收現 / 結算紀錄收到 ${order.total_amount} 元？`
       : `確認訂單 #${order.id} 已核對銀行入帳 ${order.total_amount} 元？`)) return;
 
     this.saving.set(true);

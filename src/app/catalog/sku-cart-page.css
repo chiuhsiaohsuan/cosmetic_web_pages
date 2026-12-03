@@ -40,6 +40,48 @@ p {
   font-size: 11px;
   letter-spacing: 0.18em;
 }
+.checkout-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+.checkout-choice .choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 22px 24px;
+  border: 1px solid #dbe1d5;
+  border-radius: 12px;
+  background: #fff;
+}
+.checkout-choice .member-choice { background: #f4f7f0; border-color: #c9d6c2; }
+.checkout-choice h2 { margin: 0; font-size: 17px; }
+.checkout-choice p { flex: 1; margin: 4px 0 14px; color: #5f6a5c; font-size: 14px; }
+.checkout-choice .primary,
+.checkout-choice .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.checkout-choice .primary { border: 1px solid #3f5f47; background: #3f5f47; color: #fff; }
+.checkout-choice .primary:hover { background: #2c4834; }
+.checkout-choice .secondary { border: 1px solid #3f5f47; background: #fff; color: #3f5f47; }
+.checkout-choice .secondary:hover:not(:disabled) { background: #eef3ea; }
+.checkout-choice .secondary:disabled { opacity: 0.6; cursor: wait; }
+.checkout-choice .error { margin: 10px 0 0; color: #8b3d35; font-size: 13px; flex: none; }
+@media (max-width: 600px) {
+  .checkout-choice { grid-template-columns: 1fr; }
+  .checkout-choice .primary, .checkout-choice .secondary { width: 100%; }
+}
 .notice,
 .merge {
   background: #eef2e9;

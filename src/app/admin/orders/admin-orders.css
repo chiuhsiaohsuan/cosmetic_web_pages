@@ -1051,3 +1051,5 @@
 @media (max-width: 720px) {
   .shipment-steps { flex-direction: column; }
 }
+
+.guest-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #f3ece1; color: #7a5a2e; font-size: 12px; }

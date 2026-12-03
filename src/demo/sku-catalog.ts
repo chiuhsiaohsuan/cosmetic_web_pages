@@ -9,7 +9,7 @@ export class DemoSkuCatalog implements SkuDemoPort {
   private w=inject(WebsiteDemoStore);
   currentScenario(){return this.w.skuScenario();}
   categories(division:string){if(this.w.role()!=='admin')throw Error('僅供合成管理員檢視');return this.w.categories().filter(c=>c.division_slug===division&&c.is_active&&(c.group_id==null||c.group_is_active)).map(c=>({id:c.id,name:(c.group_name?c.group_name+' / ':'')+c.name}));}
-  private image(value:string){if(value&&!/^(demo-[\w-]+\.svg|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+)$/.test(value))throw Error('僅接受本機合成圖片或 PNG／JPEG／WebP 預覽');}
+  private image(value:string){if(value&&!/^(demo-[\w-]+\.svg|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+)$/.test(value))throw Error('僅接受本機合成圖片或 PNG / JPEG / WebP 預覽');}
   private base(id:number){const p=this.w.products.find(p=>p.id===id&&p.catalog_visibility==='public');if(!p)throw Error('找不到合成商品');return p;}
   private family(base:any){const key=variantKey(base);return this.w.products.filter(p=>key?variantKey(p)===key:p.id===base.id);}
   private idle(ids:number[]){if(this.w.cart.some(c=>ids.includes(c.id))||this.w.cashOrders.some(o=>o.items.some((i:any)=>ids.includes(i.product_id))))throw Error('此規格已有模擬購物資料，請先重新開始整站展示再調整。');}

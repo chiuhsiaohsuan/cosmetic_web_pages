@@ -47,6 +47,8 @@ export interface Order {
   id: number;
   user_id: number | null;
   user_name?: string;
+  /** 'guest' for 訪客結帳 orders. */
+  buyer_role?: string;
 
   receiver_name: string;
   receiver_phone: string;

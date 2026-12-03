@@ -47,7 +47,7 @@ async function locked(c, id, userId) {
 }
 async function detail(id, userId) {
   const [rows] = await pool.query(
-    `SELECT o.*, DATE_FORMAT(o.shipped_at,'%Y-%m-%d %H:%i:%s.%f') AS shipped_at, u.name AS user_name FROM orders o LEFT JOIN users u ON u.id=o.user_id WHERE o.id=?${userId === undefined ? '' : ' AND o.user_id=?'}`,
+    `SELECT o.*, DATE_FORMAT(o.shipped_at,'%Y-%m-%d %H:%i:%s.%f') AS shipped_at, u.name AS user_name, u.role AS buyer_role FROM orders o LEFT JOIN users u ON u.id=o.user_id WHERE o.id=?${userId === undefined ? '' : ' AND o.user_id=?'}`,
     userId === undefined ? [id] : [id, userId],
   );
   if (!rows.length) fail('找不到訂單', 404);
@@ -227,7 +227,7 @@ async function confirmPayment(c, o) {
   if (o.order_status === '已取消') fail('已取消訂單不可付款');
   if (o.payment_status === '已付款') return;
   if (o.payment_method === 'cash_on_delivery') {
-    if (!['已出貨', '已完成'].includes(o.order_status)) fail('貨到付款須出貨後，依物流收現／結算紀錄確認收款', 409);
+    if (!['已出貨', '已完成'].includes(o.order_status)) fail('貨到付款須出貨後，依物流收現 / 結算紀錄確認收款', 409);
     await c.query("UPDATE orders SET payment_status='已付款',paid_at=COALESCE(paid_at,NOW()) WHERE id=?", [o.id]);
     if(o.user_id)await enqueueNotification(c,{userId:o.user_id,kind:'payment_confirmed',reference:o.id,eventKey:'order:'+o.id+':payment_confirmed'});
     await grantForOrderEvent(c,{orderId:o.id,event:'payment_confirmed'});

@@ -39,6 +39,7 @@ function fixture(){
   if(sql.startsWith("UPDATE orders SET order_status='已完成'")){s.order.order_status='已完成';return [{affectedRows:1}];}
   if(sql.startsWith('UPDATE commerce_order_terms SET completed_at=')){s.terms.completed_at=a[0];return [{affectedRows:1}];}
   if(sql.startsWith("UPDATE service_appointments SET status='completed'")){s.appointment.status='completed';return [{affectedRows:1}];}
+  if(sql.startsWith('SELECT role FROM users'))return [[{role:'member'}]];
   if(sql.startsWith('INSERT INTO points_accounts'))return [{affectedRows:1}];
   if(sql.startsWith('SELECT user_id FROM points_accounts'))return [[{user_id:1000}]];
   if(sql.startsWith('SELECT CAST(id AS CHAR) AS id,request_hash')){const t=s.ledger.find(t=>t.key===a[0]);return [t?[{id:t.id,requestHash:t.hash}]:[]];}

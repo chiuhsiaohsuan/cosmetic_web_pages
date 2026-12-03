@@ -181,7 +181,7 @@ export class NotificationList {
     { value: 'shipment', label: '配送' }, { value: 'points', label: '點數' }, { value: 'security', label: '帳號安全' },
   ];
   readonly icons: Record<string, string> = { order: '單', payment: '款', shipment: '送', security: '安', points: '點' };
-  /** 剛剛／N 分鐘前／N 小時前／N 天前, then the Taipei date. */
+  /** 剛剛 / N 分鐘前 / N 小時前 / N 天前, then the Taipei date. */
   when(iso: string) {
     const t = Date.parse(iso);
     if (!Number.isFinite(t)) return '';
@@ -207,7 +207,7 @@ export class NotificationList {
   selector: 'app-notifications-page',
   imports: [NotificationList, MemberPageHeader],
   template:
-    '<app-member-page-header title="通知中心" description="掌握訂單、點數與帳號的重要消息。站內通知與 LINE／Email 發送結果分開管理。" eyebrow="MEMBER / NOTIFICATIONS" /><section class="notification-page"><app-notification-list /></section>',
+    '<app-member-page-header title="通知中心" description="掌握訂單、點數與帳號的重要消息。站內通知與 LINE / Email 發送結果分開管理。" eyebrow="MEMBER / NOTIFICATIONS" /><section class="notification-page"><app-notification-list /></section>',
   styles: [
     '.notification-page{margin:0;padding:8px 28px 20px;color:#38443d}h1{font-weight:500}',
   ],

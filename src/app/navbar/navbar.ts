@@ -157,6 +157,7 @@ export class Navbar implements OnInit {
     }
   }
   isLogin = signal(false);
+  isGuest = signal(false);
   isAdmin=signal(false);
   userName = '';
   constructor(public auth: AuthService) {}
@@ -177,6 +178,7 @@ export class Navbar implements OnInit {
     this.auth.loginStatus$.pipe(takeUntilDestroyed(this.destroy)).subscribe((status) => {
       this.isLogin.set(status);
       this.isAdmin.set(status && this.auth.getUser()?.role==='admin');
+      this.isGuest.set(status && this.auth.getUser()?.role==='guest');
 
       if (status) {
         this.userName = this.auth.getUserName();
