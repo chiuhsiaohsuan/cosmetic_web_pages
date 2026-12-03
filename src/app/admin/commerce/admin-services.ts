@@ -52,7 +52,7 @@ export class AdminServices implements OnDestroy {
   setImage(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type) || file.size > 5 * 1024 * 1024) { this.error.set('圖片限 PNG、JPEG 或 WebP，最多 5 MB。'); return; }
+    if (!IMAGE_TYPES.includes(file.type) || file.size > 40 * 1024 * 1024 /* larger photos are scaled down before upload (shared/image-upload.ts) */) { this.error.set('圖片限 PNG、JPEG 或 WebP，最多 40 MB（過大的圖片會自動縮小）。'); return; }
     this.clearImage();
     this.image = file;
     this.preview.set(URL.createObjectURL(file));

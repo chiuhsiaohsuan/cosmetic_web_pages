@@ -33,7 +33,7 @@ export interface SkuRow {
 }
 interface GalleryRow { assetId: string | null; file: File | null; preview: string; }
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-const MAX_IMAGE = 5 * 1024 * 1024;
+const MAX_IMAGE = 40 * 1024 * 1024 /* larger photos are scaled down before upload (shared/image-upload.ts) */;
 const CREATED_NOTICE = '商品已建立。確認內容無誤後，按「儲存並上架販售」即可在前台販售。';
 /** Shown after the treatments form creates a treatment and opens it here. */
 export const SERVICE_CREATED_NOTICE = '療程已建立並上架。可以在這裡補充療程頁內容與介紹圖片。';
@@ -141,7 +141,7 @@ export class SkuFamilyEditor implements OnDestroy {
   private preview(file: File) { const url = URL.createObjectURL(file); this.objectUrls.add(url); return url; }
   private imageOk(file: File) {
     if (IMAGE_TYPES.includes(file.type) && file.size > 0 && file.size <= MAX_IMAGE) return true;
-    this.error.set('圖片限 PNG、JPEG 或 WebP，每張最多 5 MB。');
+    this.error.set('圖片限 PNG、JPEG 或 WebP，每張最多 40 MB（過大的圖片會自動縮小）。');
     return false;
   }
   private divisionCode(id = this.divisionId()) { return this.taxonomy().divisions.find((d) => d.id === id)?.code; }
