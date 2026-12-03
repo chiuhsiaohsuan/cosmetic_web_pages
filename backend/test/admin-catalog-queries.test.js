@@ -18,6 +18,7 @@ const query = async (sql, args = []) => {
   if (sql.startsWith('SELECT COUNT')) return [[{ total: 1 }]];
   if (sql.startsWith('SELECT id FROM orders')) return [[{ id: '9007199254740993' }]];
   if (sql.startsWith('SELECT d.code')) return [[{ code: 'post', label: '郵局', total: 1 }, { code: null, label: null, total: 2 }]];
+  if (sql.startsWith('SELECT code,label FROM shipping_methods')) return [[{ code: 'seven_eleven', label: '7-11' }, { code: 'post', label: '郵局' }]];
   if (sql.startsWith('SELECT * FROM products'))
     return [[{ id: '9007199254740993', name: 'Synthetic' }]];
   throw Error(sql);
@@ -79,18 +80,19 @@ test('order exact ID is bound to both count and page query alongside scope/type'
   const r = await req('/orders?order_id=%239007199254740993&scope=history&type=points_redemption');
   assert.equal(r.status, 200);
   assert.equal(r.body.data[0].id, '9007199254740993');
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.deepEqual(calls[0].args, ['9007199254740993']);
   assert.deepEqual(calls[1].args, ['9007199254740993', 10, 0]);
   assert.deepEqual(calls[2].args, ['9007199254740993']);
   assert.match(calls[0].sql, /order_status='已完成'.*payment_method='points'.*id=\?/);
-  assert.deepEqual(r.body.deliveries, [{ code: 'post', label: '郵局', total: 1 }, { code: 'none', label: '未記錄寄送方式', total: 2 }]);
+  assert.deepEqual(r.body.deliveries, [{ code: 'seven_eleven', label: '7-11', total: 0 }, { code: 'post', label: '郵局', total: 1 }, { code: 'none', label: '未記錄寄送方式', total: 2 }]);
 });
 test('待出貨 scope and delivery filter are parameterized; a malformed delivery code is refused', async (t) => {
   const req = await server(t);
   const r = await req('/orders?scope=to_ship&delivery=seven_eleven');
   assert.equal(r.status, 200);
   assert.match(calls[0].sql, /order_status='已成立' AND \(payment_status='已付款' OR payment_method IN \('cash_on_delivery','points'\)\)/);
+  assert.match(calls[0].sql, /NOT EXISTS \(SELECT 1 FROM commerce_order_terms ct WHERE ct\.order_id=orders\.id AND ct\.kind='service'\)/);
   assert.match(calls[0].sql, /EXISTS \(SELECT 1 FROM order_items oi WHERE oi\.order_id=orders\.id AND .*=\?\)/);
   assert.deepEqual(calls[0].args, ['seven_eleven']);
   assert.deepEqual(calls[2].args, []);

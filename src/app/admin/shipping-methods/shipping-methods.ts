@@ -24,10 +24,11 @@ const blank = (sortOrder = 0): Draft => ({ code: '', label: '', destination: 'ad
   forGeneral: true, forPointsMall: true, active: true, sortOrder });
 // The channels the company asked for at launch; offered once when the list is empty.
 const SUGGESTED: Draft[] = [
-  { code: 'seven_eleven', label: '超商取貨（7-11）', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 1 },
-  { code: 'family_mart', label: '超商取貨（全家）', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 2 },
+  { code: 'seven_eleven', label: '7-11', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 1 },
+  { code: 'family_mart', label: '全家', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 2 },
   { code: 'post', label: '郵局', destination: 'address', fee: 80, forGeneral: true, forPointsMall: true, active: true, sortOrder: 3 },
-  { code: 'home_delivery', label: '宅配（黑貓 / 宅配通）', destination: 'address', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 4 },
+  { code: 'home_delivery', label: '黑貓', destination: 'address', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 4 },
+  { code: 'e_can', label: '宅配通', destination: 'address', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 5 },
 ];
 
 @Component({

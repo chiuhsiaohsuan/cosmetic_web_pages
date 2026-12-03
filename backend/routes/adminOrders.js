@@ -6,6 +6,20 @@ router.use(require('../middleware/verifyToken'), require('../middleware/verifyAd
 const DELIVERY_CODE = `COALESCE(JSON_UNQUOTE(JSON_EXTRACT(oi.product_snapshot,'$.shipping.delivery.code')),JSON_UNQUOTE(JSON_EXTRACT(oi.product_snapshot,'$.delivery.code')))`;
 const DELIVERY_LABEL = `COALESCE(JSON_UNQUOTE(JSON_EXTRACT(oi.product_snapshot,'$.shipping.delivery.label')),JSON_UNQUOTE(JSON_EXTRACT(oi.product_snapshot,'$.delivery.label')))`;
 const DELIVERY_CODE_PATTERN = /^[a-z][a-z0-9_]{1,31}$/;
+// The 寄送方式 filter: every open shipping method (one carrier per row, in the 配送方式 order, 0 when no order uses
+// it), then methods that only old orders used, then orders without a recorded method.
+async function deliveryList(rows) {
+  const counts = new Map(rows.map((r) => [r.code ?? 'none', { label: r.label, total: Number(r.total) }]));
+  let methods = [];
+  try {
+    [methods] = await s.pool.query('SELECT code,label FROM shipping_methods WHERE is_active=1 ORDER BY sort_order,id');
+  } catch (e) { if (e.code && e.code !== 'ER_NO_SUCH_TABLE') throw e; } // before schema 050: counts only
+  const list = methods.map((m) => ({ code: m.code, label: m.label, total: counts.get(m.code)?.total ?? 0 }));
+  for (const [code, r] of counts)
+    if (code !== 'none' && !list.some((x) => x.code === code)) list.push({ code, label: r.label, total: r.total });
+  if (counts.has('none')) list.push({ code: 'none', label: '未記錄寄送方式', total: counts.get('none').total });
+  return list;
+}
 router.get(
   '/',
   s.run(async (req) => {
@@ -15,7 +29,8 @@ router.get(
       all: '1=1',
       ongoing: "order_status NOT IN ('已完成','已取消')",
       // Ready to pack: established, paid (or cash on delivery / points), not yet handed to the carrier.
-      to_ship: "order_status='已成立' AND (payment_status='已付款' OR payment_method IN ('cash_on_delivery','points'))",
+      // Treatment orders are never shipped, so they are not listed here.
+      to_ship: "order_status='已成立' AND (payment_status='已付款' OR payment_method IN ('cash_on_delivery','points')) AND NOT EXISTS (SELECT 1 FROM commerce_order_terms ct WHERE ct.order_id=orders.id AND ct.kind='service')",
       history: "order_status='已完成'",
       cancelled: "order_status='已取消'",
     };
@@ -43,7 +58,7 @@ router.get(
       [...args,limit, (page - 1) * limit],
     );
     const [deliveryRows] = await s.pool.query(
-      `SELECT d.code,MAX(d.label) AS label,COUNT(*) AS total FROM (SELECT orders.id,(SELECT ${DELIVERY_CODE} FROM order_items oi WHERE oi.order_id=orders.id AND ${DELIVERY_CODE} IS NOT NULL LIMIT 1) AS code,(SELECT ${DELIVERY_LABEL} FROM order_items oi WHERE oi.order_id=orders.id AND ${DELIVERY_CODE} IS NOT NULL LIMIT 1) AS label FROM orders WHERE ${baseWhere}) d GROUP BY d.code ORDER BY d.code IS NULL,d.code`,
+      `SELECT d.code,COALESCE((SELECT sm.label FROM shipping_methods sm WHERE sm.code=d.code LIMIT 1),MAX(d.label)) AS label,COUNT(*) AS total FROM (SELECT orders.id,(SELECT ${DELIVERY_CODE} FROM order_items oi WHERE oi.order_id=orders.id AND ${DELIVERY_CODE} IS NOT NULL LIMIT 1) AS code,(SELECT ${DELIVERY_LABEL} FROM order_items oi WHERE oi.order_id=orders.id AND ${DELIVERY_CODE} IS NOT NULL LIMIT 1) AS label FROM orders WHERE ${baseWhere}) d GROUP BY d.code ORDER BY d.code IS NULL,d.code`,
       baseArgs,
     );
     return {
@@ -52,7 +67,7 @@ router.get(
       page,
       limit,
       totalPages: Math.max(1, Math.ceil(count.total / limit)),
-      deliveries: deliveryRows.map((r) => ({ code: r.code ?? 'none', label: r.code ? r.label : '未記錄寄送方式', total: Number(r.total) })),
+      deliveries: await deliveryList(deliveryRows),
     };
   }),
 );

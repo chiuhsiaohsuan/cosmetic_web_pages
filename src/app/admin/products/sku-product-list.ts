@@ -36,10 +36,11 @@ export class SkuProductList {
   status = '';
   readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE_SIZE)));
   readonly isService = computed(() => this.tab() === 'service');
-  readonly tabs = computed(() => [
-    ...this.taxonomy().divisions.filter((d) => d.code !== 'treatment').sort((a, b) => a.sort_order - b.sort_order).map((d) => ({ key: d.id, label: d.name })),
-    { key: 'service', label: '療程' },
-  ]);
+  readonly tabs = computed(() => {
+    const rows: { key: Tab; label: string; off: boolean }[] = [...this.taxonomy().divisions].sort((a, b) => a.sort_order - b.sort_order).map((d) =>
+      d.code === 'treatment' ? { key: 'service' as Tab, label: d.name, off: !d.is_active } : { key: d.id, label: d.name, off: !d.is_active });
+    return rows.some((t) => t.key === 'service') ? rows : [...rows, { key: 'service' as Tab, label: '療程', off: false }];
+  });
   /** The 療程 division holds the treatment categories. */
   private readonly treatmentDivision = computed(() => this.taxonomy().divisions.find((d) => d.code === 'treatment')?.id ?? '');
   private readonly assetBase = `${environment.apiUrl}/v2/admin/catalog/assets/`;
@@ -98,7 +99,6 @@ export class SkuProductList {
     const min = Math.min(...prices), max = Math.max(...prices);
     return min === max ? `NT$ ${min.toLocaleString()}` : `NT$ ${min.toLocaleString()}–${max.toLocaleString()}`;
   }
-  stock(f: AdminFamily) { return f.skus.reduce((sum, s) => sum + (s.status === 'active' ? s.stock : 0), 0); }
   selling(f: AdminFamily) { return f.skus.filter((s) => s.status === 'active').length; }
   statusLabel(f: AdminFamily) {
     // A treatment is switched on and off through its single option.

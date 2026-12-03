@@ -7,21 +7,31 @@
 .admin-list-header span { color: #59655d; font-size: 14px; }
 .empty { padding: 40px 16px; text-align: center; color: #59655d; }
 /* Product table: one column per field (name, category, options, price, stock, status). */
-.product-head, .row-link { display: grid; grid-template-columns: minmax(170px, 2.2fr) minmax(100px, 1.4fr) minmax(76px, 0.9fr) minmax(96px, 1.1fr) minmax(52px, 0.7fr) 80px 48px; gap: 14px; align-items: center; padding: 0 20px; }
-.services.product-head, .services .row-link { grid-template-columns: minmax(170px, 2.4fr) minmax(120px, 1.6fr) minmax(96px, 1.1fr) 80px 48px; }
+.product-head, .row-link { display: grid; grid-template-columns: 64px minmax(150px, 2fr) minmax(100px, 1.4fr) minmax(76px, 0.9fr) minmax(130px, 1.3fr) minmax(110px, 1.1fr) 80px 48px; gap: 14px; align-items: center; padding: 0 20px; }
+.services.product-head, .services .row-link { grid-template-columns: 64px minmax(150px, 2.2fr) minmax(120px, 1.6fr) minmax(96px, 1.1fr) 80px 48px; }
 .product-head { min-height: 42px; background: #f4f6f2; border-bottom: 1px solid #e3e8e4; color: #59655d; font-size: 13px; font-weight: 500; }
 .product-rows { list-style: none; margin: 0; padding: 0; }
 .product-rows li + li { border-top: 1px solid #e3e8e4; }
 .row-link { min-height: 80px; padding-top: 12px; padding-bottom: 12px; color: inherit; text-decoration: none; font-size: 14px; }
 .row-link:hover { background: #f6f8f5; }
-.col-name { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.col-name img, .no-image { flex: none; width: 56px; height: 56px; border-radius: 6px; object-fit: cover; border: 1px solid #d6ddd8; background: #f3f5f2; }
+.tab-off { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #eef0ec; color: #6f7a6b; font-size: 11px; font-weight: 400; }
+/* Image and name are separate columns so the thumbnails line up whatever the name length. */
+.col-image { display: flex; justify-content: center; }
+.col-name { display: flex; align-items: center; min-width: 0; }
+.col-image img, .no-image { flex: none; width: 56px; height: 56px; border-radius: 6px; object-fit: cover; border: 1px solid #d6ddd8; background: #f3f5f2; }
 .col-name strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .col-category { color: #59655d; overflow: hidden; text-overflow: ellipsis; }
 .col-variants { display: grid; gap: 2px; }
 .col-variants small { color: #59655d; font-size: 12px; }
 .col-price, .col-stock { font-variant-numeric: tabular-nums; }
-.col-stock.low { color: #9e2f26; font-weight: 500; }
+/* Stock per option (label + quantity, one per line); grey = option not on sale, red = none left. */
+/* Price and stock: one line per option. */
+.col-stock, .row-link .col-price:has(.sku-stock) { display: grid; gap: 4px; justify-items: center; }
+.sku-stock { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.sku-stock small { color: #6f7a6b; font-size: 12px; }
+.sku-stock b { font-weight: 500; }
+.sku-stock.idle b { color: #8a9186; font-weight: 400; }
+.sku-stock.low b { color: #9e2f26; font-weight: 600; }
 .status { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #eef0ec; color: #59655d; font-size: 12px; white-space: nowrap; }
 .status[data-state=active] { background: #e3efe4; color: #2f6b43; }
 .status[data-state=inactive] { background: #f6ebe9; color: #8b3d35; }
@@ -30,7 +40,7 @@
 @media (max-width: 900px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .product-head { display: none; }
-  .row-link, .services .row-link { grid-template-columns: minmax(0, 1fr) auto; }
+  .row-link, .services .row-link { grid-template-columns: 56px minmax(0, 1fr) auto; }
   .col-category, .col-variants, .col-price, .col-stock, .col-edit { display: none; }
 }
 @media (max-width: 560px) { .filters { grid-template-columns: minmax(0, 1fr); } }

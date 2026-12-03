@@ -18,8 +18,19 @@ const BY_DELIVERY: Record<string, string> = {
   family_mart: '全家店到店',
   post: '中華郵政',
 };
-export function carrierForDelivery(code: string | null | undefined): CarrierPreset | null {
-  const name = code ? BY_DELIVERY[code] : undefined;
+/** The carrier a method's name points to (one carrier per method, e.g. 7-11, 全家, 郵局, 黑貓, 宅配通). */
+const BY_NAME: [RegExp, string][] = [
+  [/7-?11|7-?eleven|統一超商/i, '7-ELEVEN 交貨便'],
+  [/全家/, '全家店到店'],
+  [/郵局|郵政/, '中華郵政'],
+  [/黑貓|宅急便/, '黑貓宅急便'],
+  [/宅配通/, '宅配通'],
+  [/新竹/, '新竹物流'],
+];
+export function carrierForDelivery(code: string | null | undefined, label?: string | null): CarrierPreset | null {
+  const byName = label ? BY_NAME.filter(([re]) => re.test(label)).map(([, name]) => name) : [];
+  // A name that mentions two carriers (e.g. an old 「宅配（黑貓 / 宅配通）」) is not a preset: pick by hand.
+  const name = byName.length === 1 ? byName[0] : byName.length ? undefined : code ? BY_DELIVERY[code] : undefined;
   return CARRIERS.find((c) => c.name === name) ?? null;
 }
 /** Logistics states an admin can set once the parcel has been handed over (待交寄 is only before dispatch). */

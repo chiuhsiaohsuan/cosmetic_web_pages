@@ -234,7 +234,7 @@
               <label class="delivery-option" [class.selected]="deliveryCode === o.code">
                 <input type="radio" name="delivery" [value]="o.code" [checked]="deliveryCode === o.code"
                   (change)="selectDelivery(o.code)" [disabled]="store.busy()" required />
-                <span>{{ o.label }}</span>
+                <span>{{ o.label }}<small class="delivery-kind">{{ o.destination === 'store' ? '超商取貨' : '寄送到地址' }}</small></span>
                 <span class="delivery-fee">運費 NT$ {{ o.fee | number: '1.0-0' }}</span>
               </label>
             } @empty {

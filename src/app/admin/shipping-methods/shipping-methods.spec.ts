@@ -59,12 +59,12 @@ describe('admin shipping methods', () => {
     expect(f.nativeElement.textContent).toContain('建立預設通路');
     c.createSuggested();
     const created: string[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const r = h.expectOne((x) => x.method === 'POST');
       created.push(`${r.request.body.code}:${r.request.body.fee}:${r.request.body.destination}`);
       r.flush({ item: {} });
     }
-    expect(created).toEqual(['seven_eleven:60:store', 'family_mart:60:store', 'post:80:address', 'home_delivery:130:address']);
+    expect(created).toEqual(['seven_eleven:60:store', 'family_mart:60:store', 'post:80:address', 'home_delivery:130:address', 'e_can:130:address']);
     h.expectOne((r) => r.method === 'GET').flush({ items: [] });
   });
 });

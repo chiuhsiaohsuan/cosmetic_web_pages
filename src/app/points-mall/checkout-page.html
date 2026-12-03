@@ -64,7 +64,7 @@
               <div class="pm-chips" role="radiogroup" aria-label="配送方式">
                 @for (d of cap()!.delivery; track d.code) {
                   <label class="pm-chip" [class.on]="delivery === d.code">
-                    <input type="radio" name="delivery" [value]="d.code" [checked]="delivery === d.code" (change)="changeDelivery(d.code)" />{{ d.label }}
+                    <input type="radio" name="delivery" [value]="d.code" [checked]="delivery === d.code" (change)="changeDelivery(d.code)" />{{ d.label }}<small class="delivery-kind">{{ d.destination === 'store' ? '超商取貨' : '寄送到地址' }}</small>
                   </label>
                 }
               </div>
