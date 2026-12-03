@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { dialogs } from '../shared/dialog';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api';
@@ -30,6 +31,7 @@ export function loginFailureMessage(error: unknown): string {
   styleUrl: './login.css',
 })
 export class Login {
+  private readonly dialog = dialogs;
   readonly emailChangedNotice =
     new URLSearchParams(location.search).get('reason') === 'email_changed';
   email = '';
@@ -45,11 +47,11 @@ export class Login {
 
   login() {
     if (!validResetPassword(this.password)) {
-      alert('密碼須至少 8 碼、最多 72 UTF-8 bytes，不限制大小寫或特殊符號組合。');
+      void this.dialog.alert('密碼須至少 8 碼、最多 72 UTF-8 bytes，不限制大小寫或特殊符號組合。');
       return;
     }
     const email = normalizeEmail(this.email);
-    if (!email) { alert('請輸入有效的 Email（最多 254 字元）'); return; }
+    if (!email) { void this.dialog.alert('請輸入有效的 Email（最多 254 字元）'); return; }
     this.email = email;
     this.api.login(this.email, this.password, this.rememberMe).subscribe({
       next: () => {
@@ -72,13 +74,13 @@ export class Login {
           },
 
           error: () => {
-            alert('無法取得使用者資料');
+            void this.dialog.alert('無法取得使用者資料');
           },
         });
       },
 
       error: (err) => {
-        alert(loginFailureMessage(err));
+        void this.dialog.alert(loginFailureMessage(err));
       },
     });
   }

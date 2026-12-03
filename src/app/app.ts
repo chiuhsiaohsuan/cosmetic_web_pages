@@ -1,4 +1,5 @@
 import { Component, DOCUMENT, inject } from '@angular/core';
+import { DialogHost } from './shared/dialog';
 import { RouterOutlet } from '@angular/router';
 import { AuthService } from './services/auth';
 import { installFormGuard } from './shared/form-guard';
@@ -7,7 +8,7 @@ import { installFormGuard } from './shared/form-guard';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, DialogHost],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })

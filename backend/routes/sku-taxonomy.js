@@ -75,7 +75,9 @@ function createSkuTaxonomyRouter({
     const [divisions] = await c.query('SELECT CAST(id AS CHAR) AS id,code,name,sort_order,is_active,show_in_nav,CAST(version AS CHAR) AS version FROM business_divisions ORDER BY sort_order,id');
     const [groups] = await c.query('SELECT CAST(id AS CHAR) AS id,CAST(division_id AS CHAR) AS division_id,name,slug,sort_order,is_active,show_in_nav,CAST(version AS CHAR) AS version FROM product_category_groups ORDER BY sort_order,id');
     const [categories] = await c.query('SELECT CAST(id AS CHAR) AS id,CAST(division_id AS CHAR) AS division_id,CAST(group_id AS CHAR) AS group_id,name,slug,sort_order,is_active,show_in_nav,CAST(version AS CHAR) AS version FROM product_categories ORDER BY sort_order,id');
-    return { divisions, groups, categories };
+    // MySQL returns TINYINT(1) as 1/0; the admin sends these back on save, where only true/false is accepted.
+    const flags = (rows) => rows.map((r) => ({ ...r, is_active: Number(r.is_active) === 1, show_in_nav: Number(r.show_in_nav) === 1 }));
+    return { divisions: flags(divisions), groups: flags(groups), categories: flags(categories) };
   }));
   router.post('/divisions', gate('write'), run(true, async (c, req) => {
     V.fields(req.body, ['code', 'name', 'sortOrder', 'isActive', 'showInNav']);

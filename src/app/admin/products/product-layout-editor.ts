@@ -1,4 +1,5 @@
 import { Component, input, output, signal, inject, OnInit } from '@angular/core';
+import { dialogs } from '../../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { ProductLayout, parseProductLayout } from '../../shared/product-content';
 import { ProductTemplates, ProductTemplate } from '../../services/product-templates';
@@ -10,6 +11,7 @@ import { ProductTemplates, ProductTemplate } from '../../services/product-templa
   styleUrl: './product-layout-editor.css',
 })
 export class ProductLayoutEditor implements OnInit {
+  private readonly dialog = dialogs;
   private api = inject(ProductTemplates);
   value = input.required<ProductLayout>();
   area = input<'basic' | 'content'>('content');
@@ -110,13 +112,13 @@ export class ProductLayoutEditor implements OnInit {
       },
     });
   }
-  deleteTemplate() {
+  async deleteTemplate() {
     const t = this.templates().find((t) => t.id === this.selection);
     if (
       !t ||
       this.working() ||
       this.disabled() ||
-      !confirm(`刪除範本「${t.name}」？不會影響已建立的商品。`)
+      !(await this.dialog.confirm(`刪除範本「${t.name}」？不會影響已建立的商品。`, { okText: '刪除', danger: true }))
     )
       return;
     this.working.set(true);
@@ -197,11 +199,11 @@ export class ProductLayoutEditor implements OnInit {
     if (this.value().sections.length < 16)
       this.patch({ sections: [...this.value().sections, { title: '新增內容', body: '' }] });
   }
-  remove(area: 'attributes' | 'sections', index: number) {
+  async remove(area: 'attributes' | 'sections', index: number) {
     const row = this.value()[area][index];
     if (!row) return;
     const content = 'body' in row ? row.body : row.value;
-    if (content.trim() && !confirm('確定移除此欄位及已填寫的內容？')) return;
+    if (content.trim() && !(await this.dialog.confirm('確定移除此欄位及已填寫的內容？', { okText: '移除', danger: true }))) return;
     this.patch({ [area]: this.value()[area].filter((_, i) => i !== index) });
   }
   move(area: 'attributes' | 'sections', index: number, direction: number) {

@@ -1,4 +1,5 @@
 import {TestBed} from '@angular/core/testing';
+import { dialogs } from '../shared/dialog';
 import {provideHttpClient} from '@angular/common/http';
 import {provideHttpClientTesting,HttpTestingController} from '@angular/common/http/testing';
 import {LineBinding} from './line-binding';
@@ -58,9 +59,9 @@ describe('LINE binding member controls',()=>{
     expect(fixture.nativeElement.textContent).toContain('好友查核失敗');expect(fixture.componentInstance.status()?.linked).toBe(false);
     expect(location.search).toBe('');http.verify();
   });
-  it('shows disabled notifications and unlinked state after explicit unlink without exposing identity',()=>{
-    const {fixture,http}=setup(true,true),component=fixture.componentInstance;vi.spyOn(window,'confirm').mockReturnValue(true);
-    component.unlink();const remove=http.expectOne(r=>r.url.endsWith('/line/binding'));
+  it('shows disabled notifications and unlinked state after explicit unlink without exposing identity',async()=>{
+    const {fixture,http}=setup(true,true),component=fixture.componentInstance;vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    await component.unlink();const remove=http.expectOne(r=>r.url.endsWith('/line/binding'));
     expect(remove.request.method).toBe('DELETE');expect(remove.request.withCredentials).toBe(true);remove.flush({message:'已解除 LINE 綁定'});
     http.expectOne(r=>r.url.endsWith('/line/status')).flush({available:true,linked:false,notifications_enabled:false,sender_mode:'mock'});fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('已解除 LINE 綁定');expect(fixture.nativeElement.textContent).toContain('尚未綁定');

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { dialogs } from '../shared/dialog';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -174,11 +175,11 @@ describe('my orders classification and member experience', () => {
     expect(api.cancelOrder).not.toHaveBeenCalled();
     expect(c.canCancel(make({ order_status: '已出貨' }))).toBe(false);
   });
-  it('requires actual receipt confirmation and refreshes after a 409 without repeating the operation', () => {
+  it('requires actual receipt confirmation and refreshes after a 409 without repeating the operation', async () => {
     const { c } = setup();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
     api.updateStatus.mockReturnValue(throwError(() => ({ status: 409 })));
-    c.completeOrder(make({ order_status: '已出貨' }));
+    await c.completeOrder(make({ order_status: '已出貨' }));
     expect(api.updateStatus).toHaveBeenCalledTimes(1);
     expect(c.actionMessage()).toContain('狀態已變更');
     vi.restoreAllMocks();

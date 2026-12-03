@@ -14,5 +14,5 @@ export const memberGuard: CanActivateFn = (route, state) => {
     catchError(() => of(login())),
   );
 };
-export const memberChangesGuard: CanDeactivateFn<{ canLeave: () => boolean }> = (component) =>
+export const memberChangesGuard: CanDeactivateFn<{ canLeave: () => boolean | Promise<boolean> }> = (component) =>
   component.canLeave();

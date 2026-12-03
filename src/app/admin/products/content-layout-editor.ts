@@ -1,4 +1,5 @@
 import { Component, input, model } from '@angular/core';
+import { dialogs } from '../../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { SortGroup, SortItem, moveItem } from '../../shared/sortable';
 import { CONTENT_TEMPLATES, ContentLayout, ContentSection, ContentTemplateKey, layoutFromTemplate } from '../../shared/product-content-v2';
@@ -58,6 +59,7 @@ import { CONTENT_TEMPLATES, ContentLayout, ContentSection, ContentTemplateKey, l
     </div>`,
 })
 export class ContentLayoutEditor {
+  private readonly dialog = dialogs;
   readonly layout = model.required<ContentLayout>();
   readonly galleryCount = input(0);
   readonly templates = CONTENT_TEMPLATES;
@@ -65,8 +67,8 @@ export class ContentLayoutEditor {
 
   hasGallery() { return this.layout().sections.some((s) => s.kind === 'gallery'); }
   private hasContent() { return this.layout().attributes.some((a) => a.value.trim()) || this.layout().sections.some((s) => s.kind === 'text' && s.body.trim()); }
-  apply(key: ContentTemplateKey) {
-    if (this.hasContent() && !confirm(`套用「${CONTENT_TEMPLATES[key].label}」範本會清除目前填寫的內容，確定嗎？`)) return;
+  async apply(key: ContentTemplateKey) {
+    if (this.hasContent() && !(await this.dialog.confirm(`套用「${CONTENT_TEMPLATES[key].label}」範本會清除目前填寫的內容，確定嗎？`, { okText: '套用範本', danger: true }))) return;
     this.layout.set(layoutFromTemplate(key));
   }
   private update(fn: (l: ContentLayout) => void) { const next = structuredClone(this.layout()); fn(next); this.layout.set(next); }

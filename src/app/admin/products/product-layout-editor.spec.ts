@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { dialogs } from '../../shared/dialog';
 import { ProductLayoutEditor } from './product-layout-editor';
 import { ProductTemplates } from '../../services/product-templates';
 import { of, throwError } from 'rxjs';
@@ -142,7 +143,7 @@ describe('flexible product presentation', () => {
     expect((current as any).price).toBeUndefined();
     expect((current as any).stock).toBeUndefined();
   });
-  it('reorders custom fields and confirms removal of nonempty text', () => {
+  it('reorders custom fields and confirms removal of nonempty text', async () => {
     TestBed.configureTestingModule({ imports: [ProductLayoutEditor] });
     const f = TestBed.createComponent(ProductLayoutEditor),
       c = f.componentInstance;
@@ -156,11 +157,11 @@ describe('flexible product presentation', () => {
     f.detectChanges();
     c.move('sections', 0, 1);
     expect(current.sections[1].body).toBe('must preserve');
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    c.remove('sections', 1);
+    const confirm = vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);
+    await c.remove('sections', 1);
     expect(current.sections.length).toBe(3);
-    confirm.mockReturnValue(true);
-    c.remove('sections', 1);
+    confirm.mockResolvedValue(true);
+    await c.remove('sections', 1);
     expect(current.sections.length).toBe(2);
     confirm.mockRestore();
   });

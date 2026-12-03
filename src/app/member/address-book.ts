@@ -1,4 +1,5 @@
 import { DestroyRef } from '@angular/core';
+import { dialogs } from '../shared/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { MemberApi, RecipientAddress } from './member-api';
@@ -72,6 +73,7 @@ import { AddressFields, addressErrors, emptyAddress, fullAddress } from './addre
   styleUrl: './member.css',
 })
 export class AddressBook {
+  private readonly dialog = dialogs;
   private destroyRef = inject(DestroyRef);
   readonly api = inject(MemberApi);
   addresses = signal<RecipientAddress[]>([]);
@@ -98,18 +100,18 @@ export class AddressBook {
   dirty() {
     return !!this.draft() && JSON.stringify(this.draft()) !== this.initial;
   }
-  canLeave() {
+  async canLeave(): Promise<boolean> {
     if (this.pendingRequest()) {
       this.error.set('請先查詢上次儲存結果，不會再次新增地址。');
       return false;
     }
-    return !this.busy() && (!this.dirty() || confirm('地址尚未儲存，確定離開編輯？'));
+    return !this.busy() && (!this.dirty() || this.dialog.confirm('地址尚未儲存，確定離開編輯？', { okText: '離開', cancelText: '繼續編輯' }));
   }
   @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent) {
     if (this.dirty() || this.busy()) event.preventDefault();
   }
-  edit(a?: RecipientAddress) {
-    if (!this.canLeave()) return;
+  async edit(a?: RecipientAddress) {
+    if (!(await this.canLeave())) return;
     this.error.set('');
     this.message.set('');
     if (this.pendingRequest()) {
@@ -120,12 +122,12 @@ export class AddressBook {
     this.draft.set(a ? { ...a } : emptyAddress());
     this.initial = JSON.stringify(this.draft());
   }
-  cancel() {
+  async cancel() {
     if (this.pendingRequest()) {
       this.error.set('請先查詢上次儲存結果。');
       return;
     }
-    if (this.canLeave()) this.draft.set(null);
+    if (await this.canLeave()) this.draft.set(null);
   }
   validate() {
     const errors = addressErrors(this.draft()!);
@@ -176,8 +178,8 @@ export class AddressBook {
         error: (e) => this.failed(e),
       });
   }
-  makeDefault(a: RecipientAddress) {
-    if (this.busy() || !this.canLeave()) return;
+  async makeDefault(a: RecipientAddress) {
+    if (this.busy() || !(await this.canLeave())) return;
     this.busy.set(true);
     this.api
       .setDefault(a)
@@ -191,8 +193,8 @@ export class AddressBook {
         error: (e) => this.failed(e),
       });
   }
-  remove(a: RecipientAddress) {
-    if (this.busy() || !this.canLeave() || !confirm('確定刪除此地址？既有訂單收件資料不受影響。'))
+  async remove(a: RecipientAddress) {
+    if (this.busy() || !(await this.canLeave()) || !(await this.dialog.confirm('確定刪除此地址？既有訂單收件資料不受影響。', { okText: '刪除', danger: true })))
       return;
     this.busy.set(true);
     this.api

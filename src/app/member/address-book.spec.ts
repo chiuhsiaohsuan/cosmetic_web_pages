@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { dialogs } from '../shared/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AddressBook } from './address-book';
@@ -42,10 +43,10 @@ describe('AddressBook Mock lifecycle', () => {
     http.expectOne(url).flush(rows);
     return f;
   }
-  it('adds only after a successful server response and reads the server list back', () => {
+  it('adds only after a successful server response and reads the server list back', async () => {
     const f = setup(),
       c = f.componentInstance;
-    c.edit();
+    await c.edit();
     c.draft.set({ ...validAddress, id: undefined, version: undefined });
     c.save();
     expect(c.addresses()).toEqual([]);
@@ -56,9 +57,9 @@ describe('AddressBook Mock lifecycle', () => {
     http.expectOne(url).flush([validAddress]);
     expect(c.addresses().length).toBe(1);
   });
-  it('edits a copy with expected version; a conflict keeps the draft and never retries', () => {
+  it('edits a copy with expected version; a conflict keeps the draft and never retries', async () => {
     const c = setup([validAddress]).componentInstance;
-    c.edit(c.addresses()[0]);
+    await c.edit(c.addresses()[0]);
     c.draft.update((a) => ({ ...a!, detail: '更正路二號' }));
     c.save();
     expect(c.addresses()[0].detail).toBe('測試路一號');
@@ -69,19 +70,19 @@ describe('AddressBook Mock lifecycle', () => {
     expect(c.draft()?.detail).toBe('更正路二號');
     http.expectNone(url + '/1');
   });
-  it('switches default through a versioned request and refreshes server truth', () => {
+  it('switches default through a versioned request and refreshes server truth', async () => {
     const c = setup([validAddress]).componentInstance;
-    c.makeDefault({ ...validAddress, isDefault: false });
+    await c.makeDefault({ ...validAddress, isDefault: false });
     const r = http.expectOne(url + '/1/default');
     expect(r.request.body).toEqual({ expectedVersion: 1 });
     r.flush({});
     http.expectOne(url).flush([validAddress]);
     expect(c.addresses()[0].isDefault).toBe(true);
   });
-  it('deletes only the selected version, with explicit confirmation', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('deletes only the selected version, with explicit confirmation', async () => {
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
     const c = setup([validAddress]).componentInstance;
-    c.remove(validAddress);
+    await c.remove(validAddress);
     const r = http.expectOne(url + '/1');
     expect(r.request.method).toBe('DELETE');
     expect(r.request.body.expectedVersion).toBe(1);
@@ -89,9 +90,9 @@ describe('AddressBook Mock lifecycle', () => {
     http.expectOne(url).flush([]);
     expect(c.addresses()).toEqual([]);
   });
-  it('rejects incomplete and mismatched data before a write', () => {
+  it('rejects incomplete and mismatched data before a write', async () => {
     const c = setup().componentInstance;
-    c.edit();
+    await c.edit();
     c.save();
     expect(c.error()).toContain('姓名');
     http.expectNone((r) => r.method !== 'GET');
@@ -102,28 +103,28 @@ describe('AddressBook Mock lifecycle', () => {
     ).toBeGreaterThan(2);
     expect(addressErrors({ ...validAddress, postalCode: '100000' })).not.toEqual([]);
   });
-  it('prompts before discarding unsaved edits and keeps data if cancelled', () => {
+  it('prompts before discarding unsaved edits and keeps data if cancelled', async () => {
     const c = setup().componentInstance;
-    c.edit();
+    await c.edit();
     c.draft.set({ ...validAddress });
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    c.cancel();
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);
+    await c.cancel();
     expect(c.draft()).not.toBeNull();
     const event = new Event('beforeunload', { cancelable: true });
     c.beforeUnload(event as BeforeUnloadEvent);
     expect(event.defaultPrevented).toBe(true);
   });
-  it('renders a labelled single-address editing panel and real buttons', () => {
+  it('renders a labelled single-address editing panel and real buttons', async () => {
     const f = setup();
-    f.componentInstance.edit();
+    await f.componentInstance.edit();
     f.detectChanges();
     expect(f.nativeElement.querySelector('[aria-label="地址編輯面板"]')).not.toBeNull();
     expect(f.nativeElement.querySelectorAll('label input').length).toBeGreaterThan(2);
     expect(f.nativeElement.querySelector('select')).not.toBeNull();
   });
-  it('keeps one request key and only queries after an unknown create result', () => {
+  it('keeps one request key and only queries after an unknown create result', async () => {
     const c = setup().componentInstance;
-    c.edit();
+    await c.edit();
     c.draft.set({ ...validAddress, id: undefined, version: undefined });
     c.save();
     const first = http.expectOne(url),

@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { dialogs } from '../../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { CommerceAdminApi, CommerceRefund, commerceMessage } from './commerce-admin-api';
@@ -13,6 +14,7 @@ const STATUS: Record<string, string> = { requested: '待審核', approved: '已�
   styleUrl: './commerce-admin.css',
 })
 export class AdminRefunds {
+  private readonly dialog = dialogs;
   private readonly api = inject(CommerceAdminApi);
   readonly refunds = signal<CommerceRefund[]>([]);
   readonly loading = signal(true);
@@ -43,7 +45,7 @@ export class AdminRefunds {
     await this.run(() => this.api.decideRefund(r.id, true, this.reference.trim()), `退款 #${r.id} 已登錄完成，相關點數已回收。`);
   }
   async reject(r: CommerceRefund) {
-    if (!confirm(`確定拒絕訂單 #${r.order_id} 的退款申請？`)) return;
+    if (!(await this.dialog.confirm(`確定拒絕訂單 #${r.order_id} 的退款申請？`, { okText: '拒絕退款', danger: true }))) return;
     await this.run(() => this.api.decideRefund(r.id, false, ''), `退款 #${r.id} 已拒絕。`);
   }
   private async run(action: () => Promise<unknown>, done: string) {

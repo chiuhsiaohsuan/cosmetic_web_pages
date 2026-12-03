@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { dialogs } from '../shared/dialog';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -26,7 +27,7 @@ describe('Login', () => {
     expect(component).toBeTruthy();
   });
   it('shows a useful message for a code-only local account rejection and never retries login', () => {
-    const popup=vi.spyOn(window,'alert').mockImplementation(()=>{});
+    const popup=vi.spyOn(dialogs, 'alert').mockResolvedValue();
     try {
       component.email='synthetic@example.invalid';component.password='synthetic-login-password';component.login();
       const http=TestBed.inject(HttpTestingController);

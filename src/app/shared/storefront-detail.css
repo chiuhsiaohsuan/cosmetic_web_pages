@@ -125,7 +125,11 @@ body .sf-grid .sf-card .sf-card-image img { position: static; width: 100%; heigh
 body .sf-grid .sf-card-body { display: flex; flex: 1; flex-direction: column; gap: 6px; margin: 0; padding: 18px 20px 20px; text-align: left; }
 /* The whole card opens the item (the title link covers the card; buttons inside stay on top). */
 body .sf-grid .sf-card .sf-card-name a::after { content: ""; position: absolute; inset: 0; z-index: 2; }
-body .sf-grid .sf-card .view-product { z-index: 3; }
+/* The whole card opens the product, so the old 查看商品 button over the image is not shown (it covered the bottle). */
+body .sf-grid .sf-card .view-product { display: none; }
+body .sf-grid .sf-card:hover .sf-card-name, body .sf-grid .sf-card:hover .sf-card-name a { text-decoration: underline; text-underline-offset: 4px; }
+body .sf-grid .sf-card .sf-card-image img { transition: transform .45s cubic-bezier(.2, .7, .2, 1); }
+body .sf-grid .sf-card:hover .sf-card-image img { transform: scale(1.04); }
 body .sf-grid .sf-card-name, body .sf-grid .sf-card-name a { min-height: 0 !important; margin: 0; color: #2f3b30; font-family: inherit; font-size: 16px; font-weight: 500; line-height: 1.5; letter-spacing: .02em; text-decoration: none; }
 body .sf-grid .sf-card-meta { display: -webkit-box; margin: 0; overflow: hidden; color: #6f7a6b; font-size: 13px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 body .sf-grid .sf-card-price { display: grid; gap: 2px; margin: auto 0 0; padding-top: 6px; }
