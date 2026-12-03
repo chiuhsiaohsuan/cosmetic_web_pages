@@ -11,6 +11,8 @@ export interface AdminOrderListResponse {
   page: number;
   limit: number;
   totalPages: number;
+  /** Orders per delivery method under the same filters (without the delivery filter); code 'none' = not recorded. */
+  deliveries?: { code: string; label: string; total: number }[];
 }
 
 @Injectable({
@@ -34,8 +36,8 @@ export class AdminOrderService {
 
   constructor(private http: HttpClient) {}
 
-  getOrders(page = 1, limit = 10, scope = 'all', type = 'all', orderId='') {
-    return this.http.get<AdminOrderListResponse>(`${this.apiUrl}?page=${page}&limit=${limit}&scope=${scope}${type === 'all' ? '' : '&type=' + type}${orderId?'&order_id='+encodeURIComponent(orderId):''}`, {
+  getOrders(page = 1, limit = 10, scope = 'all', type = 'all', orderId='', delivery = '') {
+    return this.http.get<AdminOrderListResponse>(`${this.apiUrl}?page=${page}&limit=${limit}&scope=${scope}${type === 'all' ? '' : '&type=' + type}${orderId?'&order_id='+encodeURIComponent(orderId):''}${delivery ? '&delivery=' + encodeURIComponent(delivery) : ''}`, {
       withCredentials: true,
     });
   }

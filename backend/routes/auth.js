@@ -176,22 +176,25 @@ function createAuthRouter({
     // Birthday and phone are optional on the form: a blank value is stored as NULL. Strict MySQL rejects ''
     // for a DATE column, which used to fail every registration that skipped the birthday.
     const optionalText = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+    const nameValue = optionalText(name);
+    if (!nameValue) return res.status(400).json({ success: false, field: 'name', message: '請輸入姓名' });
+    if (nameValue.length > 100) return res.status(400).json({ success: false, field: 'name', message: '姓名最多 100 字' });
     const birthdayValue = optionalText(birthday);
     const phoneValue = optionalText(phone);
     if (birthdayValue && !(/^\d{4}-\d{2}-\d{2}$/.test(birthdayValue) &&
         !Number.isNaN(Date.parse(birthdayValue + 'T00:00:00Z')) &&
         new Date(birthdayValue + 'T00:00:00Z').toISOString().slice(0, 10) === birthdayValue)) {
-      return res.status(400).json({ success: false, message: '出生年月日格式不正確' });
+      return res.status(400).json({ success: false, field: 'birthday', message: '出生年月日格式不正確' });
     }
     if (phoneValue && phoneValue.length > 30) {
-      return res.status(400).json({ success: false, message: '手機號碼過長' });
+      return res.status(400).json({ success: false, field: 'phone', message: '手機號碼過長' });
     }
     const bcrypt = require('bcrypt');
     const hashPassword = await bcrypt.hash(password, 10);
     // Verified self-registration grants buyer membership, never a client-selected role.
     const sql = `INSERT INTO users(name,birthday,password,phone,email,status,role)VALUES(?,?,?,?,?,?,'member')`;
 
-    db.query(sql, [name, birthdayValue, hashPassword, phoneValue, email, 'active'], (err, result) => {
+    db.query(sql, [nameValue, birthdayValue, hashPassword, phoneValue, email, 'active'], (err, result) => {
       if (err) {
         return res
           .status(err.code === 'ER_DUP_ENTRY' ? 409 : 500)

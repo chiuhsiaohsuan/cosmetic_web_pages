@@ -14,6 +14,7 @@ import { AuthService } from '../services/auth';
 import { CartService } from '../services/cart';
 import { NotificationBell, NotificationStore } from '../member/notifications';
 import { COMMERCE_RELEASE_UI } from '../commerce/commerce-features';
+import { CatalogApi } from '../catalog/catalog-api';
 
 @Component({
   selector: 'app-navbar',
@@ -24,7 +25,9 @@ import { COMMERCE_RELEASE_UI } from '../commerce/commerce-features';
 })
 export class Navbar implements OnInit {
   releaseUI=inject(COMMERCE_RELEASE_UI);
-  divisions=BUSINESS_DIVISIONS;
+  /** Only divisions the back office has switched on (啟用 + 顯示在前台選單); none are listed until the API answers. */
+  divisions=signal<readonly (typeof BUSINESS_DIVISIONS)[number][]>([]);
+  private catalog=inject(CatalogApi);
   private suppressProductHover=false;
   openProducts(){if(!this.suppressProductHover&&window.innerWidth>1024&&window.matchMedia('(hover:hover)').matches)this.productOpen.set(true);}
   leaveProducts(){this.suppressProductHover=false;if(window.innerWidth>1024&&!this.host.nativeElement.querySelector('.product-disclosure')?.contains(document.activeElement))this.productOpen.set(false);}
@@ -159,6 +162,13 @@ export class Navbar implements OnInit {
   constructor(public auth: AuthService) {}
 
   ngOnInit() {
+    this.catalog.divisions().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (response) => {
+        const live = new Set(response.items.map((d) => d.code));
+        this.divisions.set(BUSINESS_DIVISIONS.filter((d) => live.has(d.slug)));
+      },
+      error: () => this.divisions.set([]),
+    });
     this.router.events.pipe(takeUntilDestroyed(this.destroy)).subscribe((event) => {
       if (event instanceof NavigationEnd) {
         this.closeMenu();

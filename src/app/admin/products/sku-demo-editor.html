@@ -1,5 +1,5 @@
 <section class="admin-workspace">
- @if(!embedded()){<header class="page-header"><div><h1>商品規格管理</h1><p>共用商品資訊，一次管理各規格。</p></div><a class="admin-back-link" routerLink="/admin/products">返回商品管理</a></header>}
+ @if(!embedded()){<header class="page-header"><div><h1>商品規格管理</h1><p>共用商品資訊，一次管理各規格。</p></div><a class="admin-back-link admin-action-back" routerLink="/admin/products">返回商品管理</a></header>}
  @if(!port){<app-admin-state title="規格主檔管理尚未開放" detail="完整 SKU Schema 與 API 尚未建置，此頁不提供正式寫入。"/>}
  @if(error()){<p class="admin-notice" role="alert">{{error()}}</p>}
  @if(message()){<p class="admin-notice" role="status">{{message()}}</p>}
@@ -8,8 +8,8 @@
  @if(!embedded()){<app-sku-demo-scenarios [familyId]="d.id" (changed)="read()"/>}
  <form #form="ngForm" (ngSubmit)="save()">
  <section class="admin-form-card"><h2>商品共用資訊</h2><div class="family-fields">
- <label>商品名稱<input name="family-name" [(ngModel)]="d.name" required maxlength="100"/></label>
- @if(d.id===0){<label>所屬業務<select name="sku-division" aria-label="多規格所屬業務" [ngModel]="d.division" (ngModelChange)="changeDivision($event)">@for(division of divisions;track division.slug){<option [value]="division.slug">{{division.name}}</option>}</select></label><label>商品分類<select name="sku-category" aria-label="多規格商品分類" [(ngModel)]="d.categoryId" required><option [ngValue]="undefined">請選擇商品分類</option>@for(c of port!.categories(d.division);track c.id){<option [ngValue]="c.id">{{c.name}}</option>}</select></label>}@else{<div><p>業務：{{divisionName(d.division)}}</p><p>分類：{{d.category}}</p></div>}
+ <label><span class="field-label">商品名稱<span class="req" aria-hidden="true">*</span></span><input name="family-name" [(ngModel)]="d.name" required maxlength="100"/></label>
+ @if(d.id===0){<label>所屬業務<select name="sku-division" aria-label="多規格所屬業務" [ngModel]="d.division" (ngModelChange)="changeDivision($event)">@for(division of divisions;track division.slug){<option [value]="division.slug">{{division.name}}</option>}</select></label><label><span class="field-label">商品分類<span class="req" aria-hidden="true">*</span></span><select name="sku-category" aria-label="多規格商品分類" [(ngModel)]="d.categoryId" required><option [ngValue]="undefined">請選擇商品分類</option>@for(c of port!.categories(d.division);track c.id){<option [ngValue]="c.id">{{c.name}}</option>}</select></label>}@else{<div><p>業務：{{divisionName(d.division)}}</p><p>分類：{{d.category}}</p></div>}
  <label class="family-description">商品介紹<textarea name="family-description" [(ngModel)]="d.description" maxlength="3000" rows="3"></textarea></label>
  <label>共用主圖<input type="file" accept="image/png,image/jpeg,image/webp" (change)="image($event)"/><img class="sku-thumb" [src]="api.getImageUrl(d.image)" alt="共用主圖預覽"/></label>
  </div><details class="sku-content"><summary>商品展示內容（選填）</summary><app-product-layout-editor area="basic" [value]="d.contentLayout" (valueChange)="d.contentLayout=$event"/><app-product-layout-editor area="content" [value]="d.contentLayout" (valueChange)="d.contentLayout=$event"/></details></section>
@@ -25,7 +25,7 @@
  <td><img class="sku-thumb" [src]="api.getImageUrl(s.image||d.image)" [alt]="s.label+' 圖片預覽'"/><input type="file" [attr.aria-label]="'規格圖片 '+(i+1)" accept="image/png,image/jpeg,image/webp" (change)="image($event,s)"/><button type="button" class="secondary" (click)="s.image=''">使用共用圖</button></td>
  <td>@if(s.id===null){<button type="button" class="danger-outline" (click)="remove(s)">移除未存規格</button>}@else{<span>可停用</span>}</td>
  </tr>}</tbody></table></div></section>
- <div class="form-actions"><button type="submit" [disabled]="form.invalid">套用至本分頁 Demo</button>@if(previewId()){<a class="admin-secondary-link" [routerLink]="['/product',previewId()]">查看前台展示</a>}</div>
+ <div class="form-actions"><button type="submit">套用至本分頁 Demo</button>@if(previewId()){<a class="admin-secondary-link" [routerLink]="['/product',previewId()]">查看前台展示</a>}</div>
  </form>
  }
 </section>

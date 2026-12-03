@@ -42,3 +42,8 @@
 /* Column titles and values centred, except the product name. */
 .product-head > span:not(.col-name), .row-link > span:not(.col-name):not(.col-edit) { text-align: center; justify-self: stretch; }
 .col-variants { justify-items: center; }
+
+/* Lists: every column centred, including the product name column (2026-12-02). */
+.product-head > span, .row-link > span { text-align: center !important; justify-self: stretch; }
+.col-name { justify-content: center; }
+.col-edit { text-align: center !important; }

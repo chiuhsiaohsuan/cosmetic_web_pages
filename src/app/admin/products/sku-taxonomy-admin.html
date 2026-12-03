@@ -71,7 +71,7 @@
       <form (ngSubmit)="save()">
         <h3>{{ d.id ? '編輯' : '新增' }}{{ levelLabel[d.level] }}</h3>
         @if (parentName()) { <p class="parent">所屬：{{ parentName() }}</p> }
-        <label>名稱
+        <label><span class="field-label">名稱<span class="req" aria-hidden="true">*</span></span>
           <input name="name" [(ngModel)]="d.name" [maxlength]="nameLimit[d.level]" required autofocus />
         </label>
         @if (!d.id && d.level !== 'division') {
@@ -86,7 +86,13 @@
         <label class="check"><input type="checkbox" name="isActive" [(ngModel)]="d.isActive" /> 啟用</label>
         <label class="check"><input type="checkbox" name="showInNav" [(ngModel)]="d.showInNav" [disabled]="!d.isActive" /> 顯示在前台選單</label>
         @if (dialogError()) { <p class="notice error" role="alert">{{ dialogError() }}</p> }
+        @if (d.id && d.level !== 'division' && hasChildren()) {
+          <small>此母分類下還有分類，需先刪除底下所有分類才能刪除母分類。</small>
+        }
         <div class="dialog-actions">
+          @if (d.id && d.level !== 'division') {
+            <button type="button" class="danger" (click)="remove()" [disabled]="saving() || hasChildren()">刪除</button>
+          }
           <button type="button" class="secondary" (click)="close()" [disabled]="saving()">取消</button>
           <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? '儲存中…' : '儲存' }}</button>
         </div>

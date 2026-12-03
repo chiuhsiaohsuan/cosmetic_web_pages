@@ -199,6 +199,8 @@ export class Orders {
     this.unlockScroll();
     this.selectedCancelOrder.set(null);
   }
+  /** Spaces only: marked invalid so the submit stops on this field (an empty one is caught by `required`). */
+  otherReasonBlank() { return this.otherReason.length > 0 && !this.otherReason.trim(); }
   confirmCancel() {
     const order = this.selectedCancelOrder(),
       reason = this.cancelReason === '其他' ? this.otherReason.trim() : this.cancelReason;

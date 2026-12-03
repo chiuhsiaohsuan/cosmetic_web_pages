@@ -16,7 +16,7 @@ type Pending = { key: string; action: string; admin: boolean; orderId?: string }
 const taipeiLocal = (ms: number) => new Date(ms + 8 * 3_600_000).toISOString().slice(0, 19);
 type View = 'catalog' | 'list' | 'detail';
 const MEMBER_FILTERS = [['', '全部'], ['awaiting_payment', '待匯款'], ['awaiting_review', '待核帳'], ['cancelled', '已取消']] as const;
-const ADMIN_FILTERS = [['awaiting_dispatch', '待出貨'], ['awaiting_review', '待核帳'], ['paid', '運費已核帳'], ['no_payment_required', '免運已成立'], ['awaiting_payment', '待匯款'],
+const ADMIN_FILTERS = [['awaiting_dispatch', '待出貨'], ['awaiting_review', '待核帳'], ['paid', '運費已核帳'], ['no_payment_required', '免運已成立'], ['linked', '合併寄送'], ['awaiting_payment', '待匯款'],
   ['cancelled', '已取消'], ['expired', '已逾期'], ['', '全部']] as const;
 
 // One page for the checkout-v2 flows, reusing the member/admin layouts. It never computes
@@ -124,7 +124,9 @@ export class PointsCheckoutPage implements OnInit {
   redeem() { const q = this.quote(); if (q && !this.locked()) this.write('redeem', q.request); }
 
   // ---------- orders ----------
-  setFilter(value: string) { if (this.locked()) return; this.filter.set(value); this.selected.set(null); this.reload(); }
+  setFilter(value: string) { if (this.locked()) return; this.filter.set(value); this.selected.set(null); this.closeExpiry(); this.reload(); }
+  /** Hides the overdue panel (kept while a batch result is still unconfirmed, so it can be resent safely). */
+  closeExpiry() { if (this.batchPending()) return; this.expiry.set(null); this.batchResult.set(null); this.picked.set({}); }
   reload(before: string | null = null) {
     this.loading.set(true);
     const done = (list: CheckoutOrder[], serverNow: string | undefined) => {

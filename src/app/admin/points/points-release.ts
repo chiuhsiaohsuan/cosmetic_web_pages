@@ -36,7 +36,7 @@ const ISSUES: Record<string, string> = {
 <section class="admin-workspace points-release">
   <header class="page-header">
     <div><h1>點數管理</h1></div>
-    <a class="admin-secondary-link" routerLink="/admin/points-mall">點數商城商品</a>
+    <a class="admin-secondary-link admin-action-link" routerLink="/admin/points-mall">點數商城商品</a>
   </header>
 
   <section class="admin-list-card">

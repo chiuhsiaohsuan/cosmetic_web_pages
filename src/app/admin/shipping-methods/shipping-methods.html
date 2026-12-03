@@ -1,7 +1,7 @@
 <section class="shipping-admin">
   <header class="page-header">
     <div><h1>配送方式</h1></div>
-    <button type="button" (click)="startCreate()" [disabled]="saving()">＋ 新增配送方式</button>
+    <button class="admin-action-create" type="button" (click)="startCreate()" [disabled]="saving()">＋ 新增配送方式</button>
   </header>
 
   @if (error()) {
@@ -22,10 +22,10 @@
         }
       </header>
       <div class="form-grid">
-        <label>名稱（會員看到的文字）
+        <label><span class="field-label">名稱（會員看到的文字）<span class="req" aria-hidden="true">*</span></span>
           <input name="label" [(ngModel)]="draft.label" maxlength="50" required />
         </label>
-        <label>運費（新台幣，整數）
+        <label><span class="field-label">運費（新台幣，整數）<span class="req" aria-hidden="true">*</span></span>
           <input name="fee" type="number" min="0" max="100000" step="1" [(ngModel)]="draft.fee" required />
         </label>
         @if (!editing()) {

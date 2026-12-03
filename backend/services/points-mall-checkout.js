@@ -558,15 +558,22 @@ ${date('shipments','shipped_at','shippedAt')} FROM shipments WHERE order_id=? OR
   }
   async function list(actor, { before = null, state = null } = {}, admin = false) {
     if (before !== null) V.id(before, 'sku');
-    if (state !== null && !['awaiting_payment','awaiting_review','paid','no_payment_required','cancelled','expired','linked_hold','linked_released',...(admin ? ['awaiting_dispatch'] : [])].includes(state)) fail('POINTS_STATE_INVALID', 400);
+    if (state !== null && !['awaiting_payment','awaiting_review','paid','no_payment_required','cancelled','expired','linked_hold','linked_released',...(admin ? ['awaiting_dispatch','linked'] : [])].includes(state)) fail('POINTS_STATE_INVALID', 400);
+    // Redemptions shipped together with a general order form their own group (合併寄送) for admins; they are not
+    // listed under 免運已成立 even though no shipping payment is needed.
+    const LINKED = 'EXISTS (SELECT 1 FROM points_mall_order_links l WHERE l.redemption_order_id=o.id)';
+    const condition = state === 'awaiting_dispatch'
+      ? "(p.payment_state IN ('paid','no_payment_required') AND o.order_status='已成立' AND p.debit_txn_id IS NOT NULL)"
+      : state === 'linked' ? LINKED
+      : state === 'no_payment_required' && admin ? `(p.payment_state='no_payment_required' AND NOT ${LINKED})`
+      : '(? IS NULL OR p.payment_state=?)';
+    const conditionArgs = condition.includes('?') ? [state, state] : [];
     return transaction(async c => {
       await authorize(c, actor, admin, false);
       const [rows] = await c.query(`SELECT CAST(o.id AS CHAR) AS id FROM orders o JOIN points_redemption_orders p ON p.order_id=o.id
 WHERE o.payment_method='points' AND p.product_id IS NULL AND (?=1 OR o.user_id=?)
-AND (? IS NULL OR o.id<?) AND ${state === 'awaiting_dispatch'
-  ? "(p.payment_state IN ('paid','no_payment_required') AND o.order_status='已成立' AND p.debit_txn_id IS NOT NULL)"
-  : '(? IS NULL OR p.payment_state=?)'} ORDER BY o.id DESC LIMIT 21`,
-      [admin ? 1 : 0, actor.ownerId, before, before, ...(state === 'awaiting_dispatch' ? [] : [state, state])]);
+AND (? IS NULL OR o.id<?) AND ${condition} ORDER BY o.id DESC LIMIT 21`,
+      [admin ? 1 : 0, actor.ownerId, before, before, ...conditionArgs]);
       const data = []; for (const row of rows.slice(0,20)) data.push(await inspectIn(c, actor, row.id, admin));
       return { data, nextBefore: rows.length > 20 ? rows[19].id : null, serverNow: now() };
     }, true);

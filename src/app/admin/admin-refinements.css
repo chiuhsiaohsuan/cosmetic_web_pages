@@ -1,14 +1,14 @@
-/* Consistent scanning: text left aligned, numeric product columns right aligned. */
+/* Tables: headings and cells centred (2026-12-02, replaces the earlier left/right alignment). */
 app-admin-layout .content table th,
 app-admin-layout .content table td,
 app-admin-layout .content .admin-list-card th,
 app-admin-layout .content .product-admin-table th,
 app-admin-layout .content [role='columnheader'],
 app-admin-layout .content [role='cell'] {
-  text-align: left !important;
+  text-align: center !important;
 }
 app-admin-layout .content table td :is(.row-actions, .category-actions, .status-actions, .payment-actions, .order-control) {
-  justify-content: flex-start !important;
+  justify-content: center !important;
 }
 app-admin-layout .content table td :is(.action-cell, .status-actions, .payment-actions) {
   align-items: center !important;
@@ -21,7 +21,7 @@ app-admin-layout .content td[data-label]::before {
   text-align: left !important;
 }
 app-admin-layout .content .product-admin-table :is(th,td):is(:nth-child(4),:nth-child(5)) {
-  text-align: right !important;
+  text-align: center !important;
 }
 app-admin-layout .content .admin-legacy-actions {
   margin: 20px 0 0;

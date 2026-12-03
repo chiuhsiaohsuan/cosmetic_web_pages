@@ -1,12 +1,24 @@
 const router = require('express').Router();
 const s = require('../services/orders');
 router.use(require('../middleware/verifyToken'), require('../middleware/verifyAdmin'));
+// The customer's delivery method lives in the order item snapshots: general orders under
+// shipping.delivery, points-mall orders under delivery. Older orders have none.
+const DELIVERY_CODE = `COALESCE(JSON_UNQUOTE(JSON_EXTRACT(oi.product_snapshot,'$.shipping.delivery.code')),JSON_UNQUOTE(JSON_EXTRACT(oi.product_snapshot,'$.delivery.code')))`;
+const DELIVERY_LABEL = `COALESCE(JSON_UNQUOTE(JSON_EXTRACT(oi.product_snapshot,'$.shipping.delivery.label')),JSON_UNQUOTE(JSON_EXTRACT(oi.product_snapshot,'$.delivery.label')))`;
+const DELIVERY_CODE_PATTERN = /^[a-z][a-z0-9_]{1,31}$/;
 router.get(
   '/',
   s.run(async (req) => {
     const page = Math.max(1, parseInt(req.query.page) || 1),
       limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 10));
-    const filters = { all: '1=1', ongoing: "order_status NOT IN ('已完成','已取消')", history: "order_status='已完成'", cancelled: "order_status='已取消'" };
+    const filters = {
+      all: '1=1',
+      ongoing: "order_status NOT IN ('已完成','已取消')",
+      // Ready to pack: established, paid (or cash on delivery / points), not yet handed to the carrier.
+      to_ship: "order_status='已成立' AND (payment_status='已付款' OR payment_method IN ('cash_on_delivery','points'))",
+      history: "order_status='已完成'",
+      cancelled: "order_status='已取消'",
+    };
     const scope = req.query.scope || 'all';
     if (!Object.hasOwn(filters, scope)) s.fail('無效訂單分區');
     const type = req.query.type || 'all';
@@ -14,10 +26,25 @@ router.get(
     let where = filters[scope] + (type === 'points_redemption' ? " AND payment_method='points'" : type === 'cash' ? " AND payment_method<>'points'" : '');
     const args=[];
     if(req.query.order_id){where+=' AND id=?';args.push(require('../services/admin-id-filter').adminId(req.query.order_id));}
-    const [[count]] = args.length ? await s.pool.query(`SELECT COUNT(*) AS total FROM orders WHERE ${where}`,args) : await s.pool.query(`SELECT COUNT(*) AS total FROM orders WHERE ${where}`);
+    // Delivery counts follow every filter except the delivery one, so the chips show what each choice would list.
+    const baseWhere = where, baseArgs = [...args];
+    const delivery = req.query.delivery;
+    if (delivery !== undefined && delivery !== '') {
+      if (delivery === 'none') where += ` AND NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=orders.id AND ${DELIVERY_CODE} IS NOT NULL)`;
+      else {
+        if (typeof delivery !== 'string' || !DELIVERY_CODE_PATTERN.test(delivery)) s.fail('無效寄送方式');
+        where += ` AND EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=orders.id AND ${DELIVERY_CODE}=?)`;
+        args.push(delivery);
+      }
+    }
+    const [[count]] = await s.pool.query(`SELECT COUNT(*) AS total FROM orders WHERE ${where}`, args);
     const [rows] = await s.pool.query(
       `SELECT id FROM orders WHERE ${where} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`,
       [...args,limit, (page - 1) * limit],
+    );
+    const [deliveryRows] = await s.pool.query(
+      `SELECT d.code,MAX(d.label) AS label,COUNT(*) AS total FROM (SELECT orders.id,(SELECT ${DELIVERY_CODE} FROM order_items oi WHERE oi.order_id=orders.id AND ${DELIVERY_CODE} IS NOT NULL LIMIT 1) AS code,(SELECT ${DELIVERY_LABEL} FROM order_items oi WHERE oi.order_id=orders.id AND ${DELIVERY_CODE} IS NOT NULL LIMIT 1) AS label FROM orders WHERE ${baseWhere}) d GROUP BY d.code ORDER BY d.code IS NULL,d.code`,
+      baseArgs,
     );
     return {
       data: await Promise.all(rows.map((o) => s.detail(o.id))),
@@ -25,6 +52,7 @@ router.get(
       page,
       limit,
       totalPages: Math.max(1, Math.ceil(count.total / limit)),
+      deliveries: deliveryRows.map((r) => ({ code: r.code ?? 'none', label: r.code ? r.label : '未記錄寄送方式', total: Number(r.total) })),
     };
   }),
 );

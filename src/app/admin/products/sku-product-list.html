@@ -2,11 +2,11 @@
   <header class="page-header">
     <div><h1>商品管理</h1></div>
     <div class="header-actions">
-      <a class="admin-secondary-link" routerLink="/admin/product-categories">商品分類</a>
+      <a class="admin-secondary-link admin-action-link" routerLink="/admin/product-categories">商品分類</a>
       @if (isService()) {
-        <a class="admin-primary-link" routerLink="/admin/services/new">＋ 新增療程</a>
+        <a class="admin-primary-link admin-action-create" routerLink="/admin/services/new">＋ 新增療程</a>
       } @else {
-        <a class="admin-primary-link" routerLink="/admin/products/families/add">＋ 新增商品</a>
+        <a class="admin-primary-link admin-action-create" routerLink="/admin/products/families/add">＋ 新增商品</a>
       }
     </div>
   </header>

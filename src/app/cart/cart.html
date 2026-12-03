@@ -16,7 +16,7 @@
         <p>
           登入後套用會員價，並保留本次選購商品。
           @if (cartService.potentialSavings() > 0) {
-            本次購物可省 NT$ {{ cartService.potentialSavings() | number: '1.2-2' }}。
+            本次購物可省 NT$ {{ cartService.potentialSavings() | number: '1.0-0' }}。
           }
         </p>
       </div>
@@ -79,7 +79,7 @@
               </button>
             </div>
             <div class="line-prices">
-              <span>一般單價 NT$ {{ cartService.regularPrice(item) | number: '1.2-2' }}</span>
+              <span>一般單價 NT$ {{ cartService.regularPrice(item) | number: '1.0-0' }}</span>
               @if (
                 cartService.isMember() &&
                 cartService.unitPrice(item) < cartService.regularPrice(item)
@@ -88,7 +88,7 @@
                   >會員折扣 −NT$
                   {{
                     cartService.lineDiscount(item)
-                      | number: '1.2-2'
+                      | number: '1.0-0'
                   }}</span
                 >
               }
@@ -114,7 +114,7 @@
               </div>
               <strong
                 >小計 NT$
-                {{ cartService.lineTotal(item) | number: '1.2-2' }}</strong
+                {{ cartService.lineTotal(item) | number: '1.0-0' }}</strong
               >
             </div>
           </article>
@@ -129,17 +129,17 @@
           </div>
           <div>
             <dt>商品原價</dt>
-            <dd>NT$ {{ cartService.regularTotal() | number: '1.2-2' }}</dd>
+            <dd>NT$ {{ cartService.regularTotal() | number: '1.0-0' }}</dd>
           </div>
           @if (cartService.isMember()) {
             <div class="discount">
               <dt>會員折扣</dt>
-              <dd>−NT$ {{ cartService.memberDiscount() | number: '1.2-2' }}</dd>
+              <dd>−NT$ {{ cartService.memberDiscount() | number: '1.0-0' }}</dd>
             </div>
           }
           <div class="total">
             <dt>商品總額</dt>
-            <dd>NT$ {{ totalPrice() | number: '1.2-2' }}</dd>
+            <dd>NT$ {{ totalPrice() | number: '1.0-0' }}</dd>
           </div>
         </dl>
         <p>實際金額與配送費用，以結帳確認為準。</p>

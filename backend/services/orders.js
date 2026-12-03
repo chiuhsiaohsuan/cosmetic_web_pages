@@ -75,9 +75,16 @@ async function detail(id, userId) {
     if (l) linked_order_id = String(Number(l.cash_order_id) === Number(id) ? l.redemption_order_id : l.cash_order_id);
   } catch (e) { if (e.code && e.code !== 'ER_NO_SUCH_TABLE') throw e; } // informational: no table yet (pre-051) or a test double
   const { points_earn_policy: _internalEarnPolicy, ...orderDto } = rows[0];
+  // The delivery method the customer chose at checkout, from the item snapshots (general orders keep it under
+  // shipping.delivery, points-mall orders under delivery). Older orders have none.
+  let delivery = null;
+  for (const item of items) {
+    const d = item.sku_snapshot?.shipping?.delivery || item.sku_snapshot?.delivery;
+    if (d && typeof d.code === 'string' && typeof d.label === 'string') { delivery = { code: d.code, label: d.label, destination: d.destination === 'store' ? 'store' : 'address' }; break; }
+  }
   const time=require('./shipment-time');
   const shipmentDtos=shipments.map(s=>time.serialize(s,['shipped_at','delivered_at','status_updated_at']));
-  return { ...time.serialize(orderDto,['shipped_at']), order_type: redemption ? 'points_redemption' : 'cash', redemption, linked_order_id,
+  return { ...time.serialize(orderDto,['shipped_at']), order_type: redemption ? 'points_redemption' : 'cash', redemption, linked_order_id, delivery,
     items, shipments: userId===undefined?shipmentDtos:shipmentDtos.map(s=>({...s,tracking_url:trustedTrackingLink(s.tracking_url)})), payments, dispatch_version: dispatchVersion(rows[0].id, shipments[0]) };
 }
 async function create(body, userId, admin = false, requestKey, actorId = userId) {

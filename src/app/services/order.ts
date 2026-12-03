@@ -39,6 +39,8 @@ export interface Order {
   order_type?: 'cash' | 'points_redemption';
   /** Mixed checkout: the other order shipped together (cash order ↔ points redemption). */
   linked_order_id?: string | null;
+  /** Delivery method the customer chose at checkout (null for older orders). */
+  delivery?: { code: string; label: string; destination: 'address' | 'store' } | null;
   redemption?: { product_name_snapshot: string | null; quantity: number; points_each: number; points_spent: number; debit_txn_id: string; shipping_mode: string; shipping_fee: number; shipping_payment_status: string } | null;
   shipments?: Shipment[];
   customer_received_at?: string | null;

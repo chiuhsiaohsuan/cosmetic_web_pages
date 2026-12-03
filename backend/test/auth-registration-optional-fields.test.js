@@ -65,3 +65,14 @@ test('an impossible or malformed birthday is refused before any INSERT', async (
     assert.equal(h.inserts.length, 0);
   }
 });
+
+test('a blank name is refused before any INSERT; the name is stored trimmed', async () => {
+  const blank = harness();
+  const res = await blank.register('blank-name@example.invalid', { name: '   ' });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.field, 'name');
+  assert.equal(blank.inserts.length, 0);
+  const trimmed = harness();
+  assert.equal((await trimmed.register('trim-name@example.invalid', { name: '  王小明 ' })).body.success, true);
+  assert.equal(trimmed.inserts[0][0], '王小明');
+});

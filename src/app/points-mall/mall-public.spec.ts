@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { MallCartStore } from './mall-cart';
 import { MallCatalog, MallItem } from './mall-public';
 import { AuthService } from '../services/auth';
 import { of } from 'rxjs';
@@ -47,8 +48,13 @@ describe('public points mall', () => {
       expiring: { within30: 0, within7: 0, nextExpiryDate: null }, lifetime: { redeemed: 0, expired: 0, revoked: 0 }, timeZone: 'Asia/Taipei', asOf: '2026-11-27' });
     h.expectOne((r) => r.url.endsWith('/points-mall/public/items/42')).flush(item);
     f.detectChanges();
-    const redeem = Array.from(f.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>).find((a) => a.textContent!.includes('立即兌換'));
-    expect(redeem?.getAttribute('href')).toBe('/points-mall/42/confirm');
+    // 立即兌換 puts the item in the cart and opens the cart checkout (no separate member-centre page).
+    const router = TestBed.inject(Router);
+    const go = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const redeem = Array.from(f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find((b) => b.textContent!.includes('立即兌換'))!;
+    redeem.click();
+    expect(go).toHaveBeenCalledWith(['/checkout']);
+    expect(TestBed.inject(MallCartStore).items().map((i) => i.skuId)).toEqual(['42']);
     expect(f.nativeElement.textContent).toContain('加入購物車');
     expect(f.nativeElement.textContent).toContain('點數不足');
   });

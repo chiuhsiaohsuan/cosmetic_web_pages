@@ -7,6 +7,7 @@ import { SkuAdminApi, AdminFamily, AdminSku, SkuInput, TaxonomyData } from '../.
 import { COMMERCE_RELEASE_UI } from '../../commerce/commerce-features';
 import { environment } from '../../../enviroments/enviroment';
 import { ContentLayoutEditor } from './content-layout-editor';
+import { SortGroup, SortItem, moveItem } from '../../shared/sortable';
 import { ContentLayout, SKIN_TYPES, SkinTypeCode, cleanLayout, layoutFromTemplate, templateFor } from '../../shared/product-content-v2';
 import { CommerceAdminApi, CommerceService, commerceMessage } from '../commerce/commerce-admin-api';
 
@@ -47,7 +48,7 @@ const newRow = (): SkuRow => ({
  */
 @Component({
   selector: 'app-sku-family-editor',
-  imports: [FormsModule, RouterLink, ContentLayoutEditor],
+  imports: [FormsModule, RouterLink, ContentLayoutEditor, SortItem],
   templateUrl: './sku-family-editor.html',
   styleUrl: './sku-family-editor.css',
 })
@@ -203,6 +204,26 @@ export class SkuFamilyEditor implements OnDestroy {
     this.gallery.set(next);
   }
   removeGallery(index: number) { this.gallery.update((rows) => rows.filter((_, i) => i !== index)); }
+  /** Drag-and-drop order for gallery images and options; arrow keys on a focused item move it too. */
+  readonly gallerySort = new SortGroup((from, to) => this.gallery.update((rows) => moveItem(rows, from, to)));
+  readonly skuSort = new SortGroup((from, to) => this.rows.update((rows) => moveItem(rows, from, to)));
+  keyMoveGallery(event: KeyboardEvent, i: number) {
+    const d = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+    if (!d || i + d < 0 || i + d >= this.gallery().length) return;
+    event.preventDefault();
+    this.gallery.update((rows) => moveItem(rows, i, i + d));
+    const list = (event.currentTarget as HTMLElement).parentElement;
+    setTimeout(() => list?.querySelectorAll<HTMLElement>('figure')[i + d]?.focus());
+  }
+  keyMoveSku(event: KeyboardEvent, row: SkuRow) {
+    const d = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    if (!d) return;
+    event.preventDefault();
+    const at = this.rows().indexOf(row);
+    this.move(row, d);
+    const list = (event.target as HTMLElement).closest('.sku-list');
+    setTimeout(() => list?.querySelectorAll<HTMLElement>('.handle')[at + d]?.focus());
+  }
 
   // ---------- options ----------
   addSku() { if (this.rows().length < 30) this.rows.update((rows) => [...rows, newRow()]); }

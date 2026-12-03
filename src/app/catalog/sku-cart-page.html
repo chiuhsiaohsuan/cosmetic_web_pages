@@ -37,7 +37,7 @@
   }
   @if (store.loading()) {
     <div class="state" role="status">正在讀取購物車…</div>
-  } @else if (!store.lines().length && !mall.items().length && !store.error()) {
+  } @else if (!store.lines().length && !mall.items().length && !services.items().length && !store.error()) {
     <div class="state">
       <h2>購物車尚無商品</h2>
       <a routerLink="/products">探索商品與服務</a>
@@ -53,9 +53,9 @@
             <a [routerLink]="['/product', line.skuId]">{{ line.name }}</a>
             <p class="spec">{{ line.label || '規格暫不可用' }}</p>
             @if (line.regularPrice !== null) {
-              <p>NT$ {{ line.regularPrice | number: '1.2-2' }}</p>
+              <p>NT$ {{ line.regularPrice | number: '1.0-0' }}</p>
               @if (line.memberPrice !== null) {
-                <p class="member">會員價 NT$ {{ line.memberPrice | number: '1.2-2' }}</p>
+                <p class="member">會員價 NT$ {{ line.memberPrice | number: '1.0-0' }}</p>
               }
             }
             @if (line.status !== 'available') {
@@ -88,7 +88,7 @@
           </div>
           <div class="subtotal">
             @if (line.subtotal !== null) {
-              <span>小計</span><strong>NT$ {{ line.subtotal | number: '1.2-2' }}</strong>
+              <span>小計</span><strong>NT$ {{ line.subtotal | number: '1.0-0' }}</strong>
             }
             <button class="remove" (click)="store.set(line.skuId, 0)" [disabled]="store.busy()">
               移除
@@ -130,33 +130,89 @@
         <p class="notice">兌換商品會與一般商品合併寄送，只收一次運費。點數會先保留，一般商品訂單付款確認後才正式扣除；若一般訂單取消或逾期，保留的點數會自動退回。</p>
       }
     }
+    @if (services.items().length) {
+      <h2 class="cart-section-title" id="cart-treatments">療程</h2>
+      <section class="items service-items" aria-label="療程">
+        @for (t of services.items(); track t.serviceId) {
+          <article class="line">
+            <img [src]="api.image(t.imageUrl)" [alt]="t.name" />
+            <div class="description">
+              <a [routerLink]="['/services', t.serviceId]">{{ t.name }}</a>
+              <p class="spec">療程服務・付款核對後預約時段</p>
+              @if (t.memberPrice !== null && t.memberPrice !== t.price) { <p>NT$ {{ t.price | number: '1.0-0' }}</p> }
+              <p class="member">{{ t.memberPrice !== null ? '會員價 ' : '' }}NT$ {{ (t.memberPrice ?? t.price) | number: '1.0-0' }}</p>
+            </div>
+            <div class="quantity fixed" aria-label="數量">1 次</div>
+            <div class="subtotal">
+              <span>小計</span><strong>NT$ {{ (t.memberPrice ?? t.price) | number: '1.0-0' }}</strong>
+              <button class="remove" (click)="services.remove(t.serviceId)" [disabled]="serviceBusy()">移除</button>
+            </div>
+          </article>
+        }
+      </section>
+      @if (store.lines().length) {
+        <p class="notice">療程不收運費，結帳時會與一般商品一起建立訂單，<strong>合併一次匯款</strong>；完成匯款核對後即可到「我的療程」預約時段。</p>
+      } @else if (!checkout()) {
+        <p class="notice">療程不需寄送、不收運費。{{ services.items().length > 1 ? '多項療程會合併一次匯款。' : '' }}完成匯款核對後即可到「我的療程」預約時段。</p>
+      }
+      @if (checkout() && !store.lines().length) {
+      <form class="service-checkout" (ngSubmit)="checkoutServices()">
+        <div class="service-checkout-head">
+          <h3>療程結帳</h3>
+          <p>{{ mall.items().length ? '點數兌換商品的運費另依兌換流程處理；' : '' }}{{ services.items().length > 1 ? '每項療程各建立一張訂單，合併一次匯款。' : '建立療程訂單後依訂單資訊匯款。' }}完成匯款核對後即可到「我的療程」預約時段。</p>
+        </div>
+        <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
+        <div class="service-contact">
+          <label><span class="field-label">姓名<span class="req" aria-hidden="true">*</span></span><input name="svcName" [(ngModel)]="serviceContact.name" maxlength="50" autocomplete="name" required /></label>
+          <label><span class="field-label">電話<span class="req" aria-hidden="true">*</span></span><input name="svcPhone" [(ngModel)]="serviceContact.phone" type="tel" inputmode="tel" maxlength="10" autocomplete="tel" required pattern="0[0-9]{8,9}" title="請輸入 09 開頭手機或含區碼市話，例如 0912345678" /></label>
+          <label><span class="field-label">Email<span class="req" aria-hidden="true">*</span></span><input name="svcEmail" [(ngModel)]="serviceContact.email" type="email" maxlength="254" autocomplete="email" required /></label>
+        </div>
+        <div class="service-checkout-foot">
+          <p>療程合計 <strong>NT$ {{ services.total() | number: '1.0-0' }}</strong>・付款方式：銀行匯款</p>
+          <button type="submit" class="primary" [disabled]="serviceBusy() || !store.logged()">{{ serviceBusy() ? '建立訂單中…' : '確認療程訂單' }}</button>
+        </div>
+      </form>
+      }
+    }
+    @if (serviceResult(); as r) {
+      <div class="service-result" role="status">
+        @if (r.created.length) {
+          <p>已建立 {{ r.created.length }} 張療程訂單：@for (c of r.created; track c.serviceId) { <span class="pill">{{ c.name }}@if (c.orderId) { ・#{{ c.orderId }} }</span> }</p>
+          <p>請到「我的訂單」查看匯款資訊並完成匯款申報。 <a routerLink="/orders">前往我的訂單 →</a></p>
+        }
+        @for (f of r.failed; track f.serviceId) { <p class="error">{{ f.name }}：{{ f.message }}</p> }
+      </div>
+    }
     @if (!store.logged()) {
       <div class="notice">
         <p>登入會員後可保存購物車並享會員價，結帳時會確認最新價格。</p>
         <a routerLink="/login" [queryParams]="{ returnUrl: '/cart' }">登入／加入會員</a>
       </div>
-    } @else if (!checkout()) {
+    } @else if (!checkout() && (store.lines().length || mall.items().length || services.items().length)) {
       <aside class="cart-total">
         @if (store.lines().length) {
-        <p>商品原價 NT$ {{ regularSubtotal() | number:'1.2-2' }}</p>
-        <p>會員折扣 − NT$ {{ discount() | number:'1.2-2' }}</p>
-        <strong>商品合計 NT$ {{ subtotal() | number:'1.2-2' }}</strong>
+        <p>商品原價 NT$ {{ regularSubtotal() | number:'1.0-0' }}</p>
+        <p>會員折扣 − NT$ {{ discount() | number:'1.0-0' }}</p>
+        <strong>商品合計 NT$ {{ subtotal() | number:'1.0-0' }}</strong>
         }
         @if (mall.items().length) { <strong>兌換點數 {{ mall.totalPoints() | number }} 點</strong> }
+        @if (services.items().length) { <strong>療程合計 NT$ {{ services.total() | number: '1.0-0' }}</strong> }
+        @if (services.items().length && store.lines().length) { <p>商品與療程合併一次匯款，應匯總額於結帳時確認。</p> }
         <p>運費及可供應數量將於結帳時確認。</p>
         <a class="primary checkout-link" routerLink="/checkout">前往結帳</a>
       </aside>
-    } @else {
+    } @else if (checkout() && (store.lines().length || mall.items().length)) {
       <a routerLink="/cart">返回購物車</a>
       <section class="quote-panel">
         <h2>填寫收件資料</h2>
+        <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
         @if (methodsMode() || mallOnly()) {
           <fieldset class="delivery-options">
-            <legend>配送方式</legend>
+            <legend>配送方式<span class="req" aria-hidden="true">*</span></legend>
             @for (o of deliveryList(); track o.code) {
               <label class="delivery-option" [class.selected]="deliveryCode === o.code">
                 <input type="radio" name="delivery" [value]="o.code" [checked]="deliveryCode === o.code"
-                  (change)="selectDelivery(o.code)" [disabled]="store.busy()" />
+                  (change)="selectDelivery(o.code)" [disabled]="store.busy()" required />
                 <span>{{ o.label }}</span>
                 <span class="delivery-fee">運費 NT$ {{ o.fee | number: '1.0-0' }}</span>
               </label>
@@ -169,25 +225,27 @@
         @if (isStorePickup()) {
           <fieldset class="store-pickup">
             <legend>超商取貨門市</legend>
-            <label>取件人姓名
-              <input [ngModel]="storePickup.recipientName" (ngModelChange)="updateStore('recipientName', $event)" maxlength="50" autocomplete="name" />
+            <label><span class="field-label">取件人姓名<span class="req" aria-hidden="true">*</span></span>
+              <input [ngModel]="storePickup.recipientName" (ngModelChange)="updateStore('recipientName', $event)" maxlength="50" autocomplete="name" required />
             </label>
-            <label>手機
-              <input [ngModel]="storePickup.phone" (ngModelChange)="updateStore('phone', $event)" inputmode="tel" autocomplete="tel" />
+            <label><span class="field-label">手機<span class="req" aria-hidden="true">*</span></span>
+              <input [ngModel]="storePickup.phone" (ngModelChange)="updateStore('phone', $event)" inputmode="tel" autocomplete="tel" required
+                [attr.aria-invalid]="attempted && !storePhoneOk() ? 'true' : null" />
             </label>
-            <label>門市代碼
-              <input [ngModel]="storePickup.storeId" (ngModelChange)="updateStore('storeId', $event)" maxlength="32" />
+            <label><span class="field-label">門市代碼<span class="req" aria-hidden="true">*</span></span>
+              <input [ngModel]="storePickup.storeId" (ngModelChange)="updateStore('storeId', $event)" maxlength="32" required />
             </label>
-            <label>門市名稱
-              <input [ngModel]="storePickup.storeName" (ngModelChange)="updateStore('storeName', $event)" maxlength="100" />
+            <label><span class="field-label">門市名稱<span class="req" aria-hidden="true">*</span></span>
+              <input [ngModel]="storePickup.storeName" (ngModelChange)="updateStore('storeName', $event)" maxlength="100" required />
             </label>
-            <label>門市地址
-              <input [ngModel]="storePickup.storeAddress" (ngModelChange)="updateStore('storeAddress', $event)" maxlength="200" />
+            <label><span class="field-label">門市地址<span class="req" aria-hidden="true">*</span></span>
+              <input [ngModel]="storePickup.storeAddress" (ngModelChange)="updateStore('storeAddress', $event)" maxlength="200" minlength="3" required
+                [attr.aria-invalid]="attempted && storePickup.storeAddress.trim().length < 3 ? 'true' : null" />
             </label>
             <p class="hint">請先至超商官網查詢門市代碼與名稱後填寫。</p>
           </fieldset>
         } @else if ((!methodsMode() && !mallOnly()) || selectedDelivery()) {
-          <app-address-fields [value]="address" (valueChange)="updateAddress($event)" />
+          <app-address-fields [value]="address" [attempted]="attempted" (valueChange)="updateAddress($event)" />
         }
         @if (addressError) {
           <p class="error" role="alert">{{ addressError }}</p>
@@ -219,19 +277,19 @@
             <dl>
               <div>
                 <dt>商品原價小計</dt>
-                <dd>NT$ {{ q.regularSubtotal | number: '1.2-2' }}</dd>
+                <dd>NT$ {{ q.regularSubtotal | number: '1.0-0' }}</dd>
               </div>
               <div>
                 <dt>{{ q.pricing ? '會員與活動優惠' : '會員折扣' }}</dt>
-                <dd>− NT$ {{ quoteDiscount(q.regularSubtotal, q.subtotal) | number: '1.2-2' }}</dd>
+                <dd>− NT$ {{ quoteDiscount(q.regularSubtotal, q.subtotal) | number: '1.0-0' }}</dd>
               </div>
               <div>
                 <dt>運費{{ q.delivery ? '（' + q.delivery.label + '）' : '' }}</dt>
-                <dd>NT$ {{ q.shippingFee | number: '1.2-2' }}</dd>
+                <dd>NT$ {{ q.shippingFee | number: '1.0-0' }}</dd>
               </div>
               <div>
                 <dt>應付總額</dt>
-                <dd>NT$ {{ q.total | number: '1.2-2' }}</dd>
+                <dd>NT$ {{ q.total | number: '1.0-0' }}</dd>
               </div>
             </dl>
             @if (q.pricing) { <p>優惠已計入上方金額，運費不計入回饋點數。</p> }

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -21,6 +21,7 @@ interface RowEdit { pointsCost: number; perOrderLimit: number; active: boolean; 
 })
 export class AdminMallProducts implements OnDestroy {
   private readonly api = inject(SkuAdminApi);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly ordersUI = inject(POINTS_MALL_SHIPPING_UI) || inject(COMMERCE_RELEASE_UI);
   readonly items = signal<MallProduct[]>([]);
   readonly taxonomy = signal<TaxonomyData>({ divisions: [], groups: [], categories: [] });
@@ -76,7 +77,7 @@ export class AdminMallProducts implements OnDestroy {
     const f = this.form;
     if (!f.name.trim()) { this.error.set('請填寫商品名稱。'); return; }
     if (!f.categoryId) { this.error.set('請選擇分類。'); return; }
-    if (!this.image) { this.error.set('請上傳商品圖片。'); return; }
+    if (!this.image) { this.error.set('請上傳商品圖片。'); this.host.nativeElement.querySelector<HTMLElement>('.mall-form .image-slot')?.scrollIntoView({ block: 'center' }); this.host.nativeElement.querySelector<HTMLElement>('.mall-form .file-button input')?.focus(); return; }
     if (!Number.isInteger(f.pointsCost) || f.pointsCost! < 1) { this.error.set('所需點數須為正整數。'); return; }
     if (!Number.isInteger(f.perOrderLimit) || f.perOrderLimit < 1 || f.perOrderLimit > 99) { this.error.set('每筆上限須為 1 至 99。'); return; }
     if (!Number.isInteger(f.stock) || f.stock < 0) { this.error.set('庫存須為 0 以上的整數。'); return; }

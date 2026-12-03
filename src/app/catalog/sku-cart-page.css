@@ -308,3 +308,22 @@ a {
 .mall-summary { margin: 12px 0; text-align: right; }
 .mall-summary strong { color: var(--color-brand); font-size: 18px; }
 .cart-total strong { display: block; }
+
+/* ---- Treatments: same cart, own checkout ---- */
+.service-items .quantity.fixed { display: grid; place-items: center; min-width: 96px; color: var(--color-muted); font-size: 14px; }
+.service-checkout { display: grid; gap: 14px; margin: 16px 0 28px; padding: 22px 24px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-card); }
+.service-checkout-head h3 { margin: 0 0 6px; font-size: 18px; font-weight: 500; color: var(--color-ink); }
+.service-checkout-head p { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.7; }
+.service-checkout .form-required-note { margin: 0; }
+.service-contact { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.service-contact label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+.service-contact input { box-sizing: border-box; width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #c9d1cc; border-radius: var(--radius-control); background: #fff; font: inherit; }
+.service-checkout-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--color-line); }
+.service-checkout-foot p { margin: 0; color: var(--color-muted); }
+.service-checkout-foot strong { color: var(--color-ink); font-size: 18px; }
+.service-result { margin: 0 0 24px; padding: 16px 20px; border-radius: var(--radius-card); background: var(--color-brand-soft); }
+.service-result p { margin: 4px 0; }
+.service-result .pill { display: inline-block; margin: 2px 4px; padding: 2px 10px; border-radius: 999px; background: #fff; font-size: 13px; }
+.service-result .error { color: var(--color-error); }
+@media (max-width: 760px) { .service-contact { grid-template-columns: minmax(0, 1fr); } }
+.service-items .quantity.fixed { border: 0 !important; background: transparent !important; }

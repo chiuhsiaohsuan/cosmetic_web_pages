@@ -152,6 +152,29 @@ export class SkuTaxonomyAdmin {
     } finally { this.saving.set(false); }
   }
 
+  /** Parent categories with categories under them cannot be deleted; the button explains why instead. */
+  hasChildren() {
+    const d = this.draft;
+    return !!d && d.level === 'group' && this.categoriesFor(d.id!).length > 0;
+  }
+  async remove() {
+    const d = this.draft;
+    if (!d || !d.id || d.level === 'division' || this.hasChildren()) return;
+    const label = LEVEL_LABEL[d.level];
+    if (!confirm(`確定要刪除${label}「${d.name}」嗎？刪除後無法復原。`)) return;
+    this.saving.set(true); this.dialogError.set('');
+    try {
+      await firstValueFrom(d.level === 'group' ? this.api.deleteGroup(d.id, d.version!) : this.api.deleteCategory(d.id, d.version!));
+      this.saving.set(false);
+      this.close();
+      this.notice.set(`已刪除${label}「${d.name}」。`);
+      await this.reload();
+    } catch (error) {
+      this.dialogError.set(this.messageFor(error));
+      if ((error as { status?: number }).status === 409) await this.reload();
+    } finally { this.saving.set(false); }
+  }
+
   private messageFor(error: unknown) {
     const detail = error as { error?: { message?: string }; status?: number };
     return detail.error?.message || (detail.status === 503 ? '分類管理目前未開放，請聯繫系統管理員。' : '分類資料讀寫失敗，請重新載入後再試。');

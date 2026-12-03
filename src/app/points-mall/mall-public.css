@@ -55,3 +55,49 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .qty .step:hover:not(:disabled) { background: var(--color-brand-soft); }
 .added { font-size: 14px; color: var(--color-brand); }
 .added a { margin-left: 6px; color: var(--color-brand); }
+
+/* ---- 2026-12-02 item page: same structure as the product page ---- */
+.item-page { max-width: 1200px; padding-top: 28px; }
+.item-page .crumbs a { text-decoration: none; }
+.item-page .detail { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); }
+.item-page .detail-image { position: sticky; top: 96px; border-radius: 16px; }
+.item-page .detail-image img { object-fit: contain; }
+.detail-info .eyebrow { margin: 4px 0 10px; font-size: 12px; letter-spacing: .14em; }
+.detail-info h1 { font-family: var(--font-heading); letter-spacing: .04em; }
+.item-page .points.big { margin: 14px 0 16px; }
+.item-page .points.big strong { font-size: 36px; }
+.item-page .facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+.item-page .facts li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--color-line); border-radius: 999px; background: #fff; font-size: 13px; }
+.fact-dot { width: 7px; height: 7px; border-radius: 999px; background: #5f8f63; }
+.item-page .facts li.out .fact-dot { background: #b9584a; }
+.balance-card { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 12px; margin: 0 0 16px; padding: 14px 18px; border-radius: 12px; background: var(--color-brand-soft); }
+.balance-card span { font-size: 13px; color: var(--color-muted); }
+.balance-card strong { font-size: 20px; color: var(--color-brand); }
+.balance-card small { grid-column: 1 / -1; font-size: 12px; color: var(--color-muted); }
+.balance-card.short-card { background: #fbf0eb; }
+.balance-card .short { color: var(--color-error); }
+.buy-box { padding: 18px; border: 1px solid var(--color-line); border-radius: 14px; background: #fbfbf7; }
+.buy-row { display: flex; align-items: stretch; gap: 10px; }
+.buy-row .qty { flex: none; height: 52px; border-radius: 10px; }
+.buy-row .qty .step { min-height: 50px; }
+.buy-row .grow { flex: 1; }
+.buy-box .primary, .buy-box .secondary { min-height: 52px; border-radius: 10px; font-weight: 600; letter-spacing: .06em; }
+.buy-box .secondary { border-color: #c9d3c5; color: var(--color-brand); }
+.buy-box .secondary:hover { background: #eef3ea; }
+.buy-box .wide { width: 100%; }
+.total-line { margin: 12px 0 0; font-size: 13px; color: var(--color-muted); }
+.total-line strong { color: var(--color-ink); font-size: 15px; }
+.cart-error { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: #fbf0eb; color: #8b3d35; font-size: 13px; }
+.cart-icon { position: relative; display: grid; place-items: center; flex: none; width: 52px; height: 52px; border: 1px solid #c9d3c5; border-radius: 10px; background: #fff; color: var(--color-brand); text-decoration: none; }
+.cart-icon:hover, .cart-icon:focus-visible { border-color: var(--color-brand); background: #eef3ea; }
+.cart-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cart-icon::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; padding: 5px 10px; border-radius: 6px; background: #2f3b33; color: #fff; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; transform: translate(-50%, 4px); transition: opacity .15s, transform .15s; }
+.cart-icon:hover::after, .cart-icon:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.cart-count { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid #fbfbf7; border-radius: 999px; background: #a8553b; color: #fff; font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; box-sizing: border-box; }
+.assurances { display: grid; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; color: var(--color-muted); font-size: 13px; }
+.assurances li::before { content: '✓'; margin-right: 8px; color: #5f8f63; }
+@media (max-width: 760px) {
+  .item-page .detail-image { position: static; }
+  .buy-row { flex-wrap: wrap; }
+  .buy-row .grow { flex: 1 1 100%; order: -1; }
+}

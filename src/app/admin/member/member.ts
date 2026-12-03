@@ -30,9 +30,10 @@ export class AdminMemberComponent {
     }
     return fallback;
   }
+  /** Admin accounts are always listed first; the rest keep the order the API returned. */
   filteredUsers = computed(() => {
     const q = this.search().trim().toLowerCase();
-    return this.users().filter(
+    const rows = this.users().filter(
       (u) =>
         !q ||
         String(u.id) === q.replace(/^#/, '') ||
@@ -42,6 +43,7 @@ export class AdminMemberComponent {
             .includes(q),
         ),
     );
+    return [...rows.filter((u) => u.role === 'admin'), ...rows.filter((u) => u.role !== 'admin')];
   });
 
   selectedUser = signal<any | null>(null);

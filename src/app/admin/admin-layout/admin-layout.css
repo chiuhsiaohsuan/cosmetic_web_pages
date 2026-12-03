@@ -30,9 +30,13 @@
   color: white;
 }
 .admin-nav { display: flex; flex-direction: column; gap: 2px; }
-.admin-nav .nav-group { margin: 16px 0 4px; padding: 0 14px; color: #9fb3a6; font-size: 12px; letter-spacing: .08em; }
+/* Section titles read as headings, not as links: divider above, accent colour, small caps-like spacing. */
+.admin-nav .nav-group { display: flex; align-items: center; gap: 8px; margin: 18px 0 6px; padding: 14px 14px 0; border-top: 1px solid rgba(255, 255, 255, .14); color: #d8c48f; font-size: 12px; font-weight: 600; letter-spacing: .16em; }
+.admin-nav .nav-group:first-child { margin-top: 4px; padding-top: 0; border-top: 0; }
+.admin-nav .nav-group::before { content: ''; width: 4px; height: 12px; border-radius: 2px; background: #d8c48f; }
 .admin-sidebar .admin-nav a { padding: 9px 14px; font-size: 14px; }
-.admin-sidebar .admin-nav a.sub { padding-left: 28px; font-size: 13px; }
+/* Child pages line up with every other item (no indent); they simply follow their parent. */
+.admin-sidebar .admin-nav a.sub { padding-left: 14px; font-size: 14px; }
 .admin-sidebar a {
   display: block;
   color: #ddd;

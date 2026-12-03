@@ -77,7 +77,7 @@ describe('admin dispatch confirmation (synthetic service only; no HTTP provider)
   it('returns unsaved edits to the editor without opening the modal or calling dispatch', () => {
     component.shipmentForm.tracking_number = 'UNSAVED'; open();
     expect(dialog().open).toBe(false); expect(api.getOrder).not.toHaveBeenCalled(); expect(api.dispatch).not.toHaveBeenCalled();
-    expect(component.shipmentMessage()).toContain('請先儲存');
+    expect(component.shipmentMessage()).toContain('請先填寫並儲存');
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('input[name=carrier]'));
   });
   for (const invalid of ['missing', 'blank', 'url', 'length']) it(`rejects invalid persisted shipping data: ${invalid}`, () => {

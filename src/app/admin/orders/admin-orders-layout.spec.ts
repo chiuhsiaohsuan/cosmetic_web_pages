@@ -60,18 +60,22 @@ describe('order management layout and filter presentation', () => {
     c.currentPage.set(3);
     c.orderIdSearch.set('#801');
     c.searchById();
-    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'ongoing', 'all', '#801');
+    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'ongoing', 'all', '#801', '');
     c.changeType('points_redemption');
-    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'ongoing', 'points_redemption', '#801');
+    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'ongoing', 'points_redemption', '#801', '');
+    c.changeScope('to_ship');
+    c.changeDelivery('post');
+    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'to_ship', 'points_redemption', '#801', 'post');
     c.changeScope('history');
-    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'history', 'points_redemption', '#801');
+    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'history', 'points_redemption', '#801', 'post');
     const count = api.getOrders.mock.calls.length;
     c.clearSearch();
     expect(c.scope()).toBe('history');
     expect(c.orderIdSearch()).toBe('');
     expect(c.orderType()).toBe('all');
+    expect(c.deliveryFilter()).toBe('');
     expect(api.getOrders).toHaveBeenCalledTimes(count + 1);
-    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'history');
+    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'history', 'all', '', '');
   });
   it('keeps release-mode empty guidance consistent with its available workflow', () => {
     const { f, c } = setup([], true);

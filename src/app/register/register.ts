@@ -1,21 +1,32 @@
-import { Component } from '@angular/core';
+import { Component, ElementRef, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api';
 import { Router, RouterLink } from '@angular/router';
 import { normalizeEmail } from '../services/email-policy';
 import { validResetPassword } from '../shared/password-reset';
+import { focusFirstInvalid } from '../shared/form-guard';
 
+type Field = 'name' | 'birthday' | 'email' | 'code' | 'phone' | 'password' | 'confirmPassword';
+const CODE_PATTERN = /^\d{6}$/;
+const PHONE_PATTERN = /^09\d{8}$/;
+const RESEND_SECONDS = 60;
+
+/**
+ * Member sign-up. Required: 姓名、電子郵件（含驗證碼）、密碼、確認密碼. Optional: 出生年月日、手機.
+ * Every field shows its own message; a failed submit (here or from the server) jumps to the first field to fix.
+ * The e-mail code is checked automatically once six digits are typed (no separate button to forget).
+ */
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [
-    FormsModule,
-    RouterLink
-  ],
+  imports: [FormsModule, RouterLink],
   templateUrl: './register.html',
   styleUrl: './register.css',
 })
-export class Register {
+export class Register implements OnDestroy {
+  private api = inject(ApiService);
+  private router = inject(Router);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   name = '';
   birthday = '';
@@ -25,142 +36,171 @@ export class Register {
   phone = '';
   confirmPassword = '';
 
-  emailVerified = false;
-  sendingCode = false;
+  readonly today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  readonly errors = signal<Partial<Record<Field, string>>>({});
+  /** idle → sent (code mailed) → verifying → verified */
+  readonly codeState = signal<'idle' | 'sending' | 'sent' | 'verifying' | 'verified'>('idle');
+  readonly codeSentTo = signal('');
+  readonly resendIn = signal(0);
+  readonly submitting = signal(false);
+  readonly formError = signal('');
+  private verifiedEmail = '';
+  private timer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(
-    private api: ApiService,
-    private router: Router
-  ) {}
+  get emailVerified() { return this.codeState() === 'verified' && this.verifiedEmail === normalizeEmail(this.email); }
 
-  register() {
-    if (!validResetPassword(this.password)) {
-      alert('密碼須至少 8 碼、最多 72 UTF-8 bytes，不限制大小寫或特殊符號組合。');
-      return;
-    }
-    const email = normalizeEmail(this.email);
-    if (!email) { alert('請輸入有效的 Email（最多 254 字元）'); return; }
-    this.email = email;
+  ngOnDestroy() { if (this.timer) clearInterval(this.timer); }
 
-    // 尚未驗證 Email
-    if (!this.emailVerified) {
-      alert('請先完成電子郵件驗證');
-      return;
-    }
-
-    // 確認密碼
-    if (this.password !== this.confirmPassword) {
-      alert('兩次密碼輸入不一致');
-      return;
-    }
-
-    // 註冊
-    this.api.register(
-      this.name,
-      this.birthday,
-      this.password,
-      this.phone,
-      this.email
-    ).subscribe({
-
-      next: (res: any) => {
-
-        console.log('註冊成功', res);
-
-        alert('註冊成功');
-
-        this.router.navigate(['/login']);
-
-      },
-
-      error: (err) => {
-
-        console.log(err);
-
-        alert('註冊失敗');
-
-      }
-
-    });
+  error(field: Field) { return this.errors()[field] ?? ''; }
+  private setError(field: Field, message: string) { this.errors.update((e) => ({ ...e, [field]: message })); }
+  clearError(field: Field) {
+    if (!this.errors()[field]) return;
+    this.errors.update((e) => { const next = { ...e }; delete next[field]; return next; });
   }
 
+  // ---------- per-field rules ----------
+  private check(field: Field): string {
+    switch (field) {
+      case 'name': {
+        const v = this.name.trim();
+        if (!v) return '請輸入姓名';
+        return v.length > 100 ? '姓名最多 100 字' : '';
+      }
+      case 'birthday':
+        if (!this.birthday) return '';
+        return !/^\d{4}-\d{2}-\d{2}$/.test(this.birthday) || this.birthday > this.today || this.birthday < '1900-01-01'
+          ? '請選擇正確的出生日期' : '';
+      case 'email':
+        if (!this.email.trim()) return '請輸入電子郵件';
+        return normalizeEmail(this.email) ? '' : '電子郵件格式不正確，例如 name@example.com';
+      case 'code':
+        if (this.emailVerified) return '';
+        if (this.codeState() === 'idle' || this.codeState() === 'sending') return '請先按「發送驗證碼」，再輸入信中的 6 位數驗證碼';
+        if (!this.verificationCode.trim()) return '請輸入信中的 6 位數驗證碼';
+        return CODE_PATTERN.test(this.verificationCode.trim()) ? '' : '驗證碼為 6 位數字';
+      case 'phone': {
+        const v = this.phone.replace(/[\s-]/g, '');
+        return !v || PHONE_PATTERN.test(v) ? '' : '請輸入 09 開頭的 10 碼手機號碼，例如 0912345678';
+      }
+      case 'password':
+        if (!this.password) return '請輸入密碼';
+        return validResetPassword(this.password) ? '' : '密碼須至少 8 碼（最多 72 bytes）';
+      case 'confirmPassword':
+        if (!this.confirmPassword) return '請再次輸入密碼';
+        return this.confirmPassword === this.password ? '' : '兩次輸入的密碼不一致';
+    }
+  }
+  /** On leaving a field: show its message only if something was typed (empty fields wait for the submit). */
+  blur(field: Field) {
+    const value = { name: this.name, birthday: this.birthday, email: this.email, code: this.verificationCode,
+      phone: this.phone, password: this.password, confirmPassword: this.confirmPassword }[field];
+    if (!value) return;
+    const message = this.check(field);
+    if (message) this.setError(field, message); else this.clearError(field);
+  }
 
-  // 發送 Email 驗證碼
+  // ---------- e-mail code ----------
+  emailChanged() {
+    this.clearError('email');
+    if (this.codeState() !== 'idle' && normalizeEmail(this.email) !== this.codeSentTo()) {
+      // A different address needs a new code.
+      this.codeState.set('idle');
+      this.verificationCode = '';
+      this.verifiedEmail = '';
+    }
+  }
   sendVerificationCode() {
-    const email = normalizeEmail(this.email);
-    if (!email) { alert('請輸入有效的 Email（最多 254 字元）'); return; }
+    const message = this.check('email');
+    if (message) { this.setError('email', message); void focusFirstInvalid(this.host.nativeElement); return; }
+    const email = normalizeEmail(this.email)!;
     this.email = email;
-
-    if (!this.email) {
-      alert('請先輸入電子郵件');
-      return;
-    }
-
-    this.sendingCode = true;
-
-    this.api.sendVerificationCode(this.email).subscribe({
-
-      next: (result) => {
-
-        console.log('驗證碼已寄出', result);
-
-        alert('驗證碼已寄出，請至信箱查看');
-
-        this.sendingCode = false;
-
+    this.codeState.set('sending');
+    this.clearError('code');
+    this.api.sendVerificationCode(email).subscribe({
+      next: () => {
+        this.codeSentTo.set(email);
+        this.codeState.set('sent');
+        this.startResendTimer();
+        setTimeout(() => this.host.nativeElement.querySelector<HTMLInputElement>('#verificationCode')?.focus());
       },
-
-      error: (error) => {
-
-        console.error(error);
-
-        alert('驗證碼發送失敗');
-
-        this.sendingCode = false;
-
-      }
-
+      error: (err) => {
+        this.codeState.set('idle');
+        this.setError('email', err?.error?.message || '驗證碼寄送失敗，請確認電子郵件後再試一次');
+        void focusFirstInvalid(this.host.nativeElement);
+      },
+    });
+  }
+  private startResendTimer() {
+    if (this.timer) clearInterval(this.timer);
+    this.resendIn.set(RESEND_SECONDS);
+    this.timer = setInterval(() => {
+      this.resendIn.update((s) => s - 1);
+      if (this.resendIn() <= 0 && this.timer) { clearInterval(this.timer); this.timer = null; }
+    }, 1000);
+  }
+  /** Typing the sixth digit checks the code right away. */
+  codeChanged() {
+    this.clearError('code');
+    this.verificationCode = this.verificationCode.replace(/\D/g, '').slice(0, 6);
+    if (CODE_PATTERN.test(this.verificationCode) && this.codeState() === 'sent') void this.verifyEmail();
+  }
+  verifyEmail(): Promise<boolean> {
+    const email = this.codeSentTo();
+    this.codeState.set('verifying');
+    return new Promise((resolve) => {
+      this.api.verifyEmail(email, this.verificationCode).subscribe({
+        next: () => { this.verifiedEmail = email; this.codeState.set('verified'); this.clearError('code'); resolve(true); },
+        error: (err) => {
+          this.codeState.set('sent');
+          this.setError('code', err?.error?.message || '驗證碼錯誤或已過期，請重新確認');
+          resolve(false);
+        },
+      });
     });
   }
 
+  // ---------- submit ----------
+  async register() {
+    if (this.submitting() || this.codeState() === 'verifying') return;
+    this.formError.set('');
+    const fields: Field[] = ['name', 'birthday', 'email', 'code', 'phone', 'password', 'confirmPassword'];
+    const found: Partial<Record<Field, string>> = {};
+    for (const f of fields) { const m = this.check(f); if (m) found[f] = m; }
+    this.errors.set(found);
+    if (Object.keys(found).length) { void focusFirstInvalid(this.host.nativeElement); return; }
 
-  // 驗證 Email
-  verifyEmail() {
-    const email = normalizeEmail(this.email);
-    if (!email) { alert('請輸入有效的 Email（最多 254 字元）'); return; }
-    this.email = email;
-
-    if (!this.verificationCode) {
-      alert('請輸入驗證碼');
-      return;
+    // A complete code that was never checked (e.g. pasted then submitted at once) is checked now.
+    if (!this.emailVerified) {
+      if (!(await this.verifyEmail())) { void focusFirstInvalid(this.host.nativeElement); return; }
     }
 
-    this.api.verifyEmail(
-      this.email,
-      this.verificationCode
-    ).subscribe({
-
-      next: (result) => {
-
-        console.log('Email 驗證成功', result);
-
-        this.emailVerified = true;
-
-        alert('電子郵件驗證成功');
-
-      },
-
-      error: (error) => {
-
-        console.error(error);
-
-        this.emailVerified = false;
-
-        alert('驗證碼錯誤或已過期');
-
-      }
-
-    });
+    this.submitting.set(true);
+    this.api.register(this.name.trim(), this.birthday, this.password, this.phone.replace(/[\s-]/g, ''), normalizeEmail(this.email)!)
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          alert('註冊成功，請使用電子郵件與密碼登入');
+          this.router.navigate(['/login']);
+        },
+        error: (err) => {
+          this.submitting.set(false);
+          const message: string = err?.error?.message || '註冊暫時無法完成，請稍後再試';
+          const field = this.fieldForServerError(err?.error?.field, message, err?.status);
+          if (field) {
+            if (field === 'code') { this.codeState.set(this.codeSentTo() ? 'sent' : 'idle'); this.verifiedEmail = ''; }
+            this.setError(field, message);
+            void focusFirstInvalid(this.host.nativeElement);
+          } else {
+            this.formError.set(message);
+          }
+        },
+      });
   }
-
+  private fieldForServerError(field: unknown, message: string, status: number): Field | null {
+    if (typeof field === 'string' && ['name', 'birthday', 'phone', 'email', 'password'].includes(field)) return field as Field;
+    if (message.includes('驗證')) return 'code';
+    if (status === 409 || message.includes('信箱') || message.includes('Email')) return 'email';
+    if (message.includes('密碼')) return 'password';
+    return null;
+  }
 }

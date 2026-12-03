@@ -1,11 +1,12 @@
 <div class="admin-order-add-container">
-  <header class="page-header admin-form-page-header"><h2>新增訂單</h2><a class="admin-back-link" routerLink="/admin/orders">返回訂單管理</a></header>
+  <header class="page-header admin-form-page-header"><h2>新增訂單</h2><a class="admin-back-link admin-action-back" routerLink="/admin/orders">返回訂單管理</a></header>
 
   @if (errorMessage()) {
     <div class="error">{{ errorMessage() }}</div>
   }
 
-  <form [formGroup]="orderForm">
+  <form [formGroup]="orderForm" (ngSubmit)="createOrder()">
+    <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
     <label for="member-search">查找會員（編號／姓名／Email）</label><input id="member-search" type="search" [value]="memberSearch()" (input)="memberSearch.set($any($event.target).value)" />
     <label for="order-member">會員（可空）</label>
     <select id="order-member" formControlName="user_id">
@@ -15,25 +16,25 @@
       }
     </select>
 
-    <label>收件人姓名</label>
-    <input type="text" formControlName="receiver_name" placeholder="收件人姓名" />
+    <label for="order-receiver-name"><span class="field-label">收件人姓名<span class="req" aria-hidden="true">*</span></span></label>
+    <input id="order-receiver-name" type="text" formControlName="receiver_name" placeholder="收件人姓名" maxlength="50" required />
 
-    <label>收件人電話</label>
-    <input type="text" formControlName="receiver_phone" placeholder="收件人電話" />
+    <label for="order-receiver-phone"><span class="field-label">收件人電話<span class="req" aria-hidden="true">*</span></span></label>
+    <input id="order-receiver-phone" type="tel" formControlName="receiver_phone" placeholder="例如 0912345678" maxlength="24" required />
 
-    <label>收件人電子郵件</label>
-    <input type="email" maxlength="254" formControlName="receiver_email" placeholder="收件人電子郵件" />
+    <label for="order-receiver-email">收件人電子郵件<span class="optional">（選填）</span></label>
+    <input id="order-receiver-email" type="email" maxlength="254" formControlName="receiver_email" placeholder="收件人電子郵件" />
 
-    <div class="address-grid"><label for="order-county">縣市<select id="order-county" [value]="county()" (change)="changeCounty($any($event.target).value)"><option value="">請選擇縣市</option>@for(c of counties;track c){<option [value]="c">{{c}}</option>}</select></label><label for="order-district">鄉鎮市區<select id="order-district" [value]="district()" [disabled]="!county()" (change)="district.set($any($event.target).value)"><option value="">請選擇鄉鎮市區</option>@for(d of districts();track d.district){<option [value]="d.district">{{d.district}}</option>}</select></label></div>
-    <label for="order-address">詳細地址</label>
-    <input id="order-address" type="text" formControlName="receiver_address" placeholder="路名、段、巷弄、門牌與樓層" />
+    <div class="address-grid"><label for="order-county"><span class="field-label">縣市<span class="req" aria-hidden="true">*</span></span><select id="order-county" required [value]="county()" (change)="changeCounty($any($event.target).value)"><option value="">請選擇縣市</option>@for(c of counties;track c){<option [value]="c">{{c}}</option>}</select></label><label for="order-district"><span class="field-label">鄉鎮市區<span class="req" aria-hidden="true">*</span></span><select id="order-district" required [value]="district()" [disabled]="!county()" (change)="district.set($any($event.target).value)"><option value="">請選擇鄉鎮市區</option>@for(d of districts();track d.district){<option [value]="d.district">{{d.district}}</option>}</select></label></div>
+    <label for="order-address"><span class="field-label">詳細地址<span class="req" aria-hidden="true">*</span></span></label>
+    <input id="order-address" type="text" formControlName="receiver_address" placeholder="路名、段、巷弄、門牌與樓層" maxlength="150" required />
 
-    <label for="admin-payment-method">付款方式</label>
+    <label for="admin-payment-method"><span class="field-label">付款方式<span class="req" aria-hidden="true">*</span></span></label>
     <select id="admin-payment-method" formControlName="payment_method">
       <option value="bank_transfer">銀行匯款</option>
       <option value="cash_on_delivery">貨到付款（現金）</option>
     </select>
-    <label>新增商品</label>
+    <label><span class="field-label">新增商品<span class="req" aria-hidden="true">*</span></span><small class="field-hint">至少加入一項商品</small></label>
     <div class="address-grid"><label>母分類<select aria-label="篩選母分類" [value]="groupFilter()" (change)="changeProductFilter('group',$any($event.target).value)"><option value="">全部母分類</option>@for(g of groups();track g.id){<option [value]="g.id">{{g.name}}</option>}</select></label><label>商品分類<select aria-label="篩選商品分類" [value]="categoryFilter()" (change)="changeProductFilter('category',$any($event.target).value)"><option value="">全部商品分類</option>@for(c of filteredCategories();track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label></div>
     <label>商品名稱或編號<input aria-label="查找訂單商品" type="search" [value]="productSearch()" (input)="changeProductFilter('search',$any($event.target).value)" /></label>
     <div class="product-row">
@@ -76,7 +77,7 @@
       </div>
     }
 
-    <button type="button" class="action-success" (click)="createOrder()" [disabled]="loading()">
+    <button type="submit" class="action-success" [disabled]="loading()">
       {{ loading() ? '建立中...' : '建立訂單' }}
     </button>
   </form>

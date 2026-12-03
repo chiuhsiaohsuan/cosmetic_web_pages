@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal, ElementRef, ViewChild, DestroyRef } from '@angular/core';
+import { Component, computed, inject, signal, ElementRef, ViewChild, DestroyRef, DOCUMENT } from '@angular/core';
+import { focusField } from '../shared/form-guard';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -26,6 +27,7 @@ export class MemberBookingPage {
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private doc = inject(DOCUMENT);
   private destroyRef = inject(DestroyRef);
   screen = signal<'overview'|'reserve'|'history'>('overview');
   historyOrderId = signal('');
@@ -283,7 +285,10 @@ export class MemberBookingPage {
   }
   submit() {
     if (!this.orderId || !this.slotId) {
-      this.error.set('請選擇療程及時段。');
+      this.error.set(!this.orderId ? '請選擇要預約的療程。' : '請選擇到訪時段。');
+      // Take the member to the choice still missing.
+      const el = this.doc.querySelector<HTMLElement>(!this.orderId ? '.course-option input' : '.slot-option input, .slot-options');
+      if (el) focusField(el);
       return;
     }
     return this.mutate('', { orderId: this.orderId, slotId: this.slotId });

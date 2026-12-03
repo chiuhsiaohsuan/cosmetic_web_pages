@@ -1,0 +1,144 @@
+/* Admin-wide consistency layer (2026-12-02). Loaded last so it settles differences between older page styles.
+   - Page tabs: one underline style everywhere.
+   - Top-right page actions by purpose: create = filled; go to a related page = outline + →; back = outline + ←;
+     refresh = outline + ↻.
+   - Row action buttons in lists: one outline style, colour only by meaning.
+   - Tables: headings and cells centred.
+   - Empty / loading states: a light dashed panel with room around it, never touching the card edges. */
+
+/* ---- Tabs ---- */
+app-admin-layout .content :is(.segmented, .order-tabs, .admin-tabs, .product-tabs, .pm-chips) {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 4px !important;
+  margin: 0 0 16px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid #d6ddd8 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+app-admin-layout .content :is(.segmented, .order-tabs, .admin-tabs, .product-tabs, .pm-chips) > button {
+  min-height: 44px !important;
+  padding: 10px 18px !important;
+  border: 0 !important;
+  border-bottom: 3px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #59655d !important;
+  font-size: 15px !important;
+  font-weight: 400 !important;
+  white-space: nowrap;
+}
+app-admin-layout .content :is(.segmented, .order-tabs, .admin-tabs, .product-tabs, .pm-chips) > button:hover:not(:disabled) {
+  background: #eef3ec !important;
+  color: #263c34 !important;
+}
+app-admin-layout .content :is(.segmented, .order-tabs, .admin-tabs, .product-tabs, .pm-chips) > button:is(.on, [aria-pressed='true'], [aria-selected='true']),
+app-admin-layout .content :is(.order-tabs, .admin-tabs) > button:not(.secondary):not([aria-pressed='false']):not([aria-selected='false']) {
+  border-bottom-color: #2f4b3c !important;
+  background: transparent !important;
+  color: #263c34 !important;
+  font-weight: 600 !important;
+}
+app-admin-layout .content .pm-toolbar { align-items: flex-end; }
+app-admin-layout .content .pm-toolbar .pm-chips { flex: 1; margin-bottom: 0 !important; }
+
+/* ---- Top-right page actions ---- */
+app-admin-layout .content :is(a, button):is(.admin-action-create, .admin-action-link, .admin-action-back, .admin-action-refresh) {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px !important;
+  padding: 9px 18px !important;
+  border-radius: 8px !important;
+  font-size: 14px !important;
+  line-height: 1.4;
+  text-decoration: none !important;
+  white-space: nowrap;
+}
+app-admin-layout .content :is(a, button).admin-action-create {
+  border: 1px solid var(--admin-primary) !important;
+  background: var(--admin-primary) !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+}
+app-admin-layout .content :is(a, button).admin-action-create:hover:not(:disabled) { background: #1f4130 !important; border-color: #1f4130 !important; }
+app-admin-layout .content :is(a, button):is(.admin-action-link, .admin-action-back, .admin-action-refresh) {
+  border: 1px solid #cfd8cb !important;
+  background: #fff !important;
+  color: var(--admin-primary) !important;
+  font-weight: 500 !important;
+}
+app-admin-layout .content :is(a, button):is(.admin-action-link, .admin-action-back, .admin-action-refresh):hover:not(:disabled) {
+  border-color: #9fb79a !important;
+  background: var(--admin-soft) !important;
+}
+app-admin-layout .content .admin-action-link::after { content: '→'; }
+app-admin-layout .content .admin-action-link.admin-action-external::after { content: '↗'; }
+app-admin-layout .content .admin-action-back::before { content: '←'; }
+app-admin-layout .content .admin-action-refresh::before { content: '↻'; }
+app-admin-layout .content .page-header { gap: 12px; flex-wrap: wrap; }
+app-admin-layout .content .page-header .header-actions { gap: 10px; }
+
+/* ---- Row actions in lists ---- */
+app-admin-layout .content :is(td, .row-actions, .item-actions) > button:not(.link):not(.icon):not(.clickable-order-id):not(.order-id-link),
+app-admin-layout .content :is(.status-actions, .payment-actions) > button {
+  min-height: 36px !important;
+  padding: 6px 14px !important;
+  border: 1px solid #d6ddd8 !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  color: #31483a !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+app-admin-layout .content :is(td, .row-actions, .item-actions) > button:not(.link):not(.icon):not(.clickable-order-id):not(.order-id-link):hover:not(:disabled),
+app-admin-layout .content :is(.status-actions, .payment-actions) > button:hover:not(:disabled) {
+  border-color: #9fb79a !important;
+  background: #f4f7f1 !important;
+}
+app-admin-layout .content :is(td, .row-actions, .item-actions, .status-actions, .payment-actions) > button:not(.link):not(.icon):not(.clickable-order-id):not(.order-id-link).action-warning { color: #8a570c !important; }
+app-admin-layout .content :is(td, .row-actions, .item-actions, .status-actions, .payment-actions) > button:not(.link):not(.icon):not(.clickable-order-id):not(.order-id-link).action-warning:hover:not(:disabled) { border-color: #e2c48f !important; background: #fdf7ec !important; }
+app-admin-layout .content :is(td, .row-actions, .item-actions, .status-actions, .payment-actions) > button:not(.link):not(.icon):not(.clickable-order-id):not(.order-id-link):is(.danger-outline, .danger, .delete-btn) { color: #b42332 !important; }
+app-admin-layout .content :is(td, .row-actions, .item-actions, .status-actions, .payment-actions) > button:not(.link):not(.icon):not(.clickable-order-id):not(.order-id-link):is(.danger-outline, .danger, .delete-btn):hover:not(:disabled) { border-color: #e8c0c4 !important; background: #fdf3f4 !important; }
+app-admin-layout .content :is(td, .row-actions, .item-actions, .status-actions, .payment-actions) > button:not(.link):not(.icon):not(.clickable-order-id):not(.order-id-link).action-success { color: #29533e !important; }
+app-admin-layout .content :is(td, .row-actions, .item-actions) > button:disabled { opacity: .5; }
+
+/* ---- Tables: headings and cells centred ---- */
+app-admin-layout .content table :is(th, td) {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+app-admin-layout .content table td :is(.row-actions, .action-cell, .status-actions, .payment-actions, .actions, .category-actions) {
+  justify-content: center !important;
+  align-items: center;
+}
+app-admin-layout .content table td :is(small, .admin-status, .order-kind) { margin-left: auto; margin-right: auto; }
+app-admin-layout .content table td > small { display: block; }
+
+/* ---- Empty and loading states ---- */
+app-admin-layout .content :is(p, div).empty,
+app-admin-layout .content :is(p, div).loading,
+app-admin-layout .content .empty-state,
+app-admin-layout .content .pm-empty {
+  margin: 0;
+  padding: 28px 20px !important;
+  border: 1px dashed #dbe2d6 !important;
+  border-radius: 10px !important;
+  background: #fafbf8 !important;
+  color: #66736a !important;
+  text-align: center;
+  line-height: 1.7;
+}
+/* Inside a card the panel keeps a margin so it never sticks to the card's edges. */
+app-admin-layout .content :is(.admin-list-card, .admin-form-card, .pm-card) > :is(p, div):is(.empty, .loading),
+app-admin-layout .content :is(.admin-list-card, .admin-form-card) > .empty-state {
+  margin: 16px 20px 20px !important;
+}
+app-admin-layout .content .admin-form-card > :is(p, div):is(.empty, .loading) { margin: 4px 0 0 !important; }
+app-admin-layout .content .pm-empty.pm-card { margin: 0 0 12px; }

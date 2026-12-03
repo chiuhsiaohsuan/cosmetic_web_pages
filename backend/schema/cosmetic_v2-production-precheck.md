@@ -1,4 +1,4 @@
-# cosmetic_v2 正式部署前檢查清單（baseline-7）
+# cosmetic_v2 正式部署前檢查清單（baseline-8：正式庫以 baseline-7 建立，再增量執行 052）
 
 對象：負責 Ubuntu 部署的你與本機 DBA。每一項都要有「誰確認、何時、證據檔」才算完成。
 任何一項未完成：不部署、不啟用正式商城。
@@ -59,6 +59,12 @@
 - [x] 三個鎖定讀取 GRANT 已存在且精確：`order_items UPDATE(id)`、`commerce_refund_items UPDATE(refund_id)`、`service_schedule_resources UPDATE`。
 - [x] 050（root 執行）：建立 `shipping_methods`，站台帳號 SELECT/INSERT/UPDATE、商城帳號 SELECT。
 - [x] 051（root 執行，接在 050 之後）：混合結帳。建立 `points_mall_order_links`（商城帳號 SELECT/INSERT、站台帳號 SELECT），兌換單新增 `linked_hold`／`linked_released` 狀態（同名 CHECK 置換）。執行後 900 須為 tables 89、fk 182、checks 109。
+- [ ] **052 合併匯款（2026-12-03 新增，baseline-8；正式庫已於 12-01 以 baseline-7 建好，故為增量升級）：** 新增 `order_payment_groups`，只記錄同一次購物車結帳建立的訂單（商品訂單、各療程訂單）共用一筆匯款；不更動任何既有資料表。站台帳號只有 SELECT, INSERT（不可 UPDATE／DELETE，也不可鎖定讀取），商城帳號無權限。
+      - **時機：** 在主機部署含合併匯款的後端（`git pull` + `pm2 restart`）**之前**執行。後端若先上，訂單照樣成立，只是合併匯款會失敗並提示顧客分別匯款；舊版後端不會用到這張表。
+      - **指令（root，socket）：** 先核對雜湊 `sha256sum backend/schema/cosmetic_v2/052-payment-groups.sql` = `62517374fbf4f1feaf29753829d60a5836439b0b027ad2535292ebaf692eac27`，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/052-payment-groups.sql`。
+      - **驗證：** 900 = tables 90、fk 184、checks 110（其餘不變：triggers 55、views 1、routines 1、auditView 2）；`SHOW GRANTS FOR 'cosmetic_v2_app'@'127.0.0.1'` 多一行 `GRANT SELECT, INSERT ON cosmetic_v2.order_payment_groups`。
+      - **回退：** 表內只有合併關係、沒有金額或狀態，必要時可在沒有資料時 `DROP TABLE cosmetic_v2.order_payment_groups;`（後端會自動視為沒有合併匯款）。
+      - **演練站已驗證（2026-12-03）：** 套用後 900 = 90／184／110；購物車同時買商品（#9，NT$ 870）與療程（#10，NT$ 1,600）→ 一次結帳建立合併匯款 #9 → 會員申報一次 NT$ 2,470 → 後台「確認整筆收款」一次 → 兩張皆「已付款／已成立」，療程開放預約。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 
@@ -210,7 +216,7 @@
 
 **窗口內（依序執行，每步記錄時間與結果）**
 
-> **2026-12-01 定稿的實際操作（Step 3，逐步指令見交接文件「Step 3｜維護窗口當天」，以該程序為準）：** 3-0 最終回退基準（舊目錄 tar、舊資料庫 mysqldump、`~/.pm2/dump.pm2` 備份）→ 3-1 套用 Step 0.5c 準備的正式維護設定（Tunnel → Nginx 8081，依 `CF-Connecting-IP`；開關為 `cosmetic-api-tunnel` 裡 `map $host $cosmetic_api_maintenance` 的 `default`，0→1，3-10 改回 0，`/api/line/webhook` 例外放行）→ 3-2 `pm2 delete` 舊 `cosmetic-api` 後以 `ecosystem.config.cjs` 啟動新版兩個程序（新舊同名，須先刪舊），`pm2 save`／`pm2 startup`；設定已於 Step 2 以 `CONFIG_OK` 驗證，**不再採用下方第 2、3 步的「先全關再全開」** → 3-3 合併 PR → 3-4 第一位管理員 → 3-5 日曆 → 3-6 開啟兌換 → 3-7 上架 → 3-8 端到端驗收 → 3-9 sitemap → 3-10 先手動備份一次再解除維護。
+> **2026-12-01 定稿的實際操作（Step 3，逐步指令見交接文件「Step 3｜維護窗口當天」，以該程序為準）：** 3-0 最終回退基準（舊目錄 tar、舊資料庫 mysqldump、`~/.pm2/dump.pm2` 備份）→ 3-1 套用 Step 0.5c 準備的正式維護設定（Tunnel → Nginx 8081，依 `CF-Connecting-IP`；開關為 `cosmetic-api-tunnel` 裡 `map $host $cosmetic_api_maintenance` 的 `default`，0→1，3-10 改回 0，`/api/line/webhook` 例外放行）→ 3-2 `pm2 delete` 舊 `cosmetic-api` 後以 `ecosystem.config.cjs` 啟動新版兩個程序（新舊同名，須先刪舊），`pm2 save`／`pm2 startup`；設定已於 Step 2 以 `CONFIG_OK` 驗證，**不再採用下方第 2、3 步的「先全關再全開」** → 3-3 合併 PR → 3-4 第一位管理員 → 3-5 日曆 → 3-6 開啟兌換 →（3-6a，2026-12-03 新增：先執行 052 合併匯款升級，見 B 節，再拉取並重啟含合併匯款的後端）→ 3-7 上架 → 3-8 端到端驗收 → 3-9 sitemap → 3-10 先手動備份一次再解除維護。
 >
 > **日曆操作需要暫時的操作帳號（2026-12-01 發現）：** `points-mall-calendar-init.cjs` 只能以帳號密碼走 TCP 連線，但正式主機的 root 以 `sudo`（socket）登入、沒有密碼。3-5 改為建立只在該步使用的 `cosmetic_v2_calendar_op@127.0.0.1`（RANDOM PASSWORD），授予 `points_mall_calendar_years／versions／approvals／selections／selection_events` 的 SELECT, INSERT, UPDATE 與 `users` 的 SELECT, UPDATE (id)（供 `FOR UPDATE` 鎖定），完成 2026、2027 的 import → approve → select 後立即 `DROP USER`。此權限組合已在演練站以實際 import、approve、select 驗證全部 committed。
 1. [ ] Nginx 套用維護設定並 `reload`；從非白名單網路確認 API 回 503。
@@ -219,7 +225,7 @@
 4. [ ] 合併發布 PR 到 `main`，等待 GitHub Actions 部署完成。從非白名單網路開啟網站，確認顯示「新版網站尚未準備完成」；從公司 IP 開啟，確認是新版完整網站。
 5. [ ] 建立第一位管理員（E 節程序），到後台「配送方式」建立通路並確認運費，上架事業部、分類、商品／SKU、療程、排班、文章、新聞、Banner。
    - [ ] 點數商城：DBA 以管理員 ID 對 2026、2027 日曆執行 `import` → `approve --source-confirmed` → `select`；在環境檔設定 `POINTS_MALL_CHECKOUT_ENABLED=true` 後 `pm2 restart cosmetic-api`；API 日誌**沒有**「points mall checkout stays closed」，且 `/api/points-mall/checkout-capabilities` 回傳 `enabled: true`。若仍關閉且日誌沒有原因，代表是設定檢查未通過（例如漏設 `POINTS_MALL_CHECKOUT_DB_NAME`），以 `services/points-mall-checkout-production.js` 的 `config()` 對同一份環境檔檢查原因（演練站的 `mall-on` 會自動顯示）。接著上架兌換商品與點數設定。
-6. [ ] 公司 IP 端到端驗收：註冊與 Email 驗證、登入、商品購買→匯款→後台核款→出貨、取消、退款；點數商城兌換（扣點與庫存保留→運費匯款申報→後台核帳→出貨；會員取消返點與回補庫存；後台退款；逾期未付以「檢查逾期」批次處理後返點與回補庫存）；療程預約（含無 LINE 會員）、改期／取消、LINE 綁定與 LIFF 預約；會員與管理員權限隔離。驗收用的訂單與帳號於對外開放前取消或標記，不留下會被誤認為真實交易的資料。
+6. [ ] 公司 IP 端到端驗收：註冊與 Email 驗證、登入、商品購買→匯款→後台核款→出貨、取消、退款；點數商城兌換（扣點與庫存保留→運費匯款申報→後台核帳→出貨；會員取消返點與回補庫存；後台退款；逾期未付以「檢查逾期」批次處理後返點與回補庫存）；療程預約（含無 LINE 會員）、改期／取消、LINE 綁定與 LIFF 預約；**合併匯款**（購物車同時放商品與療程 → 一次結帳 → 我的訂單顯示合計並申報一次 → 後台「確認整筆收款」後所有訂單已付款、療程可預約）；會員與管理員權限隔離。驗收用的訂單與帳號於對外開放前取消或標記，不留下會被誤認為真實交易的資料。
 7. [ ] 產生正式 sitemap（E 節），commit 後經 PR 合併（會再部署一次前端）。
 8. [ ] `pm2 ls` 確認 `cosmetic-api` 與 `cosmetic-commerce-worker` 都在執行；`pm2 logs cosmetic-commerce-worker` 有 `started`，沒有 `halted`／`config_error`。第 6 步驗收時建立一筆未付款訂單並將期限調到過去（或等期限經過），確認 worker 會自動取消並回補庫存。
 9. [ ] 移除 Nginx 維護設定並 `reload`；從非白名單網路與手機行動網路確認網站正常。宣布維護結束。
@@ -246,7 +252,7 @@
           3. 匯入 dump。
           4. 撤銷步驟 2 的暫時權限。
           5. 套用備份中的權限，並逐行比對。
-          6. 比對結構：89 張表、182 個外鍵、109 個 check、55 個 Trigger，以及 Trigger 內容雜湊。
+          6. 比對結構：89 張表、182 個外鍵、109 個 check、55 個 Trigger，以及 Trigger 內容雜湊（執行 052 後為 90 張表、184 個外鍵、110 個 check；比對對象是備份當下記錄的數值，腳本不需修改）。
           7. 稽核 view 應有 2 列。
           8. 比對每張表的筆數。
           9. 比對上傳檔案數量。

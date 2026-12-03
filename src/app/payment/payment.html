@@ -39,14 +39,18 @@
         </div>
 
 
-        <div class="payment-form">
+        <form class="payment-form" (ngSubmit)="submitPayment()">
+            <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
 
             <label>
-                匯款人姓名
+                <span class="field-label">匯款人姓名<span class="req" aria-hidden="true">*</span></span>
             </label>
 
             <input
                 type="text"
+                name="payerName"
+                maxlength="50"
+                required
                 [ngModel]="payerName()"
                 (ngModelChange)="payerName.set($event)"
                 placeholder="請輸入匯款人姓名"
@@ -54,12 +58,17 @@
 
 
             <label>
-                匯款後五碼
+                <span class="field-label">匯款後五碼<span class="req" aria-hidden="true">*</span></span>
             </label>
 
             <input
                 type="text"
+                name="accountLast5"
+                inputmode="numeric"
                 maxlength="5"
+                required
+                pattern="[0-9]{5}"
+                title="請輸入 5 位數字"
                 [ngModel]="accountLast5()"
                 (ngModelChange)="accountLast5.set($event)"
                 placeholder="請輸入後五碼"
@@ -67,17 +76,21 @@
 
 
             <label>
-                匯款金額
+                <span class="field-label">匯款金額<span class="req" aria-hidden="true">*</span></span>
             </label>
 
             <input
                 type="text" inputmode="decimal"
+                name="amount"
+                required
+                pattern="[0-9]+([.][0-9]{1,2})?"
+                title="請輸入金額，例如 1500"
                 [ngModel]="amount()"
                 (ngModelChange)="amount.set($event)"
             >
 
 
-            <button (click)="submitPayment()" [disabled]="sending() || submitted()">
+            <button type="submit" [disabled]="sending() || submitted()">
                 送出付款資訊
             </button>
 
@@ -85,7 +98,7 @@
                 稍後付款
             </a>
 
-        </div>
+        </form>
 
     }
 

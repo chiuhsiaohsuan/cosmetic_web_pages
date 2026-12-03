@@ -10,6 +10,7 @@ import { RouterLink, ActivatedRoute } from '@angular/router';
 import { AdminOrderService } from '../../services/admin-order';
 import { Order, Shipment } from '../../services/order';
 import { COMMERCE_RELEASE_UI } from '../../commerce/commerce-features';
+import { AFTER_DISPATCH_STATUSES, CARRIERS, CarrierPreset, carrierForDelivery } from './carriers';
 
 @Component({
   selector: 'app-admin-orders',
@@ -79,22 +80,39 @@ export class AdminOrders implements OnDestroy {
     return order.payment_method === 'cash_on_delivery' || order.payment_status === '已付款';
   }
   orderType = signal('all');
+  /** Delivery method filter ('' = all, 'none' = not recorded) and the per-method counts for the current list. */
+  deliveryFilter = signal('');
+  deliveries = signal<{ code: string; label: string; total: number }[]>([]);
+  readonly carriers = CARRIERS;
+  readonly afterDispatchStatuses = AFTER_DISPATCH_STATUSES;
+  isDispatched(order: Order) { return this.dispatched(order); }
+  deliveryTotal() { return this.deliveries().reduce((sum, d) => sum + d.total, 0); }
+  changeDelivery(code: string) { if (this.saving() || this.loading()) return; this.deliveryFilter.set(code); this.currentPage.set(1); this.loadOrders(); }
+  /** Fills carrier name and tracking page from a preset; both stay editable. */
+  pickCarrier(preset: CarrierPreset) {
+    this.shipmentForm = { ...this.shipmentForm, carrier_name: preset.name, tracking_url: preset.trackingUrl };
+  }
+  setLogisticsStatus(status: Shipment['logistics_status']) { this.shipmentForm = { ...this.shipmentForm, logistics_status: status }; }
+  paymentMethodLabel(order: Order) {
+    return order.payment_method === 'points' ? '點數兌換' : order.payment_method === 'cash_on_delivery' ? '貨到付款' : '銀行匯款';
+  }
   orderIdSearch=signal('');
   private queriedId = signal('');
   private queriedType = signal('all');
   hasAppliedFilters() {
-    return !!this.queriedId() || this.queriedType() !== 'all';
+    return !!this.queriedId() || this.queriedType() !== 'all' || !!this.deliveryFilter();
   }
   hasDraftFilters() {
-    return !!this.orderIdSearch().trim() || this.orderType() !== 'all';
+    return !!this.orderIdSearch().trim() || this.orderType() !== 'all' || !!this.deliveryFilter();
   }
   scopeLabel() {
-    return this.scope() === 'history' ? '已完成收貨' : this.scope() === 'cancelled' ? '已取消' : '進行中';
+    return this.scope() === 'history' ? '已完成收貨' : this.scope() === 'cancelled' ? '已取消' : this.scope() === 'to_ship' ? '待出貨' : '進行中';
   }
   clearSearch() {
     if (this.loading() || this.saving()) return;
     this.orderIdSearch.set('');
     this.orderType.set('all');
+    this.deliveryFilter.set('');
     this.currentPage.set(1);
     this.loadOrders();
   }
@@ -352,11 +370,13 @@ export class AdminOrders implements OnDestroy {
   }
   setShipmentForm(order: Order) {
     const s = order.shipments?.[0];
+    // Nothing saved yet: start from the carrier that matches the customer's delivery method.
+    const preset = !s?.carrier_name && !s?.tracking_url ? carrierForDelivery(order.delivery?.code) : null;
     this.shipmentForm = {
-      carrier_name: s?.carrier_name || '',
+      carrier_name: s?.carrier_name || preset?.name || '',
       carrier_code: s?.carrier_code || '',
       tracking_number: s?.tracking_number || '',
-      tracking_url: s?.tracking_url || '',
+      tracking_url: s?.tracking_url || preset?.trackingUrl || '',
       logistics_status: s?.logistics_status || '待交寄',
     };
   }
@@ -388,11 +408,11 @@ export class AdminOrders implements OnDestroy {
     this.queriedId.set(this.orderIdSearch().trim());
     this.queriedType.set(this.orderType());
 
-    const listing = this.orderIdSearch().trim() ? this.orderService.getOrders(this.currentPage(),10,this.scope(),this.orderType(),this.orderIdSearch().trim()) : this.orderType() === 'all' ? this.orderService.getOrders(this.currentPage(), 10, this.scope())
-      : this.orderService.getOrders(this.currentPage(), 10, this.scope(), this.orderType());
+    const listing = this.orderService.getOrders(this.currentPage(), 10, this.scope(), this.orderType(), this.orderIdSearch().trim(), this.deliveryFilter());
     listing.subscribe({
       next: (res) => {
         this.orders.set(res.data);
+        this.deliveries.set(res.deliveries ?? []);
         this.totalPages.set(res.totalPages);
         this.total.set(res.total);
         this.loading.set(false);

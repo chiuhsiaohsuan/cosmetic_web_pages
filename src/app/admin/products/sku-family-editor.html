@@ -4,7 +4,7 @@
       <h1>{{ isEdit() ? name() || '編輯商品' : '新增商品' }}</h1>
       @if (family()) { <span class="status-pill" [class.on]="family()!.status === 'active'">{{ statusLabel() }}</span> }
     </div>
-    <a class="admin-secondary-link" routerLink="/admin/products">返回商品列表</a>
+    <a class="admin-secondary-link admin-action-back" routerLink="/admin/products">返回商品列表</a>
   </header>
 
   @if (loading()) { <p class="admin-notice" role="status">正在讀取商品資料…</p> }
@@ -18,16 +18,16 @@
         <section class="admin-form-card">
           <h2><span class="step">1</span>基本資料</h2>
           <div class="fields">
-            <label class="wide"><span>商品名稱 <em>必填</em></span>
+            <label class="wide"><span>商品名稱<span class="req" aria-hidden="true">*</span></span>
               <input name="family-name" [ngModel]="name()" (ngModelChange)="name.set($event)" required maxlength="100" placeholder="例如：玫瑰保濕精華液" />
             </label>
-            <label><span>事業部 <em>必填</em></span>
+            <label><span>事業部<span class="req" aria-hidden="true">*</span></span>
               <select name="division" [ngModel]="divisionId()" (ngModelChange)="divisionId.set($event); categoryId.set(''); suggestTemplate()" [disabled]="isEdit()" required>
                 <option value="">請選擇</option>
                 @for (division of divisions(); track division.id) { <option [value]="division.id">{{ division.name }}</option> }
               </select>
             </label>
-            <label><span>商品分類 <em>必填</em></span>
+            <label><span>商品分類<span class="req" aria-hidden="true">*</span></span>
               <select name="category" [ngModel]="categoryId()" (ngModelChange)="categoryId.set($event)" [disabled]="isEdit() || noCategories()" required>
                 <option value="">請選擇</option>
                 @for (group of availableGroups(); track group.id) {
@@ -67,7 +67,7 @@
           <h2><span class="step">2</span>商品圖片</h2>
           <div class="photo-grid">
             <div class="photo-slot main">
-              <span class="slot-title">主圖 <em>必填</em></span>
+              <span class="slot-title">主圖<span class="req" aria-hidden="true">*</span></span>
               @if (mainPreview() || family()?.mainAssetId) {
                 <img [src]="mainPreview() || assetUrl(family()!.mainAssetId)" alt="商品主圖" />
               } @else { <div class="placeholder">尚未上傳</div> }
@@ -77,16 +77,14 @@
               <small>列表與商品頁的主要圖片，建議正方形。</small>
             </div>
             <div class="photo-slot gallery">
-              <span class="slot-title">介紹圖片 <small>（選填，最多 10 張，依順序顯示在商品頁）</small></span>
+              <span class="slot-title">介紹圖片 <small>（選填，最多 10 張，依順序顯示在商品頁；拖曳圖片調整順序）</small></span>
               <div class="thumbs">
                 @for (image of gallery(); track $index; let i = $index) {
-                  <figure>
-                    <img [src]="image.preview || assetUrl(image.assetId)" [alt]="'介紹圖片 ' + (i + 1)" />
-                    <figcaption>
-                      <button type="button" class="icon" (click)="moveGallery(i,-1)" [disabled]="$first || saving()" aria-label="往前移">←</button>
-                      <button type="button" class="icon" (click)="moveGallery(i,1)" [disabled]="$last || saving()" aria-label="往後移">→</button>
-                      <button type="button" class="icon danger" (click)="removeGallery(i)" [disabled]="saving()" aria-label="移除圖片">✕</button>
-                    </figcaption>
+                  <figure [appSortItem]="i" [sortGroup]="gallerySort" [sortDisabled]="saving()" tabindex="0"
+                    (keydown)="keyMoveGallery($event, i)" [attr.aria-label]="'介紹圖片 ' + (i + 1) + '，拖曳或用左右鍵調整順序'" title="拖曳調整順序">
+                    <img [src]="image.preview || assetUrl(image.assetId)" [alt]="'介紹圖片 ' + (i + 1)" draggable="false" />
+                    <span class="order-badge" aria-hidden="true">{{ i + 1 }}</span>
+                    <button type="button" class="remove" (click)="removeGallery(i)" [disabled]="saving()" [attr.aria-label]="'移除介紹圖片 ' + (i + 1)" title="移除圖片">✕</button>
                   </figure>
                 }
                 @if (gallery().length < 10) {
@@ -110,7 +108,7 @@
           @if (isMall()) { <p class="hint">點數、庫存與上下架請到 <a routerLink="/admin/points-mall">點數商城</a> 管理。</p> }
           @else {
             <div class="fields">
-              <label><span>售價（元） <em>必填</em></span><input type="number" inputmode="numeric" name="service-price" [ngModel]="servicePrice()" (ngModelChange)="servicePrice.set(text($event))" min="1" step="1" /></label>
+              <label><span>售價（元）<span class="req" aria-hidden="true">*</span></span><input type="number" inputmode="numeric" name="service-price" [ngModel]="servicePrice()" (ngModelChange)="servicePrice.set(text($event))" min="1" step="1" /></label>
               <label><span>會員價（元）</span><input type="number" inputmode="numeric" name="service-member-price" [ngModel]="serviceMemberPrice()" (ngModelChange)="serviceMemberPrice.set(text($event))" min="1" step="1" placeholder="同售價" /></label>
             </div>
             <p class="hint">按「儲存變更」後生效；已成立的訂單維持原價格。上下架請用右側的按鈕。</p>
@@ -125,7 +123,11 @@
           <p class="hint">只有一種規格的商品，規格名稱填「標準」即可。售價為整數元；會員價可留空。</p>
           <div class="sku-list">
             @for (row of rows(); track row; let i = $index) {
-              <article class="sku-row">
+              <article class="sku-row" [appSortItem]="i" [sortGroup]="skuSort" [sortHandleOnly]="true" [sortDisabled]="saving() || rows().length < 2">
+                @if (rows().length > 1) {
+                  <button type="button" class="handle" data-sort-handle (keydown)="keyMoveSku($event, row)" [attr.aria-label]="'規格 ' + (row.label || i + 1) + '：拖曳或用方向鍵調整順序'" title="拖曳調整順序">⋮⋮</button>
+                } @else { <span class="handle-space" aria-hidden="true"></span> }
+                @if (!row.skuId && rows().length > 1) { <button type="button" class="remove" (click)="removeNewSku(row)" [attr.aria-label]="'移除規格 ' + (row.label || i + 1)" title="移除規格">✕</button> }
                 <div class="sku-image">
                   @if (row.imagePreview || row.imageAssetId) {
                     <img [src]="row.imagePreview || assetUrl(row.imageAssetId)" [alt]="row.label + ' 圖片'" />
@@ -135,24 +137,19 @@
                   }
                 </div>
                 <div class="sku-fields">
-                  <label class="label-field"><span>規格名稱 <em>必填</em></span><input [name]="'label-' + i" [(ngModel)]="row.label" required maxlength="80" placeholder="例如：30ml" /></label>
-                  <label><span>售價 <em>必填</em></span><input type="number" inputmode="numeric" [name]="'regular-' + i" [(ngModel)]="row.regularPrice" min="0" [step]="releaseUI ? '1' : '0.01'" required /></label>
+                  <label class="label-field"><span>規格名稱<span class="req" aria-hidden="true">*</span></span><input [name]="'label-' + i" [(ngModel)]="row.label" required maxlength="80" placeholder="例如：30ml" /></label>
+                  <label><span>售價<span class="req" aria-hidden="true">*</span></span><input type="number" inputmode="numeric" [name]="'regular-' + i" [(ngModel)]="row.regularPrice" min="0" [step]="releaseUI ? '1' : '0.01'" required /></label>
                   <label><span>會員價</span><input type="number" inputmode="numeric" [name]="'member-' + i" [(ngModel)]="row.memberPrice" min="0" [step]="releaseUI ? '1' : '0.01'" placeholder="同售價" /></label>
                   @if (row.skuId) {
                     <div class="stock-field">
                       <span>庫存</span>
-                      <strong>{{ row.stock }}</strong>
-                      <button type="button" class="link small" (click)="row.adjusting = !row.adjusting">{{ row.adjusting ? '取消' : '調整' }}</button>
+                      <div class="stock-box"><strong>{{ row.stock }}</strong>
+                        <button type="button" class="link small" (click)="row.adjusting = !row.adjusting">{{ row.adjusting ? '取消' : '調整' }}</button></div>
                     </div>
                   } @else {
                     <label><span>庫存</span><input type="number" inputmode="numeric" [name]="'stock-' + i" [(ngModel)]="row.initialStock" min="0" step="1" /></label>
                   }
                   <label class="sell-toggle"><input type="checkbox" [name]="'selling-' + i" [(ngModel)]="row.selling" /> 販售</label>
-                </div>
-                <div class="sku-actions">
-                  <button type="button" class="icon" (click)="move(row,-1)" [disabled]="$first || saving()" aria-label="上移規格">↑</button>
-                  <button type="button" class="icon" (click)="move(row,1)" [disabled]="$last || saving()" aria-label="下移規格">↓</button>
-                  @if (!row.skuId && rows().length > 1) { <button type="button" class="icon danger" (click)="removeNewSku(row)" aria-label="移除規格">✕</button> }
                 </div>
                 @if (row.adjusting) {
                   <div class="stock-adjustment">

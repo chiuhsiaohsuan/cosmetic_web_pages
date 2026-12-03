@@ -1,10 +1,14 @@
 @if (legacy()) {
   <app-product-detail />
 } @else {
-  <div class="detail-toolbar">
-    <button class="back-btn" aria-label="返回商品列表" (click)="back()">←</button
-    ><a routerLink="/products">商品與服務</a>
-  </div>
+  <nav class="detail-toolbar crumbs" aria-label="麵包屑">
+    <a routerLink="/products">商品與服務</a>
+    @if (family(); as f) {
+      @if (divisionName(f.division); as d) { <span aria-hidden="true">/</span><a [routerLink]="['/products', f.division]">{{ d }}</a> }
+      <span aria-hidden="true">/</span><span>{{ f.group.name }}</span>
+      <span aria-hidden="true">/</span><span aria-current="page">{{ f.name }}</span>
+    }
+  </nav>
   @if (loading()) {
     <p class="detail-state" role="status">正在載入商品…</p>
   } @else if (error()) {
@@ -24,7 +28,7 @@
             />
           </figure>
           <div class="info">
-            <p class="product-category">{{ f.group.name }}／{{ f.category.name }}</p>
+            <p class="product-category">{{ f.group.name }}・{{ f.category.name }}</p>
             <h1>{{ f.name }}</h1>
             <div class="selected-price" aria-live="polite">
               <app-product-price [product]="selectedPrice()" [compact]="true" [detail]="true" />
@@ -45,40 +49,42 @@
                   </button>
                 }
               </fieldset>
-              <p class="selected-sku" aria-live="polite">
-                已選擇：{{ s.label }}｜{{
-                  s.availability === 'available' ? '有庫存' : '售完・不可購買'
-                }}
+              <p class="stock-line" [class.out]="s.availability !== 'available'" aria-live="polite">
+                <span class="stock-dot" aria-hidden="true"></span>
+                {{ s.label }}・{{ s.availability === 'available' ? '有現貨' : '已售完，暫時無法購買' }}
               </p>
-              <div class="purchase-row">
-                <div class="quantity">
-                  <button aria-label="減少數量" [disabled]="quantity() <= 1" (click)="adjust(-1)">
-                    −</button
-                  ><span aria-live="polite">{{ quantity() || '—' }}</span
-                  ><button
-                    aria-label="增加數量"
-                    [disabled]="quantity() >= s.maxQuantity"
-                    (click)="adjust(1)"
-                  >
-                    ＋
-                  </button>
+              <div class="buy-box">
+                <div class="buy-row">
+                  <div class="quantity" role="group" aria-label="購買數量">
+                    <button aria-label="減少數量" [disabled]="quantity() <= 1" (click)="adjust(-1)">−</button
+                    ><span aria-live="polite">{{ quantity() || '—' }}</span
+                    ><button aria-label="增加數量" [disabled]="quantity() >= s.maxQuantity" (click)="adjust(1)">＋</button>
+                  </div>
+                  @if (skuCart.enabled() && f.productKind === 'fixed_physical') {
+                    <button class="add-cart" (click)="addSku()" [disabled]="skuCart.busy() || skuCart.loading() || !quantity() || s.availability !== 'available'">
+                      {{ skuCart.busy() ? '加入中…' : '加入購物車' }}
+                    </button>
+                    <a class="cart-icon" routerLink="/cart" aria-label="查看購物車" data-tip="查看購物車">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /><circle cx="9.5" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></svg>
+                      @if (cartCount()) { <span class="cart-count">{{ cartCount() > 99 ? '99+' : cartCount() }}</span> }
+                    </a>
+                  } @else {
+                    <button class="add-cart" disabled>
+                      {{ f.productKind === 'fixed_physical' ? '商品展示・尚未開放下單' : '尚未開放線上預約' }}
+                    </button>
+                  }
                 </div>
                 @if (quantity()) {
-                  <p class="sku-subtotal" aria-live="polite">
-                    預估小計 NT$ {{ subtotal() | number: '1.2-2' }}
-                  </p>
+                  <p class="sku-subtotal" aria-live="polite">小計 <strong>NT$ {{ subtotal() | number: '1.0-0' }}</strong></p>
                 }
+                @if (skuCart.message()) { <p class="cart-note ok" role="status">{{ skuCart.message() }}</p> }
+                @if (skuCart.error()) { <p class="cart-note" role="alert">{{ skuCart.error() }}</p> }
               </div>
-              @if(skuCart.enabled() && f.productKind==='fixed_physical'){
-                <button class="add-cart" (click)="addSku()" [disabled]="skuCart.busy()||skuCart.loading()||!quantity()||s.availability!=='available'">加入購物車</button>
-                <a class="view-cart" routerLink="/cart">查看購物車</a>
-                @if(skuCart.message()){<p role="status">{{skuCart.message()}}</p>}
-                @if(skuCart.error()){<p role="alert">{{skuCart.error()}}</p>}
-              } @else {<button class="add-cart" disabled>
-                {{
-                  f.productKind === 'fixed_physical' ? '商品展示・尚未開放下單' : '尚未開放線上預約'
-                }}
-              </button>}
+              <ul class="assurances">
+                <li>運費於結帳時依配送方式計算</li>
+                <li>可與點數兌換商品一起結帳、合併寄送</li>
+                <li>會員價於登入後自動套用</li>
+              </ul>
             </div>
           </div>
         </div>

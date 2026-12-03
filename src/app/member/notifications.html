@@ -1,65 +1,52 @@
-<div class="notification-tools">
-  <button type="button" (click)="store.refresh()" [disabled]="store.loading() || store.busy()">
-    重新整理</button
-  ><button
-    type="button"
-    (click)="store.readAll()"
-    [disabled]="!store.unread() || store.loading() || store.busy()"
-  >
-    全部標記已讀</button
-  ><span role="status">{{ store.unread() }} 則未讀</span>
-</div>
 @if (!compact) {
-  <label
-    >通知類別<select
-      [value]="store.category()"
-      (change)="store.select($any($event.target).value)"
-      [disabled]="store.busy()"
-    >
-      <option value="all">全部</option>
-      <option value="order">訂單</option>
-      <option value="payment">付款</option>
-      <option value="shipment">配送</option>
-      <option value="security">帳號安全</option>
-      <option value="points">點數</option>
-    </select></label
-  >
+  <div class="notification-toolbar">
+    <nav class="category-chips" aria-label="通知類別">
+      @for (c of categories; track c.value) {
+        <button type="button" class="chip" [class.active]="store.category() === c.value" [attr.aria-pressed]="store.category() === c.value"
+          (click)="store.select(c.value)" [disabled]="store.busy()">{{ c.label }}</button>
+      }
+    </nav>
+    <div class="toolbar-actions">
+      <span class="unread-count" role="status">{{ store.unread() ? store.unread() + ' 則未讀' : '全部已讀' }}</span>
+      <button type="button" class="text-button" (click)="store.readAll()" [disabled]="!store.unread() || store.loading() || store.busy()">全部標記已讀</button>
+      <button type="button" class="icon-button" (click)="store.refresh()" [disabled]="store.loading() || store.busy()" aria-label="重新整理通知" title="重新整理">↻</button>
+    </div>
+  </div>
 }
 @if (store.error()) {
-  <p role="alert">{{ store.error() }}</p>
+  <p class="notification-error" role="alert">{{ store.error() }}</p>
 }
-@if (store.loading()) {
-  <p role="status">正在載入通知…</p>
+@if (store.loading() && !store.items().length) {
+  <p class="notification-loading" role="status">正在載入通知…</p>
 }
 @if (!store.loading() && !store.error() && !store.items().length) {
-  <p class="empty">目前沒有通知。</p>
+  <div class="notification-empty">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+    <strong>目前沒有通知</strong>
+    <span>訂單、付款、配送與點數有新進度時，會在這裡通知您。</span>
+  </div>
 }
-<ul class="notifications">
+<ul class="notifications" [class.compact]="compact">
   @for (n of compact ? store.items().slice(0, 5) : store.items(); track n.id) {
     <li [class.unread]="!n.readAt" [class.important]="n.category === 'security'">
-      <div class="notification-meta">
-        <span
-          >{{ labels[n.category] || '通知' }}{{ n.category === 'security' ? ' · 重要' : '' }}</span
-        ><span>{{ n.readAt ? '已讀' : '未讀' }}</span>
-      </div>
-      <button
-        type="button"
-        class="notification-content"
-        (click)="open(n)"
-        [disabled]="store.busy()"
-      >
-        <strong>{{ n.title }}</strong
-        ><span>{{ n.summary }}</span
-        ><time>{{ n.createdAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</time>
+      <button type="button" class="notification-row" (click)="open(n)" [disabled]="store.busy()"
+        [attr.aria-label]="(n.readAt ? '' : '未讀：') + n.title">
+        <span class="category-icon" [attr.data-category]="n.category" aria-hidden="true">{{ icons[n.category] || '•' }}</span>
+        <span class="notification-text">
+          <span class="notification-meta">{{ labels[n.category] || '通知' }}{{ n.category === 'security' ? '・重要' : '' }}<span class="dot-sep">・</span><time [attr.datetime]="n.createdAt" [title]="(n.createdAt | date: 'yyyy/MM/dd HH:mm' : '+0800') ?? ''">{{ when(n.createdAt) }}</time></span>
+          <strong>{{ n.title }}</strong>
+          @if (n.summary) { <span class="summary">{{ n.summary }}</span> }
+        </span>
+        @if (!n.readAt) { <span class="unread-dot" aria-hidden="true"></span> }
       </button>
-      @if (!n.readAt) {
-        <button type="button" (click)="store.read(n)" [disabled]="store.busy()">標記已讀</button>
+      @if (!n.readAt && !compact) {
+        <button type="button" class="text-button mark-read" (click)="store.read(n)" [disabled]="store.busy()">標記已讀</button>
       }
     </li>
   }
 </ul>
 @if (!compact && store.next()) {
-  <button type="button" (click)="store.refresh(true)" [disabled]="store.loading() || store.busy()">
-    載入更多
+  <button type="button" class="load-more" (click)="store.refresh(true)" [disabled]="store.loading() || store.busy()">
+    {{ store.loading() ? '載入中…' : '載入更多' }}
   </button>
 }

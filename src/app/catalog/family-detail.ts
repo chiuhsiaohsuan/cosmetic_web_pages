@@ -19,6 +19,7 @@ import { ProductPrice } from '../shared/product-price';
 import { ProductDetail } from '../product-detail/product-detail';
 import { CartService } from '../services/cart';
 import { SkuCartStore } from './sku-cart';
+import { divisionFor } from '../shared/business-divisions';
 @Component({
   selector: 'app-family-detail',
   imports: [ProductContent, ProductPrice, ProductDetail, RouterLink, DecimalPipe],
@@ -36,6 +37,9 @@ export class FamilyDetail {
   private destroy = inject(DestroyRef);
   private location = inject(Location);
   private pricing = inject(CartService);
+  /** Items in the cart (same count as the navbar badge). */
+  readonly cartCount = this.pricing.totalQuantity;
+  divisionName(code: string) { return divisionFor(code)?.name ?? ''; }
   private refresh = new Subject<void>();
   family = signal<PublicFamily | null>(null);
   /** Introduction images as full URLs, for the gallery tab. */

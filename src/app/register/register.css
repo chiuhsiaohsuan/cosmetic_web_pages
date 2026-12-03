@@ -56,7 +56,7 @@
 ======================================== */
 
 .register-form h2 {
-    margin: 0 0 32px;
+    margin: 0 0 12px;
 
     color: #3f443d;
 
@@ -431,4 +431,30 @@
     .verification-group button {
         width: 100%;
     }
+}
+/* ========================================
+   Required marks and field messages
+======================================== */
+
+.form-required-note {
+    margin: 0 0 26px;
+}
+
+.input-group label .optional {
+    color: #9a9d94;
+    font-size: 13px;
+}
+
+.form-error {
+    margin: 0 0 14px;
+    text-align: left;
+}
+
+.register-form > button[type="submit"]:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.input-group input[readonly] {
+    background: #f6f7f2;
 }

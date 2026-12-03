@@ -1,0 +1,88 @@
+'use strict';
+// 合併匯款 rules: only a member's own fresh unpaid bank-transfer orders can be grouped; one report covers every order
+// with the exact group total; one admin confirmation confirms every order. Order state functions are stubbed.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const calls = [];
+const orders = new Map();
+function stub(path, exports) {
+  const id = require.resolve(path);
+  require.cache[id] = { id, filename: id, loaded: true, exports };
+}
+const fail = (code, message, status = 400) => { throw Object.assign(Error(message), { code, status }); };
+stub('../services/commerce-store', {
+  async locked(_c, id, actor) {
+    const o = orders.get(String(id));
+    if (!o || (actor.role !== 'admin' && String(o.order.user_id) !== String(actor.id))) fail('ORDER_NOT_FOUND', '找不到訂單', 404);
+    return o;
+  },
+});
+stub('../services/commerce-orders', {
+  async reportPayment(_c, _a, id, body) { calls.push(['report', id, body.amount]); return { status: 'awaiting_review' }; },
+  async confirmPayment(_c, _a, id, body) { calls.push(['confirm', id, body.bankReceivedAt]); return { orderId: id, status: 'paid' }; },
+  async rejectReport(_c, _a, id) { calls.push(['reject', id]); return { orderId: id }; },
+});
+const G = require('../services/payment-groups');
+
+const NOW = new Date('2026-12-03T05:00:00Z');
+function order(id, total, extra = {}) {
+  orders.set(String(id), {
+    order: { id, user_id: 7, total_amount: total, payment_method: 'bank_transfer', payment_status: '未付款', order_status: '待付款', ...extra },
+    terms: { created_at: '2026-12-03 04:50:00.000', payment_due_at: '2026-12-06 04:50:00.000' },
+  });
+}
+function db() {
+  const rows = [];
+  return {
+    rows,
+    async query(sql, args) {
+      if (sql.startsWith('SELECT order_id FROM order_payment_groups WHERE order_id IN')) return [rows.filter((r) => args[0].includes(r.order_id))];
+      if (sql.startsWith('INSERT INTO order_payment_groups')) { rows.push({ order_id: args[0], group_id: args[1] }); return [{}]; }
+      if (sql.startsWith('SELECT CAST(order_id AS CHAR) AS order_id FROM order_payment_groups WHERE group_id=?'))
+        return [rows.filter((r) => String(r.group_id) === String(args[0])).map((r) => ({ order_id: String(r.order_id) })).sort((a, b) => a.order_id - b.order_id)];
+      throw Error('unexpected sql ' + sql);
+    },
+  };
+}
+const member = { id: 7, role: 'member' }, admin = { id: 1, role: 'admin' };
+test.beforeEach(() => { calls.length = 0; orders.clear(); });
+
+test('groups a member\'s fresh unpaid orders; the group number is the smallest order id', async () => {
+  order(31, '1600.00'); order(30, '870.00');
+  const c = db();
+  const r = await G.create(c, member, { orderIds: ['31', '30'] }, NOW);
+  assert.deepEqual(r, { groupId: '30', orderIds: ['30', '31'], total: '2470.00' });
+  assert.deepEqual(c.rows.map((x) => [x.order_id, x.group_id]), [['30', '30'], ['31', '30']]);
+});
+
+test('refuses other members\' orders, paid or old orders, single orders and orders already grouped', async () => {
+  order(30, '870.00'); order(31, '1600.00', { user_id: 8 });
+  await assert.rejects(G.create(db(), member, { orderIds: ['30', '31'] }, NOW), /找不到訂單/);
+  order(31, '1600.00', { payment_status: '待確認' });
+  await assert.rejects(G.create(db(), member, { orderIds: ['30', '31'] }, NOW), /尚未付款/);
+  order(31, '1600.00');
+  await assert.rejects(G.create(db(), member, { orderIds: ['30', '31'] }, new Date('2026-12-03T07:00:00Z')), /剛建立/);
+  await assert.rejects(G.create(db(), member, { orderIds: ['30'] }, NOW), /2 至 10/);
+  await assert.rejects(G.create(db(), member, { orderIds: ['30', '30'] }, NOW), /2 至 10/);
+  const c = db(); c.rows.push({ order_id: '31', group_id: '29' });
+  await assert.rejects(G.create(c, member, { orderIds: ['30', '31'] }, NOW), /其他合併匯款/);
+});
+
+test('one report covers every order, only with the exact group total', async () => {
+  order(30, '870.00'); order(31, '1600.00');
+  const c = db(); await G.create(c, member, { orderIds: ['30', '31'] }, NOW);
+  await assert.rejects(G.reportPayment(c, member, '30', { amount: '870', payerName: '王小明', accountLast5: '12345' }, NOW), /總額/);
+  assert.equal(calls.length, 0);
+  const r = await G.reportPayment(c, member, '30', { amount: '2470', payerName: '王小明', accountLast5: '12345' }, NOW);
+  assert.equal(r.status, 'awaiting_review');
+  assert.deepEqual(calls, [['report', '30', '870.00'], ['report', '31', '1600.00']]);
+});
+
+test('admin confirms once for every order of the group', async () => {
+  order(30, '870.00'); order(31, '1600.00');
+  const c = db(); await G.create(c, member, { orderIds: ['30', '31'] }, NOW);
+  const r = await G.confirmPayment(c, admin, '30', { bankReceivedAt: '2026-12-03T05:10:00.000Z' }, NOW);
+  assert.equal(r.orders.length, 2);
+  assert.deepEqual(calls.map((x) => x.slice(0, 2)), [['confirm', '30'], ['confirm', '31']]);
+});

@@ -1,4 +1,5 @@
-import { Component, inject, signal, OnDestroy, HostListener } from '@angular/core';
+import { Component, ElementRef, inject, signal, OnDestroy, HostListener } from '@angular/core';
+import { focusFirstInvalid } from '../../../shared/form-guard';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CategorySelect } from '../category-select';
 import { ProductLayoutEditor } from '../product-layout-editor';
@@ -55,6 +56,8 @@ export class ProductAdd implements OnDestroy {
     const first = this.steps.findIndex((_, i) => this.stepError(i));
     if (first < 0) return true;
     this.goStep(first);
+    // After the step is shown, take the admin to the first marked field in it.
+    void focusFirstInvalid(this.host.nativeElement);
     this.contentError.set(first === 1 ? '請上傳商品共用主圖' : first === 3 ? '請確認自訂欄位名稱、內容及長度。' : '請完成標示的必填欄位與規格。');
     return false;
   }
@@ -137,6 +140,7 @@ export class ProductAdd implements OnDestroy {
   protected fb = inject(FormBuilder);
 
   protected router = inject(Router);
+  protected host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected route = inject(ActivatedRoute);
   skinTypes = [
     { id: 1, name: '乾性' },
