@@ -78,3 +78,29 @@ test('a foreign-key refusal from the database becomes a 409, not a 503', async (
   assert.equal(res.statusCode, 409);
   assert.equal(res.body.code, 'SKU_TAXONOMY_IN_USE');
 });
+
+test('the taxonomy list returns 啟用 / 顯示 flags as true/false (MySQL gives 1/0), so an unchanged edit saves', async () => {
+  const conn = {
+    async query(sql) {
+      if (/^SET TRANSACTION/.test(sql)) return [[]];
+      if (/FROM business_divisions/.test(sql)) return [[{ id: '1', code: 'beauty', name: '美妝', sort_order: 0, is_active: 1, show_in_nav: 0, version: '1' }]];
+      if (/FROM product_category_groups/.test(sql)) return [[{ id: '2', division_id: '1', name: '保養系列', slug: 'skincare', sort_order: 0, is_active: 0, show_in_nav: 1, version: '1' }]];
+      if (/FROM product_categories/.test(sql)) return [[{ id: '3', division_id: '1', group_id: '2', name: '時間賽道系列', slug: 'time-track', sort_order: 30, is_active: 1, show_in_nav: 1, version: '1' }]];
+      throw Error('unexpected sql ' + sql);
+    },
+    beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release() {},
+  };
+  const router = createSkuTaxonomyRouter({
+    pool: { getConnection: async () => conn }, verifyToken: (_q, _s, next) => next(), verifyAdmin: (_q, _s, next) => next(),
+    env: { SKU_CATALOG_READ_ENABLED: 'true', SKU_ADMIN_WRITE_ENABLED: 'true' }, executionApproved: true,
+  });
+  const res = await new Promise((resolve, reject) => {
+    const req = { method: 'GET', url: '/', path: '/', headers: {}, user: { id: 1 } };
+    const out = { statusCode: 200, set() { return this; }, status(n) { this.statusCode = n; return this; }, json(v) { this.body = v; resolve(this); return this; } };
+    router.handle(req, out, (err) => reject(err || Error('no route')));
+  });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual([res.body.divisions[0].is_active, res.body.divisions[0].show_in_nav], [true, false]);
+  assert.deepEqual([res.body.groups[0].is_active, res.body.groups[0].show_in_nav], [false, true]);
+  assert.deepEqual([res.body.categories[0].is_active, res.body.categories[0].show_in_nav], [true, true]);
+});

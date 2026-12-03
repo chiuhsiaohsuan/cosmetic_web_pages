@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { dialogs } from '../shared/dialog';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
@@ -34,13 +35,13 @@ describe('Member independent sections', () => {
     http.verify();
     vi.restoreAllMocks();
   });
-  it('shows four independent sections without duplicating the shared member navigation', () => {
+  it('shows four independent sections without duplicating the shared member navigation', async () => {
     const f = TestBed.createComponent(Member);
     f.detectChanges();
     expect(f.nativeElement.querySelectorAll('.section-nav button').length).toBe(4);
     expect(f.nativeElement.querySelector('nav[aria-label="會員中心導覽"]')).toBeNull();
     expect(f.nativeElement.querySelector('app-line-binding')).toBeNull();
-    f.componentInstance.select('addresses');
+    await f.componentInstance.select('addresses');
     f.detectChanges();
     expect(f.nativeElement.querySelector('app-address-book')).not.toBeNull();
     expect(f.nativeElement.querySelector('app-email-change')).toBeNull();
@@ -69,10 +70,10 @@ describe('Member independent sections', () => {
     expect(c.passwordError()).not.toBe('');
     http.expectNone(() => true);
   });
-  it('retains the existing LINE component without calling OAuth automatically', () => {
+  it('retains the existing LINE component without calling OAuth automatically', async () => {
     const f = TestBed.createComponent(Member);
     f.detectChanges();
-    f.componentInstance.select('line');
+    await f.componentInstance.select('line');
     f.detectChanges();
     expect(f.nativeElement.querySelector('app-line-binding')).not.toBeNull();
     http
@@ -80,14 +81,14 @@ describe('Member independent sections', () => {
       .flush({ available: true, linked: false, notifications_enabled: false, sender_mode: 'mock' });
     http.expectNone((r) => r.method === 'POST');
   });
-  it('does not leave unsaved data silently', () => {
+  it('does not leave unsaved data silently', async () => {
     const f = TestBed.createComponent(Member);
     f.detectChanges();
     f.componentInstance.user.update((u) => ({ ...u, name: '新姓名' }));
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    f.componentInstance.select('line');
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);
+    await f.componentInstance.select('line');
     expect(f.componentInstance.section()).toBe('account');
-    expect(f.componentInstance.canLeave()).toBe(false);
+    expect(await f.componentInstance.canLeave()).toBe(false);
   });
   it('never reports a profile failure as saved and cancels reads on component destruction', () => {
     const f = TestBed.createComponent(Member);

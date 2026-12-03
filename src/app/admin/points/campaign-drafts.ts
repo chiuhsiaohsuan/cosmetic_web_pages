@@ -1,4 +1,5 @@
 import { Component, ElementRef, ViewChild, signal } from '@angular/core';
+import { dialogs } from '../../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
 import { AdminState } from '../admin-state';
@@ -21,6 +22,7 @@ export interface CampaignDraft {
   templateUrl: './campaign-drafts.html',
 })
 export class CampaignDrafts {
+  private readonly popup = dialogs;
   drafts = signal<CampaignDraft[]>([]);
   editorOpen = signal(false);
   error = signal('');
@@ -94,8 +96,8 @@ export class CampaignDrafts {
     this.close();
     this.message.set('工作草稿已加入，尚未發布。請匯出保留。');
   }
-  remove(row: CampaignDraft) {
-    if (confirm(`移除活動工作草稿「${row.name}」？`))
+  async remove(row: CampaignDraft) {
+    if (await this.popup.confirm(`移除活動工作草稿「${row.name}」？`, { okText: '移除', danger: true }))
       this.drafts.update((rows) => rows.filter((r) => r.id !== row.id));
   }
   exportDrafts() {

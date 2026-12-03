@@ -1,4 +1,5 @@
 import { DestroyRef } from '@angular/core';
+import { dialogs } from '../shared/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, ElementRef, inject, OnInit } from '@angular/core';
 import { focusFirstInvalid } from '../shared/form-guard';
@@ -20,6 +21,7 @@ import { DecimalPipe } from '@angular/common';
   styleUrl: './checkout.css',
 })
 export class Checkout implements OnInit {
+  private readonly dialog = dialogs;
   readonly emailMaxLength = EMAIL_MAX_LENGTH;
   private destroyRef = inject(DestroyRef);
   submitting = false;
@@ -192,13 +194,13 @@ export class Checkout implements OnInit {
   }
 
   createOrder() {
-    if(this.cartService.loading?.() || this.cartService.busy?.() || this.cartService.error?.()){ alert('請先返回購物車確認商品及金額'); return; }
+    if(this.cartService.loading?.() || this.cartService.busy?.() || this.cartService.error?.()){ void this.dialog.alert('請先返回購物車確認商品及金額'); return; }
     if (this.submitting) return;
 
     const user = this.authService.getUser();
 
     if (!user) {
-      alert('請先登入');
+      void this.dialog.alert('請先登入');
       return;
     }
 
@@ -216,7 +218,7 @@ export class Checkout implements OnInit {
     this.syncAddress();
 
     if (!this.receiverName || !this.receiverPhone || !this.receiverAddress) {
-      alert('請填寫完整收件資料');
+      void this.dialog.alert('請填寫完整收件資料');
       return;
     }
 
@@ -264,7 +266,7 @@ export class Checkout implements OnInit {
 
           console.error('建立訂單失敗', err);
 
-          alert(err.error?.message || '建立訂單失敗');
+          void this.dialog.alert(err.error?.message || '建立訂單失敗');
         },
       });
   }

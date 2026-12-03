@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { dialogs } from '../shared/dialog';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -178,6 +179,7 @@ import { taipeiInputToUtc } from './commerce-page';
 </section>`,
 })
 export class ServiceSchedulePage {
+  private readonly dialog = dialogs;
  private http=inject(HttpClient);private base=environment.apiUrl+'/commerce';
  enabled=signal(false);busy=signal(false);unknown=signal(false);error=signal('');notice=signal('');
  refreshRequired=signal(false);
@@ -210,7 +212,7 @@ export class ServiceSchedulePage {
  setupMissing(){const services=this.services().filter(p=>p.status==='active');return !this.resources().length||services.some(p=>!this.ruleFor(p.id)||!this.resources().some(r=>this.qualified(r.id,p.id)));}
  setQualified(resourceId:string,productId:string,active:boolean){this.qualificationResourceId=String(resourceId);this.qualificationProductId=String(productId);this.qualificationActive=active;return this.saveQualification();}
  pickOrder(o:any){this.orderId=String(o.id);this.slotId='';}
- completeService(o:any){if(!confirm('確認訂單 #'+o.id+' 的療程已完成？完成後無法再預約或退款。'))return;return this.mutate('/admin/orders/'+o.id+'/complete-service',{},'POST','');}
+ async completeService(o:any){if(!(await this.dialog.confirm('確認訂單 #'+o.id+' 的療程已完成？完成後無法再預約或退款。',{title:'療程完成',okText:'確認完成'})))return;return this.mutate('/admin/orders/'+o.id+'/complete-service',{},'POST','');}
  /** Slots grouped by Taipei calendar day, in time order. */
  slotDays(){const days=new Map<string,any[]>();for(const s of [...this.slots()].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))){const key=new Date(Date.parse(s.starts_at)+8*3600000).toISOString().slice(0,10);if(!days.has(key))days.set(key,[]);days.get(key)!.push(s);}return [...days].map(([date,slots])=>({date:date+'T00:00:00+08:00',slots}));}
  ngOnInit(){void this.load();}

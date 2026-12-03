@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, signal, OnDestroy, HostListener } from '@angular/core';
+import { dialogs } from '../../../shared/dialog';
 import { focusFirstInvalid } from '../../../shared/form-guard';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CategorySelect } from '../category-select';
@@ -19,6 +20,7 @@ import { Observable, finalize, of, switchMap, tap } from 'rxjs';
   styleUrl: './product-add.css',
 })
 export class ProductAdd implements OnDestroy {
+  protected readonly dialog = dialogs;
   readonly steps = ['基本資訊', '商品圖片', '規格與價格', '展示內容'];
   currentStep = signal(0);
   private leavingConfirmed = false;
@@ -64,8 +66,8 @@ export class ProductAdd implements OnDestroy {
   hasUnsavedChanges() {
     return !this.leavingConfirmed && (this.dirty() || this.productForm.dirty || this.rows().some(r => r.dirty));
   }
-  canDeactivate() {
-    return !this.hasUnsavedChanges() || confirm('尚有未儲存的變更，確定離開商品表單？');
+  async canDeactivate() {
+    return !this.hasUnsavedChanges() || this.dialog.confirm('尚有未儲存的變更，確定離開商品表單？', { okText: '離開', cancelText: '留在此頁' });
   }
   @HostListener('window:beforeunload', ['$event'])
   beforeUnload(event: BeforeUnloadEvent) {
@@ -297,15 +299,16 @@ export class ProductAdd implements OnDestroy {
     }
     return layout;
   }
-  cancel() {
+  async cancel() {
     if (this.submitting()) return;
     if (
       (this.dirty() || this.productForm.dirty || this.rows().some((r) => r.dirty)) &&
-      !confirm(
+      !(await this.dialog.confirm(
         this.createdProductId()
           ? '商品已建立，尚未完成的圖片可稍後處理。返回商品管理？'
           : '尚有未儲存的變更，確定返回商品管理？',
-      )
+        { okText: '返回商品管理', cancelText: '留在此頁' },
+      ))
     )
       return;
     this.leavingConfirmed = true;

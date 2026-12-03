@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { dialogs } from '../../shared/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { SkuTaxonomyAdmin } from './sku-taxonomy-admin';
@@ -50,10 +51,11 @@ describe('product categories (division → parent → category)', () => {
 
   it('deletes an empty parent category after confirmation', async () => {
     const f = await page({ divisions: [division], groups: [group], categories: [] }), c = f.componentInstance;
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirmSpy = vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
     c.edit('group', group);
     expect(c.hasChildren()).toBe(false);
     const removing = c.remove();
+    await new Promise((r) => setTimeout(r, 0)); // the confirmation dialog answers first
     const del = h.expectOne((r) => r.method === 'DELETE' && r.url.endsWith('/groups/11'));
     expect(del.request.body).toEqual({ expectedVersion: '1' });
     del.flush({ id: '11', deleted: true });

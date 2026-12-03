@@ -1,4 +1,5 @@
 import { Component, ElementRef, OnDestroy, inject, signal } from '@angular/core';
+import { dialogs } from '../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api';
 import { Router, RouterLink } from '@angular/router';
@@ -24,6 +25,7 @@ const RESEND_SECONDS = 60;
   styleUrl: './register.css',
 })
 export class Register implements OnDestroy {
+  private readonly dialog = dialogs;
   private api = inject(ApiService);
   private router = inject(Router);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -179,7 +181,7 @@ export class Register implements OnDestroy {
       .subscribe({
         next: () => {
           this.submitting.set(false);
-          alert('註冊成功，請使用電子郵件與密碼登入');
+          void this.dialog.alert('註冊成功，請使用電子郵件與密碼登入');
           this.router.navigate(['/login']);
         },
         error: (err) => {

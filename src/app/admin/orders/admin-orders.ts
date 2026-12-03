@@ -1,4 +1,5 @@
 import { parseMoneyToCents } from '../../shared/money';
+import { dialogs } from '../../shared/dialog';
 import { pointsOrderLabel } from '../../shared/points-order-label';
 import { shipmentTimeLabel } from '../../shared/shipment-time';
 import { Component, signal, inject, DestroyRef, ElementRef, ViewChild, OnDestroy } from '@angular/core';
@@ -19,6 +20,7 @@ import { AFTER_DISPATCH_STATUSES, CARRIERS, CarrierPreset, carrierForDelivery } 
   styleUrl: './admin-orders.css',
 })
 export class AdminOrders implements OnDestroy {
+  private readonly dialog = dialogs;
   readonly pointsOrderLabel = pointsOrderLabel;
   readonly shipmentTimeLabel = shipmentTimeLabel;
   releaseUI=inject(COMMERCE_RELEASE_UI);
@@ -438,14 +440,15 @@ export class AdminOrders implements OnDestroy {
     }
   }
 
-  updatePaymentStatus(order: Order, status: string) {
+  async updatePaymentStatus(order: Order, status: string) {
     if (this.saving() || order.payment_status === status) {
       return;
     }
     if (!this.canConfirmPayment(order)) return;
-    if (!confirm(order.payment_method === 'cash_on_delivery'
+    if (!(await this.dialog.confirm(order.payment_method === 'cash_on_delivery'
       ? `確認訂單 #${order.id} 已依物流收現 / 結算紀錄收到 ${order.total_amount} 元？`
-      : `確認訂單 #${order.id} 已核對銀行入帳 ${order.total_amount} 元？`)) return;
+      : `確認訂單 #${order.id} 已核對銀行入帳 ${order.total_amount} 元？`, { title: '確認收款', okText: '確認收款' }))) return;
+    if (this.saving() || order.payment_status === status) return;
 
     this.saving.set(true);
     this.orderService

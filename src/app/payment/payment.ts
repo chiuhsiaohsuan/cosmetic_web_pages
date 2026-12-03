@@ -1,4 +1,5 @@
 import { parseMoneyToCents, formatCents } from '../shared/money';
+import { dialogs } from '../shared/dialog';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -12,6 +13,7 @@ import { environment } from '../../enviroments/enviroment';
   styleUrl: './payment.css',
 })
 export class Payment {
+  private readonly dialog = dialogs;
   sending = signal(false);
 
   private http = inject(HttpClient);
@@ -35,7 +37,7 @@ export class Payment {
     const id = this.route.snapshot.paramMap.get('orderId');
 
     if (!id) {
-      alert('找不到訂單');
+      void this.dialog.alert('找不到訂單');
       this.router.navigate(['/cart']);
       return;
     }
@@ -59,7 +61,7 @@ export class Payment {
         // 確認訂單是否可以付款
         if (order.payment_method === 'cash_on_delivery' || order.payment_status !== '未付款' || order.order_status !== '待付款') {
 
-          alert('此訂單目前無法付款');
+          void this.dialog.alert('此訂單目前無法付款');
 
           this.router.navigate(['/']);
 
@@ -75,7 +77,7 @@ export class Payment {
 
         console.error('取得訂單失敗', err);
 
-        alert(
+        void this.dialog.alert(
           err.error?.message || '取得訂單失敗'
         );
 
@@ -103,13 +105,13 @@ export class Payment {
       !accountLast5 ||
       !amount
     ) {
-      alert('請填寫完整付款資訊');
+      void this.dialog.alert('請填寫完整付款資訊');
       return;
     }
 
     // 檢查後五碼
     if (!/^\d{5}$/.test(accountLast5)) {
-      alert('匯款後五碼必須是 5 位數字');
+      void this.dialog.alert('匯款後五碼必須是 5 位數字');
       return;
     }
 
@@ -119,7 +121,7 @@ export class Payment {
       canonicalAmount = formatCents(parseMoneyToCents(amount));
       if (parseMoneyToCents(amount) !== parseMoneyToCents(totalAmount)) throw Error();
     } catch {
-      alert(`匯款金額必須為 ${totalAmount} 元`);
+      void this.dialog.alert(`匯款金額必須為 ${totalAmount} 元`);
       return;
     }
 
@@ -149,7 +151,7 @@ export class Payment {
 
         console.error('付款資訊送出失敗', err);
 
-        alert(
+        void this.dialog.alert(
           err.error?.message || '付款資訊送出失敗'
         );
 

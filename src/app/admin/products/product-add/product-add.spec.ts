@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { dialogs } from '../../../shared/dialog';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -98,11 +99,11 @@ describe('ProductAdd', () => {
     component.addProduct(); expect(component.currentStep()).toBe(3);
   });
 
-  it('protects route and browser exits but permits internal step navigation', () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('protects route and browser exits but permits internal step navigation', async () => {
+    const confirm = vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);
     component.dirty.set(true);
     component.goStep(2); expect(confirm).not.toHaveBeenCalled();
-    expect(component.canDeactivate()).toBe(false);
+    expect(await component.canDeactivate()).toBe(false);
     const event = new Event('beforeunload', {cancelable: true}) as BeforeUnloadEvent;
     component.beforeUnload(event); expect(event.defaultPrevented).toBe(true);
   });
@@ -111,7 +112,7 @@ describe('ProductAdd', () => {
 
   it('retries failed detail images on the same product without creating another row', () => {
     const service = TestBed.inject(ProductService);
-    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    vi.spyOn(dialogs, 'alert').mockResolvedValue();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const create = vi.spyOn(service, 'addProduct').mockReturnValue(of({ id: 123 }));
     const update = vi.spyOn(service, 'updateProduct').mockReturnValue(of({}));
@@ -143,7 +144,7 @@ describe('ProductAdd', () => {
   it('keeps the submit guard active until image upload finishes', () => {
     const service = TestBed.inject(ProductService),
       pending = new Subject<object>();
-    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    vi.spyOn(dialogs, 'alert').mockResolvedValue();
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const create = vi.spyOn(service, 'addProduct').mockReturnValue(of({ id: 124 }));
     component.productForm.patchValue({
@@ -167,7 +168,7 @@ describe('ProductAdd', () => {
   it('production never adds Demo SKUs or calls a Demo port',()=>{component.addSku();component.saveDemo();expect(component.rows().length).toBe(1);expect(component.demoProductId()).toBe(null);});
   it('blank member price inherits regular while explicit zero is retained',()=>{const api=TestBed.inject(ProductService);const add=vi.spyOn(api,'addProduct').mockReturnValue(throwError(()=>({error:{message:'test'}})));component.productForm.patchValue({product_code:'PRICE-1',name:'Test',category_id:'1',price:50,member_price:null});component.mainImage=new File(['x'],'main.png',{type:'image/png'});component.addProduct();expect(add.mock.calls[0][0].get('member_price')).toBe('50');component.productForm.patchValue({member_price:0});component.addProduct();expect(add.mock.calls[1][0].get('member_price')).toBe('0');});
   it('errors are inline and invalid or missing image never posts',()=>{const add=vi.spyOn(TestBed.inject(ProductService),'addProduct');component.addProduct();expect(component.contentError()).toContain('必填');component.productForm.patchValue({name:'Test',product_code:'TEST',category_id:'1',price:10,member_price:11});component.addProduct();expect(component.rowError(component.productForm,'member_price')).toContain('不可高於');component.productForm.patchValue({member_price:null});component.addProduct();expect(component.contentError()).toContain('主圖');expect(add).not.toHaveBeenCalled();});
-  it('cancel honours unsaved confirmation without deleting assets',()=>{const nav=vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true),confirm=vi.spyOn(window,'confirm').mockReturnValue(false);component.dirty.set(true);component.cancel();expect(nav).not.toHaveBeenCalled();confirm.mockReturnValue(true);component.cancel();expect(nav).toHaveBeenCalledWith(['/admin/products']);});
+  it('cancel honours unsaved confirmation without deleting assets',async()=>{const nav=vi.spyOn(TestBed.inject(Router),'navigate').mockResolvedValue(true),confirm=vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);component.dirty.set(true);await component.cancel();expect(nav).not.toHaveBeenCalled();confirm.mockResolvedValue(true);await component.cancel();expect(nav).toHaveBeenCalledWith(['/admin/products']);});
 });
 
 describe('Unified product add isolated Demo',()=>{

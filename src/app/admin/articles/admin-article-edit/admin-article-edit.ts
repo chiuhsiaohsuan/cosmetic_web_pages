@@ -1,4 +1,5 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { dialogs } from '../../../shared/dialog';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ArticleService, Article } from '../../../services/admin-article';
 import { FormsModule } from '@angular/forms';
@@ -15,6 +16,7 @@ import { Location } from '@angular/common';
   styleUrls: ['./admin-article-edit.css', '../article-form.css'],
 })
 export class AdminArticleEditComponent {
+  private readonly dialog = dialogs;
   submitting = signal(false);
   loading = signal(false);
   loaded = signal(false);
@@ -137,7 +139,7 @@ export class AdminArticleEditComponent {
 
           console.log('文章更新成功:', res);
 
-          alert('文章更新成功');
+          void this.dialog.alert('文章更新成功');
 
           this.router.navigate(['/admin/articles']);
 

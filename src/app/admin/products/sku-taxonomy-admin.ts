@@ -1,4 +1,5 @@
 import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { dialogs } from '../../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, Observable } from 'rxjs';
 import { SkuAdminApi, TaxonomyCategory, TaxonomyData, TaxonomyDivision, TaxonomyGroup } from '../../services/sku-admin';
@@ -38,6 +39,7 @@ function generatedSlug(prefix: string) {
   styleUrl: './sku-taxonomy-admin.css',
 })
 export class SkuTaxonomyAdmin {
+  private readonly dialog = dialogs;
   private readonly api = inject(SkuAdminApi);
   @ViewChild('editor') editor!: ElementRef<HTMLDialogElement>;
   readonly data = signal<TaxonomyData>({ divisions: [], groups: [], categories: [] });
@@ -96,7 +98,7 @@ export class SkuTaxonomyAdmin {
     this.open({ level, id: row.id, version: row.version, code: (row as TaxonomyDivision).code ?? '',
       divisionId: (row as TaxonomyGroup).division_id ?? '', groupId: (row as TaxonomyCategory).group_id ?? '',
       name: row.name, slug: (row as TaxonomyGroup).slug ?? '', sortOrder: row.sort_order,
-      isActive: row.is_active, showInNav: row.show_in_nav });
+      isActive: !!row.is_active, showInNav: !!row.show_in_nav });
   }
   private open(draft: Draft) {
     if (this.saving()) return;
@@ -130,7 +132,7 @@ export class SkuTaxonomyAdmin {
     if (!d.id && d.level !== 'division' && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(d.slug)) {
       this.dialogError.set('網址代稱只能使用英文小寫、數字與連字號（-）。'); return;
     }
-    const state = { name, sortOrder: d.sortOrder, isActive: d.isActive, showInNav: d.isActive && d.showInNav };
+    const state = { name, sortOrder: d.sortOrder, isActive: !!d.isActive, showInNav: !!(d.isActive && d.showInNav) };
     let action: () => Observable<{ id: string; version: string }>;
     if (d.id) {
       const patch = { expectedVersion: d.version!, ...state };
@@ -163,7 +165,7 @@ export class SkuTaxonomyAdmin {
     const d = this.draft;
     if (!d || !d.id || d.level === 'division' || this.hasChildren()) return;
     const label = LEVEL_LABEL[d.level];
-    if (!confirm(`確定要刪除${label}「${d.name}」嗎？刪除後無法復原。`)) return;
+    if (!(await this.dialog.confirm(`確定要刪除${label}「${d.name}」嗎？刪除後無法復原。`, { title: '刪除' + label, okText: '刪除', danger: true }))) return;
     this.saving.set(true); this.dialogError.set('');
     try {
       await firstValueFrom(d.level === 'group' ? this.api.deleteGroup(d.id, d.version!) : this.api.deleteCategory(d.id, d.version!));

@@ -1,4 +1,5 @@
 import { Component, inject, signal, input, OnDestroy } from '@angular/core';
+import { dialogs } from '../../shared/dialog';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SKU_DEMO_PORT, FamilyDraft, SkuDraft } from '../../shared/sku-demo-port';
@@ -10,11 +11,12 @@ import { newProductLayout } from '../../shared/product-content';
 import { BUSINESS_DIVISIONS, divisionFor } from '../../shared/business-divisions';
 @Component({selector:'app-sku-demo-editor',imports:[FormsModule,RouterLink,AdminState,SkuDemoScenarios,ProductLayoutEditor],templateUrl:'./sku-demo-editor.html',styleUrl:'./sku-demo-editor.css'})
 export class SkuDemoEditor implements OnDestroy {
+  private readonly dialog = dialogs;
  port=inject(SKU_DEMO_PORT);api=inject(ProductService);private route=inject(ActivatedRoute);draft:FamilyDraft|null=null;
  embedded=input(false);createMode=input(false);initialDivision=input('beauty');divisions=BUSINESS_DIVISIONS;private savedId=0;
  error=signal('');message=signal('');private destroyed=false;
  private baseline='';
- canLeave(){return !this.draft||JSON.stringify(this.draft)===this.baseline||confirm('尚有未套用的規格變更，確定離開？');}
+ async canLeave(){return !this.draft||JSON.stringify(this.draft)===this.baseline||this.dialog.confirm('尚有未套用的規格變更，確定離開？',{okText:'離開',cancelText:'留在此頁'});}
  ngOnInit(){this.read();}ngOnDestroy(){this.destroyed=true;}
  read(){this.draft=null;this.error.set('');this.message.set('');if(!this.port)return;try{this.draft=this.createMode()&&!this.savedId?{id:0,name:'',description:'',image:'demo-701.svg',contentLayout:newProductLayout(),division:divisionFor(this.initialDivision())?this.initialDivision():'beauty',category:'',skus:[{id:null,code:'',label:'',price:0,memberPrice:0,stock:0,active:false,image:''}]}:this.port.load(this.savedId||Number(this.route.snapshot.paramMap.get('id')));this.baseline=JSON.stringify(this.draft);}catch(e){this.error.set(e instanceof Error?e.message:'讀取展示失敗');}}
  changeDivision(value:string){if(this.draft?.id===0){this.draft.division=value;this.draft.categoryId=undefined;}}

@@ -1,4 +1,5 @@
 import { MemberPageHeader } from '../member/member-page-header';
+import { dialogs } from '../shared/dialog';
 import { pointsOrderLabel } from '../shared/points-order-label';
 import {
   Component,
@@ -24,6 +25,7 @@ import { ORDER_CATEGORIES, OrderCategory, categoryFor } from './order-category';
   styleUrl: './orders.css',
 })
 export class Orders {
+  private readonly dialog = dialogs;
   readonly pointsOrderLabel = pointsOrderLabel;
   private service = inject(OrderService);
   private route=inject(ActivatedRoute);
@@ -169,11 +171,11 @@ export class Orders {
       return '';
     }
   }
-  completeOrder(order: Order) {
+  async completeOrder(order: Order) {
     if (
       this.mutating() ||
       order.order_status !== '已出貨' ||
-      !window.confirm('請確認您已實際收到商品。確認後將完成此訂單。')
+      !(await this.dialog.confirm('請確認您已實際收到商品。確認後將完成此訂單。', { title: '確認收貨', okText: '已收到商品' }))
     )
       return;
     this.mutate(() => this.service.updateStatus(order.id, '已完成'), '已記錄您確認收貨。');

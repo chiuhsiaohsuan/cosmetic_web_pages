@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { dialogs } from '../shared/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ServiceSchedulePage } from './service-schedule-page';
@@ -78,7 +79,7 @@ describe('admin schedule UI (offline HTTP mocks)',()=>{
   page.qualifications.set([{resource_id:'1',product_id:'11',is_active:0,version:'4'}]);
   const saving=page.setQualified('1','11',true),q=http.expectOne(base+'/booking/qualifications');
   expect(q.request.body).toEqual({resourceId:'1',productId:'11',active:true,expectedVersion:'4'});q.flush({message:'x'},{status:409,statusText:'Conflict'});await saving;
-  vi.spyOn(window,'confirm').mockReturnValue(true);
-  const done=page.completeService({id:'30'}),c=http.expectOne(base+'/admin/orders/30/complete-service');c.flush({message:'not yet'},{status:409,statusText:'Conflict'});await done;expect(page.error()).toBe('not yet');
+  vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+  const done=page.completeService({id:'30'});await new Promise(r=>setTimeout(r,0));const c=http.expectOne(base+'/admin/orders/30/complete-service');c.flush({message:'not yet'},{status:409,statusText:'Conflict'});await done;expect(page.error()).toBe('not yet');
  });
 });

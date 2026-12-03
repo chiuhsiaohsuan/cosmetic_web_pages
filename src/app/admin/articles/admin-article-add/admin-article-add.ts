@@ -1,4 +1,5 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { dialogs } from '../../../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ArticleService } from '../../../services/admin-article';
@@ -11,6 +12,7 @@ import { adminWriteUncertain } from '../../admin-state';
   styleUrls: ['./admin-article-add.css', '../article-form.css']
 })
 export class AdminArticleAddComponent {
+  private readonly dialog = dialogs;
   submitting = signal(false);
   formError = signal('');
   needsReview = signal(false);
@@ -65,7 +67,7 @@ export class AdminArticleAddComponent {
 
         console.log('新增文章成功:', res);
 
-        alert('文章新增成功');
+        void this.dialog.alert('文章新增成功');
 
         this.router.navigate(['/admin/articles']);
 

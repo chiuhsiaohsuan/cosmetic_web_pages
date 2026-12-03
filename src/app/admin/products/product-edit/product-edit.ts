@@ -55,9 +55,9 @@ export class ProductEdit extends ProductAdd {
     }
     this.read();
   }
-  override reload() {
+  override async reload() {
     if (this.submitting() || this.processingImages()) return;
-    if ((this.dirty() || this.productForm.dirty) && !confirm('重新載入將捨棄目前輸入，確定繼續？'))
+    if ((this.dirty() || this.productForm.dirty) && !(await this.dialog.confirm('重新載入將捨棄目前輸入，確定繼續？', { okText: '重新載入', danger: true })))
       return;
     this.ngOnDestroy();
     this.disposed = false;

@@ -1,4 +1,5 @@
 import { MemberPageHeader } from './member-page-header';
+import { dialogs } from '../shared/dialog';
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, HostListener, ViewChild, inject, signal } from '@angular/core';
@@ -19,6 +20,7 @@ import { Router } from '@angular/router';
   styleUrl: './member.css',
 })
 export class Member {
+  private readonly dialog = dialogs;
   private destroyRef = inject(DestroyRef);
   private http = inject(HttpClient);
   private auth = inject(AuthService);
@@ -102,7 +104,7 @@ export class Member {
       !!this.emailChange?.dirty()
     );
   }
-  canLeave() {
+  async canLeave(): Promise<boolean> {
     if (!this.auth.getUser()) return true;
     if (
       this.profileBusy() ||
@@ -111,12 +113,12 @@ export class Member {
       this.lineBinding?.busy()
     )
       return false;
-    if (this.addressBook && !this.addressBook.canLeave()) return false;
-    return !this.dirty() || confirm('個人資料或帳號安全表單尚未完成，確定離開？');
+    if (this.addressBook && !(await this.addressBook.canLeave())) return false;
+    return !this.dirty() || this.dialog.confirm('個人資料或帳號安全表單尚未完成，確定離開？', { okText: '離開', cancelText: '留在此頁' });
   }
-  select(section: 'account' | 'security' | 'addresses' | 'line') {
+  async select(section: 'account' | 'security' | 'addresses' | 'line') {
     if (this.section() === section) return;
-    if (!this.canLeave()) return;
+    if (!(await this.canLeave())) return;
     this.section.set(section);
   }
   @HostListener('window:beforeunload', ['$event']) beforeUnload(e: BeforeUnloadEvent) {
