@@ -2,7 +2,7 @@
   <header class="product-heading">
     <p class="eyebrow">{{ division?.eyebrow || 'PRODUCTS & SERVICES' }}</p>
     <h1>{{ title }}</h1>
-    <p class="heading-note">{{ division?.intro || '美妝、飲食與土地，探索承檍的三大業務。' }}</p>
+    @if (division?.intro) { <p class="heading-note">{{ division?.intro }}</p> }
   </header>
   <section class="catalog-navigation" aria-label="商品分類導覽">
     <div class="navigation-row">
