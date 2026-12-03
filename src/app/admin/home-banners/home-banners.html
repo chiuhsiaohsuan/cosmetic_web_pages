@@ -190,7 +190,7 @@
                   accept="image/png,image/jpeg,image/webp"
                   (change)="selectImage($event)"
               /></label>
-              <small>PNG、JPEG 或 WebP，最多 5 MiB；建議所有輪播圖使用相同的橫幅比例。</small>
+              <small>PNG、JPEG 或 WebP，最多 40 MB（過大的圖片會自動縮小）；建議所有輪播圖使用相同的橫幅比例。</small>
             </div>
             @if (imageLoading()) { <p role="status">正在讀取圖片，完成後即可儲存。</p> }
           </div>

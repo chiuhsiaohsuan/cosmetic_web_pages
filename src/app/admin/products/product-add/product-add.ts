@@ -340,10 +340,10 @@ export class ProductAdd implements OnDestroy {
   private validImage(file: File) {
     if (
       !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
-      file.size > 5 * 1024 * 1024 ||
+      file.size > 40 * 1024 * 1024 /* larger photos are scaled down before upload (shared/image-upload.ts) */ ||
       file.size === 0
     ) {
-      this.contentError.set('圖片限 PNG / JPEG / WebP，每張最多5 MiB');
+      this.contentError.set('圖片限 PNG / JPEG / WebP，每張最多 40 MB（過大的圖片會自動縮小）');
       return false;
     }
     return true;

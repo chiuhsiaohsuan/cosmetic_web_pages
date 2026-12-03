@@ -112,7 +112,7 @@
             type="file"
             accept="image/png,image/jpeg,image/webp"
             (change)="onMainImageSelected($event)"
-          /><small>PNG、JPEG、WebP，每張最多5 MiB。</small>
+          /><small>PNG、JPEG、WebP，每張最多 40 MB（過大的圖片會自動縮小）。</small>
           @if(mainImage){<button type="button" class="secondary" (click)="revertMainImage()">{{ isEdit ? '還原原本主圖' : '移除尚未儲存的主圖' }}</button>}
           @if (attempted() && !mainImage && !businessDemo && !isEdit) {
             <small class="error">請上傳商品主圖</small>

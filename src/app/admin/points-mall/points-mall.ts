@@ -86,9 +86,9 @@ export class AdminPointsMall {
     if (!file) return;
     if (
       !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
+      file.size > 40 * 1024 * 1024 /* larger photos are scaled down before upload (shared/image-upload.ts) */
     ) {
-      this.error.set('請選擇 5 MiB 以內的 PNG、JPEG 或 WebP 圖片。');
+      this.error.set('請選擇 40 MB 以內的 PNG、JPEG 或 WebP 圖片（過大的圖片會自動縮小）。');
       input.value = '';
       return;
     }

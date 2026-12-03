@@ -159,7 +159,7 @@
       @if (imagePreview()) {
         <img class="mall-image-preview" [src]="imagePreview()" alt="商品圖片預覽" />
       }
-      <small>PNG、JPEG 或 WebP，最多 5 MiB。</small>
+      <small>PNG、JPEG 或 WebP，最多 40 MB（過大的圖片會自動縮小）。</small>
       <label
         ><span class="field-label">商城專屬庫存<span class="req" aria-hidden="true">*</span></span><input
           name="stock"
