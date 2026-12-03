@@ -687,10 +687,17 @@ async function list(c, query) {
   }
   if (query.q) {
     const q = V.text(query.q, 100).replace(/[!%_]/g, (x) => '!' + x);
-    where.push(
-      "(f.name LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM products p WHERE p.family_id=f.id AND p.product_code LIKE ? ESCAPE '!'))",
-    );
-    args.push('%' + q + '%', '%' + q + '%');
+    // product_code is an ASCII column: comparing it with non-ASCII text (e.g. a Chinese name) is a MySQL
+    // collation error, and such text can never match a product number anyway.
+    if (/^[\x20-\x7e]*$/.test(q)) {
+      where.push(
+        "(f.name LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM products p WHERE p.family_id=f.id AND p.product_code LIKE ? ESCAPE '!'))",
+      );
+      args.push('%' + q + '%', '%' + q + '%');
+    } else {
+      where.push("f.name LIKE ? ESCAPE '!'");
+      args.push('%' + q + '%');
+    }
   }
   if (query.skuId != null) {
     where.push('EXISTS(SELECT 1 FROM products p WHERE p.family_id=f.id AND p.id=?)');

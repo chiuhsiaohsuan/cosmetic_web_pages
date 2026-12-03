@@ -371,7 +371,7 @@ export class AdminOrders implements OnDestroy {
   setShipmentForm(order: Order) {
     const s = order.shipments?.[0];
     // Nothing saved yet: start from the carrier that matches the customer's delivery method.
-    const preset = !s?.carrier_name && !s?.tracking_url ? carrierForDelivery(order.delivery?.code) : null;
+    const preset = !s?.carrier_name && !s?.tracking_url ? carrierForDelivery(order.delivery?.code, order.delivery?.label) : null;
     this.shipmentForm = {
       carrier_name: s?.carrier_name || preset?.name || '',
       carrier_code: s?.carrier_code || '',

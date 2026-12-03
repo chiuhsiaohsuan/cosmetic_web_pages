@@ -13,7 +13,7 @@
 
   <nav class="product-tabs" aria-label="商品類別">
     @for (t of tabs(); track t.key) {
-      <button type="button" [class.on]="tab() === t.key" [attr.aria-pressed]="tab() === t.key" (click)="choose(t.key)">{{ t.label }}</button>
+      <button type="button" [class.on]="tab() === t.key" [attr.aria-pressed]="tab() === t.key" (click)="choose(t.key)">{{ t.label }}@if (t.off) { <small class="tab-off">未啟用</small> }</button>
     }
   </nav>
 
@@ -55,7 +55,8 @@
       </div>
     } @else {
       <div class="product-head" [class.services]="isService()" aria-hidden="true">
-        <span class="col-name">{{ isService() ? '療程' : '商品' }}</span>
+        <span class="col-image">主圖</span>
+        <span class="col-name">{{ isService() ? '療程名稱' : '商品名稱' }}</span>
         <span class="col-category">分類</span>
         @if (!isService()) { <span class="col-variants">規格</span> }
         <span class="col-price">{{ isService() ? '售價' : '價格' }}</span>
@@ -67,14 +68,27 @@
         @for (f of items(); track f.familyId) {
           <li>
             <a class="row-link" [routerLink]="['/admin/products/families', f.familyId]">
-              <span class="col-name">
-                @if (image(f)) { <img [src]="image(f)" alt="" loading="lazy" /> } @else { <span class="no-image"></span> }
-                <strong>{{ f.name }}</strong>
-              </span>
+              <span class="col-image">@if (image(f)) { <img [src]="image(f)" alt="" loading="lazy" /> } @else { <span class="no-image"></span> }</span>
+              <span class="col-name"><strong>{{ f.name }}</strong></span>
               <span class="col-category">{{ categoryName(f) }}</span>
               @if (!isService()) { <span class="col-variants">{{ f.skus.length }} 種<small>{{ selling(f) }} 種販售中</small></span> }
-              <span class="col-price">{{ priceRange(f) }}</span>
-              @if (!isService()) { <span class="col-stock" [class.low]="stock(f) === 0">{{ stock(f) | number }}</span> }
+              @if (isService()) { <span class="col-price">{{ priceRange(f) }}</span> }
+              @else {
+                <span class="col-price">
+                  @for (s of f.skus; track s.skuId) {
+                    <span class="sku-stock" [class.idle]="s.status !== 'active'"><small>{{ s.label }}</small><b>NT$ {{ +s.regularPrice | number: '1.0-0' }}</b></span>
+                  }
+                </span>
+              }
+              @if (!isService()) {
+                <span class="col-stock">
+                  @for (s of f.skus; track s.skuId) {
+                    <span class="sku-stock" [class.low]="s.stock === 0" [class.idle]="s.status !== 'active'" [attr.title]="s.status !== 'active' ? '此規格未販售' : null">
+                      <small>{{ s.label }}</small><b>{{ s.stock | number }}</b>
+                    </span>
+                  }
+                </span>
+              }
               <span class="col-status"><span class="status" [attr.data-state]="state(f)">{{ statusLabel(f) }}</span></span>
               <span class="col-edit" aria-hidden="true">編輯 ›</span>
             </a>

@@ -80,7 +80,13 @@ async function detail(id, userId) {
   let delivery = null;
   for (const item of items) {
     const d = item.sku_snapshot?.shipping?.delivery || item.sku_snapshot?.delivery;
-    if (d && typeof d.code === 'string' && typeof d.label === 'string') { delivery = { code: d.code, label: d.label, destination: d.destination === 'store' ? 'store' : 'address' }; break; }
+    if (d && typeof d.code === 'string' && typeof d.label === 'string') { delivery = { code: d.code, label: d.label, chosen_label: d.label, destination: d.destination === 'store' ? 'store' : 'address' }; break; }
+  }
+  if (delivery) {
+    try {
+      const [[m]] = await pool.query('SELECT label FROM shipping_methods WHERE code=? LIMIT 1', [delivery.code]);
+      if (m?.label) delivery.label = m.label;
+    } catch (e) { if (e.code && e.code !== 'ER_NO_SUCH_TABLE') throw e; } // informational; a test double may not know the table
   }
   const time=require('./shipment-time');
   const shipmentDtos=shipments.map(s=>time.serialize(s,['shipped_at','delivered_at','status_updated_at']));

@@ -53,12 +53,14 @@ export class SkuTaxonomyAdmin {
   // Divisions the site supports; ones not created yet are offered with their standard name.
   readonly missingDivisions = computed(() =>
     ADMIN_DIVISIONS.filter((d) => !this.data().divisions.some((row) => row.code === d.slug)));
+  /** Same order as the product list tabs (sort_order). */
+  readonly divisions = computed(() => [...this.data().divisions].sort((a, b) => a.sort_order - b.sort_order));
   readonly groupsFor = (divisionId: string) =>
     this.data().groups.filter((row) => row.division_id === divisionId).sort((a, b) => a.sort_order - b.sort_order);
   readonly categoriesFor = (groupId: string) =>
     this.data().categories.filter((row) => row.group_id === groupId).sort((a, b) => a.sort_order - b.sort_order);
   divisionTitle(row: TaxonomyDivision) {
-    return ADMIN_DIVISIONS.find((d) => d.slug === row.code)?.adminName ?? row.code;
+    return row.name || ADMIN_DIVISIONS.find((d) => d.slug === row.code)?.adminName || row.code;
   }
   /** Only rows that are off or kept out of the menu get a status tag. */
   hidden(row: { is_active: boolean; show_in_nav: boolean }) { return !row.is_active || !row.show_in_nav; }
