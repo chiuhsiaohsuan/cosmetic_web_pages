@@ -24,6 +24,7 @@ function fixture({enableRules=false}={}){
   if(sql.startsWith('SELECT result_json FROM order_requests WHERE scope='))return [state.requests.filter(r=>r.scope===args[0]&&r.key===args[1])];
   if(sql.startsWith('UPDATE order_requests SET result_json=')){const r=state.requests.find(r=>r.scope===args[1]&&r.key===args[2]);r.result_json=args[0];return [{affectedRows:1}];}
   if(sql.startsWith('INSERT INTO points_admin_audit')||sql.startsWith('INSERT INTO commerce_admin_audit')){if(hooks.failAudit)throw Error('audit unavailable');state.audits.push({sql,args});return [{}];}
+  if(sql.includes('FROM order_payment_groups g'))return [[]];
   if(sql.startsWith('SELECT * FROM orders WHERE id='))return [[{id:30,user_id:1,order_status:'已成立',payment_status:'已付款',total_amount:100}]];
   if(sql.startsWith('SELECT t.*,CAST(t.version AS CHAR)'))return [[{order_id:30,policy_version:P.VERSION,kind:'physical',goods_paid:'90.00',shipping_paid:10,refunded_goods:'40.00',refunded_shipping:0,refund_state:'partial',version:'1'}]];
   if(sql.startsWith('SELECT CAST(r.id AS CHAR) AS id,r.goods_amount'))return [[{id:'7',goods_amount:'40.00',shipping_amount:0,reason:'Synthetic',status:'approved',refund_reference:'TEST'}]];

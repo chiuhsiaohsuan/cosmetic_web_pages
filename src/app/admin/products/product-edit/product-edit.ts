@@ -245,7 +245,7 @@ export class ProductEdit extends ProductAdd {
   override changeDivision(slug: string) {
     if (!this.demoAvailable || this.locked) return;
     super.changeDivision(slug);
-    this.categoryMessage.set('既有商品跨業務／分類搬移尚未開放，目前僅預覽分類，不能儲存搬移。');
+    this.categoryMessage.set('既有商品跨業務 / 分類搬移尚未開放，目前僅預覽分類，不能儲存搬移。');
   }
   override saveDemo() {
     if (!this.demoAvailable || this.locked || !this.draft) return;

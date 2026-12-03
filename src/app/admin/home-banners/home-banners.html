@@ -3,7 +3,7 @@
     <div>
       <h1>首頁視覺</h1>
     </div>
-    <button
+    <button class="admin-action-create"
       type="button"
       (click)="open()"
       [disabled]="loading() || saving() || sorting() || needsReload() || !!error()"
@@ -195,7 +195,7 @@
             @if (imageLoading()) { <p role="status">正在讀取圖片，完成後即可儲存。</p> }
           </div>
           <label
-            >圖片說明<small>圖片無法顯示時的替代文字，也供螢幕閱讀器朗讀</small><input
+            ><span class="field-label">圖片說明<span class="req" aria-hidden="true">*</span></span><small>圖片無法顯示時的替代文字，也供螢幕閱讀器朗讀</small><input
               name="alt"
               [(ngModel)]="draft.alt"
               required
@@ -216,7 +216,7 @@
             取消</button
           ><button
             type="submit"
-            [disabled]="saving() || uncertain() || imageLoading() || form.invalid || (!original && !image)"
+            [disabled]="saving() || uncertain() || imageLoading() || (!original && !image)"
           >
             {{ saving() ? '儲存中…' : '儲存輪播' }}
           </button>

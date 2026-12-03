@@ -3,7 +3,7 @@
     <div>
       <h1>點數商城管理</h1>
     </div>
-    <button type="button" (click)="open()">＋ 新增商城商品</button>
+    <button class="admin-action-create" type="button" (click)="open()">＋ 新增商城商品</button>
   </header>
   <div class="admin-context-notice" role="status"><strong>兌換狀態</strong><span>正式兌換尚未開放。商品設定與兌換交易分開管理，不會從本頁建立兌換訂單。</span></div>
   @if (shippingUI) { <p><a routerLink="/admin/points-mall/orders">核對運費、配送與取消紀錄</a></p> }
@@ -161,7 +161,7 @@
       }
       <small>PNG、JPEG 或 WebP，最多 5 MiB。</small>
       <label
-        >商城專屬庫存<input
+        ><span class="field-label">商城專屬庫存<span class="req" aria-hidden="true">*</span></span><input
           name="stock"
           type="number"
           [(ngModel)]="draft.stock"
@@ -170,14 +170,14 @@
           max="2147483647"
           step="1" /></label
       ><label
-        >庫存配置／調整原因<input
+        >庫存配置 / 調整原因<input
           name="reason"
           [(ngModel)]="draft.stockReason"
           maxlength="200"
           placeholder="例如：已分配至兌換活動的實體數量"
       /></label>
       <label
-        >每件所需點數<input
+        ><span class="field-label">每件所需點數<span class="req" aria-hidden="true">*</span></span><input
           name="cost"
           type="number"
           [(ngModel)]="draft.pointsCost"
@@ -211,7 +211,7 @@
       /></label>
       <label
         >運費模式<select name="shipping" [(ngModel)]="draft.shippingMode">
-          <option value="restricted">特殊配送／尚未開放</option>
+          <option value="restricted">特殊配送 / 尚未開放</option>
           <option value="free">明確配置免運</option>
           <option value="fixed">固定運費（付款政策未決）</option>
           <option value="free_over_points">點數門檻免運（政策未決）</option>
@@ -231,7 +231,7 @@
       }
       @if (draft.shippingMode === 'free_over_points') {
         <label
-          >免運門檻點數<input
+          ><span class="field-label">免運門檻點數<span class="req" aria-hidden="true">*</span></span><input
             name="threshold"
             type="number"
             [(ngModel)]="draft.freeShippingMinPoints"
@@ -245,7 +245,7 @@
       }
       <div class="actions">
         <button type="button" class="secondary" (click)="close()" [disabled]="saving()">返回</button
-        ><button [disabled]="saving() || uncertain() || form.invalid">
+        ><button [disabled]="saving() || uncertain()">
           {{ saving() ? '儲存中…' : '儲存商城商品' }}
         </button>
       </div>

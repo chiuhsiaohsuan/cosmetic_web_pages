@@ -65,15 +65,15 @@ export class SkinRecords {
 
   getProblemText(value: string): string {
     const map: Record<string, string> = {
-      A: '乾燥缺水／粗糙',
+      A: '乾燥缺水 / 粗糙',
 
-      B: '出油／毛孔明顯',
+      B: '出油 / 毛孔明顯',
 
-      C: '暗沉／膚色不均',
+      C: '暗沉 / 膚色不均',
 
-      D: '細紋／彈性下降',
+      D: '細紋 / 彈性下降',
 
-      E: '敏感泛紅／不穩定',
+      E: '敏感泛紅 / 不穩定',
     };
 
     return map[value] ?? value;

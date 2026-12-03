@@ -2,6 +2,8 @@
 @import './app/admin/admin-theme.css';
 @import './app/admin/admin-workspace.css';
 @import './app/admin/admin-refinements.css';
+@import './app/admin/admin-unify.css';
+@import './app/shared/storefront-detail.css';
 
 /*
  * Site-wide type and colour tokens.
@@ -64,4 +66,48 @@ app-admin-layout{
 }
 *{
     box-sizing: border-box;
+}
+/* ---- Forms: required marks, field messages, invalid fields after a submit attempt (see shared/form-guard.ts) ---- */
+.req{
+    color: var(--color-error);
+    margin-left: 2px;
+    font-weight: 500;
+}
+.form-required-note{
+    margin: 0 0 4px;
+    font-size: 13px;
+    color: var(--color-muted);
+}
+.field-hint{
+    display: block;
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-muted);
+}
+.field-error{
+    display: block;
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-error);
+}
+.field-ok{
+    display: block;
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-brand);
+}
+form.form-attempted :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):invalid,
+:is(input, select, textarea)[aria-invalid="true"]{
+    border-color: var(--color-error) !important;
+    background-color: #fdf7f6;
+}
+/* Forms added around existing controls only to get the shared submit check; they must not change the layout. */
+.inline-action-form,
+.refund-request-form,
+.service-order-form,
+.transfer-report-form{
+    display: contents;
 }

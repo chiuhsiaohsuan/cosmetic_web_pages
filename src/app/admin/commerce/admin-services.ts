@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -23,6 +23,7 @@ export class AdminServices implements OnDestroy {
   private readonly api = inject(CommerceAdminApi);
   private readonly catalog = inject(SkuAdminApi);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly taxonomy = signal<TaxonomyData>({ divisions: [], groups: [], categories: [] });
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -63,7 +64,7 @@ export class AdminServices implements OnDestroy {
     const f = this.form, price = String(f.price ?? '').trim(), member = String(f.memberPrice ?? '').trim();
     if (!f.name.trim()) { this.error.set('請填寫療程名稱。'); return; }
     if (!f.categoryId) { this.error.set('請選擇療程分類。'); return; }
-    if (!this.image) { this.error.set('請上傳療程主圖。'); return; }
+    if (!this.image) { this.error.set('請上傳療程主圖。'); this.host.nativeElement.querySelector<HTMLElement>('.image-slot')?.scrollIntoView({ block: 'center' }); this.host.nativeElement.querySelector<HTMLElement>('.file-button input')?.focus(); return; }
     if (!/^[1-9]\d*$/.test(price)) { this.error.set('售價須為正整數。'); return; }
     if (member && (!/^[1-9]\d*$/.test(member) || Number(member) > Number(price))) { this.error.set('會員價須為正整數，且不可高於售價。'); return; }
     this.busy.set(true); this.error.set('');

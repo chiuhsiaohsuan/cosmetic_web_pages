@@ -1,4 +1,5 @@
 'use strict';
+const Groups=require('../services/payment-groups');
 const express=require('express'),P=require('../services/commerce-policy'),S=require('../services/commerce-store'),O=require('../services/commerce-orders'),Services=require('../services/commerce-services'),Q=require('../services/sku-quote'),V=require('../services/sku-validation'),Completion=require('../services/points-completion-policy');
 function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quoteKey,shippingPolicy,now=()=>new Date()}){
  const router=express.Router(),tokens=Buffer.isBuffer(quoteKey)&&quoteKey.length===32?Q.codec(quoteKey,()=>now().getTime()):null;
@@ -19,7 +20,9 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.use('/booking',require('./service-schedule').createRouter({pool,verifyAdmin,env,now}));
  router.get('/requests/:key',work(async(c,req)=>{const [rows]=await c.query('SELECT scope,result_json FROM order_requests WHERE request_key=? AND scope LIKE ? LIMIT 2',[P.key(req.params.key),'commerce:%:'+V.id(String(req.user.id),'actor')]);if(rows.length>1)P.fail('REQUEST_SCOPE_AMBIGUOUS','請求識別不唯一，請人工查核',409);const row=rows[0];return !row?{status:'not_found',retryAllowed:false}:!row.result_json?{status:'unresolved',retryAllowed:false}:{status:'committed',result:typeof row.result_json==='string'?JSON.parse(row.result_json):row.result_json,retryAllowed:false};}));
  router.get('/orders',work(async(c,req)=>{
-  const admin=req.user.role==='admin';const [rows]=await c.query('SELECT o.id,o.order_status,o.payment_status,o.total_amount,o.receiver_name,t.*,CAST(a.id AS CHAR) AS appointment_id,CAST(a.version AS CHAR) AS appointment_version,a.status AS appointment_status'+S.dateColumns('t',['created_at','payment_due_at','reported_at','bank_received_at','completed_at'])+S.dateColumns('a',['starts_at','ends_at'])+' FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id LEFT JOIN service_appointments a ON a.order_id=o.id'+(admin?'':' WHERE o.user_id=?')+' ORDER BY o.id DESC LIMIT 100',admin?[]:[req.user.id]);return {items:rows.map(serialize)};
+  const admin=req.user.role==='admin';const [rows]=await c.query('SELECT o.id,o.order_status,o.payment_status,o.total_amount,o.receiver_name,t.*,CAST(a.id AS CHAR) AS appointment_id,CAST(a.version AS CHAR) AS appointment_version,a.status AS appointment_status'+S.dateColumns('t',['created_at','payment_due_at','reported_at','bank_received_at','completed_at'])+S.dateColumns('a',['starts_at','ends_at'])+' FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id LEFT JOIN service_appointments a ON a.order_id=o.id'+(admin?'':' WHERE o.user_id=?')+' ORDER BY o.id DESC LIMIT 100',admin?[]:[req.user.id]);
+  const groups=await Groups.forOrders(c,rows.map(r=>String(r.order_id??r.id)));
+  return {items:rows.map(r=>({...serialize(r),payment_group:groups.get(String(r.order_id??r.id))||null}))};
  }));
  router.get('/orders/:id',work(async(c,req)=>{
   const {order,terms}=await S.locked(c,req.params.id,actor(req));
@@ -27,11 +30,16 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   const refundItems=await loadRefundItems(c,refunds);
   const [items]=await c.query("SELECT CAST(i.id AS CHAR) AS id,i.product_name_snapshot,i.quantity,i.price,i.goods_paid_snapshot,i.product_snapshot,COALESCE((SELECT SUM(ri.quantity) FROM commerce_refund_items ri JOIN commerce_refunds rf ON rf.id=ri.refund_id AND rf.status='approved' WHERE ri.order_id=i.order_id AND ri.order_item_id=i.id),0) AS refunded_quantity FROM order_items i WHERE i.order_id=? ORDER BY i.id",[order.id]);
   const [payments]=await c.query('SELECT id,payer_name,account_last5,amount,status FROM payments WHERE order_id=? ORDER BY id',[order.id]);
-  return {order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
+  const group=(await Groups.forOrders(c,[String(order.id)])).get(String(order.id))||null;
+  return {payment_group:group,order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
  }));
  router.post('/services/:id/quote',work(async(c,req)=>{if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);return Services.quote(c,actor(req),req.params.id,{tokens,discountBps});}));
  router.post('/service-orders',work((c,req)=>{V.fields(req.body,['name','phone','email','quoteToken']);if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);return Services.createOrder(c,actor(req),req.body,req.get('Idempotency-Key'),{tokens,discountBps,now:now()});}));
  router.post('/orders/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-payment',req.get('Idempotency-Key'),{orderId:req.params.id,...req.body},()=>O.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
+ // 合併匯款: orders from one cart checkout are paid with one transfer (schema 052).
+ router.post('/payment-groups',work((c,req)=>S.idempotent(c,actor(req),'payment-group',req.get('Idempotency-Key'),req.body,()=>Groups.create(c,actor(req),req.body,now()))));
+ router.get('/payment-groups/of/:orderId',work((c,req)=>Groups.ofOrder(c,actor(req),req.params.orderId)));
+ router.post('/payment-groups/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
  router.post('/orders/:id/refunds',work((c,req)=>{V.fields(req.body,['items','goodsAmount','shippingAmount','reason']);return O.requestRefund(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
  router.post('/orders/:id/complete',work((c,req)=>O.complete(c,actor(req),req.params.id,now())));
  router.post('/orders/:id/cancel',work((c,req)=>{V.fields(req.body,['reason']);return O.cancel(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
@@ -45,6 +53,8 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.get('/admin/notifications',work(async c=>({items:(await require('../services/commerce-notification-log').list(c,env)).map(serialize)})));
  router.post('/admin/orders/:id/confirm-payment',work((c,req)=>{V.fields(req.body,['bankReceivedAt']);return S.idempotent(c,actor(req),'confirm-payment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>O.confirmPayment(c,actor(req),req.params.id,req.body,now()));}));
  router.post('/admin/orders/:id/reject-payment',work((c,req)=>{V.fields(req.body,['reason']);return S.idempotent(c,actor(req),'reject-payment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>O.rejectReport(c,actor(req),req.params.id,req.body.reason,now()));}));
+ router.post('/admin/payment-groups/:id/confirm-payment',work((c,req)=>{V.fields(req.body,['bankReceivedAt']);return S.idempotent(c,actor(req),'confirm-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.confirmPayment(c,actor(req),req.params.id,req.body,now()));}));
+ router.post('/admin/payment-groups/:id/reject-payment',work((c,req)=>{V.fields(req.body,['reason']);return S.idempotent(c,actor(req),'reject-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.rejectReport(c,actor(req),req.params.id,req.body.reason,now()));}));
  router.post('/admin/orders/:id/complete-service',work((c,req)=>O.complete(c,actor(req),req.params.id,now(),{service:true})));
  router.post('/admin/orders/:id/appointment',work((c,req)=>{V.fields(req.body,['expectedVersion','startsAt','endsAt','cancel','slotId']);return S.idempotent(c,actor(req),'appointment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>Services.appointment(c,actor(req),req.params.id,req.body,now(),{slotsEnabled:env.SERVICE_SLOTS_ENABLED==='true',holdsEnabled:env.SERVICE_BOOKING_REQUESTS_ENABLED==='true',clock:now}));}));
  router.post('/admin/refunds/:id/decision',work((c,req)=>{V.fields(req.body,['approved','refundReference']);return O.decideRefund(c,actor(req),req.params.id,req.body,now());}));

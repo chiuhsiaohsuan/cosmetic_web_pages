@@ -18,7 +18,7 @@ const STATUS: Record<string, string> = { pending: '等待寄送', processing: '�
   template: `
     <section class="admin-workspace commerce-admin">
       <header class="page-header"><div><h1>通知紀錄</h1></div>
-        <button type="button" class="secondary" (click)="load()" [disabled]="loading()">重新整理</button></header>
+        <button type="button" class="secondary admin-action-refresh" (click)="load()" [disabled]="loading()">重新整理</button></header>
       @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
       <section class="admin-list-card">
         <header class="admin-list-header"><h2>寄給會員的通知</h2>@if (!loading()) { <span>站內通知顯示在會員中心的鈴鐺；LINE 推播目前未啟用 · 共 {{ items().length }} 筆</span> }</header>

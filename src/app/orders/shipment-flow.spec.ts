@@ -115,7 +115,7 @@ describe('admin shipment actions', () => {
     c.saveDelivery(true);
     expect(calls).toBe(0);
     expect(c.saving()).toBe(false);
-    expect(c.shipmentMessage()).toContain('請先儲存');
+    expect(c.shipmentMessage()).toContain('請先填寫並儲存');
     pending.complete();
   });
 });

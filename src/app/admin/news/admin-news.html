@@ -3,7 +3,7 @@
     <div>
       <h1>最新消息</h1>
     </div>
-    <button type="button" (click)="startCreate()" [disabled]="saving() || deleting() || needsReview() || loading()">＋ 新增消息</button>
+    <button class="admin-action-create" type="button" (click)="startCreate()" [disabled]="saving() || deleting() || needsReview() || loading()">＋ 新增消息</button>
   </header>
   @if (message()) {
     <p role="status" class="admin-notice">{{ message() }}</p>
@@ -36,7 +36,7 @@
       <form #form="ngForm" (ngSubmit)="saveNews()">
         <fieldset [disabled]="saving() || deleting() || needsReview()" class="admin-form-grid">
           <div class="admin-field">
-            <label for="news-title">標題 <span aria-hidden="true">*</span></label
+            <label for="news-title"><span class="field-label">標題<span class="req" aria-hidden="true">*</span></span></label
             ><input
               id="news-title"
               type="text"
@@ -50,7 +50,7 @@
             <small class="field-hint">顯示在官網首頁與最新消息頁。</small>
           </div>
           <div class="admin-field">
-            <label for="news-date">日期 <span aria-hidden="true">*</span></label
+            <label for="news-date"><span class="field-label">日期<span class="req" aria-hidden="true">*</span></span></label
             ><input
               id="news-date"
               type="date"
@@ -62,7 +62,7 @@
           </div>
           <div class="form-actions">
             <button type="button" class="secondary" (click)="resetForm()">取消</button
-            ><button type="submit" [disabled]="form.invalid || saving() || !newsTitle().trim()">
+            ><button type="submit" [disabled]="saving()">
               {{ saving() ? '儲存中…' : '儲存消息' }}
             </button>
           </div>

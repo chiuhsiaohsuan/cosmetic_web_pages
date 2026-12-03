@@ -25,6 +25,8 @@ async function actor(c, id, lock = false) {
   );
   if (!u || u.status !== 'active' || Number(u.is_deleted) !== 0)
     V.fail('SKU_BUYER_UNAVAILABLE', '請重新登入有效會員', 403);
+  // 訪客結帳: a guest buyer (services/guest-buyers.js) buys at the regular price.
+  if (u.role === 'guest') return { id: String(u.id), role: u.role, member: false };
   if (u.role !== 'member') V.fail('SKU_BUYER_NOT_APPROVED', '管理員買方資格尚未核准', 403);
   return { id: String(u.id), role: u.role, member: true };
 }
@@ -116,6 +118,7 @@ async function get(c, owner, settings) {
   for (const r of all) lines.push(await line(c, r, settings, u.member));
   return {
     ownerId: u.id,
+    member: u.member,
     revision: revision(u.id, all),
     items: lines,
     checkoutAllowed: false,

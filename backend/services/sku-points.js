@@ -351,7 +351,7 @@ async function redeem(c, owner, body, key, settings) {
   const products = await Cash.lockCatalog(c, [i.skuId]);
   const clock = settings.clock || (()=>new Date()), now = clock();
   const q = await preview(c, owner, i, { ...settings, clock, now, lock: true });
-  if (q.blockers.length) V.fail(q.blockers[0], '目前無法兌換，請核對點數／SKU／Offer／配送', 409);
+  if (q.blockers.length) V.fail(q.blockers[0], '目前無法兌換，請核對點數 / SKU / Offer / 配送', 409);
   const confirmed = settings.codec.read(i.confirmationToken);
   for (const [k, v] of Object.entries(q._envelope))
     if (V.digest(confirmed[k] ?? null) !== V.digest(v))

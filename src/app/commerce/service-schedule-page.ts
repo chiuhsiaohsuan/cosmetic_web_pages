@@ -9,7 +9,7 @@ import { taipeiInputToUtc } from './commerce-page';
  selector:'app-service-schedule',imports:[FormsModule,DatePipe],styleUrls:['../admin/commerce/commerce-admin.css','./service-schedule-page.css'],
  template:`<section class="admin-workspace schedule-page">
  <header class="page-header"><div><h1>療程時段與預約</h1><p class="sub">時間皆為台北時間。</p></div>
-  <button type="button" class="secondary" [disabled]="busy()||unknown()" (click)="load()">重新整理</button></header>
+  <button type="button" class="secondary admin-action-refresh" [disabled]="busy()||unknown()" (click)="load()">重新整理</button></header>
  @if(error()){<p class="admin-notice error" role="alert">{{error()}}</p>}
  @if(notice()){<p class="admin-notice success" role="status">{{notice()}}</p>}
  @if(unknown()){<p class="admin-notice error" role="alert">無法確認上一個操作是否完成，已暫停所有修改。請重新整理頁面確認結果，不要重複送出。（請求編號：{{pendingKey}}）</p>}
@@ -17,7 +17,8 @@ import { taipeiInputToUtc } from './commerce-page';
  @if(!enabled()){<p class="admin-notice">時段管理尚未啟用。</p>}
  @if(enabled()){
  <nav class="segmented" aria-label="療程時段分頁">
-  <button type="button" [class.on]="tab()==='bookings'" [attr.aria-pressed]="tab()==='bookings'" (click)="tab.set('bookings')">預約處理 @if(pendingRequests().length){<span class="count">{{pendingRequests().length}}</span>}</button>
+  @if(requestsEnabled()){<button type="button" [class.on]="tab()==='requests'" [attr.aria-pressed]="tab()==='requests'" (click)="tab.set('requests')">會員預約申請 @if(pendingRequests().length){<span class="count">{{pendingRequests().length}}</span>}</button>}
+  <button type="button" [class.on]="tab()==='orders'" [attr.aria-pressed]="tab()==='orders'" (click)="tab.set('orders')">療程訂單 @if(unscheduledCount()){<span class="count">{{unscheduledCount()}}</span>}</button>
   <button type="button" [class.on]="tab()==='slots'" [attr.aria-pressed]="tab()==='slots'" (click)="tab.set('slots')">時段排班</button>
   <button type="button" [class.on]="tab()==='setup'" [attr.aria-pressed]="tab()==='setup'" (click)="tab.set('setup')">初始設定 @if(setupMissing()){<span class="count warn">!</span>}</button>
  </nav>
@@ -25,8 +26,7 @@ import { taipeiInputToUtc } from './commerce-page';
 
  <fieldset class="plain-fieldset" [disabled]="busy()||unknown()||refreshRequired()">
  <!-- ===== Bookings ===== -->
- @if(tab()==='bookings'){
-  @if(requestsEnabled()){
+ @if(tab()==='requests' && requestsEnabled()){
    <section class="admin-form-card">
     <h2>會員預約申請</h2>
     @for(r of pendingRequests();track r.id){
@@ -40,10 +40,19 @@ import { taipeiInputToUtc } from './commerce-page';
      </article>
     } @empty {<p class="empty">目前沒有待處理的預約申請。</p>}
    </section>
-  }
+ }
+ @if(tab()==='orders'){
   <section class="admin-form-card">
-   <h2>已付款的療程訂單</h2>
-   @for(o of orders();track o.id){
+   <div class="card-head"><h2>已付款的療程訂單</h2><span class="muted">共 {{filteredOrders().length}} 筆</span></div>
+   <div class="order-tools">
+    <nav class="chips" aria-label="預約狀態篩選">
+     <button type="button" class="chip" [class.active]="orderFilter()==='unscheduled'" [attr.aria-pressed]="orderFilter()==='unscheduled'" (click)="setOrderFilter('unscheduled')">尚未預約 <span class="n">{{unscheduledCount()}}</span></button>
+     <button type="button" class="chip" [class.active]="orderFilter()==='scheduled'" [attr.aria-pressed]="orderFilter()==='scheduled'" (click)="setOrderFilter('scheduled')">已預約 <span class="n">{{orders().length - unscheduledCount()}}</span></button>
+     <button type="button" class="chip" [class.active]="orderFilter()==='all'" [attr.aria-pressed]="orderFilter()==='all'" (click)="setOrderFilter('all')">全部 <span class="n">{{orders().length}}</span></button>
+    </nav>
+    <input type="search" class="order-search" [ngModel]="orderSearch()" (ngModelChange)="orderSearch.set($event);orderLimit.set(PAGE)" placeholder="搜尋訂單編號或姓名" aria-label="搜尋療程訂單">
+   </div>
+   @for(o of visibleOrders();track o.id){
     <article class="item">
      <div class="item-main"><strong>#{{o.id}} {{o.receiver_name}}</strong><span>{{serviceName(o.service_product_id)}}</span>
       @if(o.appointment_status==='scheduled'){<span class="pill on">已預約 {{when(o.starts_at)}}</span>}@else{<span class="pill">尚未預約</span>}</div>
@@ -56,14 +65,15 @@ import { taipeiInputToUtc } from './commerce-page';
      </div>
      @if(orderId===o.id){
       <div class="picker">
-       <label>選擇時段<select [(ngModel)]="slotId"><option value="">請選擇</option>@for(s of eligibleSlots();track s.id){<option [value]="s.id">{{when(s.starts_at)}} · {{resourceLabel(s.resource_id)}}（已約 {{s.reserved}}／{{s.capacity}}）</option>}</select></label>
+       <label>選擇時段<select [(ngModel)]="slotId"><option value="">請選擇</option>@for(s of eligibleSlots();track s.id){<option [value]="s.id">{{when(s.starts_at)}} · {{resourceLabel(s.resource_id)}}（已約 {{s.reserved}} / {{s.capacity}}）</option>}</select></label>
        @if(!eligibleSlots().length){<small>沒有可承接此療程的開放時段。請到「時段排班」開放時段，或在「初始設定」勾選可承接人員。</small>}
        @if(appointmentPreview();as p){<small>療程時間：{{p.startsAt | date:'MM/dd HH:mm':'+0800'}} – {{p.endsAt | date:'HH:mm':'+0800'}}</small>}
        <div class="row"><button type="button" (click)="assign()">確認預約</button><button type="button" class="secondary" (click)="orderId='';slotId=''">取消</button></div>
       </div>
      }
     </article>
-   } @empty {<p class="empty">目前沒有待安排或進行中的療程訂單。</p>}
+   } @empty {<p class="empty">{{orders().length ? '沒有符合條件的療程訂單。' : '目前沒有待安排或進行中的療程訂單。'}}</p>}
+   @if(filteredOrders().length > visibleOrders().length){<button type="button" class="secondary more" (click)="orderLimit.set(orderLimit()+PAGE)">顯示更多（尚有 {{filteredOrders().length - visibleOrders().length}} 筆）</button>}
   </section>
  }
 
@@ -112,7 +122,7 @@ import { taipeiInputToUtc } from './commerce-page';
   <section class="admin-form-card">
    <h2>已開放的時段</h2>
    <p class="hint">時段建立後不能改時間；如需調整請關閉後重新開放新時段。關閉只停止新預約，不會取消已有預約。</p>
-   @if(slotDays().length){<div class="slot-cols" aria-hidden="true"><span>時間</span><span>服務人員</span><span>名額／已約</span><span></span></div>}
+   @if(slotDays().length){<div class="slot-cols" aria-hidden="true"><span>時間</span><span>服務人員</span><span>名額 / 已約</span><span></span></div>}
    @for(day of slotDays();track day.date){
     <h3 class="day">{{dayLabel(day.date)}}</h3>
     <ul class="slot-list">
@@ -144,7 +154,7 @@ import { taipeiInputToUtc } from './commerce-page';
     <thead><tr><th>療程</th><th>時長</th>@for(r of resources();track r.id){<th>{{r.name}}</th>}</tr></thead>
     <tbody>@for(p of services();track p.id){<tr>
      <td>{{p.name}}</td>
-     <td>@if(ruleFor(p.id);as r){<span>{{r.duration_minutes}} 分</span>@if(r.buffer_before_minutes||r.buffer_after_minutes){<small>（前 {{r.buffer_before_minutes}}／後 {{r.buffer_after_minutes}}）</small>}}@else{<span class="missing">未設定</span>} <button type="button" class="link" (click)="ruleProductId=p.id;loadRule()">設定</button></td>
+     <td>@if(ruleFor(p.id);as r){<span>{{r.duration_minutes}} 分</span>@if(r.buffer_before_minutes||r.buffer_after_minutes){<small>（前 {{r.buffer_before_minutes}} / 後 {{r.buffer_after_minutes}}）</small>}}@else{<span class="missing">未設定</span>} <button type="button" class="link" (click)="ruleProductId=p.id;loadRule()">設定</button></td>
      @for(r of resources();track r.id){<td class="check"><input type="checkbox" [checked]="qualified(r.id,p.id)" (change)="setQualified(r.id,p.id,$any($event.target).checked)" [attr.aria-label]="r.name+' 可承接 '+p.name"></td>}
     </tr>}</tbody>
    </table></div>
@@ -183,7 +193,15 @@ export class ServiceSchedulePage {
  when(iso:string,year=false){const d=new Date(Date.parse(iso)+8*3600000);if(!Number.isFinite(d.getTime()))return '';const p=(n:number)=>String(n).padStart(2,'0');return (year?d.getUTCFullYear()+'/':'')+p(d.getUTCMonth()+1)+'/'+p(d.getUTCDate())+'（'+ServiceSchedulePage.WEEK[d.getUTCDay()]+'）'+p(d.getUTCHours())+':'+p(d.getUTCMinutes());}
  dayLabel(iso:string){return this.when(iso,true).slice(0,-5);}
  // ---- layout helpers (tabs, grouping, setup matrix) ----
- tab=signal<'bookings'|'slots'|'setup'>('bookings');
+ tab=signal<'requests'|'orders'|'slots'|'setup'>('requests');
+ // Paid treatment orders: filter by booking state and search; shown 10 at a time so long lists stay short.
+ readonly PAGE=10;
+ orderFilter=signal<'unscheduled'|'scheduled'|'all'>('unscheduled');orderSearch=signal('');orderLimit=signal(10);
+ unscheduledCount(){return this.orders().filter(o=>o.appointment_status!=='scheduled').length;}
+ setOrderFilter(v:'unscheduled'|'scheduled'|'all'){this.orderFilter.set(v);this.orderLimit.set(this.PAGE);}
+ filteredOrders(){const q=this.orderSearch().trim().replace(/^#/,'').toLowerCase(),f=this.orderFilter();
+  return this.orders().filter(o=>(f==='all'||(f==='scheduled')===(o.appointment_status==='scheduled'))&&(!q||String(o.id)===q||String(o.receiver_name||'').toLowerCase().includes(q)));}
+ visibleOrders(){return this.filteredOrders().slice(0,this.orderLimit());}
  pendingRequests(){return this.requests().filter(r=>r.status==='pending');}
  serviceName(id:string){return this.services().find(p=>String(p.id)===String(id))?.name||'療程';}
  ruleFor(productId:string){return this.rules().find(r=>String(r.product_id)===String(productId))||null;}
@@ -197,7 +215,7 @@ export class ServiceSchedulePage {
  slotDays(){const days=new Map<string,any[]>();for(const s of [...this.slots()].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))){const key=new Date(Date.parse(s.starts_at)+8*3600000).toISOString().slice(0,10);if(!days.has(key))days.set(key,[]);days.get(key)!.push(s);}return [...days].map(([date,slots])=>({date:date+'T00:00:00+08:00',slots}));}
  ngOnInit(){void this.load();}
  resourceLabel(id:string){return this.resources().find(r=>r.id===id)?.name||id;}
- private async refresh(){const cap=await firstValueFrom(this.http.get<any>(this.base+'/booking/capabilities'));this.enabled.set(cap.enabled===true);this.requestsEnabled.set(cap.requestsEnabled===true);if(!this.enabled())return;
+ private async refresh(){const cap=await firstValueFrom(this.http.get<any>(this.base+'/booking/capabilities'));this.enabled.set(cap.enabled===true);this.requestsEnabled.set(cap.requestsEnabled===true);if(!this.requestsEnabled()&&this.tab()==='requests')this.tab.set('orders');if(!this.enabled())return;
  const data=await firstValueFrom(this.http.get<any>(this.base+'/booking'));this.resources.set(data.resources);this.slots.set(data.slots.map((s:any)=>({...s,draftCapacity:s.capacity})));this.rules.set(data.rules||[]);this.qualifications.set(data.qualifications||[]);
  const services=await firstValueFrom(this.http.get<any>(this.base+'/admin/services'));this.services.set(services.items);
  const orders=await firstValueFrom(this.http.get<any>(this.base+'/booking/orders'));this.orders.set(orders.items);

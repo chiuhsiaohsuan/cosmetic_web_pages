@@ -30,9 +30,10 @@ export class AdminMemberComponent {
     }
     return fallback;
   }
+  /** Admin accounts are always listed first; the rest keep the order the API returned. */
   filteredUsers = computed(() => {
     const q = this.search().trim().toLowerCase();
-    return this.users().filter(
+    const rows = this.users().filter(
       (u) =>
         !q ||
         String(u.id) === q.replace(/^#/, '') ||
@@ -42,6 +43,7 @@ export class AdminMemberComponent {
             .includes(q),
         ),
     );
+    return [...rows.filter((u) => u.role === 'admin'), ...rows.filter((u) => u.role !== 'admin')];
   });
 
   selectedUser = signal<any | null>(null);
@@ -253,15 +255,15 @@ export class AdminMemberComponent {
 
   getProblemText(value: string): string {
     const map: Record<string, string> = {
-      A: '乾燥缺水／粗糙',
+      A: '乾燥缺水 / 粗糙',
 
-      B: '出油／毛孔明顯',
+      B: '出油 / 毛孔明顯',
 
-      C: '暗沉／膚色不均',
+      C: '暗沉 / 膚色不均',
 
-      D: '細紋／彈性下降',
+      D: '細紋 / 彈性下降',
 
-      E: '敏感泛紅／不穩定',
+      E: '敏感泛紅 / 不穩定',
     };
 
     return map[value] ?? value;

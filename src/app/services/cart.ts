@@ -39,7 +39,7 @@ export class CartService {
   ) {
     this.authService.loginStatus$?.pipe(takeUntilDestroyed(this.destroy)).subscribe((logged) => {
       if (!logged) this.useGuestCart();
-      else this.isMember.set(true);
+      else this.isMember.set(this.authService.getUser?.()?.role !== 'guest');
     });
   }
   unitPrice(item: any) {

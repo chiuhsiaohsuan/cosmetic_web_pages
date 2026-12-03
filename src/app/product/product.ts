@@ -30,7 +30,7 @@ export class Product {
   businessPage=!!inject(ActivatedRoute).snapshot.data['businessCatalog'];
   divisionSlug:string=inject(ActivatedRoute).snapshot.data['division']||'';
   division=divisionFor(this.divisionSlug);
-  groupLabel(group:CategoryGroup){return this.businessPage&&!this.divisionSlug?`${divisionFor(group.division_slug||'')?.adminName||'未歸屬'}／${group.name}`:group.name;}
+  groupLabel(group:CategoryGroup){return this.businessPage&&!this.divisionSlug?`${divisionFor(group.division_slug||'')?.adminName||'未歸屬'} / ${group.name}`:group.name;}
   businessPath=this.divisionSlug?['/products',this.divisionSlug]:['/products'];
   visibleGroups=computed(()=>this.groups().filter(g=>!this.businessPage||!!g.division_slug&&(!this.divisionSlug||g.division_slug===this.divisionSlug)));
   private searchChanges = new Subject<string | null>();

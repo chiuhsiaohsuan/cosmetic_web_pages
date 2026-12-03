@@ -57,3 +57,7 @@
 @media (max-width: 860px) {
   .row-cols { display: none; }
 }
+
+/* 合併匯款 */
+.group-tag { margin-left: 4px; background: #fdf3dc !important; color: #7a5a14 !important; }
+.group-box { margin: 0 0 14px; padding: 12px 16px; border: 1px solid #ead9b0; border-radius: 10px; background: #fffaf0; color: #5f4a16; font-size: 14px; line-height: 1.7; }

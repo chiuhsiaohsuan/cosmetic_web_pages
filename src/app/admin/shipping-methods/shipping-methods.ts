@@ -27,7 +27,7 @@ const SUGGESTED: Draft[] = [
   { code: 'seven_eleven', label: '超商取貨（7-11）', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 1 },
   { code: 'family_mart', label: '超商取貨（全家）', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 2 },
   { code: 'post', label: '郵局', destination: 'address', fee: 80, forGeneral: true, forPointsMall: true, active: true, sortOrder: 3 },
-  { code: 'home_delivery', label: '宅配（黑貓／宅配通）', destination: 'address', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 4 },
+  { code: 'home_delivery', label: '宅配（黑貓 / 宅配通）', destination: 'address', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 4 },
 ];
 
 @Component({

@@ -127,8 +127,14 @@ button.link {
 .taxonomy-admin .empty { margin: 0 !important; padding: 8px 0 !important; border-radius: 0 !important; color: #6b766e; font-size: 14px; background: none !important; text-align: left; }
 .division-card > .empty { padding: 12px 0 4px; border-top: 1px solid #eef0ec; }
 .category-list .empty { padding: 6px 0; }
-.taxonomy-dialog form { min-width: min(420px, 80vw); gap: 14px; }
+/* The form fills the dialog; a fixed min-width wider than the dialog's content box caused a horizontal scrollbar. */
+.taxonomy-dialog { box-sizing: border-box; overflow-x: hidden; }
+.taxonomy-dialog form { min-width: 0; gap: 14px; }
+.taxonomy-dialog input:not([type='checkbox']) { box-sizing: border-box; width: 100%; }
 .dialog-actions { justify-content: flex-end; margin-top: 6px; }
+:host .dialog-actions .danger { margin-right: auto; border: 1px solid #c9a9a4 !important; background: #fff !important; color: #a23b2f !important; }
+:host .dialog-actions .danger:hover:not(:disabled) { background: #fbf1ef !important; }
+:host .dialog-actions .danger:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (max-width: 720px) {
   .group-block { grid-template-columns: 1fr; }
 }

@@ -2,9 +2,9 @@
   <header class="page-header">
     <div><h1>點數商城</h1></div>
     <div class="header-actions">
-      @if (ordersUI) { <a class="admin-secondary-link" routerLink="/admin/points-mall/orders">兌換訂單</a> }
-      <a class="admin-secondary-link" routerLink="/points-mall" target="_blank">前台商城 ↗</a>
-      @if (!adding()) { <button type="button" (click)="startAdding()">＋ 新增兌換商品</button> }
+      @if (ordersUI) { <a class="admin-secondary-link admin-action-link" routerLink="/admin/points-mall/orders">兌換訂單</a> }
+      <a class="admin-secondary-link admin-action-link admin-action-external" routerLink="/points-mall" target="_blank">前台商城</a>
+      @if (!adding()) { <button class="admin-action-create" type="button" (click)="startAdding()">＋ 新增兌換商品</button> }
     </div>
   </header>
 
@@ -14,23 +14,24 @@
   @if (adding()) {
     <form class="admin-form-card mall-form" (ngSubmit)="create()">
       <h2>新增兌換商品</h2>
+      <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
       <div class="form-grid">
         <div class="image-slot">
-          @if (preview()) { <img [src]="preview()" alt="商品圖片預覽" /> } @else { <div class="placeholder">商品圖片</div> }
+          @if (preview()) { <img [src]="preview()" alt="商品圖片預覽" /> } @else { <div class="placeholder"><span class="field-label">商品圖片<span class="req" aria-hidden="true">*</span></span></div> }
           <label class="file-button">{{ preview() ? '更換圖片' : '上傳圖片' }}<input type="file" accept="image/png,image/jpeg,image/webp" (change)="setImage($event)" /></label>
         </div>
         <div class="fields">
-          <label class="wide">商品名稱<input name="name" [(ngModel)]="form.name" maxlength="100" placeholder="例如：玫瑰護手霜 30ml" /></label>
-          <label class="wide">分類
-            <select name="category" [(ngModel)]="form.categoryId">
+          <label class="wide"><span class="field-label">商品名稱<span class="req" aria-hidden="true">*</span></span><input name="name" [(ngModel)]="form.name" maxlength="100" required placeholder="例如：玫瑰護手霜 30ml" /></label>
+          <label class="wide"><span class="field-label">分類<span class="req" aria-hidden="true">*</span></span>
+            <select name="category" [(ngModel)]="form.categoryId" required>
               <option value="">請選擇</option>
               @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.label }}</option> }
             </select>
           </label>
           @if (!categories().length) { <p class="muted wide">尚無顯示在前台選單的分類，請先到 <a routerLink="/admin/product-categories">商品分類</a> 建立。</p> }
-          <label>所需點數<input name="points" type="number" min="1" step="1" [(ngModel)]="form.pointsCost" /></label>
-          <label>每筆最多兌換（件）<input name="limit" type="number" min="1" max="99" step="1" [(ngModel)]="form.perOrderLimit" /></label>
-          <label>商城庫存（件）<input name="stock" type="number" min="0" step="1" [(ngModel)]="form.stock" /></label>
+          <label><span class="field-label">所需點數<span class="req" aria-hidden="true">*</span></span><input name="points" type="number" min="1" step="1" [(ngModel)]="form.pointsCost" required /></label>
+          <label><span class="field-label">每筆最多兌換（件）<span class="req" aria-hidden="true">*</span></span><input name="limit" type="number" min="1" max="99" step="1" [(ngModel)]="form.perOrderLimit" required /></label>
+          <label><span class="field-label">商城庫存（件）<span class="req" aria-hidden="true">*</span></span><input name="stock" type="number" min="0" step="1" [(ngModel)]="form.stock" required /></label>
           <label class="check"><input type="checkbox" name="active" [(ngModel)]="form.active" /> 建立後立即開放兌換</label>
           <label class="wide">商品介紹<textarea name="description" [(ngModel)]="form.description" maxlength="5000" rows="4"></textarea></label>
         </div>
@@ -73,8 +74,8 @@
             @if (editing() === p.skuId) {
               <form class="row-body" (ngSubmit)="save(p)">
                 <div class="edit-grid">
-                  <label>所需點數<input name="ep" type="number" min="1" step="1" [(ngModel)]="edit.pointsCost" /></label>
-                  <label>每筆最多（件）<input name="el" type="number" min="1" max="99" step="1" [(ngModel)]="edit.perOrderLimit" /></label>
+                  <label><span class="field-label">所需點數<span class="req" aria-hidden="true">*</span></span><input name="ep" type="number" min="1" step="1" [(ngModel)]="edit.pointsCost" required /></label>
+                  <label><span class="field-label">每筆最多（件）<span class="req" aria-hidden="true">*</span></span><input name="el" type="number" min="1" max="99" step="1" [(ngModel)]="edit.perOrderLimit" required /></label>
                   <label>庫存增減<input name="ed" type="number" step="1" [(ngModel)]="edit.delta" placeholder="進貨填正數，扣除填負數" /></label>
                   <label>調整原因（選填）<input name="er" [(ngModel)]="edit.reason" maxlength="200" /></label>
                 </div>

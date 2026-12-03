@@ -79,7 +79,7 @@ function createSkuAdminRouter({
         if (req.get('If-Match') !== undefined)
           V.fail(
             'SKU_USE_BODY_VERSION',
-            '此版請使用 expectedVersion／expectedSkuVersion 欄位',
+            '此版請使用 expectedVersion / expectedSkuVersion 欄位',
             400,
           );
         V.requestKey(key);

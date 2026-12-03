@@ -2,7 +2,7 @@
   <header class="product-heading">
     <p class="eyebrow">{{ division?.eyebrow || 'PRODUCTS & SERVICES' }}</p>
     <h1>{{ title }}</h1>
-    <p class="heading-note">{{ division?.intro || '美妝、飲食與土地，探索承檍的三大業務。' }}</p>
+    @if (division?.intro) { <p class="heading-note">{{ division?.intro }}</p> }
   </header>
   <section class="catalog-navigation" aria-label="商品分類導覽">
     <div class="navigation-row">
@@ -100,10 +100,10 @@
       }
     </div>
   } @else {
-    <div class="product-grid">
+    <div class="product-grid sf-grid">
       @for (f of page()!.items; track f.familyId) {
-        <article class="card" [attr.data-family]="f.familyId" [attr.data-division]="f.division">
-          <div class="image-wrapper">
+        <article class="card sf-card" [attr.data-family]="f.familyId" [attr.data-division]="f.division">
+          <div class="image-wrapper sf-card-image">
             <img
               [src]="api.image(f.imageUrl)"
               [alt]="f.name"
@@ -123,14 +123,14 @@
               >查看商品</a
             >
           </div>
-          <div class="product-info">
-            <h3>
+          <div class="product-info sf-card-body">
+            <h3 class="sf-card-name">
               <a [routerLink]="['/products/family', f.familyId]">{{ f.name }}</a>
             </h3>
-            <p class="family-specs" [title]="f.labels.join('／')">
-              {{ f.variantCount }} 種規格 · {{ f.labels.join('／') }}
+            <p class="family-specs sf-card-meta" [title]="f.labels.join(' / ')">
+              {{ f.variantCount }} 種規格 · {{ f.labels.join(' / ') }}
             </p>
-            <app-product-price [summary]="price(f)" [compact]="true" [catalogMode]="true" />
+            <app-product-price class="sf-card-price" [summary]="price(f)" [compact]="true" [catalogMode]="true" />
           </div>
         </article>
       }

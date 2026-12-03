@@ -107,7 +107,7 @@ export const PUBLIC_CATALOG_DEMO: PublicFamily[] = [
     ['942', '200ml', 4800, 4320, 0],
   ]),
   family(6, '伴手禮（合成展示）', 'food', [['1001', '6入禮盒', 800, 720, 4]]),
-  family(7, '季節農產（合成展示）', 'agriculture', [['1002', '1kg／箱', 500, 450, 4]]),
+  family(7, '季節農產（合成展示）', 'agriculture', [['1002', '1kg / 箱', 500, 450, 4]]),
   family(8, '單一規格（合成展示）', 'beauty', [['951', '30ml', 900, 810, 5]]),
   ...Array.from({ length: 6 }, (_, i) =>
     family(i + 9, '日常保養 ' + (i + 1) + '（合成展示）', 'beauty', [

@@ -37,7 +37,7 @@
             <fieldset [disabled]="profileBusy()">
               <legend id="profile-title">基本資料</legend>
               <label
-                >姓名<input
+                ><span class="field-label">姓名<span class="req" aria-hidden="true">*</span></span><input
                   name="name"
                   autocomplete="name"
                   maxlength="50"
@@ -45,7 +45,7 @@
                   required
               /></label>
               <label
-                >電話<input
+                ><span class="field-label">電話<span class="req" aria-hidden="true">*</span></span><input
                   name="phone"
                   type="tel"
                   autocomplete="tel"
@@ -80,7 +80,7 @@
             <fieldset [disabled]="passwordBusy()">
               <legend>修改密碼</legend>
               <label
-                >目前密碼<input
+                ><span class="field-label">目前密碼<span class="req" aria-hidden="true">*</span></span><input
                   type="password"
                   name="oldPassword"
                   autocomplete="current-password"
@@ -88,7 +88,7 @@
                   required
               /></label>
               <label
-                >新密碼<input
+                ><span class="field-label">新密碼<span class="req" aria-hidden="true">*</span></span><input
                   type="password"
                   name="newPassword"
                   autocomplete="new-password"
@@ -98,7 +98,7 @@
                   required
               /></label>
               <label
-                >再次輸入新密碼<input
+                ><span class="field-label">再次輸入新密碼<span class="req" aria-hidden="true">*</span></span><input
                   type="password"
                   name="confirmPassword"
                   autocomplete="new-password"

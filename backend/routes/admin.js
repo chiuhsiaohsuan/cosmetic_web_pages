@@ -20,7 +20,7 @@ router.get('/users',verifyToken, verifyAdmin, async (req, res)=>{
                 DATE_FORMAT(birthday,'%Y-%m-%d') AS birthday,
                 role,
                 status
-            FROM users WHERE is_deleted = 0
+            FROM users WHERE is_deleted = 0 AND role <> 'guest'
             `
         );
 

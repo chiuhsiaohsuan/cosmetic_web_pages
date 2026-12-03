@@ -87,7 +87,7 @@
         >
           {{ busy() ? (lineProgress() || '正在確認身分…') : '驗證 LINE 身分' }}<span aria-hidden="true">→</span></button
         ><a routerLink="/login" [queryParams]="{ returnUrl: '/liff/booking' }"
-          >登入／切換官網會員</a
+          >登入 / 切換官網會員</a
         >
       </div>
     </section>
@@ -183,7 +183,7 @@
               <div class="field-heading">
                 <span class="field-number">01</span>
                 <div>
-                  <h3>選擇療程</h3>
+                  <h3>選擇療程<span class="req" aria-hidden="true">*</span></h3>
                   <p>僅顯示已確認收款、尚未預約的療程。</p>
                 </div>
               </div>
@@ -223,7 +223,7 @@
                   <div class="field-heading">
                     <span class="field-number">02</span>
                     <div>
-                      <h3>選擇到訪時間</h3>
+                      <h3>選擇到訪時間<span class="req" aria-hidden="true">*</span></h3>
                       <p>點選一個時段，確認您的療程安排。</p>
                     </div>
                   </div>
@@ -276,7 +276,7 @@
                   type="button"
                   class="primary-button submit-button"
                   (click)="submit()"
-                  [disabled]="!orderId || !slotId"
+                  [disabled]="busy() || unknown()"
                 >
                   {{ busy() ? '正在處理…' : '送出預約申請' }}<span aria-hidden="true">→</span>
                 </button>

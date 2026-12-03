@@ -30,3 +30,5 @@
   .service-rows li { grid-template-columns: 56px minmax(0, 1fr); }
   .price, .status-pill, .row-actions { grid-column: 2; }
 }
+
+.placeholder .field-label { display: inline; }

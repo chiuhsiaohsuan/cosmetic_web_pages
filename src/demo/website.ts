@@ -17,13 +17,13 @@ import { SkuCartStore } from '../app/catalog/sku-cart';
 
 @Component({selector:'app-root',imports:[RouterOutlet,RouterLink,FormsModule],template:`
  <aside class="website-demo-bar" aria-label="展示工具列">
-  <strong>主管功能展示／模擬資料／非真實交易</strong>
+  <strong>主管功能展示 / 模擬資料 / 非真實交易</strong>
   <details><summary>展示控制</summary><div class="website-demo-controls">
    <p>直接使用原官網選單自由操作。所有資料只存在本分頁，重新整理會重置。</p>
    <nav><a routerLink="/">官網首頁</a><a routerLink="/product">商品</a><a routerLink="/cart">購物車</a><a routerLink="/member/points">我的點數</a><a routerLink="/points-mall">點數商城</a><a routerLink="/orders">我的訂單</a><a routerLink="/demo/questionnaire">主管問卷</a></nav>
    <label>展示身分<select aria-label="展示身分" [ngModel]="w.role()" (ngModelChange)="identity($event)"><option value="member">合成會員</option><option value="admin">合成管理員</option><option value="anonymous">未登入訪客</option></select></label>
    <label>展示情境<select aria-label="展示情境" [ngModel]="s.scenario()" (ngModelChange)="scenario($event)">@for(c of scenarios;track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label>
-   <p>可用 {{s.available()}} 點／待生效 {{s.pending()}} 點 · 展示建議不是核准政策</p>
+   <p>可用 {{s.available()}} 點 / 待生效 {{s.pending()}} 點 · 展示建議不是核准政策</p>
    <button (click)="mature()">模擬等待期結束</button><button (click)="finishCash()">模擬最新現金訂單完成</button><button (click)="reset()">重新開始</button>
    <button (click)="catalogPreview()">{{w.catalogV2()?'返回既有商品展示':'D2-B 唯讀 SKU 目錄'}}</button>
    <button (click)="pointsPreview()">D2-E 精確 SKU 點數商城</button>
@@ -38,7 +38,7 @@ import { SkuCartStore } from '../app/catalog/sku-cart';
    }
    @if(w.catalogV2()){<label>目錄展示情境<select aria-label="目錄展示情境" [ngModel]="w.catalogV2Scenario()" (ngModelChange)="catalogScenario($event)"><option value="complete">完整合成目錄</option><option value="empty">空資料</option><option value="error">載入錯誤</option><option value="loading">載入中</option></select></label>}
    @if(w.role()==='admin'){<a routerLink="/admin/products">原商品後台</a> · <a routerLink="/admin/orders">原訂單後台</a> · <a routerLink="/admin/points">原點數後台</a>}
-   <p role="status">{{message()}}</p><small>取消退款只交客服，不提供返點或真實付款；LINE／Email／物流連線均阻擋。</small>
+   <p role="status">{{message()}}</p><small>取消退款只交客服，不提供返點或真實付款；LINE / Email / 物流連線均阻擋。</small>
   </div></details>
  </aside><router-outlet />`})
 export class WebsiteDemoRoot {

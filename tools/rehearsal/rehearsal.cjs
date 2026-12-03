@@ -10,7 +10,8 @@
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
-//   node tools/rehearsal/rehearsal.cjs app                    redeploy backend code from git HEAD (keeps the database)
+//   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
+//                                                            --worktree deploys uncommitted and new files too
 //   node tools/rehearsal/rehearsal.cjs status | logs | web | down
 const { spawnSync, spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
@@ -311,13 +312,31 @@ Next (maintenance-window step 5):
 
 // Code-only redeploy: replace the release with git HEAD and restart PM2. The database and config stay;
 // schema changes still need a fresh "down" + "up".
-async function app() {
+async function app(flags = []) {
   if (!exists(NAME.app)) throw Error('Rehearsal is not running. Run "up" first.');
   const head = run('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).stdout.trim();
-  if (run('git', ['-C', ROOT, 'status', '--porcelain']).stdout.trim()) console.log(`! Working tree has uncommitted changes; deploying committed HEAD ${head} only.`);
-  step(`Backend: redeploy release from git HEAD ${head}`);
+  const dirty = !!run('git', ['-C', ROOT, 'status', '--porcelain']).stdout.trim();
+  // --worktree: snapshot the working tree (tracked changes + new, non-ignored files) into a tree object through a
+  // throw-away index file, so the real index, stash and branches are never touched.
+  let ref = 'HEAD';
+  if (flags.includes('--worktree') && dirty) {
+    const index = path.join(STATE, 'worktree.index');
+    try { fs.rmSync(index, { force: true }); } catch { /* fresh index */ }
+    const env = { ...process.env, GIT_INDEX_FILE: index };
+    const git = (args) => {
+      const r = spawnSync('git', ['-C', ROOT, ...args], { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+      if (r.status !== 0) throw Error('git ' + args.join(' ') + ' failed: ' + (r.stderr || '').trim());
+      return r.stdout.trim();
+    };
+    git(['read-tree', 'HEAD']);
+    git(['add', '-A']);
+    ref = git(['write-tree']);
+    fs.rmSync(index, { force: true });
+  }
+  else if (dirty) console.log(`! Working tree has uncommitted changes; deploying committed HEAD ${head} only (use --worktree to include them).`);
+  step(ref === 'HEAD' ? `Backend: redeploy release from git HEAD ${head}` : `Backend: redeploy release from working tree (HEAD ${head} + uncommitted changes)`);
   const tar = path.join(STATE, 'release.tar');
-  run('git', ['-C', ROOT, 'archive', '--format=tar', '-o', tar, 'HEAD']);
+  run('git', ['-C', ROOT, 'archive', '--format=tar', '-o', tar, ref]);
   docker(['cp', tar, `${NAME.app}:/tmp/release.tar`]);
   exec(NAME.app, `chmod 644 /tmp/release.tar && su cosmetic -c "tar -xf /tmp/release.tar -C ${RELEASE}"`);
   asApp(`cd ${RELEASE}/backend && npm ci --omit=dev --include=optional --no-audit --no-fund >/tmp/npm-ci.log 2>&1`);
@@ -334,7 +353,7 @@ async function waitFor(label, seconds, check) {
 
 async function main([cmd, ...rest]) {
   const commands = { up: () => up(rest), 'promote-admin': () => promoteAdmin(rest[0]), calendar: () => calendar(rest[0]),
-    'mall-on': mallOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app, status, logs, web, down };
+    'mall-on': mallOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app: () => app(rest), status, logs, web, down };
   if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(5, 14).join('\n')); process.exitCode = 1; return; }
   await commands[cmd]();
 }

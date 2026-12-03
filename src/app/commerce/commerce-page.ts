@@ -1,16 +1,20 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, Injector, inject, signal, computed } from '@angular/core';
 import { MemberPageHeader } from '../member/member-page-header';
-import { ProductContent } from '../shared/product-content-v2';
+import { ProductContent, ProductFacts } from '../shared/product-content-v2';
 import { CatalogApi } from '../catalog/catalog-api';
 import { ORDER_CATEGORIES, categoryFor } from '../orders/order-category';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, DecimalPipe, DOCUMENT } from '@angular/common';
+import { focusField } from '../shared/form-guard';
 import { RouterLink } from '@angular/router';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 import { AuthService } from '../services/auth';
+import { ServiceCartStore } from './service-cart';
+import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
+import { submitMallShipping } from './payment-group-mall';
 
 export function taipeiInputToUtc(input: string): string {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?$/.test(input)) throw Error('請輸入台北日期與時間');
@@ -25,7 +29,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent],
+  selector: 'app-commerce-page', imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {
@@ -68,6 +72,12 @@ export class CommercePage {
   images(service: { mediaUrls?: string[] }) { return (service.mediaUrls ?? []).map((u) => this.catalogApi.image(u)); }
   capabilities = signal<any>(null); services = signal<any[]>([]); orders = signal<any[]>([]); refunds = signal<any[]>([]); notifications = signal<any[]>([]);
   selected = signal<any>(null); quote = signal<any>(null);
+  /** Treatments are bought from the cart (own checkout there); the detail page only adds them. */
+  serviceCart = inject(ServiceCartStore);
+  serviceAdded = signal(false);
+  private serviceItem(s: any) { return { serviceId: String(s.id), name: s.name, price: Number(s.price), memberPrice: s.member_price ? Number(s.member_price) : null, imageUrl: s.imageUrl ?? null }; }
+  addService(s: any) { if (this.serviceCart.add(this.serviceItem(s))) this.serviceAdded.set(true); }
+  buyNow(s: any) { if (this.serviceCart.add(this.serviceItem(s))) void this.router.navigate(['/cart'], { fragment: 'cart-treatments' }); }
   name = ''; phone = ''; email = ''; amount = ''; payerName = ''; accountLast5 = '';
   bankReceivedAt = ''; appointmentStart = ''; appointmentEnd = ''; refundGoods = 0; refundShipping = 0; refundReason = ''; refundReference = ''; cancelReason = ''; paymentRejectReason = '';
   refundQuantities: Record<string, number> = {};
@@ -76,7 +86,14 @@ export class CommercePage {
   private pendingKey: string | null = null;
   user() { return this.auth.getUser(); }
   admin() { return this.user()?.role === 'admin' && !this.catalogMode(); }
-  async ngOnInit() { if(!this.user())try{await firstValueFrom(this.auth.restoreSession());}catch{} await this.load(); }
+  private route = inject(ActivatedRoute);
+  async ngOnInit() {
+    if(!this.user())try{await firstValueFrom(this.auth.restoreSession());}catch{}
+    await this.load();
+    // Right after checkout (/orders?orderId=…&created=1[&group=…]) open that order so the payment details are in view.
+    const q=this.route.snapshot?.queryParamMap, id=q?.get('orderId');
+    if(id&&/^[1-9][0-9]*$/.test(id)&&!this.catalogMode()&&!this.admin()){await this.detail(id);if(q?.get('created'))this.notice.set(q.get('guest')==='sent'?'訂單已建立。確認信（含匯款資訊與訂單查詢連結）已寄到您填寫的 Email，完成匯款後請在下方申報。':q.get('guest')==='failed'?'訂單 #'+id+' 已建立，但確認信未能寄出。請記下訂單編號，依下方資訊匯款並申報；如需協助請聯絡客服。':q.get('group')?'訂單已建立。請依下方「合併匯款」金額一次匯款並申報。':'訂單已建立，請依下方資訊匯款並申報。');}
+  }
   async load() {
     if (this.busy()) return; this.busy.set(true); this.error.set('');
     try {
@@ -93,7 +110,7 @@ export class CommercePage {
       }
     } catch (e) { this.showError(e); } finally { this.busy.set(false); }
   }
-  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);this.amount = String(r.order.total_amount);this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason=''; } catch (e) { this.showError(e); } }
+  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount)));this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason=''; } catch (e) { this.showError(e); } }
   async getQuote(id: string) { this.error.set('');try { this.quote.set(await firstValueFrom(this.http.post<any>(this.base + '/services/' + encodeURIComponent(id) + '/quote', {})));setTimeout(()=>this.document.getElementById('service-quote')?.scrollIntoView({behavior:'smooth',block:'start'}),0); } catch (e) { this.showError(e); } }
   async mutate(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST') {
     if (this.busy() || this.unknown()) return; this.busy.set(true); this.error.set('');this.notice.set('');
@@ -110,6 +127,28 @@ export class CommercePage {
     } finally { this.busy.set(false);if (succeeded&&!this.unknown()) await this.load(); }
   }
   async buy() { const q = this.quote();if(q)await this.mutate('/service-orders', { quoteToken: q.quoteToken, name: this.name, phone: this.phone, email: this.email }); }
+  /** 合併匯款: one report for every order in the group (amount = group total). */
+  transferredAt = '';
+  // Only needed for a combined report that includes a redemption; resolved lazily so the page does not start the points service.
+  private injector = inject(Injector);
+  mallParts(g: any): { orderId: string; amount: string }[] { return (g?.parts ?? []).filter((p: any) => p.kind === 'points_shipping'); }
+  async reportGroup(groupId: string) {
+    const parts = this.mallParts(this.selected()?.payment_group);
+    let transferredAt = '';
+    if (parts.length) {
+      const d = new Date(this.transferredAt + ':00+08:00');
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(this.transferredAt) || !Number.isFinite(d.getTime()) || d.getTime() > Date.now()) { this.error.set('請填寫正確的匯款時間（台北時間）。'); return; }
+      transferredAt = d.toISOString();
+    }
+    const last5 = this.accountLast5;
+    const r = await this.mutate('/payment-groups/' + encodeURIComponent(groupId) + '/payment', { amount: this.amount, payerName: this.payerName, accountLast5: last5 });
+    // The shipping part of a points-mall redemption is reported through the mall checkout with the same transfer.
+    const mall = (r as { mallSubmits?: { orderId: string; amount: string }[] } | undefined)?.mallSubmits ?? [];
+    if (!mall.length) return;
+    try { await submitMallShipping(this.injector.get(PointsMallCheckoutApi), mall, { transferredAt, accountLast5: last5 }); this.notice.set('合併匯款已申報，包含點數兌換的運費。'); }
+    catch { this.error.set('一般訂單已申報；點數兌換運費的申報未完成，請到「點數商城 › 我的兌換訂單」以同一筆匯款資料申報，或稍後重試。'); }
+  }
+  otherOrders(g: { orderIds: string[] }, id: string | number) { return g.orderIds.filter((x) => String(x) !== String(id)).map((x) => '#' + x).join('、'); }
   async report(id: string) { await this.mutate('/orders/' + id + '/payment', { amount: this.amount, payerName: this.payerName, accountLast5: this.accountLast5 }); }
   async confirm(id: string) {
     if(this.busy()||this.unknown())return;
@@ -161,8 +200,18 @@ export class CommercePage {
     }
     await this.mutate('/orders/' + order.order_id + '/refunds',body);
   }
-  async decide(id: string, approved: boolean) { await this.mutate('/admin/refunds/' + id + '/decision', { approved, ...(approved ? { refundReference: this.refundReference } : {}) }); }
+  /** Shows the message and takes the admin to the field to fill. */
+  private needField(id: string, message: string) {
+    this.error.set(message);
+    const el = this.document.getElementById(id);
+    if (el) focusField(el);
+  }
+  async decide(id: string, approved: boolean) {
+    if (approved && !this.refundReference.trim()) { this.needField('refund-reference', '請填寫實際退款憑證或參考號碼。'); return; }
+    await this.mutate('/admin/refunds/' + id + '/decision', { approved, ...(approved ? { refundReference: this.refundReference } : {}) }); }
   async appointment(order: any, cancel = false) {
+    if (!cancel && !this.appointmentStart) { this.needField('appointment-start', '請填寫預約開始時間。'); return; }
+    if (!cancel && !this.appointmentEnd) { this.needField('appointment-end', '請填寫預約結束時間。'); return; }
     try { await this.mutate('/admin/orders/' + order.order_id + '/appointment', { expectedVersion: order.appointment_version || null, ...(cancel ? { cancel: true } : { startsAt: taipeiInputToUtc(this.appointmentStart), endsAt: taipeiInputToUtc(this.appointmentEnd) }) }); } catch (e) { this.showError(e); }
   }
   async complete(order: any) { await this.mutate((this.admin() && order.kind === 'service' ? '/admin/orders/' : '/orders/') + order.order_id + (order.kind === 'service' ? '/complete-service' : '/complete'), {}); }

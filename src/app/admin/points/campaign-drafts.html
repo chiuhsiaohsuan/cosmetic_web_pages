@@ -73,7 +73,7 @@
       <button type="button" class="close-btn" aria-label="關閉活動編輯" (click)="close()">×</button>
     </header>
     <form #form="ngForm" (ngSubmit)="save()" class="campaign-form">
-      <label>活動名稱<input name="name" [(ngModel)]="draft.name" required maxlength="100" /></label>
+      <label><span class="field-label">活動名稱<span class="req" aria-hidden="true">*</span></span><input name="name" [(ngModel)]="draft.name" required maxlength="100" /></label>
       <div class="admin-field">
         <label for="campaign-type">活動類型</label
         ><select id="campaign-type" name="type" [(ngModel)]="draft.type">
@@ -82,7 +82,7 @@
         </select>
       </div>
       <label
-        >消費門檻（NT$）<input
+        ><span class="field-label">消費門檻（NT$）<span class="req" aria-hidden="true">*</span></span><input
           name="minimum"
           type="number"
           [(ngModel)]="draft.minimum"
@@ -94,7 +94,7 @@
       /></label>
       @if (draft.type === 'bonus_points') {
         <label
-          >加贈點數<input
+          ><span class="field-label">加贈點數<span class="req" aria-hidden="true">*</span></span><input
             name="bonus"
             type="number"
             [(ngModel)]="draft.bonus"
@@ -106,7 +106,7 @@
       }
       <div class="campaign-dates">
         <label
-          >開始日期<input name="starts" type="date" [(ngModel)]="draft.starts" required /></label
+          ><span class="field-label">開始日期<span class="req" aria-hidden="true">*</span></span><input name="starts" type="date" [(ngModel)]="draft.starts" required /></label
         ><label>結束日期<input name="ends" type="date" [(ngModel)]="draft.ends" required /></label>
       </div>
       <label
@@ -124,7 +124,7 @@
       }
       <div class="form-actions">
         <button type="button" class="secondary" (click)="close()">取消</button
-        ><button type="submit" [disabled]="form.invalid">儲存工作草稿</button>
+        ><button type="submit">儲存工作草稿</button>
       </div>
     </form>
   </dialog>

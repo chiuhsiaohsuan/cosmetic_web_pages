@@ -24,7 +24,7 @@ describe('商城詳情的新配送入口（離線）',()=>{
  });
  it('開關及後端讀取能力均通過才顯示已確認的運費政策',()=>{
   const {f}=page(true,true);const text=f.nativeElement.textContent;
-  expect(text).toContain('宅配通 125 元、郵局 80 元、7-11／全家 60 元');
+  expect(text).toContain('宅配通 125 元、郵局 80 元、7-11 / 全家 60 元');
   expect(text).toContain('選擇配送並確認點數');expect(text).toContain('不提供寬限期');
   expect(text).not.toContain('付款方式尚未決定');
  });

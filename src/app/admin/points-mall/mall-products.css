@@ -43,3 +43,11 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 42px; }
   .col-limit, .col-stock { display: none; }
   .row-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* Lists: every column centred, including the product name column (2026-12-02). */
+.mall-head > span, .mall-row > span { text-align: center !important; }
+.col-name { justify-content: center; }
+.row-actions { justify-content: center; }
+/* The checkbox sits beside its text, aligned with the inputs next to it. */
+.mall-form label.check, .fields label.check { display: flex !important; align-items: center; gap: 8px; align-self: end; }
+.placeholder .field-label { display: inline; }

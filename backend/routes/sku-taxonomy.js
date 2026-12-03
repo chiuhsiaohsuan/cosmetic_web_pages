@@ -40,6 +40,8 @@ function createSkuTaxonomyRouter({
       res.json(result);
     } catch (error) {
       const duplicate = error.code === 'ER_DUP_ENTRY';
+      if (error.code === 'ER_ROW_IS_REFERENCED_2' || error.code === 'ER_ROW_IS_REFERENCED')
+        return res.status(409).json({ code: 'SKU_TAXONOMY_IN_USE', message: '此項目仍被使用，無法刪除；可改為取消啟用' });
       res.status(duplicate ? 409 : error.status || 503).json({
         code: duplicate ? 'SKU_TAXONOMY_DUPLICATE' : error.code || 'SKU_TAXONOMY_UNAVAILABLE',
         message: duplicate ? '代碼、名稱或 slug 已存在' : error.status ? error.message : '分類資料暫時無法處理',
@@ -133,6 +135,30 @@ function createSkuTaxonomyRouter({
     const [result] = await c.query('UPDATE product_categories SET name=?,sort_order=?,is_active=?,show_in_nav=?,version=version+1 WHERE id=? AND version=?', [...values, categoryId, version]);
     if (result.affectedRows !== 1) V.fail('SKU_TAXONOMY_VERSION_CONFLICT', '分類資料已變更，請重新載入', 409);
     return { id: categoryId, version: V.increment(version) };
+  }));
+  // Delete is only for empty rows (typos, test entries). Anything still in use stays and can be switched off instead;
+  // the ON DELETE RESTRICT foreign keys are the final guard if a reference appears between the check and the DELETE.
+  router.delete('/groups/:id', gate('write'), run(true, async (c, req) => {
+    const groupId = id(req.params.id);
+    V.fields(req.body || {}, ['expectedVersion']);
+    const version = await expectedVersion(c, 'product_category_groups', groupId, (req.body || {}).expectedVersion);
+    const [[used]] = await c.query('SELECT COUNT(*) AS n FROM product_categories WHERE group_id=?', [groupId]);
+    if (Number(used.n) > 0) V.fail('SKU_TAXONOMY_IN_USE', '母分類下還有分類，請先刪除這些分類', 409);
+    const [result] = await c.query('DELETE FROM product_category_groups WHERE id=? AND version=?', [groupId, version]);
+    if (result.affectedRows !== 1) V.fail('SKU_TAXONOMY_VERSION_CONFLICT', '分類資料已變更，請重新載入', 409);
+    return { id: groupId, deleted: true };
+  }));
+  router.delete('/categories/:id', gate('write'), run(true, async (c, req) => {
+    const categoryId = id(req.params.id);
+    V.fields(req.body || {}, ['expectedVersion']);
+    const version = await expectedVersion(c, 'product_categories', categoryId, (req.body || {}).expectedVersion);
+    const [[families]] = await c.query('SELECT COUNT(*) AS n FROM product_families WHERE category_id=?', [categoryId]);
+    const [[products]] = await c.query('SELECT COUNT(*) AS n FROM products WHERE category_id=?', [categoryId]);
+    if (Number(families.n) + Number(products.n) > 0)
+      V.fail('SKU_TAXONOMY_IN_USE', '已有商品使用此分類，無法刪除；可改為取消啟用', 409);
+    const [result] = await c.query('DELETE FROM product_categories WHERE id=? AND version=?', [categoryId, version]);
+    if (result.affectedRows !== 1) V.fail('SKU_TAXONOMY_VERSION_CONFLICT', '分類資料已變更，請重新載入', 409);
+    return { id: categoryId, deleted: true };
   }));
   return router;
 }

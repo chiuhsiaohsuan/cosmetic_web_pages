@@ -38,7 +38,7 @@
     </div>
   } @else if (category() === 'after_sales') {
     <div class="empty">
-      <h2>線上售後／退款服務尚未提供</h2>
+      <h2>線上售後 / 退款服務尚未提供</h2>
       <p>如有退貨或退款需求，請透過官網既有客服管道聯絡公司。取消訂單不代表已退款。</p>
     </div>
   } @else if (!filteredOrders().length) {
@@ -78,7 +78,7 @@
             </div>
             <div>
               <span>訂單金額</span
-              ><strong>{{ order.total_amount | currency: 'TWD' : 'symbol' : '1.2-2' }}</strong>
+              ><strong>{{ order.total_amount | currency: 'TWD' : 'symbol' : '1.0-0' }}</strong>
             </div>
           </div>
           @if (order.payment_status === '待確認') {
@@ -120,7 +120,7 @@
             {{ detailId() === order.id ? '收合詳情' : '查看詳情' }}
           </button>
           @if (canPay(order)) {
-            <a class="primary" [routerLink]="['/payment', order.id]">查看匯款／申報付款</a>
+            <a class="primary" [routerLink]="['/payment', order.id]">查看匯款 / 申報付款</a>
           }
           @if (order.order_status === '已出貨') {
             <button
@@ -158,9 +158,9 @@
                       >{{ item.product_name
                       }}<small>@if(item.sku_snapshot){ {{item.sku_snapshot.label}} }@else if(!detail.redemption){規格未記錄}</small><small
                         >數量 {{ item.quantity }} · 單價
-                        @if (detail.redemption; as r) { {{ r.points_each }} 點 } @else { {{ item.price | currency: 'TWD' : 'symbol' : '1.2-2' }} }</small
+                        @if (detail.redemption; as r) { {{ r.points_each }} 點 } @else { {{ item.price | currency: 'TWD' : 'symbol' : '1.0-0' }} }</small
                       ></span
-                    ><strong>@if (detail.redemption; as r) { {{ r.points_spent }} 點 } @else { {{ item.subtotal | currency: 'TWD' : 'symbol' : '1.2-2' }} }</strong>
+                    ><strong>@if (detail.redemption; as r) { {{ r.points_spent }} 點 } @else { {{ item.subtotal | currency: 'TWD' : 'symbol' : '1.0-0' }} }</strong>
                   </li>
                 }
               </ul>
@@ -233,8 +233,9 @@
 >
   <h2 id="cancel-title">取消訂單 #{{ selectedCancelOrder()?.id }}</h2>
   <p>沿用目前訂單取消流程。若已付款，取消不代表退款完成，請另行聯絡客服。</p>
+  <form (ngSubmit)="confirmCancel()">
   <label
-    >取消原因<select [(ngModel)]="cancelReason" [disabled]="mutating()">
+    ><span class="field-label">取消原因<span class="req" aria-hidden="true">*</span></span><select name="cancelReason" [(ngModel)]="cancelReason" [disabled]="mutating()" required>
       <option value="">請選擇</option>
       <option>不想要了</option>
       <option>買錯商品</option>
@@ -245,21 +246,25 @@
   >
   @if (cancelReason === '其他') {
     <label
-      >原因說明<textarea
+      ><span class="field-label">原因說明<span class="req" aria-hidden="true">*</span></span><textarea
+        name="otherReason"
         [(ngModel)]="otherReason"
         maxlength="255"
+        required
+        [attr.aria-invalid]="otherReasonBlank() ? 'true' : null"
         [disabled]="mutating()"
       ></textarea>
     </label>
   }
   <div class="dialog-actions">
-    <button (click)="closeCancelModal()" [disabled]="mutating()">返回</button
+    <button type="button" (click)="closeCancelModal()" [disabled]="mutating()">返回</button
     ><button
+      type="submit"
       class="primary"
-      (click)="confirmCancel()"
-      [disabled]="mutating() || !cancelReason || (cancelReason === '其他' && !otherReason.trim())"
+      [disabled]="mutating()"
     >
       {{ mutating() ? '處理中…' : '確認取消' }}
     </button>
   </div>
+  </form>
 </dialog>

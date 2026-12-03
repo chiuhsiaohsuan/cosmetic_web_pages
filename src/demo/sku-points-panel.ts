@@ -19,7 +19,7 @@ import {
   template: ` <main class="sku-points-demo">
     <header>
       <div>
-        <p class="eyebrow">D2-E · 模擬資料／非真實交易</p>
+        <p class="eyebrow">D2-E · 模擬資料 / 非真實交易</p>
         <h1>{{ admin() ? '點數商城規格設定' : '點數商城' }}</h1>
       </div>
       <button (click)="load()">重新讀取</button>
@@ -44,7 +44,7 @@ import {
       <section class="offer-detail">
         <img [src]="selected()?.imageUrl" alt="合成兌換精華，非真實商品" />
         <div>
-          <p class="eyebrow">美妝美容／精華保養 · points_only</p>
+          <p class="eyebrow">美妝美容 / 精華保養 · points_only</p>
           <h2>{{ selected()?.name }}</h2>
           <div class="variants" role="group" aria-label="選擇兌換規格">
             @for (o of offers(); track o.skuId) {

@@ -1,7 +1,7 @@
 <section class="article-add">
   <header class="page-header admin-form-page-header">
     <div><h1>新增文章</h1></div>
-    <button type="button" class="secondary article-back-button" routerLink="/admin/articles" [disabled]="submitting()">返回文章列表</button>
+    <button type="button" class="secondary article-back-button admin-action-back" routerLink="/admin/articles" [disabled]="submitting()">返回文章列表</button>
   </header>
 
   <form #articleForm="ngForm" [attr.aria-busy]="submitting()" (ngSubmit)="addArticle()">
@@ -11,16 +11,16 @@
           <h2>文章內容</h2>
           <div class="article-fields">
             <div class="field">
-              <label for="title">文章標題</label>
+              <label for="title"><span class="field-label">文章標題<span class="req" aria-hidden="true">*</span></span></label>
               <input id="title" type="text" name="title" [(ngModel)]="article.title" placeholder="例如：換季保濕的三個重點" maxlength="200" required>
             </div>
             <div class="field">
-              <label for="description">摘要</label>
+              <label for="description"><span class="field-label">摘要<span class="req" aria-hidden="true">*</span></span></label>
               <small>顯示在文章列表與分享預覽，建議 1～2 句。</small>
               <textarea id="description" name="description" [(ngModel)]="article.description" rows="3" required></textarea>
             </div>
             <div class="field">
-              <label for="context">內文</label>
+              <label for="context"><span class="field-label">內文<span class="req" aria-hidden="true">*</span></span></label>
               <textarea id="context" class="content" name="context" [(ngModel)]="article.context" required></textarea>
             </div>
           </div>
@@ -38,7 +38,7 @@
                 </select>
               </div>
               <div class="field">
-                <label for="date">發布日期</label>
+                <label for="date"><span class="field-label">發布日期<span class="req" aria-hidden="true">*</span></span></label>
                 <input id="date" type="date" name="date" [(ngModel)]="article.date" required>
               </div>
               <div class="field">
@@ -55,7 +55,7 @@
           </section>
           @if (formError()) { <p class="admin-field-error" role="alert">{{ formError() }}</p> }
           <div class="side-actions">
-            <button type="submit" [disabled]="submitting() || needsReview() || articleForm.invalid">{{ submitting() ? '儲存中…' : '發布文章' }}</button>
+            <button type="submit" [disabled]="submitting() || needsReview()">{{ submitting() ? '儲存中…' : '發布文章' }}</button>
             <button type="button" class="secondary" routerLink="/admin/articles">取消</button>
           </div>
         </aside>

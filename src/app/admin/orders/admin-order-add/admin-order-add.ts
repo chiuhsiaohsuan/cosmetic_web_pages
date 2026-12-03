@@ -10,7 +10,8 @@ import { AdminMemberService } from '../../../services/admin-member';
 import { AdminOrderService } from '../../../services/admin-order';
 import { EMAIL_MAX_LENGTH, normalizeEmail } from '../../../services/email-policy';
 import { productPrices } from '../../../shared/product-pricing';
-import { DestroyRef } from '@angular/core';
+import { focusField, focusFirstInvalid } from '../../../shared/form-guard';
+import { DestroyRef, ElementRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
@@ -26,6 +27,7 @@ export class AdminOrderAdd {
   private memberService = inject(AdminMemberService);
   private orderService = inject(AdminOrderService);
   private router = inject(Router);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private fb = inject(FormBuilder);
 
   products = signal<any[]>([]);
@@ -130,17 +132,25 @@ export class AdminOrderAdd {
     return Number(sumMoney(this.items().map(item => item.subtotal)));
   }
 
+  /** Takes the admin to the field to fix: the given one, or the first empty/wrong field of the form. */
+  private focusField(selector?: string) {
+    const root = this.host.nativeElement;
+    const el = selector ? root.querySelector<HTMLElement>(selector) : null;
+    if (el) focusField(el); else void focusFirstInvalid(root, true);
+  }
   createOrder() {
     if (this.loading()) return;
     this.errorMessage.set('');
 
     if (this.orderForm.invalid) {
       this.errorMessage.set('請填寫完整訂單資料。');
+      this.focusField();
       return;
     }
 
     if (this.items().length === 0) {
       this.errorMessage.set('請至少加入一筆商品。');
+      this.focusField('[formControlName="selectedProductId"]');
       return;
     }
 
@@ -151,12 +161,13 @@ export class AdminOrderAdd {
     const receiverEmail = enteredEmail ? normalizeEmail(enteredEmail) : '';
     if (enteredEmail && !receiverEmail) {
       this.errorMessage.set('請填寫有效的收件 Email（最多 254 字元）。');
+      this.focusField('#order-receiver-email');
       return;
     }
     const area=this.districts().find(a=>a.district===this.district());
-    if(!area){this.errorMessage.set('請選擇有效的縣市與鄉鎮市區。');return;}
+    if(!area){this.errorMessage.set('請選擇有效的縣市與鄉鎮市區。');this.focusField(this.county()?'#order-district':'#order-county');return;}
     const detail=String(this.orderForm.value.receiver_address).trim();
-    if(!detail){this.errorMessage.set('請填寫詳細地址與門牌。');return;}
+    if(!detail){this.errorMessage.set('請填寫詳細地址與門牌。');this.focusField('#order-address');return;}
     const receiverAddress = area.county+area.district+detail;
 
     if (!receiverName || !receiverPhone || !receiverAddress) {

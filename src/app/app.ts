@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, DOCUMENT, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AuthService } from './services/auth';
+import { installFormGuard } from './shared/form-guard';
 
 
 
@@ -13,5 +14,7 @@ import { AuthService } from './services/auth';
 export class App {
   constructor(private authService: AuthService) {
     this.authService.checkLogin();
+    // Every form: no submit while a field is empty or wrong; jump to the first such field.
+    installFormGuard(inject(DOCUMENT));
   }
 }

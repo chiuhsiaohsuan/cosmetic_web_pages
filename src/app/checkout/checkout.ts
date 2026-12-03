@@ -1,6 +1,7 @@
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, ElementRef, inject, OnInit } from '@angular/core';
+import { focusFirstInvalid } from '../shared/form-guard';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth';
@@ -27,6 +28,9 @@ export class Checkout implements OnInit {
   private http = inject(HttpClient);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** True after a failed submit: wrong values are then marked on their fields. */
+  attempted = false;
   cartService = inject(CartService);
   readonly memberApi = inject(MemberApi);
   addresses: RecipientAddress[] = [];
@@ -199,10 +203,13 @@ export class Checkout implements OnInit {
     }
 
     this.addressError = addressErrors(this.address).join(' ');
-    if (this.addressError) return;
+    if (this.addressError) { this.attempted = true; void focusFirstInvalid(this.host.nativeElement, true); return; }
     const email = normalizeEmail(this.receiverEmail);
     if (!email) {
       this.addressError = '請填寫有效的收件 Email（最多 254 字元）。';
+      this.attempted = true;
+      void focusFirstInvalid(this.host.nativeElement, true);
+      this.host.nativeElement.querySelector<HTMLElement>('#receiverEmail')?.focus();
       return;
     }
     this.receiverEmail = email;

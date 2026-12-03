@@ -84,6 +84,13 @@ export class SkuAdminApi {
   patchCategory(id: string, body: { expectedVersion: string; name: string; sortOrder: number; isActive: boolean; showInNav: boolean }) {
     return this.http.patch<{ id: string; version: string }>(`${this.taxonomyBase}/categories/${encodeURIComponent(id)}`, body, { withCredentials: true, headers: this.headers() });
   }
+  /** Only empty rows can be deleted: a parent category without categories, a category no product uses. */
+  deleteGroup(id: string, expectedVersion: string) {
+    return this.http.delete<{ id: string; deleted: boolean }>(`${this.taxonomyBase}/groups/${encodeURIComponent(id)}`, { body: { expectedVersion }, withCredentials: true, headers: this.headers() });
+  }
+  deleteCategory(id: string, expectedVersion: string) {
+    return this.http.delete<{ id: string; deleted: boolean }>(`${this.taxonomyBase}/categories/${encodeURIComponent(id)}`, { body: { expectedVersion }, withCredentials: true, headers: this.headers() });
+  }
   families(query: { divisionId?: string; categoryId?: string; status?: string; productKind?: 'fixed_physical' | 'service'; channel?: 'public'; q?: string; page?: number; limit?: number } = {}) {
     const params: Record<string, string> = {};
     if (query.divisionId) params['divisionId'] = query.divisionId;

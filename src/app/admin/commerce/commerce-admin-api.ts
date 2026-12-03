@@ -3,7 +3,10 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../enviroments/enviroment';
 
+/** 合併匯款: orders of one cart checkout paid with one transfer (group number = smallest order id). */
+export interface PaymentGroup { groupId: string; orderIds: string[]; total: string; parts?: { orderId: string; kind: 'cash' | 'points_shipping'; amount: string }[] }
 export interface CommerceOrderRow {
+  payment_group?: PaymentGroup | null;
   id: number | string;
   order_id: number | string;
   kind: 'physical' | 'service';
@@ -21,6 +24,7 @@ export interface CommerceOrderRow {
 }
 export interface CommercePayment { id: number | string; payer_name: string; account_last5: string; amount: string | number; status: string; }
 export interface CommerceOrderDetail {
+  payment_group?: PaymentGroup | null;
   order: CommerceOrderRow & { shipping_paid?: number; goods_paid?: string };
   items: { id: string; product_name_snapshot: string; quantity: number; price: string; goods_paid_snapshot: string }[];
   payments: CommercePayment[];
@@ -54,6 +58,8 @@ export class CommerceAdminApi {
 
   confirmPayment(id: string | number, bankReceivedAt: string) { return this.send('POST', `/admin/orders/${id}/confirm-payment`, { bankReceivedAt }); }
   rejectPayment(id: string | number, reason: string) { return this.send('POST', `/admin/orders/${id}/reject-payment`, { reason }); }
+  confirmGroupPayment(groupId: string, bankReceivedAt: string) { return this.send('POST', `/admin/payment-groups/${groupId}/confirm-payment`, { bankReceivedAt }); }
+  rejectGroupPayment(groupId: string, reason: string) { return this.send('POST', `/admin/payment-groups/${groupId}/reject-payment`, { reason }); }
   decideRefund(id: string, approved: boolean, refundReference: string) {
     return this.send('POST', `/admin/refunds/${id}/decision`, { approved, ...(approved ? { refundReference } : {}) });
   }

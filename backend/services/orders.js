@@ -47,7 +47,7 @@ async function locked(c, id, userId) {
 }
 async function detail(id, userId) {
   const [rows] = await pool.query(
-    `SELECT o.*, DATE_FORMAT(o.shipped_at,'%Y-%m-%d %H:%i:%s.%f') AS shipped_at, u.name AS user_name FROM orders o LEFT JOIN users u ON u.id=o.user_id WHERE o.id=?${userId === undefined ? '' : ' AND o.user_id=?'}`,
+    `SELECT o.*, DATE_FORMAT(o.shipped_at,'%Y-%m-%d %H:%i:%s.%f') AS shipped_at, u.name AS user_name, u.role AS buyer_role FROM orders o LEFT JOIN users u ON u.id=o.user_id WHERE o.id=?${userId === undefined ? '' : ' AND o.user_id=?'}`,
     userId === undefined ? [id] : [id, userId],
   );
   if (!rows.length) fail('找不到訂單', 404);
@@ -75,9 +75,16 @@ async function detail(id, userId) {
     if (l) linked_order_id = String(Number(l.cash_order_id) === Number(id) ? l.redemption_order_id : l.cash_order_id);
   } catch (e) { if (e.code && e.code !== 'ER_NO_SUCH_TABLE') throw e; } // informational: no table yet (pre-051) or a test double
   const { points_earn_policy: _internalEarnPolicy, ...orderDto } = rows[0];
+  // The delivery method the customer chose at checkout, from the item snapshots (general orders keep it under
+  // shipping.delivery, points-mall orders under delivery). Older orders have none.
+  let delivery = null;
+  for (const item of items) {
+    const d = item.sku_snapshot?.shipping?.delivery || item.sku_snapshot?.delivery;
+    if (d && typeof d.code === 'string' && typeof d.label === 'string') { delivery = { code: d.code, label: d.label, destination: d.destination === 'store' ? 'store' : 'address' }; break; }
+  }
   const time=require('./shipment-time');
   const shipmentDtos=shipments.map(s=>time.serialize(s,['shipped_at','delivered_at','status_updated_at']));
-  return { ...time.serialize(orderDto,['shipped_at']), order_type: redemption ? 'points_redemption' : 'cash', redemption, linked_order_id,
+  return { ...time.serialize(orderDto,['shipped_at']), order_type: redemption ? 'points_redemption' : 'cash', redemption, linked_order_id, delivery,
     items, shipments: userId===undefined?shipmentDtos:shipmentDtos.map(s=>({...s,tracking_url:trustedTrackingLink(s.tracking_url)})), payments, dispatch_version: dispatchVersion(rows[0].id, shipments[0]) };
 }
 async function create(body, userId, admin = false, requestKey, actorId = userId) {
@@ -220,7 +227,7 @@ async function confirmPayment(c, o) {
   if (o.order_status === '已取消') fail('已取消訂單不可付款');
   if (o.payment_status === '已付款') return;
   if (o.payment_method === 'cash_on_delivery') {
-    if (!['已出貨', '已完成'].includes(o.order_status)) fail('貨到付款須出貨後，依物流收現／結算紀錄確認收款', 409);
+    if (!['已出貨', '已完成'].includes(o.order_status)) fail('貨到付款須出貨後，依物流收現 / 結算紀錄確認收款', 409);
     await c.query("UPDATE orders SET payment_status='已付款',paid_at=COALESCE(paid_at,NOW()) WHERE id=?", [o.id]);
     if(o.user_id)await enqueueNotification(c,{userId:o.user_id,kind:'payment_confirmed',reference:o.id,eventKey:'order:'+o.id+':payment_confirmed'});
     await grantForOrderEvent(c,{orderId:o.id,event:'payment_confirmed'});

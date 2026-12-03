@@ -10,7 +10,7 @@ import { CategoryService, ProductCategory } from '../../services/category';
   ],
   template: `
     <label
-      >商品分類（必填）
+      ><span class="field-label">商品分類<span class="req" aria-hidden="true">*</span></span>
       <select
         aria-label="商品分類"
         [value]="value()"

@@ -3,8 +3,8 @@ import { catalogPrice, publicVariant } from './catalog-price';
 export function variantInputError(v:any):string {
   if(!/^[-A-Za-z0-9_]{1,64}$/.test(v.product_code||''))return '請填寫商品編號：1–64 碼英文、數字、連字號或底線';
   if(v.variant_group&&!/^[-A-Za-z0-9_]{1,64}$/.test(v.variant_group))return '同款商品群組代碼格式不正確';
-  if(Boolean(v.variant_group)!==Boolean(v.variant_label))return '同款商品群組與容量／規格名稱須一起填寫';
-  if((v.variant_label||'').length>80||/[\u0000-\u001f\u007f]/.test(v.variant_label||''))return '容量／規格名稱格式不正確';
+  if(Boolean(v.variant_group)!==Boolean(v.variant_label))return '同款商品群組與容量 / 規格名稱須一起填寫';
+  if((v.variant_label||'').length>80||/[\u0000-\u001f\u007f]/.test(v.variant_label||''))return '容量 / 規格名稱格式不正確';
   return '';
 }
 export function variantKey(p: any): string | null {

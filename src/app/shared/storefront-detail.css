@@ -1,0 +1,139 @@
+/*
+ * Storefront detail pages (商品 / 療程 / 點數商品) share one layout: crumbs, image on the left, info on the right
+ * (eyebrow, title, lead, facts, price, options, quantity, buttons), content tabs below. Global and scoped by
+ * .sf-detail so the three pages (different components) look the same.
+ */
+.sf-detail {
+  --sf-ink: #2f3b30;
+  --sf-text: #3d4a3a;
+  --sf-muted: #6f7a6b;
+  --sf-line: #e5e8e0;
+  --sf-green: #3f5f47;
+  --sf-green-dark: #2c4834;
+  --sf-soft: #eef3ea;
+  width: calc(100% - 48px);
+  max-width: 1160px;
+  margin: 0 auto 88px;
+  box-sizing: border-box;
+  color: var(--sf-ink);
+}
+.sf-detail .sf-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 24px; padding-top: 28px; color: var(--sf-muted); font-size: 13px; }
+.sf-detail .sf-crumbs a { color: #4d6a52; text-decoration: none; }
+.sf-detail .sf-crumbs a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.sf-detail .sf-crumbs [aria-current] { color: #344537; }
+.sf-detail .sf-state { padding: 64px 0; color: var(--sf-muted); text-align: center; }
+
+.sf-detail .sf-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 64px); align-items: start; }
+.sf-detail .sf-media { position: sticky; top: 96px; display: grid; place-items: center; margin: 0; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 16px; background: #f1f3ee; }
+.sf-detail .sf-media img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sf-detail .sf-media .sf-placeholder { color: #9aa894; font-size: 48px; }
+
+.sf-detail .sf-info { display: flex; flex-direction: column; min-width: 0; padding-top: 4px; }
+.sf-detail .sf-eyebrow { margin: 0 0 8px; color: #7b8577; font-size: 12px; letter-spacing: .08em; }
+.sf-detail .sf-title { margin: 0 0 12px; color: var(--sf-ink); font-family: var(--font-heading); font-size: clamp(26px, 2.6vw, 34px); font-weight: 500; line-height: 1.35; letter-spacing: .04em; overflow-wrap: anywhere; }
+.sf-detail .sf-lead { margin: 0; color: #56614f; font-size: 15px; line-height: 1.85; white-space: pre-wrap; }
+
+/* Basic info (適合膚質、容量、療程時間…) */
+.sf-detail .sf-facts { display: grid; gap: 0; margin: 18px 0 0; padding: 0; }
+.sf-detail .sf-facts > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: baseline; gap: 16px; padding: 7px 0; }
+.sf-detail .sf-facts dt { color: var(--sf-muted); font-size: 13px; }
+.sf-detail .sf-facts dd { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; color: var(--sf-text); font-size: 14px; line-height: 1.6; }
+.sf-detail .sf-chip { padding: 1px 10px; border: 1px solid #d6dfcf; border-radius: 999px; background: #f6f8f3; color: #3f5f47; font-size: 13px; }
+
+/* Price */
+.sf-detail .sf-price { display: grid; gap: 4px; margin: 20px 0 0; padding: 20px 0 22px; border-top: 1px solid var(--sf-line); border-bottom: 1px solid var(--sf-line); }
+.sf-detail .sf-price p { margin: 0; }
+.sf-detail .sf-price-now { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #2f4a35; font-size: 28px; font-weight: 600; line-height: 1.3; letter-spacing: .02em; }
+.sf-detail .sf-price-now small { color: var(--sf-muted); font-size: 15px; font-weight: 500; }
+.sf-detail .sf-price-tag { padding: 2px 10px; border-radius: 999px; background: #e7efe3; color: #2f5a3f; font-size: 12px; font-weight: 600; letter-spacing: .06em; }
+.sf-detail .sf-price-was { color: #8a9186; font-size: 14px; }
+.sf-detail .sf-price-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: #4d6a52; font-size: 14px; }
+.sf-detail .sf-price-sub a { color: #8b5a2b; font-size: 13px; text-underline-offset: 3px; }
+.sf-detail .sf-price-sub.warn { color: #8b3d35; }
+
+/* Options, quantity, stock */
+.sf-detail .sf-panel { padding: 22px 0 0; }
+.sf-detail .sf-options { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; margin: 0 0 22px; padding: 0; border: 0; }
+.sf-detail .sf-options legend { margin-bottom: 12px; padding: 0; color: var(--sf-text); font-size: 14px; font-weight: 600; }
+.sf-detail .sf-options button { display: flex; align-items: center; gap: 8px; min-height: 42px; max-width: 100%; padding: 8px 20px; border: 1px solid #cfd7cc; border-radius: 24px; background: transparent; color: #526152; font: inherit; font-size: 14px; cursor: pointer; transition: background .2s, border-color .2s; }
+.sf-detail .sf-options button:hover { border-color: #7f947a; background: var(--sf-soft); }
+.sf-detail .sf-options button.selected { border-color: #31533c; background: #31533c; color: #fff; }
+.sf-detail .sf-options .sold-out { font-size: 12px; opacity: .8; }
+.sf-detail .sf-qty-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 22px; }
+/* Label on the left, choices on the right (容量 / 規格, 數量). */
+.sf-detail .sf-opt-row { display: flex; align-items: flex-start; gap: 16px; margin: 0 0 18px; }
+.sf-detail .sf-opt-row .sf-label { min-width: 84px; padding-top: 10px; }
+.sf-detail .sf-opt-row .sf-options { flex: 1; margin: 0; }
+.sf-detail .sf-label { flex: none; color: var(--sf-text); font-size: 14px; font-weight: 600; }
+.sf-detail .sf-qty { display: flex; align-items: center; height: 44px; overflow: hidden; border: 1px solid #dfe4da; border-radius: 10px; background: #fff; }
+.sf-detail .sf-qty button { width: 44px; height: 42px; padding: 0; border: 0; background: transparent; color: #425b46; font-size: 20px; cursor: pointer; }
+.sf-detail .sf-qty button:not(:disabled):hover { background: #edf2e8; }
+.sf-detail .sf-qty button:disabled { opacity: .35; cursor: not-allowed; }
+.sf-detail .sf-qty span { width: 44px; color: var(--sf-ink); font-size: 15px; text-align: center; }
+.sf-detail .sf-stock { display: flex; align-items: center; gap: 6px; margin: 0; color: #4d6a52; font-size: 13px; }
+.sf-detail .sf-stock::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: #5f8f63; }
+.sf-detail .sf-stock.out { color: #8b3d35; }
+.sf-detail .sf-stock.out::before { background: #b9584a; }
+.sf-detail .sf-subtotal { margin: 0 0 0 auto; color: #6b7468; font-size: 13px; }
+.sf-detail .sf-subtotal strong { margin-left: 6px; color: #2f4a35; font-size: 16px; }
+
+/* Buttons: 加入購物車 (outline) · 立即購買 / 兌換 (solid) · cart icon */
+.sf-detail .sf-buy { display: flex; align-items: stretch; gap: 10px; }
+.sf-detail .sf-btn { display: inline-flex; flex: 1; align-items: center; justify-content: center; box-sizing: border-box; min-height: 52px; margin: 0; padding: 10px 16px; border: 1px solid var(--sf-green); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .1em; text-decoration: none; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.sf-detail .sf-btn.outline { background: #fff; color: var(--sf-green); }
+.sf-detail .sf-btn.outline:not(:disabled):hover { background: var(--sf-soft); }
+.sf-detail .sf-btn.solid { background: var(--sf-green); color: #fff; }
+.sf-detail .sf-btn.solid:not(:disabled):hover { border-color: var(--sf-green-dark); background: var(--sf-green-dark); }
+.sf-detail .sf-btn:disabled { border-color: #dce2d8; background: #eef0ea; color: #8a9186; cursor: not-allowed; }
+.sf-detail .sf-cart { position: relative; display: grid; flex: none; place-items: center; width: 52px; border: 1px solid #c9d3c5; border-radius: 10px; background: #fff; color: var(--sf-green); text-decoration: none; transition: background .2s, border-color .2s; }
+.sf-detail .sf-cart:hover, .sf-detail .sf-cart:focus-visible { border-color: var(--sf-green); background: var(--sf-soft); }
+.sf-detail .sf-cart svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sf-detail .sf-cart::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; padding: 5px 10px; border-radius: 6px; background: #2f3b33; color: #fff; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; transform: translate(-50%, 4px); transition: opacity .15s, transform .15s; }
+.sf-detail .sf-cart:hover::after, .sf-detail .sf-cart:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.sf-detail .sf-cart-count { position: absolute; top: -7px; right: -7px; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid #fff; border-radius: 999px; background: #a8553b; color: #fff; font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
+.sf-detail .sf-note { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: #fbf0eb; color: #8b3d35; font-size: 13px; line-height: 1.6; }
+.sf-detail .sf-note.ok { background: #edf3e9; color: #2f5a3f; }
+.sf-detail .sf-note a { margin-left: 6px; color: inherit; font-weight: 600; }
+.sf-detail .sf-hint { align-self: flex-start; margin-top: 14px; color: #4d6a52; font-size: 13px; text-underline-offset: 3px; }
+.sf-detail .sf-hint-text { margin: 12px 0 0; color: var(--sf-muted); font-size: 13px; line-height: 1.7; }
+.sf-detail button:focus-visible, .sf-detail a:focus-visible { outline: 2px solid #31533c; outline-offset: 3px; }
+
+/* Below the fold */
+.sf-detail .sf-content { display: block; margin-top: 64px; }
+.sf-detail .sf-description { max-width: 860px; margin: 56px auto 0; color: var(--sf-text); line-height: 1.9; white-space: pre-wrap; }
+
+@media (max-width: 767px) {
+  .sf-detail { width: calc(100% - 32px); }
+  .sf-detail .sf-main { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .sf-detail .sf-media { position: static; }
+  .sf-detail .sf-price-now { font-size: 24px; }
+  .sf-detail .sf-btn { font-size: 14px; letter-spacing: .04em; }
+  .sf-detail .sf-subtotal { flex-basis: 100%; margin-left: 0; }
+}
+
+/*
+ * Storefront list cards (商品 / 療程 / 點數商城) share one look. `body` raises specificity above each list
+ * component's own (emulated) card rules.
+ */
+body .sf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; }
+body .sf-grid .sf-card { position: relative; display: flex; flex-direction: column; margin: 0; padding: 0; overflow: hidden; border: 1px solid #e2e6dc; border-radius: 14px; background: #fffefb; color: inherit; text-decoration: none; box-shadow: none; transition: box-shadow .2s, transform .2s; }
+body .sf-grid .sf-card:hover { box-shadow: 0 10px 24px rgba(47, 59, 48, .08); transform: translateY(-2px); }
+body .sf-grid .sf-card-image { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; height: auto; margin: 0; overflow: hidden; border-radius: 0; background: #f1f3ee; }
+body .sf-grid .sf-card-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
+body .sf-grid .sf-card-image::before { display: none; }
+body .sf-grid .sf-card .sf-card-image img { position: static; width: 100%; height: 100%; }
+body .sf-grid .sf-card-body { display: flex; flex: 1; flex-direction: column; gap: 6px; margin: 0; padding: 18px 20px 20px; text-align: left; }
+/* The whole card opens the item (the title link covers the card; buttons inside stay on top). */
+body .sf-grid .sf-card .sf-card-name a::after { content: ""; position: absolute; inset: 0; z-index: 2; }
+body .sf-grid .sf-card .view-product { z-index: 3; }
+body .sf-grid .sf-card-name, body .sf-grid .sf-card-name a { min-height: 0 !important; margin: 0; color: #2f3b30; font-family: inherit; font-size: 16px; font-weight: 500; line-height: 1.5; letter-spacing: .02em; text-decoration: none; }
+body .sf-grid .sf-card-meta { display: -webkit-box; margin: 0; overflow: hidden; color: #6f7a6b; font-size: 13px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+body .sf-grid .sf-card-price { display: grid; gap: 2px; margin: auto 0 0; padding-top: 6px; }
+body .sf-grid .sf-card-price .retail, body .sf-grid .sf-card-price small { color: #8a9186; font-size: 13px; font-weight: 400; }
+body .sf-grid .sf-card-price strong, body .sf-grid .sf-card-price b { color: #2f4a35; font-size: 17px; font-weight: 600; line-height: 1.5; }
+body .sf-grid .sf-card-price .only-price { color: #2f4a35; font-size: 17px; font-weight: 600; }
+@media (max-width: 600px) {
+  body .sf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  body .sf-grid .sf-card-body { padding: 14px; }
+  body .sf-grid .sf-card-name, body .sf-grid .sf-card-name a { font-size: 15px; }
+}

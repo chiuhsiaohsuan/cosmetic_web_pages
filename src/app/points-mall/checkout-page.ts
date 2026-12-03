@@ -3,6 +3,8 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../enviroments/enviroment';
 import { AddressFields, emptyAddress } from '../member/address-fields';
 import { RecipientAddress } from '../member/member-api';
 import { AuthService } from '../services/auth';
@@ -16,7 +18,7 @@ type Pending = { key: string; action: string; admin: boolean; orderId?: string }
 const taipeiLocal = (ms: number) => new Date(ms + 8 * 3_600_000).toISOString().slice(0, 19);
 type View = 'catalog' | 'list' | 'detail';
 const MEMBER_FILTERS = [['', '全部'], ['awaiting_payment', '待匯款'], ['awaiting_review', '待核帳'], ['cancelled', '已取消']] as const;
-const ADMIN_FILTERS = [['awaiting_dispatch', '待出貨'], ['awaiting_review', '待核帳'], ['paid', '運費已核帳'], ['no_payment_required', '免運已成立'], ['awaiting_payment', '待匯款'],
+const ADMIN_FILTERS = [['awaiting_dispatch', '待出貨'], ['awaiting_review', '待核帳'], ['paid', '運費已核帳'], ['no_payment_required', '免運已成立'], ['linked', '合併寄送'], ['awaiting_payment', '待匯款'],
   ['cancelled', '已取消'], ['expired', '已逾期'], ['', '全部']] as const;
 
 // One page for the checkout-v2 flows, reusing the member/admin layouts. It never computes
@@ -124,8 +126,17 @@ export class PointsCheckoutPage implements OnInit {
   redeem() { const q = this.quote(); if (q && !this.locked()) this.write('redeem', q.request); }
 
   // ---------- orders ----------
-  setFilter(value: string) { if (this.locked()) return; this.filter.set(value); this.selected.set(null); this.reload(); }
+  setFilter(value: string) { if (this.locked()) return; this.filter.set(value); this.selected.set(null); this.closeExpiry(); this.reload(); }
+  /** Hides the overdue panel (kept while a batch result is still unconfirmed, so it can be resent safely). */
+  closeExpiry() { if (this.batchPending()) return; this.expiry.set(null); this.batchResult.set(null); this.picked.set({}); }
+  /** 合併匯款: this redemption's shipping fee is paid with the other orders of its checkout (reported in 我的訂單). */
+  private http = inject(HttpClient);
+  readonly paymentGroup = signal<{ groupId: string; orderIds: string[]; total: string; parts?: { orderId: string; kind: string }[] } | null>(null);
+  groupCashOrder() { return this.paymentGroup()?.parts?.find((p) => p.kind === 'cash')?.orderId ?? null; }
+  visibleActions(o: CheckoutOrder) { return !this.admin && this.paymentGroup() ? o.actions.filter((a) => a !== 'submit') : o.actions; }
   reload(before: string | null = null) {
+    if (this.orderId && !this.admin) this.http.get<{ group: any }>(environment.apiUrl + '/commerce/payment-groups/of/' + encodeURIComponent(this.orderId))
+      .pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: (r) => this.paymentGroup.set(r.group ?? null), error: () => this.paymentGroup.set(null) });
     this.loading.set(true);
     const done = (list: CheckoutOrder[], serverNow: string | undefined) => {
       if (serverNow) this.serverOffset = Date.parse(serverNow) - Date.now();

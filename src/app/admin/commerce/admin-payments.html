@@ -1,7 +1,7 @@
 <section class="admin-workspace commerce-admin">
   <header class="page-header">
     <div><h1>付款核對</h1></div>
-    <a class="admin-secondary-link" routerLink="/admin/orders">前往訂單與出貨</a>
+    <a class="admin-secondary-link admin-action-link" routerLink="/admin/orders">前往訂單與出貨</a>
   </header>
 
   <nav class="segmented" aria-label="付款狀態">
@@ -19,13 +19,13 @@
     } @else if (!rows().length) {
       <p class="empty">{{ filter() === 'reported' ? '目前沒有待核對的匯款。' : filter() === 'waiting' ? '沒有等待匯款的訂單。' : '尚無已收款訂單。' }}</p>
     } @else {
-      <div class="row-cols" aria-hidden="true"><span>訂單</span><span>類型</span><span>收件人</span><span>金額</span><span>{{ filter() === 'paid' ? '入帳時間' : '申報／期限' }}</span><span></span></div>
+      <div class="row-cols" aria-hidden="true"><span>訂單</span><span>類型</span><span>收件人</span><span>金額</span><span>{{ filter() === 'paid' ? '入帳時間' : '申報 / 期限' }}</span><span></span></div>
       <ul class="rows">
         @for (o of rows(); track o.order_id) {
           <li [class.open]="openId() === '' + o.order_id">
             <button type="button" class="row-head" (click)="open(o)" [attr.aria-expanded]="openId() === '' + o.order_id">
               <span class="id">#{{ o.order_id }}</span>
-              <span class="kind"><span class="kind-tag">{{ kindLabel(o) }}</span></span>
+              <span class="kind"><span class="kind-tag">{{ kindLabel(o) }}</span>@if (o.payment_group; as g) { <span class="kind-tag group-tag" [title]="'與 ' + others(g, o.order_id) + ' 合併匯款'">合併 #{{ g.groupId }}</span> }</span>
               <span class="who">{{ o.receiver_name }}</span>
               <span class="amount">NT$ {{ o.total_amount | number:'1.0-0' }}</span>
               <span class="when">
@@ -39,6 +39,9 @@
             @if (openId() === '' + o.order_id) {
               <div class="row-body">
                 @if (!detail()) { <p role="status">讀取明細中…</p> } @else {
+                  @if (detail()!.payment_group; as g) {
+                    <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong>：此訂單與 {{ others(g, o.order_id) }} 由會員一次匯款，<strong>合計 NT$ {{ g.total | number:'1.0-0' }}</strong>。請核對銀行入帳是否為這個總額；確認或退回會同時套用到這 {{ g.orderIds.length }} 張訂單@if (mallParts(g).length) {（含點數兌換單 {{ others({ orderIds: mallPartIds(g) }, '') }} 的運費，會一併完成運費核帳並扣點）}。</div>
+                  }
                   <div class="detail-grid">
                     <div>
                       <h3>訂購內容</h3>
@@ -63,9 +66,9 @@
                     <div class="actions-grid">
                       <form class="action-box" (ngSubmit)="confirm()">
                         <h3>確認收款</h3>
-                        <label>銀行入帳時間（台北）<input type="datetime-local" name="received" [(ngModel)]="bankReceivedAt" required /></label>
+                        <label><span class="field-label">銀行入帳時間（台北）<span class="req" aria-hidden="true">*</span></span><input type="datetime-local" name="received" [(ngModel)]="bankReceivedAt" required /></label>
                         <small>請以網銀明細上的入帳時間為準。</small>
-                        <button type="submit" [disabled]="busy()">確認已收款</button>
+                        <button type="submit" [disabled]="busy()">{{ detail()!.payment_group ? '確認整筆收款（' + detail()!.payment_group!.orderIds.length + ' 張訂單）' : '確認已收款' }}</button>
                       </form>
                       @if (o.reported_at) {
                         <form class="action-box" (ngSubmit)="reject()">

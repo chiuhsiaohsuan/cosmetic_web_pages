@@ -18,3 +18,17 @@ textarea { resize: vertical; line-height: 1.7; }
   .attr { grid-template-columns: minmax(0, 1fr) auto; }
   .attr input:nth-child(2) { grid-column: 1; }
 }
+
+/* Drag to reorder (handle ⋮⋮, or arrow keys on the handle); ✕ in the block's top-right corner deletes it. */
+.attr { grid-template-columns: auto 160px minmax(0, 1fr) auto; }
+.block { position: relative; padding-right: 44px; }
+.block header { grid-template-columns: auto minmax(0, 1fr) auto; }
+:host .handle { min-height: 36px !important; width: 28px; padding: 0 !important; border: 0 !important; background: transparent !important; color: #8a958d !important; font-size: 16px; letter-spacing: -2px; cursor: grab; }
+:host .handle:hover { color: #2f4b3c !important; background: #eef3ec !important; }
+:host .remove { position: absolute; top: 8px; right: 8px; width: 30px; min-height: 30px !important; padding: 0 !important; border: 1px solid transparent !important; border-radius: 999px !important; background: transparent !important; color: #a23b2f !important; font-size: 14px; line-height: 1; }
+:host .remove:hover { border-color: #e8c7c2 !important; background: #fbf1ef !important; }
+.sort-dragging { opacity: .45; }
+.sort-over { outline: 2px dashed #8fa38b; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .attr { grid-template-columns: auto minmax(0, 1fr) auto; }
+}

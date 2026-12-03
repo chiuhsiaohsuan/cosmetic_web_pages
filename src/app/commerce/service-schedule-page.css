@@ -86,3 +86,16 @@ input:not([type=checkbox]), select, textarea { box-sizing: border-box; width: 10
   .slot-cols { display: none; }
   .slot-list li { grid-template-columns: 100px minmax(0, 1fr); }
 }
+
+/* Paid treatment orders tab: filter chips + search, then the list (10 at a time). */
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.card-head h2 { margin: 0 0 14px; }
+.muted { color: #59655d; font-size: 13px; }
+.order-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips .chip { min-height: 36px; font-size: 13px; }
+.chips .chip.active { background: #2f4b3c; border-color: #2f4b3c; color: #fff; }
+.chips .n { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: rgba(0, 0, 0, .06); font-size: 12px; }
+.chips .chip.active .n { background: rgba(255, 255, 255, .22); }
+.order-search { max-width: 260px; }
+.more { justify-self: center; margin-top: 12px; }

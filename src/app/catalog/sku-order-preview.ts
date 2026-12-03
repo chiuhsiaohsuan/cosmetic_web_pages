@@ -7,6 +7,8 @@ import { SkuCartStore, QuoteRecipient } from './sku-cart';
 import { BUSINESS_DEMO } from '../shared/business-divisions';
 import { environment } from '../../enviroments/enviroment';
 import { MallCartStore } from '../points-mall/mall-cart';
+import { ServiceCartStore } from '../commerce/service-cart';
+import { GuestCheckoutService } from '../services/guest-checkout';
 @Component({
   selector: 'app-sku-order-preview',
   imports: [FormsModule, DecimalPipe, RouterLink],
@@ -15,18 +17,22 @@ import { MallCartStore } from '../points-mall/mall-cart';
       <section class="order-preview">
         <h3>{{ demo ? 'D2-D 訂單模擬' : '付款與聯絡資料' }}</h3>
         @if (demo) {
-          <p>模擬資料／非真實交易。僅示範銀行轉帳待付款，不會核款或發訊息。</p>
+          <p>模擬資料 / 非真實交易。僅示範銀行轉帳待付款，不會核款或發訊息。</p>
         }
         @if (!result() && !pending()) {
           <label
             >聯絡 Email<input type="email" aria-label="訂單聯絡 Email" [(ngModel)]="email" required
           /></label>
           @if (email && !validEmail()) { <p role="alert">請填寫有效的聯絡 Email。</p> }
+          @if (guest.isGuest()) { <p class="field-hint">訂單確認信、匯款資訊與訂單查詢連結會寄到這個 Email，請確認正確。</p> }
           <label>付款方式<select aria-label="付款方式" [(ngModel)]="paymentMethod">
             @for (method of paymentMethods(); track method) {
               <option [value]="method">{{ method === 'bank_transfer' ? '銀行轉帳' : '貨到付款' }}</option>
             }
           </select></label>
+          @if (services.items().length) {
+            <p class="group-note">購物車中的 {{ services.items().length }} 項療程會一起建立訂單（療程不收運費），與商品<strong>合併一次匯款</strong>：商品 NT$ {{ cart.quote()?.total | number: '1.0-0' }}＋療程 NT$ {{ services.total() | number: '1.0-0' }}＝<strong>NT$ {{ (+(cart.quote()?.total ?? 0) + services.total()) | number: '1.0-0' }}</strong>。</p>
+          }
           <button
             (click)="submit()"
             [disabled]="busy() || !cart.quote()?.quoteToken || cart.quote()?.quoteToken === rejectedQuoteToken || !!cart.quote()?.blockers?.length || !validEmail() || !paymentMethods().includes(paymentMethod)"
@@ -45,6 +51,7 @@ import { MallCartStore } from '../points-mall/mall-cart';
         @if (error()) {
           <p role="alert">{{ error() }}</p>
         }
+        @if (serviceError()) { <p role="alert" class="mall-error">{{ serviceError() }} <a [routerLink]="['/orders']">查看我的訂單</a></p> }
         @if (mallError()) { <p role="alert" class="mall-error">{{ mallError() }} <a [routerLink]="['/orders']">查看我的訂單</a></p> }
         @if (result(); as r) {
           <div class="order-result">
@@ -52,7 +59,7 @@ import { MallCartStore } from '../points-mall/mall-cart';
             <p>
               {{ details()?.order_status || r.orderStatus }} ·
               {{ details()?.payment_status || r.paymentStatus }} · NT$
-              {{ r.total | number: '1.2-2' }}
+              {{ r.total | number: '1.0-0' }}
             </p>
             @if (r.paymentDueAt) {
               <p>請於當日付款期限前匯款。<a routerLink="/member/commerce">查看付款期限、申報匯款與退款</a></p>
@@ -62,7 +69,7 @@ import { MallCartStore } from '../points-mall/mall-cart';
                 <strong>{{ i.snapshot?.name || '歷史商品' }}</strong>
                 <p>
                   {{ i.snapshot?.label || '規格未記錄' }} · {{ i.quantity }} 件
-                  · 單價 NT$ {{ i.unitPrice | number: '1.2-2' }}
+                  · 單價 NT$ {{ i.unitPrice | number: '1.0-0' }}
                 </p>
               </div>
             }
@@ -88,6 +95,7 @@ import { MallCartStore } from '../points-mall/mall-cart';
   `,
   styles: [
     `
+      .group-note { margin: 12px 0; padding: 10px 14px; border: 1px solid #ead9b0; border-radius: 10px; background: #fffaf0; color: #5f4a16; font-size: 14px; line-height: 1.7; }
       .order-preview {
         margin-top: 24px;
         border-top: 1px solid #dbe1d5;
@@ -141,6 +149,7 @@ import { MallCartStore } from '../points-mall/mall-cart';
 })
 export class SkuOrderPreview {
   cart = inject(SkuCartStore);
+  readonly guest = inject(GuestCheckoutService);
   private http = inject(HttpClient);
   private router = inject(Router);
   demo = inject(BUSINESS_DEMO);
@@ -150,6 +159,9 @@ export class SkuOrderPreview {
   /** Mixed cart: recipient in the points-mall format; the cart's points items are redeemed with this order. */
   mallDestination = input<Record<string, unknown> | null>(null);
   private mall = inject(MallCartStore);
+  /** Treatments in the same cart: created right after the goods order and paid with the same transfer (合併匯款). */
+  readonly services = inject(ServiceCartStore);
+  readonly serviceError = signal('');
   readonly mallResult = signal<{ orderId: string } | null>(null);
   readonly mallError = signal('');
   /** After the general order: create the linked redemption (points held until this order is paid). */
@@ -166,7 +178,25 @@ export class SkuOrderPreview {
         return;
       }
     }
-    if (!this.demo) this.router.navigate(['/orders'], { queryParams: { orderId, created: '1', ...(this.mallResult() ? { mallOrderId: this.mallResult()!.orderId } : {}) } });
+    let groupId: string | null = null;
+    if (!this.demo && this.services.items().length && this.paymentMethod === 'bank_transfer') {
+      const who = this.recipient();
+      const r = await this.services.checkout({ name: who?.name ?? '', phone: who?.phone ?? '', email: this.email });
+      const ids = [orderId, ...r.created.map((c) => c.orderId).filter((x): x is string => !!x)];
+      if (r.failed.length) this.serviceError.set('商品訂單已成立；以下療程未能一起建立：' + r.failed.map((x) => x.name + '（' + x.message + '）').join('、') + ' 療程仍在購物車，可稍後再結帳。');
+      if (ids.length > 1) {
+        try { groupId = (await this.services.createGroup(ids)).groupId; }
+        catch { this.serviceError.set('訂單都已成立，但未能設定合併匯款，請到「我的訂單」分別匯款，或聯絡客服協助合併。'); }
+      }
+      if (this.serviceError()) return;
+    }
+    // 訪客結帳: e-mail the order and its access link (the guest has no member center to come back to).
+    let guestMail: string | null = null;
+    if (!this.demo && this.guest.isGuest()) {
+      try { guestMail = (await this.guest.mailOrder(orderId)).sent ? 'sent' : 'failed'; }
+      catch { guestMail = 'failed'; }
+    }
+    if (!this.demo) this.router.navigate(['/orders'], { queryParams: { orderId, created: '1', ...(guestMail ? { guest: guestMail } : {}), ...(groupId ? { group: groupId } : {}), ...(this.mallResult() ? { mallOrderId: this.mallResult()!.orderId } : {}) } });
   }
   enabled = signal(false);
   busy = signal(false);

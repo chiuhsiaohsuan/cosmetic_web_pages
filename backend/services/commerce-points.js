@@ -13,6 +13,8 @@ async function ledger(c,{user,order,lot=null,type,ref,pending=0,available=0,debt
 }
 async function openRefunds(c,order){const [[r]]=await c.query("SELECT COUNT(*) AS n FROM commerce_refunds WHERE order_id=? AND status='requested'",[order]);return number(r.n);}
 async function postCompletion(c,order,terms,now){
+ // 訪客結帳: guest buyers do not earn points.
+ const [[buyer]]=await c.query('SELECT role FROM users WHERE id=?',[order.user_id]);if(buyer?.role==='guest')return {status:'guest_no_points'};
  if(order.order_status!=='已完成'||order.payment_status!=='已付款'||!terms.completed_at)return {status:'not_completed'};
  if(!['none','partial'].includes(terms.refund_state)||await openRefunds(c,order.id))return {status:'held_refund'};
  const goodsPaidCents=M.parseMoneyToCents(String(terms.goods_paid)),refundedCents=M.parseMoneyToCents(String(terms.refunded_goods));

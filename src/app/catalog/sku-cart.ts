@@ -6,6 +6,25 @@ import { catchError, of, throwError } from 'rxjs';
 import { AuthService } from '../services/auth';
 import { environment } from '../../enviroments/enviroment';
 import { PublicFamily, PublicSku } from './catalog-api';
+const GUEST_CART_KEY = 'cosmetic.sku-guest-cart.v1';
+function readGuestCart(): SkuCartLine[] {
+  try {
+    const rows = JSON.parse(localStorage.getItem(GUEST_CART_KEY) || '[]');
+    return Array.isArray(rows)
+      ? rows.filter((x) => x && typeof x.skuId === 'string' && Number.isInteger(x.quantity) && x.quantity > 0).slice(0, 50)
+      : [];
+  } catch {
+    return [];
+  }
+}
+function writeGuestCart(rows: SkuCartLine[]) {
+  try {
+    if (rows.length) localStorage.setItem(GUEST_CART_KEY, JSON.stringify(rows));
+    else localStorage.removeItem(GUEST_CART_KEY);
+  } catch {
+    /* Storage may be unavailable (private mode); the cart then lasts for this page only. */
+  }
+}
 export interface SkuCartLine {
   cartItemId: string | null;
   skuId: string;
@@ -124,7 +143,15 @@ export class SkuCartStore {
   private base = environment.apiUrl + '/v2';
   private epoch = 0;
   private owner: string | null = null;
-  private guests: SkuCartLine[] = [];
+  // The cart before sign-in (or before a guest checkout) survives a page reload in this browser.
+  private guestRows: SkuCartLine[] = readGuestCart();
+  private get guests() {
+    return this.guestRows;
+  }
+  private set guests(rows: SkuCartLine[]) {
+    this.guestRows = rows;
+    writeGuestCart(rows);
+  }
   private serial = 0;
   enabled = signal(false);
   capabilityReady = signal(false);
@@ -202,6 +229,8 @@ export class SkuCartStore {
   load() {
     if (this.orderPending()) return;
     if (!this.enabled()) return;
+    // A cart write (e.g. the automatic merge) is in flight; its response carries the current cart.
+    if (this.owner && this.busy()) return;
     this.quote.set(null);
     if (!this.owner) {
       this.lines.set([...this.guests]);
@@ -220,6 +249,8 @@ export class SkuCartStore {
           validateCart(r, owner);
           this.lines.set(r.items);
           this.revision.set(r.revision);
+          // Items added before signing in (or before a guest checkout) join the cart without an extra step.
+          if (this.pendingMerge() && this.guests.length) this.merge();
         } catch {
           this.lines.set([]);
           this.revision.set('');
@@ -277,7 +308,7 @@ export class SkuCartStore {
       };
       this.guests = [...this.guests.filter((x) => x.skuId !== s.skuId), line];
       this.lines.set([...this.guests]);
-      this.message.set('已加入訪客清單；登入後由後端重新報價');
+      this.message.set('已加入購物車');
       return;
     }
     if (!this.revision() || this.pendingMerge()) {
@@ -353,7 +384,7 @@ export class SkuCartStore {
               this.guests = [];
               this.pendingMerge.set(false);
             }
-            this.message.set('購物車已更新；尚未保留庫存或成立訂單');
+            this.message.set(merge ? '已將先前加入的商品併入購物車' : '購物車已更新');
           } catch {
             this.unknownRequest.set(requestKey);
             this.unknownMerge = merge;

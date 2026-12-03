@@ -27,7 +27,7 @@ const addressText = (a: RecipientAddress) => `${a.postalCode} ${a.county}${a.dis
     <p class="notice" role="status">兌換尚未開放。您可以核對商品、數量與收件地址；目前不會扣點、扣庫存或建立訂單。</p>
     @if (loadError()) { <p role="alert">{{ loadError() }}</p> }
     @if (detail(); as d) {
-      <section><h2>{{ d.item.name }}</h2><p>{{ d.item.pointsCost | number }} 點／件 · 每單最多 {{ d.item.perOrderLimit }} 件</p>
+      <section><h2>{{ d.item.name }}</h2><p>{{ d.item.pointsCost | number }} 點 / 件 · 每單最多 {{ d.item.perOrderLimit }} 件</p>
         <label>兌換數量 <input type="number" min="1" [max]="d.item.perOrderLimit" [ngModel]="quantity()" (ngModelChange)="changeQuantity($event)" /></label>
         <dl class="totals"><div><dt>目前可使用</dt><dd>{{ d.member.status === 'ok' ? (d.member.available | number) : '暫時無法確認' }} 點</dd></div>
           <div><dt>所需點數</dt><dd>{{ quantityValid() ? (required() | number) : '請檢查數量' }}</dd></div>

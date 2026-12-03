@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -18,8 +18,12 @@ describe('Navbar', () => {
 
     fixture = TestBed.createComponent(Navbar);
     component = fixture.componentInstance;
+    fixture.detectChanges();
+    divisionsRequest = TestBed.inject(HttpTestingController).match((r) => r.url.endsWith('/business-divisions'));
+    divisionsRequest.forEach((r) => r.flush({ items: ['beauty', 'food', 'agriculture'].map((code, i) => ({ divisionId: String(i + 1), code, name: code, version: '1', groups: [] })) }));
     await fixture.whenStable();
   });
+  let divisionsRequest: ReturnType<HttpTestingController['match']>;
 
   it('should create', () => {
     expect(component).toBeTruthy();
@@ -34,6 +38,14 @@ describe('Navbar', () => {
     expect([...fixture.nativeElement.querySelectorAll('.product-links a')].map((a:any)=>a.getAttribute('href'))).toEqual(['/products/beauty','/products/food','/products/agriculture']);
     expect(fixture.nativeElement.querySelector('.product-disclosure>a').getAttribute('href')).toBe('/products');
     expect(fixture.nativeElement.querySelector('.product-links').textContent).not.toContain('保養系列');
+  });
+  it('lists only the divisions the back office has switched on', async () => {
+    const f = TestBed.createComponent(Navbar);
+    f.detectChanges();
+    TestBed.inject(HttpTestingController).match((r) => r.url.endsWith('/business-divisions'))
+      .forEach((r) => r.flush({ items: [{ divisionId: '1', code: 'beauty', name: '美妝', version: '1', groups: [] }] }));
+    f.componentInstance.productOpen.set(true); f.detectChanges();
+    expect([...f.nativeElement.querySelectorAll('.product-links a')].map((a: any) => a.getAttribute('href'))).toEqual(['/products/beauty']);
   });
   it('product disclosure opens by button, closes on Escape and outside click, and retains all-products link', () => {
     fixture.detectChanges();

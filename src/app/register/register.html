@@ -1,87 +1,98 @@
 <div class="register-container">
-    <form class="register-form" (ngSubmit)="register()">
+    <form class="register-form" (ngSubmit)="register()" data-form-guard="custom" novalidate>
 
         <h2>會員註冊</h2>
+        <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
 
         <div class="input-group">
-            <label for="name">姓名</label>
-            <input type="text" id="name" [(ngModel)]="name" name="name" placeholder="請輸入姓名">
+            <label for="name"><span class="field-label">姓名<span class="req" aria-hidden="true">*</span></span></label>
+            <input type="text" id="name" [(ngModel)]="name" name="name" placeholder="請輸入姓名" maxlength="100"
+                autocomplete="name" required (ngModelChange)="clearError('name')" (blur)="blur('name')"
+                [attr.aria-invalid]="error('name') ? 'true' : null" aria-describedby="name-msg">
+            @if (error('name')) { <p class="field-error" id="name-msg" role="alert">{{ error('name') }}</p> }
         </div>
-        <div class="input-group">
-            <label for="birthday">出生年月日</label>
-            <input type="date" id="birthday" [(ngModel)]="birthday" name="birthday">
-        </div>
-        <div class="input-group">
-            <label for="email">電子郵件</label>
 
+        <div class="input-group">
+            <label for="birthday">出生年月日<span class="optional">（選填）</span></label>
+            <input type="date" id="birthday" [(ngModel)]="birthday" name="birthday" min="1900-01-01" [max]="today"
+                autocomplete="bday" (ngModelChange)="clearError('birthday')" (blur)="blur('birthday')"
+                [attr.aria-invalid]="error('birthday') ? 'true' : null" aria-describedby="birthday-msg">
+            @if (error('birthday')) { <p class="field-error" id="birthday-msg" role="alert">{{ error('birthday') }}</p> }
+        </div>
+
+        <div class="input-group">
+            <label for="email"><span class="field-label">電子郵件<span class="req" aria-hidden="true">*</span></span></label>
             <div class="email-group">
-                <input maxlength="254"
-                    type="email"
-                    id="email"
-                    [(ngModel)]="email"
-                    name="email"
-                    placeholder="請輸入 Email"
-                >
-
-                <button
-                    type="button"
-                    (click)="sendVerificationCode()"
-                    [disabled]="email === '' || sendingCode"
-                >
-                    {{ sendingCode ? '發送中...' : '發送驗證碼' }}
+                <input maxlength="254" type="email" id="email" [(ngModel)]="email" name="email" placeholder="請輸入 Email"
+                    autocomplete="email" required (ngModelChange)="emailChanged()" (blur)="blur('email')"
+                    [attr.aria-invalid]="error('email') ? 'true' : null" aria-describedby="email-msg">
+                <button type="button" (click)="sendVerificationCode()"
+                    [disabled]="codeState() === 'sending' || resendIn() > 0 || emailVerified">
+                    @if (codeState() === 'sending') { 發送中… }
+                    @else if (resendIn() > 0) { 重新發送（{{ resendIn() }}） }
+                    @else if (codeState() === 'idle') { 發送驗證碼 }
+                    @else { 重新發送 }
                 </button>
             </div>
-        </div>
-
-        <div class="input-group">
-            <label for="verificationCode">電子郵件驗證碼</label>
-
-            <div class="verification-group">
-                <input
-                    type="text"
-                    id="verificationCode"
-                    [(ngModel)]="verificationCode"
-                    name="verificationCode"
-                    placeholder="請輸入驗證碼"
-                >
-
-                <button
-                    type="button"
-                    (click)="verifyEmail()"
-                    [disabled]="verificationCode === ''"
-                >
-                    驗證
-                </button>
-            </div>
-
-            @if(emailVerified) {
-                <p class="success">
-                    ✓ 電子郵件驗證成功
-                </p>
+            @if (error('email')) {
+                <p class="field-error" id="email-msg" role="alert">{{ error('email') }}</p>
+            } @else if (codeState() !== 'idle' && codeState() !== 'sending' && !emailVerified) {
+                <p class="field-hint" id="email-msg">驗證碼已寄至 {{ codeSentTo() }}，5 分鐘內有效。沒收到請檢查垃圾郵件匣。</p>
             }
         </div>
 
         <div class="input-group">
-            <label for="phone">手機</label>
-            <input type="tel" id="phone" [(ngModel)]="phone" name="phone" placeholder="請輸入手機號碼">
-        </div>
-
-        <div class="input-group">
-            <label for="password">密碼（至少 8 碼、最多 72 UTF-8 bytes）</label>
-            <input type="password" id="password" [(ngModel)]="password" name="password" placeholder="請輸入密碼" autocomplete="new-password">
-        </div>
-
-        <div class="input-group">
-            <label for="confirm-password">確認密碼</label>
-            <input type="password" id="confirm-password" [(ngModel)]="confirmPassword" name="confirmPassword" placeholder="再次輸入密碼" autocomplete="new-password">
-            @if(password !== confirmPassword && confirmPassword !== '') {
-                <p class="error">
-                    兩次輸入的密碼不一致
-                </p>
+            <label for="verificationCode"><span class="field-label">電子郵件驗證碼<span class="req" aria-hidden="true">*</span></span></label>
+            <input type="text" id="verificationCode" [(ngModel)]="verificationCode" name="verificationCode"
+                [placeholder]="codeState() === 'idle' ? '請先發送驗證碼' : '輸入 6 位數驗證碼，會自動驗證'"
+                inputmode="numeric" autocomplete="one-time-code" maxlength="6" required
+                [readonly]="emailVerified || codeState() === 'verifying'" (ngModelChange)="codeChanged()"
+                [attr.aria-invalid]="error('code') ? 'true' : null" aria-describedby="code-msg">
+            @if (error('code')) {
+                <p class="field-error" id="code-msg" role="alert">{{ error('code') }}</p>
+            } @else if (codeState() === 'verifying') {
+                <p class="field-hint" id="code-msg" role="status">驗證中…</p>
+            } @else if (emailVerified) {
+                <p class="field-ok" id="code-msg" role="status">✓ 電子郵件驗證成功</p>
             }
         </div>
 
-        <button type="submit">註冊</button>
+        <div class="input-group">
+            <label for="phone">手機<span class="optional">（選填）</span></label>
+            <input type="tel" id="phone" [(ngModel)]="phone" name="phone" placeholder="例如 0912345678" inputmode="tel"
+                maxlength="12" autocomplete="tel" (ngModelChange)="clearError('phone')" (blur)="blur('phone')"
+                [attr.aria-invalid]="error('phone') ? 'true' : null" aria-describedby="phone-msg">
+            @if (error('phone')) { <p class="field-error" id="phone-msg" role="alert">{{ error('phone') }}</p> }
+        </div>
+
+        <div class="input-group">
+            <label for="password"><span class="field-label">密碼<span class="req" aria-hidden="true">*</span></span></label>
+            <input type="password" id="password" [(ngModel)]="password" name="password" placeholder="至少 8 碼"
+                autocomplete="new-password" required (ngModelChange)="clearError('password')" (blur)="blur('password')"
+                [attr.aria-invalid]="error('password') ? 'true' : null" aria-describedby="password-msg">
+            @if (error('password')) {
+                <p class="field-error" id="password-msg" role="alert">{{ error('password') }}</p>
+            } @else {
+                <p class="field-hint" id="password-msg">至少 8 碼，英文、數字或符號皆可。</p>
+            }
+        </div>
+
+        <div class="input-group">
+            <label for="confirm-password"><span class="field-label">確認密碼<span class="req" aria-hidden="true">*</span></span></label>
+            <input type="password" id="confirm-password" [(ngModel)]="confirmPassword" name="confirmPassword"
+                placeholder="再次輸入密碼" autocomplete="new-password" required
+                (ngModelChange)="clearError('confirmPassword')" (blur)="blur('confirmPassword')"
+                [attr.aria-invalid]="error('confirmPassword') ? 'true' : null" aria-describedby="confirm-msg">
+            @if (error('confirmPassword')) {
+                <p class="field-error" id="confirm-msg" role="alert">{{ error('confirmPassword') }}</p>
+            } @else if (confirmPassword && confirmPassword !== password) {
+                <p class="field-error" id="confirm-msg">兩次輸入的密碼不一致</p>
+            }
+        </div>
+
+        @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }
+
+        <button type="submit" [disabled]="submitting()">{{ submitting() ? '註冊中…' : '註冊' }}</button>
 
         <p class="login-link">
             已經有帳號？

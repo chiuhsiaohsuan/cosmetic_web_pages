@@ -42,7 +42,7 @@
                   <div class="pm-product-info">
                     <h3>{{ p.name }}</h3>
                     @if (p.label) { <p class="pm-meta">{{ p.label }}</p> }
-                    <p class="pm-points"><strong>{{ p.pointsEach | number }}</strong> 點／件</p>
+                    <p class="pm-points"><strong>{{ p.pointsEach | number }}</strong> 點 / 件</p>
                     <p class="pm-meta">@if (max(p) === 0) { 已無庫存 } @else { 每筆最多 {{ max(p) }} 件・提交時重新核對庫存 }</p>
                   </div>
                   <div class="pm-stepper" role="group" [attr.aria-label]="p.name + ' 數量'">
@@ -117,7 +117,10 @@
         <section class="pm-card pm-expiry" aria-labelledby="pm-expiry-title">
           <div class="pm-order-head">
             <h2 id="pm-expiry-title">逾期待匯款訂單</h2>
-            <button type="button" class="pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="loadExpiry()">重新檢查</button>
+            <span class="pm-head-actions">
+              <button type="button" class="pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="loadExpiry()">重新檢查</button>
+              @if (!batchPending()) { <button type="button" class="pm-btn pm-ghost" (click)="closeExpiry()">收合</button> }
+            </span>
           </div>
           @if (batchPending(); as b) {
             <div class="pm-msg pm-warn" role="alert">
@@ -205,7 +208,11 @@
                 匯款期限 {{ o.paymentDueAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}（台北時間）・{{ remaining(o.paymentDueAt) }}
               </p>
             }
-            @if (!admin && view === 'detail' && o.actions.includes('submit')) {
+            @if (!admin && view === 'detail' && paymentGroup(); as g) {
+              <div class="pm-msg pm-group"><p><strong>合併匯款 #{{ g.groupId }}</strong>：這張兌換單的運費已和同一次結帳的訂單合併，請一次匯款合計 NT$ {{ g.total | number: '1.0-0' }}，並到「我的訂單」申報一次即可，這裡不需另外申報。</p>
+                @if (groupCashOrder(); as cash) { <a class="pm-btn pm-primary" routerLink="/orders" [queryParams]="{ orderId: cash }">前往我的訂單申報</a> }</div>
+            }
+            @if (!admin && view === 'detail' && o.actions.includes('submit') && !paymentGroup()) {
               <div class="pm-bank"><strong>運費匯款資訊（{{ o.shippingFee }} 元）</strong>
                 @if (cap()?.bankTransferInstructions; as b) { <p>{{ b }}</p> } @else { <p>匯款資訊尚未提供，請聯絡客服。</p> }
               </div>
@@ -239,9 +246,9 @@
             }
             @if (o.shippingRefundRequired) { <p class="pm-msg pm-warn">點數與庫存已退還；運費現金退款需另行處理，系統未標示為已退款。</p> }
 
-            @if (o.actions.length && (admin || view === 'detail')) {
+            @if (visibleActions(o).length && (admin || view === 'detail')) {
               <div class="pm-actions">
-                @for (a of o.actions; track a) {
+                @for (a of visibleActions(o); track a) {
                   <button type="button" class="pm-btn" [class.pm-danger]="a === 'cancel' || a === 'refund' || a === 'reject'" [class.pm-primary]="a === 'submit' || a === 'confirm' || a === 'ship'"
                     [attr.aria-expanded]="isSelected(o, a)" [disabled]="locked()" (click)="select(o, a)">{{ label(a) }}</button>
                 }
@@ -257,19 +264,19 @@
                   <fieldset [disabled]="locked()">
                     @if (s.action === 'submit' || s.action === 'confirm') {
                       <div class="pm-grid2">
-                        <label>{{ s.action === 'submit' ? '匯款金額（元）' : '實收金額（元）' }}<input name="amount" inputmode="decimal" [(ngModel)]="amount" required /></label>
-                        <label>{{ s.action === 'submit' ? '匯款時間' : '銀行入帳時間' }}（台北）<input name="bankTime" type="datetime-local" step="1" [min]="minTime" [(ngModel)]="bankTime" required /></label>
+                        <label>{{ s.action === 'submit' ? '匯款金額（元）' : '實收金額（元）' }}<span class="req" aria-hidden="true">*</span><input name="amount" inputmode="decimal" [(ngModel)]="amount" required /></label>
+                        <label>{{ s.action === 'submit' ? '匯款時間' : '銀行入帳時間' }}（台北）<span class="req" aria-hidden="true">*</span><input name="bankTime" type="datetime-local" step="1" [min]="minTime" [(ngModel)]="bankTime" required /></label>
                       </div>
                     }
-                    @if (s.action === 'submit') { <label>匯款帳號末五碼<input name="last5" inputmode="numeric" maxlength="5" [(ngModel)]="last5" required /></label> }
-                    @if (s.action === 'confirm') { <label>核帳參考碼（銀行流水號等）<input name="reference" maxlength="100" [(ngModel)]="reference" required /></label> }
-                    @if (s.action === 'cancel' || s.action === 'reject' || s.action === 'refund') { <label>原因<input name="reason" maxlength="200" [(ngModel)]="reason" required /></label> }
+                    @if (s.action === 'submit') { <label><span class="field-label">匯款帳號末五碼<span class="req" aria-hidden="true">*</span></span><input name="last5" inputmode="numeric" maxlength="5" [(ngModel)]="last5" required /></label> }
+                    @if (s.action === 'confirm') { <label><span class="field-label">核帳參考碼（銀行流水號等）<span class="req" aria-hidden="true">*</span></span><input name="reference" maxlength="100" [(ngModel)]="reference" required /></label> }
+                    @if (s.action === 'cancel' || s.action === 'reject' || s.action === 'refund') { <label><span class="field-label">原因<span class="req" aria-hidden="true">*</span></span><input name="reason" maxlength="200" [(ngModel)]="reason" required /></label> }
                     @if (s.action === 'cancel') { <p class="pm-note">取消後保留的點數與庫存將釋放，無法復原。</p> }
                     @if (s.action === 'refund') { <p class="pm-note">僅退還未出貨訂單的全部點數與庫存。運費現金退款需另行處理，不會標示為已退款。</p> }
                     @if (s.action === 'delivery') {
                       <div class="pm-grid2">
-                        <label>物流公司<input name="carrierName" maxlength="200" [(ngModel)]="carrierName" required /></label>
-                        <label>託運單號<input name="trackingNumber" maxlength="200" [(ngModel)]="trackingNumber" required /></label>
+                        <label><span class="field-label">物流公司<span class="req" aria-hidden="true">*</span></span><input name="carrierName" maxlength="200" [(ngModel)]="carrierName" required /></label>
+                        <label><span class="field-label">託運單號<span class="req" aria-hidden="true">*</span></span><input name="trackingNumber" maxlength="200" [(ngModel)]="trackingNumber" required /></label>
                         <label>物流代碼（選填）<input name="carrierCode" maxlength="200" [(ngModel)]="carrierCode" /></label>
                         <label>查件網址（選填，HTTPS）<input name="trackingUrl" type="url" maxlength="2048" [(ngModel)]="trackingUrlInput" /></label>
                       </div>

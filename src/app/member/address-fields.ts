@@ -38,7 +38,7 @@ export const fullAddress = (a: RecipientAddress) =>
   imports: [FormsModule],
   template: ` <div class="fields">
       <label
-        >收件人姓名<input
+        ><span class="field-label">收件人姓名<span class="req" aria-hidden="true">*</span></span><input
           autocomplete="shipping name"
           maxlength="50"
           [ngModel]="value().recipientName"
@@ -46,16 +46,17 @@ export const fullAddress = (a: RecipientAddress) =>
           required
       /></label>
       <label
-        >收件人電話<input
+        ><span class="field-label">收件人電話<span class="req" aria-hidden="true">*</span></span><input
           type="tel"
           autocomplete="shipping tel"
           maxlength="24"
           [ngModel]="value().phone"
           (ngModelChange)="change('phone', $event)"
           required
+          [attr.aria-invalid]="attempted() && !phoneOk() ? 'true' : null"
       /></label>
       <label
-        >縣市<select
+        ><span class="field-label">縣市<span class="req" aria-hidden="true">*</span></span><select
           aria-label="縣市"
           autocomplete="shipping address-level1"
           [ngModel]="value().county"
@@ -69,7 +70,7 @@ export const fullAddress = (a: RecipientAddress) =>
         </select></label
       >
       <label
-        >鄉鎮市區<select
+        ><span class="field-label">鄉鎮市區<span class="req" aria-hidden="true">*</span></span><select
           aria-label="鄉鎮市區"
           autocomplete="shipping address-level2"
           [ngModel]="value().district"
@@ -90,13 +91,15 @@ export const fullAddress = (a: RecipientAddress) =>
           aria-describedby="postal-help"
       /></label>
       <label class="wide"
-        >詳細地址<input
+        ><span class="field-label">詳細地址<span class="req" aria-hidden="true">*</span></span><input
           autocomplete="shipping street-address"
           maxlength="150"
           [ngModel]="value().detail"
           (ngModelChange)="change('detail', $event)"
           placeholder="道路、門牌、樓層或村里地址"
+          minlength="3"
           required
+          [attr.aria-invalid]="attempted() && value().detail.trim().length < 3 ? 'true' : null"
       /></label>
     </div>
     <p id="postal-help" class="hint">
@@ -148,6 +151,9 @@ export const fullAddress = (a: RecipientAddress) =>
 export class AddressFields {
   value = input.required<RecipientAddress>();
   valueChange = output<RecipientAddress>();
+  /** Set by the page after a failed submit: wrong phone / short address are then marked on the field. */
+  attempted = input(false);
+  phoneOk() { return phoneValid(this.value().phone); }
   readonly version = ADDRESS_DATA_VERSION;
   readonly counties = [...new Set(RECIPIENT_AREAS.map((x) => x.county))];
   districts() {

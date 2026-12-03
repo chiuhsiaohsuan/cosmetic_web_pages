@@ -48,7 +48,7 @@
                       <form class="action-box" (ngSubmit)="approve(r)">
                         <h3>完成退款</h3>
                         <small>請先實際匯款給會員，再登錄。登錄後會自動回收此訂單的點數。</small>
-                        <label>退款憑證／轉帳參考號碼<input name="reference" [(ngModel)]="reference" maxlength="100" /></label>
+                        <label><span class="field-label">退款憑證 / 轉帳參考號碼<span class="req" aria-hidden="true">*</span></span><input name="reference" [(ngModel)]="reference" maxlength="100" required /></label>
                         <button type="submit" [disabled]="busy()">已退款，登錄完成</button>
                       </form>
                       <button type="button" class="danger-outline reject" (click)="reject(r)" [disabled]="busy()">拒絕此申請</button>

@@ -48,6 +48,31 @@ describe('product categories (division → parent → category)', () => {
     expect(c.notice()).toContain('彩妝系列');
   });
 
+  it('deletes an empty parent category after confirmation', async () => {
+    const f = await page({ divisions: [division], groups: [group], categories: [] }), c = f.componentInstance;
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    c.edit('group', group);
+    expect(c.hasChildren()).toBe(false);
+    const removing = c.remove();
+    const del = h.expectOne((r) => r.method === 'DELETE' && r.url.endsWith('/groups/11'));
+    expect(del.request.body).toEqual({ expectedVersion: '1' });
+    del.flush({ id: '11', deleted: true });
+    await Promise.resolve();
+    h.expectOne((r) => r.method === 'GET').flush({ divisions: [division], groups: [], categories: [] });
+    await removing;
+    expect(c.notice()).toContain('已刪除母分類');
+    confirmSpy.mockRestore();
+  });
+
+  it('does not offer deleting a parent category that still has categories', async () => {
+    const category = { id: '21', division_id: '1', group_id: '11', name: '精華液', slug: 'beauty-serum', sort_order: 0, is_active: true, show_in_nav: true, version: '1' };
+    const f = await page({ divisions: [division], groups: [group], categories: [category] }), c = f.componentInstance;
+    c.edit('group', group);
+    expect(c.hasChildren()).toBe(true);
+    await c.remove();
+    h.expectNone((r) => r.method === 'DELETE');
+  });
+
   it('rejects an invalid URL name before sending', async () => {
     const f = await page({ divisions: [division], groups: [group], categories: [] }), c = f.componentInstance;
     c.createCategory(group);
