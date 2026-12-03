@@ -38,6 +38,7 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.post('/orders/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-payment',req.get('Idempotency-Key'),{orderId:req.params.id,...req.body},()=>O.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
  // 合併匯款: orders from one cart checkout are paid with one transfer (schema 052).
  router.post('/payment-groups',work((c,req)=>S.idempotent(c,actor(req),'payment-group',req.get('Idempotency-Key'),req.body,()=>Groups.create(c,actor(req),req.body,now()))));
+ router.get('/payment-groups/of/:orderId',work((c,req)=>Groups.ofOrder(c,actor(req),req.params.orderId)));
  router.post('/payment-groups/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
  router.post('/orders/:id/refunds',work((c,req)=>{V.fields(req.body,['items','goodsAmount','shippingAmount','reason']);return O.requestRefund(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
  router.post('/orders/:id/complete',work((c,req)=>O.complete(c,actor(req),req.params.id,now())));

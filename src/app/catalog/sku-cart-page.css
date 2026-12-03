@@ -327,3 +327,4 @@ a {
 .service-result .error { color: var(--color-error); }
 @media (max-width: 760px) { .service-contact { grid-template-columns: minmax(0, 1fr); } }
 .service-items .quantity.fixed { border: 0 !important; background: transparent !important; }
+.group-note { margin: 10px 0; padding: 10px 14px; border: 1px solid #ead9b0; border-radius: 10px; background: #fffaf0; color: #5f4a16; font-size: 14px; line-height: 1.7; }

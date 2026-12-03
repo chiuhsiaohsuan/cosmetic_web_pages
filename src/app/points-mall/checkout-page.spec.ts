@@ -32,7 +32,11 @@ describe('PointsCheckoutPage (checkout-v2)', () => {
     http.expectOne(r => r.url.endsWith('/points-mall/checkout-capabilities')).flush(capabilities);
     return f;
   }
-  afterEach(() => http.verify({ ignoreCancelled: true }));
+  // 合併匯款 lookup on the member detail page: not part of these scenarios; answer "no group" before verifying.
+  afterEach(() => {
+    http.match((r) => r.url.includes('/commerce/payment-groups/of/')).forEach((r) => r.flush({ group: null }));
+    http.verify({ ignoreCancelled: true });
+  });
   const text = (f: any) => f.nativeElement.textContent as string;
 
   it('catalog: quote sends only SKU/quantity, shows server totals, redeem replays server request once and opens the order', () => {

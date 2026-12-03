@@ -155,7 +155,7 @@
       } @else if (!checkout()) {
         <p class="notice">療程不需寄送、不收運費。{{ services.items().length > 1 ? '多項療程會合併一次匯款。' : '' }}完成匯款核對後即可到「我的療程」預約時段。</p>
       }
-      @if (checkout() && !store.lines().length) {
+      @if (checkout() && !store.lines().length && !mall.items().length) {
       <form class="service-checkout" (ngSubmit)="checkoutServices()">
         <div class="service-checkout-head">
           <h3>療程結帳</h3>
@@ -260,6 +260,9 @@
                 <div><dt>運費{{ selectedDelivery() ? '（' + selectedDelivery()!.label + '）' : '' }}</dt><dd>{{ mq.shippingFee === '0.00' ? '免運' : 'NT$ ' + (mq.shippingFee | number: '1.0-0') }}</dd></div>
               </dl>
               @if (mq.shippingFee !== '0.00') { <p>送出後點數會先保留，請於 24 小時內匯款運費；運費核對後扣點並出貨。</p> }
+              @if (services.items().length) {
+                <p class="group-note">購物車中的 {{ services.items().length }} 項療程會一起建立訂單{{ mq.shippingFee !== '0.00' ? '，與兌換運費' : '' }}合併一次匯款：{{ mq.shippingFee !== '0.00' ? '運費 NT$ ' + (mq.shippingFee | number: '1.0-0') + '＋' : '' }}療程 NT$ {{ services.total() | number: '1.0-0' }}＝<strong>NT$ {{ (+(mq.shippingFee) + services.total()) | number: '1.0-0' }}</strong>。</p>
+              }
               <button class="primary" (click)="mallRedeem()" [disabled]="mallBusy() || pointsShort()">確認兌換</button>
             </div>
           }

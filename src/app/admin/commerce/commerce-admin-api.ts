@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../enviroments/enviroment';
 
 /** 合併匯款: orders of one cart checkout paid with one transfer (group number = smallest order id). */
-export interface PaymentGroup { groupId: string; orderIds: string[]; total: string }
+export interface PaymentGroup { groupId: string; orderIds: string[]; total: string; parts?: { orderId: string; kind: 'cash' | 'points_shipping'; amount: string }[] }
 export interface CommerceOrderRow {
   payment_group?: PaymentGroup | null;
   id: number | string;

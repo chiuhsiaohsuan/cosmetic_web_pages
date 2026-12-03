@@ -208,7 +208,11 @@
                 匯款期限 {{ o.paymentDueAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}（台北時間）・{{ remaining(o.paymentDueAt) }}
               </p>
             }
-            @if (!admin && view === 'detail' && o.actions.includes('submit')) {
+            @if (!admin && view === 'detail' && paymentGroup(); as g) {
+              <div class="pm-msg pm-group"><p><strong>合併匯款 #{{ g.groupId }}</strong>：這張兌換單的運費已和同一次結帳的訂單合併，請一次匯款合計 NT$ {{ g.total | number: '1.0-0' }}，並到「我的訂單」申報一次即可，這裡不需另外申報。</p>
+                @if (groupCashOrder(); as cash) { <a class="pm-btn pm-primary" routerLink="/orders" [queryParams]="{ orderId: cash }">前往我的訂單申報</a> }</div>
+            }
+            @if (!admin && view === 'detail' && o.actions.includes('submit') && !paymentGroup()) {
               <div class="pm-bank"><strong>運費匯款資訊（{{ o.shippingFee }} 元）</strong>
                 @if (cap()?.bankTransferInstructions; as b) { <p>{{ b }}</p> } @else { <p>匯款資訊尚未提供，請聯絡客服。</p> }
               </div>
@@ -242,9 +246,9 @@
             }
             @if (o.shippingRefundRequired) { <p class="pm-msg pm-warn">點數與庫存已退還；運費現金退款需另行處理，系統未標示為已退款。</p> }
 
-            @if (o.actions.length && (admin || view === 'detail')) {
+            @if (visibleActions(o).length && (admin || view === 'detail')) {
               <div class="pm-actions">
-                @for (a of o.actions; track a) {
+                @for (a of visibleActions(o); track a) {
                   <button type="button" class="pm-btn" [class.pm-danger]="a === 'cancel' || a === 'refund' || a === 'reject'" [class.pm-primary]="a === 'submit' || a === 'confirm' || a === 'ship'"
                     [attr.aria-expanded]="isSelected(o, a)" [disabled]="locked()" (click)="select(o, a)">{{ label(a) }}</button>
                 }

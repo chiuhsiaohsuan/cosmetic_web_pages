@@ -40,7 +40,7 @@
               <div class="row-body">
                 @if (!detail()) { <p role="status">讀取明細中…</p> } @else {
                   @if (detail()!.payment_group; as g) {
-                    <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong>：此訂單與 {{ others(g, o.order_id) }} 由會員一次匯款，<strong>合計 NT$ {{ g.total | number:'1.0-0' }}</strong>。請核對銀行入帳是否為這個總額；確認或退回會同時套用到這 {{ g.orderIds.length }} 張訂單。</div>
+                    <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong>：此訂單與 {{ others(g, o.order_id) }} 由會員一次匯款，<strong>合計 NT$ {{ g.total | number:'1.0-0' }}</strong>。請核對銀行入帳是否為這個總額；確認或退回會同時套用到這 {{ g.orderIds.length }} 張訂單@if (mallParts(g).length) {（含點數兌換單 {{ others({ orderIds: mallPartIds(g) }, '') }} 的運費，會一併完成運費核帳並扣點）}。</div>
                   }
                   <div class="detail-grid">
                     <div>

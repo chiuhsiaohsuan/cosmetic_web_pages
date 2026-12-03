@@ -161,7 +161,21 @@ export class SkuCartPage {
     this.mallBusy.set(true); this.mallError.set('');
     try {
       const r = await this.mall.redeem(this.deliveryCode, this.mallDestination());
-      void this.router.navigate(['/member/points/mall/orders', r.orderId]);
+      if (!this.services.items().length) { void this.router.navigate(['/member/points/mall/orders', r.orderId]); return; }
+      // Treatments in the same cart: create them now and pay them with the redemption's shipping fee in ONE transfer.
+      const dest = this.mallDestination() as { recipientName?: string; phone?: string };
+      const s = await this.services.checkout({ name: String(dest.recipientName ?? '').trim(), phone: String(dest.phone ?? '').trim(),
+        email: String(this.auth.getUser()?.email ?? '') });
+      const serviceIds = s.created.map((c) => c.orderId).filter((x): x is string => !!x);
+      const shippingDue = this.mallQuote()?.shippingFee !== '0.00';
+      const ids = [...(shippingDue ? [String(r.orderId)] : []), ...serviceIds];
+      let groupId: string | null = null;
+      if (serviceIds.length && ids.length > 1) {
+        try { groupId = (await this.services.createGroup(ids)).groupId; }
+        catch { this.mallError.set('訂單都已成立，但未能設定合併匯款，請到「我的訂單」與「我的兌換訂單」分別匯款，或聯絡客服協助合併。'); return; }
+      }
+      if (s.failed.length) { this.mallError.set('兌換單已成立；以下療程未能一起建立：' + s.failed.map((x) => x.name + '（' + x.message + '）').join('、')); return; }
+      void this.router.navigate(['/orders'], { queryParams: { orderId: serviceIds[0], created: '1', ...(groupId ? { group: groupId } : {}) } });
     } catch (e) { this.mallError.set(this.mallMessage(e)); }
     finally { this.mallBusy.set(false); }
   }

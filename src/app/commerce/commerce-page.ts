@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, Injector, inject, signal, computed } from '@angular/core';
 import { MemberPageHeader } from '../member/member-page-header';
 import { ProductContent } from '../shared/product-content-v2';
 import { CatalogApi } from '../catalog/catalog-api';
@@ -13,6 +13,8 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 import { AuthService } from '../services/auth';
 import { ServiceCartStore } from './service-cart';
+import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
+import { submitMallShipping } from './payment-group-mall';
 
 export function taipeiInputToUtc(input: string): string {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?$/.test(input)) throw Error('請輸入台北日期與時間');
@@ -126,7 +128,26 @@ export class CommercePage {
   }
   async buy() { const q = this.quote();if(q)await this.mutate('/service-orders', { quoteToken: q.quoteToken, name: this.name, phone: this.phone, email: this.email }); }
   /** 合併匯款: one report for every order in the group (amount = group total). */
-  async reportGroup(groupId: string) { await this.mutate('/payment-groups/' + encodeURIComponent(groupId) + '/payment', { amount: this.amount, payerName: this.payerName, accountLast5: this.accountLast5 }); }
+  transferredAt = '';
+  // Only needed for a combined report that includes a redemption; resolved lazily so the page does not start the points service.
+  private injector = inject(Injector);
+  mallParts(g: any): { orderId: string; amount: string }[] { return (g?.parts ?? []).filter((p: any) => p.kind === 'points_shipping'); }
+  async reportGroup(groupId: string) {
+    const parts = this.mallParts(this.selected()?.payment_group);
+    let transferredAt = '';
+    if (parts.length) {
+      const d = new Date(this.transferredAt + ':00+08:00');
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(this.transferredAt) || !Number.isFinite(d.getTime()) || d.getTime() > Date.now()) { this.error.set('請填寫正確的匯款時間（台北時間）。'); return; }
+      transferredAt = d.toISOString();
+    }
+    const last5 = this.accountLast5;
+    const r = await this.mutate('/payment-groups/' + encodeURIComponent(groupId) + '/payment', { amount: this.amount, payerName: this.payerName, accountLast5: last5 });
+    // The shipping part of a points-mall redemption is reported through the mall checkout with the same transfer.
+    const mall = (r as { mallSubmits?: { orderId: string; amount: string }[] } | undefined)?.mallSubmits ?? [];
+    if (!mall.length) return;
+    try { await submitMallShipping(this.injector.get(PointsMallCheckoutApi), mall, { transferredAt, accountLast5: last5 }); this.notice.set('合併匯款已申報，包含點數兌換的運費。'); }
+    catch { this.error.set('一般訂單已申報；點數兌換運費的申報未完成，請到「點數商城 › 我的兌換訂單」以同一筆匯款資料申報，或稍後重試。'); }
+  }
   otherOrders(g: { orderIds: string[] }, id: string | number) { return g.orderIds.filter((x) => String(x) !== String(id)).map((x) => '#' + x).join('、'); }
   async report(id: string) { await this.mutate('/orders/' + id + '/payment', { amount: this.amount, payerName: this.payerName, accountLast5: this.accountLast5 }); }
   async confirm(id: string) {

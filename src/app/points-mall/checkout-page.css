@@ -96,3 +96,5 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,su
 .pm-admin .pm-facts dd{font-size:15px}
 .pm-admin .pm-items{margin:8px 0 0}
 .pm-admin .pm-actions{margin-top:12px}
+.pm-group { border: 1px solid #ead9b0; background: #fffaf0; color: #5f4a16; }
+.pm-group p { margin: 0 0 10px; }
