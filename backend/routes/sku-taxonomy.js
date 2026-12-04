@@ -54,6 +54,21 @@ function createSkuTaxonomyRouter({
     return value ? 1 : 0;
   };
   const sort = (value) => V.integer(value, 0, 2147483647);
+  // 事業部 page copy (053): optional; empty means "not shown".
+  const copy = (value, max) => (value == null || (typeof value === 'string' && !value.trim()) ? null : V.text(value, max));
+  const missingColumn = (e) => e && (e.code === 'ER_BAD_FIELD_ERROR' || e.errno === 1054);
+  /** Saves the eyebrow / intro that were sent (others stay as they are). */
+  async function saveCopy(c, divisionId, body) {
+    const sets = [], values = [];
+    if ('eyebrow' in body) { sets.push('eyebrow=?'); values.push(copy(body.eyebrow, 60)); }
+    if ('intro' in body) { sets.push('intro=?'); values.push(copy(body.intro, 200)); }
+    if (!sets.length) return;
+    try { await c.query(`UPDATE business_divisions SET ${sets.join(',')} WHERE id=?`, [...values, divisionId]); }
+    catch (e) {
+      if (missingColumn(e)) V.fail('SKU_TAXONOMY_UNAVAILABLE', '資料庫尚未套用 053，暫時無法儲存副標', 503);
+      throw e;
+    }
+  }
   const slug = (value) => {
     if (typeof value !== 'string' || value.length > 120 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))
       V.fail('SKU_TAXONOMY_INPUT_INVALID', 'slug 格式不正確');
@@ -72,7 +87,13 @@ function createSkuTaxonomyRouter({
     return version;
   }
   router.get('/', gate('read'), run(false, async (c) => {
-    const [divisions] = await c.query('SELECT CAST(id AS CHAR) AS id,code,name,sort_order,is_active,show_in_nav,CAST(version AS CHAR) AS version FROM business_divisions ORDER BY sort_order,id');
+    let divisions;
+    try {
+      [divisions] = await c.query('SELECT CAST(id AS CHAR) AS id,code,name,eyebrow,intro,sort_order,is_active,show_in_nav,CAST(version AS CHAR) AS version FROM business_divisions ORDER BY sort_order,id');
+    } catch (e) {
+      if (!missingColumn(e)) throw e; // before 053: no page copy yet
+      [divisions] = await c.query('SELECT CAST(id AS CHAR) AS id,code,name,NULL AS eyebrow,NULL AS intro,sort_order,is_active,show_in_nav,CAST(version AS CHAR) AS version FROM business_divisions ORDER BY sort_order,id');
+    }
     const [groups] = await c.query('SELECT CAST(id AS CHAR) AS id,CAST(division_id AS CHAR) AS division_id,name,slug,sort_order,is_active,show_in_nav,CAST(version AS CHAR) AS version FROM product_category_groups ORDER BY sort_order,id');
     const [categories] = await c.query('SELECT CAST(id AS CHAR) AS id,CAST(division_id AS CHAR) AS division_id,CAST(group_id AS CHAR) AS group_id,name,slug,sort_order,is_active,show_in_nav,CAST(version AS CHAR) AS version FROM product_categories ORDER BY sort_order,id');
     // MySQL returns TINYINT(1) as 1/0; the admin sends these back on save, where only true/false is accepted.
@@ -80,16 +101,18 @@ function createSkuTaxonomyRouter({
     return { divisions: flags(divisions), groups: flags(groups), categories: flags(categories) };
   }));
   router.post('/divisions', gate('write'), run(true, async (c, req) => {
-    V.fields(req.body, ['code', 'name', 'sortOrder', 'isActive', 'showInNav']);
+    V.fields(req.body, ['code', 'name', 'eyebrow', 'intro', 'sortOrder', 'isActive', 'showInNav']);
     if (!DIVISION_CODES.has(req.body.code)) V.fail('SKU_TAXONOMY_INPUT_INVALID', '業務代碼不支援');
     const name = V.text(req.body.name, 100), order = sort(req.body.sortOrder);
     const active = bool(req.body.isActive), nav = bool(req.body.showInNav);
     const [result] = await c.query('INSERT INTO business_divisions(code,name,sort_order,is_active,show_in_nav,version,updated_by,created_at,updated_at) VALUES(?,?,?,?,?,1,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))', [req.body.code, name, order, active, nav, V.id(String(req.user.id), 'actor')]);
-    return { id: await lastId(c), version: '1', inserted: result.affectedRows === 1 };
+    const newId = await lastId(c);
+    await saveCopy(c, newId, req.body);
+    return { id: newId, version: '1', inserted: result.affectedRows === 1 };
   }));
   router.patch('/divisions/:id', gate('write'), run(true, async (c, req) => {
     const divisionId = id(req.params.id);
-    V.fields(req.body, ['expectedVersion', 'name', 'sortOrder', 'isActive', 'showInNav']);
+    V.fields(req.body, ['expectedVersion', 'name', 'eyebrow', 'intro', 'sortOrder', 'isActive', 'showInNav']);
     const version = await expectedVersion(c, 'business_divisions', divisionId, req.body.expectedVersion);
     const fields = {
       name: V.text(req.body.name, 100),
@@ -99,6 +122,7 @@ function createSkuTaxonomyRouter({
     };
     const [result] = await c.query('UPDATE business_divisions SET name=?,sort_order=?,is_active=?,show_in_nav=?,version=version+1,updated_by=?,updated_at=? WHERE id=? AND version=?', [fields.name, fields.sortOrder, fields.isActive, fields.showInNav, V.id(String(req.user.id), 'actor'), now().toISOString().replace('T', ' ').replace('Z', ''), divisionId, version]);
     if (result.affectedRows !== 1) V.fail('SKU_TAXONOMY_VERSION_CONFLICT', '分類資料已變更，請重新載入', 409);
+    await saveCopy(c, divisionId, req.body);
     return { id: divisionId, version: V.increment(version) };
   }));
   router.post('/groups', gate('write'), run(true, async (c, req) => {

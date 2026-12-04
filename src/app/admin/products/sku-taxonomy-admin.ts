@@ -5,7 +5,7 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { SkuAdminApi, TaxonomyCategory, TaxonomyData, TaxonomyDivision, TaxonomyGroup } from '../../services/sku-admin';
 import { BUSINESS_DIVISIONS } from '../../shared/business-divisions';
 /** Storefront divisions plus 療程 (treatment categories; not a storefront product area). */
-const ADMIN_DIVISIONS: { slug: string; name: string; adminName: string }[] = [...BUSINESS_DIVISIONS, { slug: 'treatment', name: '療程', adminName: '療程' }];
+const ADMIN_DIVISIONS: { slug: string; name: string; adminName: string; eyebrow?: string; intro?: string }[] = [...BUSINESS_DIVISIONS, { slug: 'treatment', name: '療程', adminName: '療程' }];
 
 type Level = 'division' | 'group' | 'category';
 interface Draft {
@@ -17,11 +17,15 @@ interface Draft {
   groupId: string;
   name: string;
   slug: string;               // group/category, create only (URL name, fixed afterwards)
+  eyebrow: string;            // division only: small English line above the name on its page
+  intro: string;              // division only: one line under the name ('' = not shown)
+  saved: { eyebrow: string; intro: string }; // as loaded; only changed copy is sent
   sortOrder: number;
   isActive: boolean;
   showInNav: boolean;
 }
 const NAME_LIMIT: Record<Level, number> = { division: 100, group: 50, category: 100 };
+const NO_COPY = { eyebrow: '', intro: '', saved: { eyebrow: '', intro: '' } };
 const LEVEL_LABEL: Record<Level, string> = { division: '事業部', group: '母分類', category: '分類' };
 // URL names must be lowercase ASCII; Chinese names get a short generated one (editable before saving).
 function generatedSlug(prefix: string) {
@@ -83,22 +87,28 @@ export class SkuTaxonomyAdmin {
   createDivision(code: string) {
     const known = ADMIN_DIVISIONS.find((d) => d.slug === code)!;
     this.open({ level: 'division', id: null, version: null, code, divisionId: '', groupId: '', name: known.name,
-      slug: '', sortOrder: this.data().divisions.length, isActive: true, showInNav: true });
+      slug: '', eyebrow: known.eyebrow ?? '', intro: known.intro ?? '', saved: { eyebrow: '', intro: '' },
+      sortOrder: this.data().divisions.length, isActive: true, showInNav: true });
   }
   createGroup(division: TaxonomyDivision) {
-    this.open({ level: 'group', id: null, version: null, code: '', divisionId: division.id, groupId: '', name: '',
+    this.open({ level: 'group', id: null, version: null, code: '', divisionId: division.id, groupId: '', name: '', ...NO_COPY,
       slug: generatedSlug(division.code), sortOrder: this.groupsFor(division.id).length, isActive: true, showInNav: true });
   }
   createCategory(group: TaxonomyGroup) {
     this.open({ level: 'category', id: null, version: null, code: '', divisionId: group.division_id ?? '', groupId: group.id,
-      name: '', slug: generatedSlug(group.slug.split('-')[0] || 'category'), sortOrder: this.categoriesFor(group.id).length,
+      name: '', ...NO_COPY, slug: generatedSlug(group.slug.split('-')[0] || 'category'), sortOrder: this.categoriesFor(group.id).length,
       isActive: true, showInNav: true });
   }
   edit(level: Level, row: TaxonomyDivision | TaxonomyGroup | TaxonomyCategory) {
     this.open({ level, id: row.id, version: row.version, code: (row as TaxonomyDivision).code ?? '',
       divisionId: (row as TaxonomyGroup).division_id ?? '', groupId: (row as TaxonomyCategory).group_id ?? '',
       name: row.name, slug: (row as TaxonomyGroup).slug ?? '', sortOrder: row.sort_order,
-      isActive: !!row.is_active, showInNav: !!row.show_in_nav });
+      ...this.copyOf(level, row), isActive: !!row.is_active, showInNav: !!row.show_in_nav });
+  }
+  private copyOf(level: Level, row: TaxonomyDivision | TaxonomyGroup | TaxonomyCategory) {
+    if (level !== 'division') return NO_COPY;
+    const eyebrow = (row as TaxonomyDivision).eyebrow ?? '', intro = (row as TaxonomyDivision).intro ?? '';
+    return { eyebrow, intro, saved: { eyebrow, intro } };
   }
   private open(draft: Draft) {
     if (this.saving()) return;
@@ -132,14 +142,22 @@ export class SkuTaxonomyAdmin {
     if (!d.id && d.level !== 'division' && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(d.slug)) {
       this.dialogError.set('網址代稱只能使用英文小寫、數字與連字號（-）。'); return;
     }
+    const eyebrow = d.eyebrow.trim(), intro = d.intro.trim();
+    if (eyebrow.length > 60) { this.dialogError.set('英文小標最多 60 字。'); return; }
+    if (intro.length > 200) { this.dialogError.set('副標最多 200 字。'); return; }
+    // Page copy is sent only when it changed, so other edits still save before the 053 migration.
+    const copy = d.level !== 'division' ? {} : {
+      ...(eyebrow !== d.saved.eyebrow.trim() ? { eyebrow } : {}),
+      ...(intro !== d.saved.intro.trim() ? { intro } : {}),
+    };
     const state = { name, sortOrder: d.sortOrder, isActive: !!d.isActive, showInNav: !!(d.isActive && d.showInNav) };
     let action: () => Observable<{ id: string; version: string }>;
     if (d.id) {
-      const patch = { expectedVersion: d.version!, ...state };
+      const patch = { expectedVersion: d.version!, ...state, ...copy };
       action = d.level === 'division' ? () => this.api.patchDivision(d.id!, patch)
         : d.level === 'group' ? () => this.api.patchGroup(d.id!, patch) : () => this.api.patchCategory(d.id!, patch);
     } else {
-      action = d.level === 'division' ? () => this.api.createDivision({ code: d.code, ...state })
+      action = d.level === 'division' ? () => this.api.createDivision({ code: d.code, ...state, ...copy })
         : d.level === 'group' ? () => this.api.createGroup({ divisionId: d.divisionId, slug: d.slug, ...state })
         : () => this.api.createCategory({ divisionId: d.divisionId, groupId: d.groupId, slug: d.slug, ...state });
     }

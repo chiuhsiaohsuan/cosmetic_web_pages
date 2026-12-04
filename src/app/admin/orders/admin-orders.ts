@@ -5,7 +5,7 @@ import { shipmentTimeLabel } from '../../shared/shipment-time';
 import { Component, signal, inject, DestroyRef, ElementRef, ViewChild, OnDestroy } from '@angular/core';
 import { DatePipe, DecimalPipe, DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { take, timeout, throwIfEmpty } from 'rxjs';
+import { Subscription, take, timeout, throwIfEmpty } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { AdminOrderService } from '../../services/admin-order';
@@ -118,7 +118,15 @@ export class AdminOrders implements OnDestroy {
     this.currentPage.set(1);
     this.loadOrders();
   }
-  searchById(){if(this.loading()||this.saving())return;this.currentPage.set(1);this.loadOrders();}
+  /** Live search: the list follows the order number as it is typed (short pause, then one request). */
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private listSub?: Subscription;
+  queueOrderSearch(value: string) {
+    this.orderIdSearch.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.searchById(), 350);
+  }
+  searchById(){clearTimeout(this.searchTimer);if(this.saving())return;this.currentPage.set(1);this.loadOrders();}
   changeType(type: string) { if (this.saving() || this.loading()) return; this.orderType.set(type); this.currentPage.set(1); this.loadOrders(); }
   private dispatchFingerprint(order: Order) {
     return JSON.stringify([order.id, order.order_status, this.dispatched(order),
@@ -303,6 +311,8 @@ export class AdminOrders implements OnDestroy {
     this.dispatchOpener = null;
   }
   ngOnDestroy() {
+    clearTimeout(this.searchTimer);
+    this.listSub?.unsubscribe();
     ++this.dispatchGeneration;
     if (this.dispatchDialog?.nativeElement.open) this.dispatchDialog.nativeElement.close();
     this.restoreDispatchFocus();
@@ -411,7 +421,9 @@ export class AdminOrders implements OnDestroy {
     this.queriedType.set(this.orderType());
 
     const listing = this.orderService.getOrders(this.currentPage(), 10, this.scope(), this.orderType(), this.orderIdSearch().trim(), this.deliveryFilter());
-    listing.subscribe({
+    // Only the latest request may fill the list (typing sends several).
+    this.listSub?.unsubscribe();
+    this.listSub = listing.subscribe({
       next: (res) => {
         this.orders.set(res.data);
         this.deliveries.set(res.deliveries ?? []);

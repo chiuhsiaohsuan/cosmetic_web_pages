@@ -5,8 +5,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AdminFamily, SkuAdminApi, TaxonomyData } from '../../services/sku-admin';
 import { environment } from '../../../enviroments/enviroment';
+import { dialogs } from '../../shared/dialog';
+import { downloadText, inventoryCsv, inventoryFileName } from './inventory-export';
+import { StocktakeImport } from './stocktake-import';
 
 const PAGE_SIZE = 20;
+const EXPORT_PAGE = 40; // the largest page the admin list API serves
 /** Tab key: a business division id, or 'service' for treatments. */
 type Tab = string;
 
@@ -16,7 +20,7 @@ type Tab = string;
  */
 @Component({
   selector: 'app-sku-product-list',
-  imports: [FormsModule, DecimalPipe, RouterLink],
+  imports: [FormsModule, DecimalPipe, RouterLink, StocktakeImport],
   templateUrl: './sku-product-list.html',
   styleUrl: './sku-product-list.css',
 })
@@ -64,11 +68,20 @@ export class SkuProductList {
       .map((c) => ({ id: c.id, label: `${t.groups.find((g) => g.id === c.group_id)?.name ?? ''} / ${c.name}` }));
   }
   hasFilters() { return !!(this.search.trim() || this.categoryId || this.status); }
-  async applyFilters() { this.page.set(1); await this.load(); }
+  async applyFilters() { clearTimeout(this.searchTimer); this.page.set(1); await this.load(); }
+  /** Live search: the list follows what is typed (short pause, then one request). */
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private loadSeq = 0;
+  queueSearch() {
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => void this.applyFilters(), 300);
+  }
+  ngOnDestroy() { clearTimeout(this.searchTimer); }
   async clearFilters() { this.search = ''; this.categoryId = ''; this.status = ''; await this.applyFilters(); }
   async go(page: number) { if (page < 1 || page > this.pages()) return; this.page.set(page); await this.load(); }
 
   async load() {
+    const seq = ++this.loadSeq;
     this.loading.set(true); this.error.set('');
     try {
       const result = await firstValueFrom(this.api.families({
@@ -79,12 +92,38 @@ export class SkuProductList {
         channel: this.isService() ? undefined : 'public',
         categoryId: this.categoryId || undefined, status: this.status || undefined, page: this.page(), limit: PAGE_SIZE,
       }));
+      if (seq !== this.loadSeq) return; // a newer search is on its way
       this.items.set(result.items);
       this.total.set(Number(result.total));
     } catch (error) {
+      if (seq !== this.loadSeq) return;
       const status = (error as { status?: number }).status;
       this.error.set(status === 503 ? '商品管理功能目前未開放，請聯繫系統管理員。' : '商品資料讀取失敗，請重新整理頁面。');
-    } finally { this.loading.set(false); }
+    } finally { if (seq === this.loadSeq) this.loading.set(false); }
+  }
+
+  /** 匯出盤點表: every product of this tab that matches the current filters (all pages), one row per option. */
+  readonly exporting = signal(false);
+  async exportStock() {
+    if (this.isService() || this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const all: AdminFamily[] = [];
+      for (let page = 1; page <= 500; page++) {
+        const r = await firstValueFrom(this.api.families({
+          q: this.search.trim() || undefined, divisionId: this.tab() || undefined, productKind: 'fixed_physical', channel: 'public',
+          categoryId: this.categoryId || undefined, status: this.status || undefined, page, limit: EXPORT_PAGE,
+        }));
+        all.push(...r.items);
+        if (r.items.length < EXPORT_PAGE || all.length >= Number(r.total)) break;
+      }
+      if (!all.length) { await dialogs.alert('目前條件下沒有商品可以匯出。'); return; }
+      const division = this.tabs().find((t) => t.key === this.tab())?.label ?? '';
+      downloadText(inventoryCsv(all, { division, categoryName: (f) => this.categoryName(f), statusLabel: (f) => this.statusLabel(f) }),
+        inventoryFileName(division));
+    } catch {
+      await dialogs.alert('盤點表匯出失敗，請稍後再試。');
+    } finally { this.exporting.set(false); }
   }
 
   image(f: AdminFamily) { return f.mainAssetId ? this.assetBase + encodeURIComponent(f.mainAssetId) : ''; }

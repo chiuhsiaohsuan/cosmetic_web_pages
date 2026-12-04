@@ -49,6 +49,36 @@ describe('product categories (division → parent → category)', () => {
     expect(c.notice()).toContain('彩妝系列');
   });
 
+  it('edits a division page eyebrow and intro, sending only the copy that changed', async () => {
+    const row = { ...division, eyebrow: 'BEAUTY & CARE', intro: '舊副標' };
+    const f = await page({ divisions: [row], groups: [], categories: [] }), c = f.componentInstance;
+    c.edit('division', row);
+    expect(c.draft!.eyebrow).toBe('BEAUTY & CARE');
+    expect(c.draft!.intro).toBe('舊副標');
+    c.draft!.intro = '  新的副標  ';
+    const saving = c.save();
+    const patch = h.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/divisions/1'));
+    expect(patch.request.body).toEqual(expect.objectContaining({ name: '美妝・保養・美容', intro: '新的副標' }));
+    expect('eyebrow' in patch.request.body).toBe(false);
+    patch.flush({ id: '1', version: '2' });
+    await Promise.resolve();
+    h.expectOne((r) => r.method === 'GET').flush({ divisions: [{ ...row, intro: '新的副標', version: '2' }], groups: [], categories: [] });
+    await saving;
+  });
+
+  it('a parent category sends no page copy', async () => {
+    const f = await page({ divisions: [division], groups: [group], categories: [] }), c = f.componentInstance;
+    c.edit('group', group);
+    c.draft!.name = '保養系列（新）';
+    const saving = c.save();
+    const patch = h.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/groups/11'));
+    expect('eyebrow' in patch.request.body || 'intro' in patch.request.body).toBe(false);
+    patch.flush({ id: '11', version: '2' });
+    await Promise.resolve();
+    h.expectOne((r) => r.method === 'GET').flush({ divisions: [division], groups: [group], categories: [] });
+    await saving;
+  });
+
   it('deletes an empty parent category after confirmation', async () => {
     const f = await page({ divisions: [division], groups: [group], categories: [] }), c = f.componentInstance;
     const confirmSpy = vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);

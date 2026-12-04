@@ -1,8 +1,8 @@
 <section class="products" [attr.data-division]="divisionSlug">
   <header class="product-heading">
-    <p class="eyebrow">{{ division?.eyebrow || 'PRODUCTS & SERVICES' }}</p>
-    <h1>{{ title }}</h1>
-    @if (division?.intro) { <p class="heading-note">{{ division?.intro }}</p> }
+    @if (heading().eyebrow) { <p class="eyebrow">{{ heading().eyebrow }}</p> }
+    <h1>{{ heading().name }}</h1>
+    @if (heading().intro) { <p class="heading-note">{{ heading().intro }}</p> }
   </header>
   <section class="catalog-navigation" aria-label="商品分類導覽">
     <div class="navigation-row">
@@ -121,17 +121,12 @@
             @if (f.availability === 'sold_out') {
               <span class="sold-out">售完</span>
             }
+            <span class="card-cta" aria-hidden="true">查看商品</span>
           </div>
           <div class="product-info sf-card-body">
             <h3 class="sf-card-name">
               <a [routerLink]="['/products/family', f.familyId]">{{ f.name }}</a>
             </h3>
-            <p class="family-specs sf-card-meta" [title]="f.labels.join(' / ')">
-              @if (f.variantCount > 1) {
-                <span class="spec-count">{{ f.variantCount }} 種規格</span>
-              }
-              <span class="spec-labels">{{ f.labels.join(' / ') }}</span>
-            </p>
             <app-product-price class="sf-card-price" [summary]="price(f)" [compact]="true" [catalogMode]="true" />
           </div>
         </article>

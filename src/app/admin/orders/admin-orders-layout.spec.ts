@@ -77,6 +77,20 @@ describe('order management layout and filter presentation', () => {
     expect(api.getOrders).toHaveBeenCalledTimes(count + 1);
     expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'history', 'all', '', '');
   });
+  it('searches order numbers as they are typed, sending one request after a short pause', () => {
+    vi.useFakeTimers();
+    try {
+      const { c, api } = setup();
+      const before = api.getOrders.mock.calls.length;
+      c.queueOrderSearch('8');
+      c.queueOrderSearch('80');
+      c.queueOrderSearch('801');
+      expect(api.getOrders).toHaveBeenCalledTimes(before);
+      vi.advanceTimersByTime(400);
+      expect(api.getOrders).toHaveBeenCalledTimes(before + 1);
+      expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'ongoing', 'all', '801', '');
+    } finally { vi.useRealTimers(); }
+  });
   it('keeps release-mode empty guidance consistent with its available workflow', () => {
     const { f, c } = setup([], true);
     expect(f.nativeElement.querySelector('.orders-page-header a').getAttribute('href')).toBe('/admin/payments');

@@ -53,6 +53,9 @@ const ISSUES: Record<string, string> = {
             <h3>{{ label() }}</h3>
             @if (r.ok) { <span class="state ok" role="status">紀錄核對一致</span> }
             @else { <span class="state bad" role="alert">紀錄核對異常</span> }
+            <button type="button" class="icon close-result" aria-label="關閉查詢結果" title="關閉" (click)="closeResult()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
           </div>
           <dl class="metrics">
             <div class="main"><dt>可用點數</dt><dd>{{ r.ledger.available | number }}</dd></div>
@@ -101,6 +104,8 @@ export class AdminPointsRelease {
     this.points.watchIdentity(() => { this.result.set(null); this.error.set('登入身分已變更，請重新整理頁面。'); }, inject(DestroyRef));
   }
   issueName(code: string) { return ISSUES[code] ?? '其他異常'; }
+  /** Clears the lookup so the panel is back to just the search box. */
+  closeResult() { this.result.set(null); this.label.set(''); this.error.set(''); this.who = ''; }
 
   async lookup() {
     const who = this.who.trim();

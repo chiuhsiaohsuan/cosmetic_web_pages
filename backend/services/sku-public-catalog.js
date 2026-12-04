@@ -357,9 +357,15 @@ async function legacy(c, skuId, settings) {
   return { source: 'v2', family: f, selectedSkuId: skuId };
 }
 async function divisions(c) {
-  const [rows] = await c.query(
-    "SELECT CAST(id AS CHAR) AS id,code,name,CAST(version AS CHAR) AS version FROM business_divisions WHERE is_active=1 AND show_in_nav=1 AND code IN ('beauty','food','agriculture') ORDER BY sort_order,id",
-  );
+  const sql = (copy) =>
+    `SELECT CAST(id AS CHAR) AS id,code,name,${copy},CAST(version AS CHAR) AS version FROM business_divisions WHERE is_active=1 AND show_in_nav=1 AND code IN ('beauty','food','agriculture') ORDER BY sort_order,id`;
+  let rows;
+  try {
+    [rows] = await c.query(sql('eyebrow,intro'));
+  } catch (e) {
+    if (!(e && (e.code === 'ER_BAD_FIELD_ERROR' || e.errno === 1054))) throw e; // before 053: no page copy yet
+    [rows] = await c.query(sql('NULL AS eyebrow,NULL AS intro'));
+  }
   if (!rows.length) return { items: [] };
   const [groups] = await c.query(
     "SELECT CAST(g.id AS CHAR) AS id,CAST(g.division_id AS CHAR) AS division_id,g.name FROM product_category_groups g JOIN business_divisions d ON d.id=g.division_id WHERE g.is_active=1 AND d.is_active=1 AND d.show_in_nav=1 AND d.code IN ('beauty','food','agriculture') ORDER BY g.sort_order,g.id",
@@ -372,6 +378,8 @@ async function divisions(c) {
       divisionId: V.id(d.id),
       code: d.code,
       name: d.name,
+      eyebrow: d.eyebrow || '',
+      intro: d.intro || '',
       version: V.version(d.version),
       groups: groups
         .filter((g) => g.division_id === d.id)

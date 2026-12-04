@@ -10,6 +10,10 @@
 .result { margin-top: 20px; padding-top: 20px; border-top: 1px solid #e3e8e4; }
 .result-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .result-head h3 { margin: 0; font-size: 16px; }
+.close-result { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: 0 0 0 auto; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; color: #5a6b5c; cursor: pointer; transition: background .18s, color .18s, border-color .18s; }
+.close-result svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.close-result:hover { border-color: #d5ddd3; background: #f1f5ef; color: #2f4a37; }
+.close-result:focus-visible { outline: 2px solid #31533c; outline-offset: 2px; }
 .state { padding: 3px 10px; border-radius: 999px; font-size: 12px; }
 .state.ok { background: #e3efe4; color: #2f6b43; }
 .state.bad { background: #f6ebe9; color: #8b3d35; }

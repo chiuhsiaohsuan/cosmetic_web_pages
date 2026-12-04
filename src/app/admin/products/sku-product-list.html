@@ -2,6 +2,13 @@
   <header class="page-header">
     <div><h1>商品管理</h1></div>
     <div class="header-actions">
+      @if (!isService()) {
+        <button type="button" class="action-info export-stock" (click)="exportStock()" [disabled]="exporting() || loading()"
+          title="依目前分頁與篩選條件，匯出所有商品規格的系統庫存（Excel 可開啟），供實際盤點使用">
+          {{ exporting() ? '匯出中…' : '匯出盤點表' }}
+        </button>
+        <app-stocktake-import (changed)="load()" />
+      }
       <a class="admin-secondary-link admin-action-link" routerLink="/admin/product-categories">商品分類</a>
       @if (isService()) {
         <a class="admin-primary-link admin-action-create" routerLink="/admin/services/new">＋ 新增療程</a>
@@ -18,7 +25,7 @@
   </nav>
 
   <form class="filters admin-form-card" (ngSubmit)="applyFilters()">
-    <label>搜尋<input name="q" [(ngModel)]="search" [placeholder]="isService() ? '療程名稱' : '商品名稱或商品編號'" maxlength="100" /></label>
+    <label>搜尋<input name="q" type="search" [(ngModel)]="search" (ngModelChange)="queueSearch()" [placeholder]="isService() ? '療程名稱' : '商品名稱或商品編號'" maxlength="100" /></label>
     <label>分類
       <select name="category" [(ngModel)]="categoryId" (ngModelChange)="applyFilters()">
         <option value="">全部</option>
@@ -36,7 +43,6 @@
     </label>
     }
     <div class="filter-actions">
-      <button type="submit">搜尋</button>
       @if (hasFilters()) { <button type="button" class="secondary" (click)="clearFilters()">清除</button> }
     </div>
   </form>

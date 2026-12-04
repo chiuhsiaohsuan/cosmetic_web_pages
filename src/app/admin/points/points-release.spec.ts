@@ -38,6 +38,11 @@ describe('points page (release)', () => {
     expect(text).toContain('王小美（會員 #4）');
     expect(text).toContain('1,700');
     expect(text).toContain('點數批次與紀錄不一致');
+    (f.nativeElement.querySelector('.close-result') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(c.result()).toBeNull();
+    expect(c.who).toBe('');
+    expect(f.nativeElement.querySelector('.metrics')).toBeNull();
   });
 
   it('says so when no member has that email', async () => {

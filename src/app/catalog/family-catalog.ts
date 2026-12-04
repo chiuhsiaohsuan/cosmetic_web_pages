@@ -42,6 +42,15 @@ export class FamilyCatalog {
   divisionSlug = this.route.snapshot.data['division'] || '';
   division = divisionFor(this.divisionSlug);
   title = this.division?.name || '商品與服務';
+  /**
+   * The heading of a division page: name, eyebrow and intro as set in 後台 › 商品分類 once the list has loaded;
+   * until then the built-in name and eyebrow (no intro, so text the admin removed never flashes up).
+   */
+  heading = computed(() => {
+    const live = this.divisionSlug ? this.divisions().find((d) => d.code === this.divisionSlug) : undefined;
+    if (live) return { eyebrow: live.eyebrow ?? '', name: live.name, intro: live.intro ?? '' };
+    return { eyebrow: this.division?.eyebrow || 'PRODUCTS & SERVICES', name: this.title, intro: '' };
+  });
   price = displayPrice;
   groups = computed(() =>
     this.divisions()

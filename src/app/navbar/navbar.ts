@@ -26,7 +26,7 @@ import { CatalogApi } from '../catalog/catalog-api';
 export class Navbar implements OnInit {
   releaseUI=inject(COMMERCE_RELEASE_UI);
   /** Only divisions the back office has switched on (啟用 + 顯示在前台選單); none are listed until the API answers. */
-  divisions=signal<readonly (typeof BUSINESS_DIVISIONS)[number][]>([]);
+  divisions=signal<{ slug: string; name: string; description: string }[]>([]);
   private catalog=inject(CatalogApi);
   private suppressProductHover=false;
   openProducts(){if(!this.suppressProductHover&&window.innerWidth>1024&&window.matchMedia('(hover:hover)').matches)this.productOpen.set(true);}
@@ -165,8 +165,11 @@ export class Navbar implements OnInit {
   ngOnInit() {
     this.catalog.divisions().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (response) => {
-        const live = new Set(response.items.map((d) => d.code));
-        this.divisions.set(BUSINESS_DIVISIONS.filter((d) => live.has(d.slug)));
+        // Names and order come from 後台 › 商品分類; the short menu description stays built in.
+        this.divisions.set(response.items.flatMap((d) => {
+          const known = BUSINESS_DIVISIONS.find((b) => b.slug === d.code);
+          return known ? [{ slug: d.code, name: d.name || known.name, description: known.description }] : [];
+        }));
       },
       error: () => this.divisions.set([]),
     });
