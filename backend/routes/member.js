@@ -80,6 +80,10 @@ function createMemberRouter({ pool, verifyToken, env = process.env, service, mai
     };
   }
   router.use(verifyToken);
+  router.get(
+    '/profile',
+    handle('MEMBER_PROFILE_ENABLED', (s, c) => s.getProfile(c)),
+  );
   router.patch(
     '/profile',
     handle('MEMBER_PROFILE_ENABLED', (s, c, req) => s.updateProfile(c, req.body)),

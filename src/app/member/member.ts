@@ -34,6 +34,7 @@ export class Member {
     name: '',
     email: '',
     phone: '',
+    birthday: '',
     oldPassword: '',
     newPassword: '',
     confirmPassword: '',
@@ -65,12 +66,14 @@ export class Member {
     }));
     this.initialProfile = this.profileSnapshot();
     this.loading.set(false);
+    if (this.api.features.profile) this.loadProfile();
     this.auth.loginStatus$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((loggedIn) => {
       if (!loggedIn) {
         this.user.set({
           name: '',
           email: '',
           phone: '',
+          birthday: '',
           oldPassword: '',
           newPassword: '',
           confirmPassword: '',
@@ -93,7 +96,27 @@ export class Member {
     else if (location.hash === '#addresses') this.section.set('addresses');
   }
   private profileSnapshot() {
-    return JSON.stringify({ name: this.user().name, phone: this.user().phone });
+    return JSON.stringify({ name: this.user().name, phone: this.user().phone, birthday: this.user().birthday });
+  }
+  /** 今天 (Taipei): the latest birthday that can be entered. */
+  readonly today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+  birthdayLoaded = signal(false);
+  /** The birthday is kept only in the database: read it (with the stored name and phone) when the page opens. */
+  private loadProfile() {
+    const id = this.memberId;
+    this.api
+      .readProfile()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (p) => {
+          if (this.auth.getUser()?.id !== id) return;
+          const untouched = this.initialProfile === this.profileSnapshot();
+          this.user.update((u) => ({ ...u, birthday: p.birthday ?? '', ...(untouched ? { name: p.name, phone: p.phone } : {}) }));
+          if (untouched) this.initialProfile = this.profileSnapshot();
+          this.birthdayLoaded.set(true);
+        },
+        error: () => this.birthdayLoaded.set(false),
+      });
   }
   dirty() {
     return (
@@ -129,20 +152,26 @@ export class Member {
     this.profileError.set('');
     this.profileMessage.set('');
     const name = this.user().name.trim(),
-      phone = this.user().phone.trim();
+      phone = this.user().phone.trim(),
+      birthday = this.user().birthday;
     if (!name || name.length > 50 || !phoneValid(phone)) {
       this.profileError.set('請填寫 1～50 字姓名與有效的台灣電話。');
       return;
     }
+    if (birthday && (!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || birthday < '1900-01-01' || birthday > this.today)) {
+      this.profileError.set('請填寫正確的生日。');
+      return;
+    }
     this.profileBusy.set(true);
     this.api
-      .profile(name, phone)
+      // Send the birthday only once it was read, so a failed read never clears the stored one.
+      .profile(name, phone, this.birthdayLoaded() ? birthday || null : undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (r) => {
           this.profileBusy.set(false);
           if (this.auth.getUser()?.id !== this.memberId) return;
-          this.user.update((u) => ({ ...u, name: r.name, phone: r.phone }));
+          this.user.update((u) => ({ ...u, name: r.name, phone: r.phone, ...(r.birthday !== undefined ? { birthday: r.birthday ?? '' } : {}) }));
           this.auth.setUser({ ...this.auth.getUser(), name: r.name, phone: r.phone });
           this.initialProfile = this.profileSnapshot();
           this.profileMessage.set('基本資料已由伺服器儲存。');

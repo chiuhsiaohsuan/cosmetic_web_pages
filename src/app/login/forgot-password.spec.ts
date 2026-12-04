@@ -17,4 +17,12 @@ describe('Forgot password offline HTTP',()=>{
     c.email='synthetic@example.invalid';c.sendResetEmail();h.expectOne(r=>r.url.endsWith('/forgot-password')).flush({}, {status:503,statusText:'Unavailable'});
     expect(c.unknown).toBe(true);c.sendResetEmail();h.expectNone(r=>r.url.endsWith('/forgot-password'));
   });
+  it('leaves 處理中… once the request is accepted', async ()=>{
+    const fx=TestBed.createComponent(ForgotPassword),h=TestBed.inject(HttpTestingController);await fx.whenStable();
+    fx.componentInstance.email='synthetic@example.invalid';fx.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));fx.detectChanges();
+    const button=()=>fx.nativeElement.querySelector('button[type=submit]').textContent.trim();
+    expect(button()).toBe('處理中…');
+    h.expectOne(r=>r.url.endsWith('/forgot-password')).flush({accepted:true});await fx.whenStable();
+    expect(button()).toBe('申請重設密碼');expect(fx.nativeElement.querySelector('[role=status]').textContent).toContain('申請已受理');
+  });
 });

@@ -56,14 +56,14 @@
     <p><a class="member-link" routerLink="/member/points/redemptions">查看點數兌換歷史與訂單 →</a></p>
   </section>
 
-  @if(releaseUI){<section aria-labelledby="pending-title"><h2 id="pending-title">待生效批次</h2>
+  @if(releaseUI){<section aria-labelledby="pending-title"><h2 id="pending-title">待生效點數</h2>
     @switch(pendingLots().state){
-      @case('loading'){<p role="status">正在載入待生效批次…</p>}
+      @case('loading'){<p role="status">正在載入待生效點數…</p>}
       @case('error'){<p class="error" role="alert">{{message($any(pendingLots()).why)}}</p>}
       @case('ok'){
-        @if(!$any(pendingLots()).data.length){<p>目前沒有待生效批次。</p>}
+        @if(!$any(pendingLots()).data.length){<p>目前沒有待生效點數。</p>}
         <ul class="lots">@for(lot of $any(pendingLots()).data;track lot.lotId){<li><strong>{{lot.remaining | number}} 點待生效</strong><span>預計生效：{{lot.maturesAt | date:'yyyy/MM/dd HH:mm:ss':'+0800'}}（台北）</span>@if(lot.awaitingActivation){<span>已達預計時間，仍待系統核對訂單、退款與入帳條件，尚不可使用。</span>}</li>}</ul>
-        @if(pendingHasMore()){<p class="meta">目前列出最早 100 筆待生效批次；點數總覽仍包含全部餘額。</p>}
+        @if(pendingHasMore()){<p class="meta">目前列出最早 100 筆待生效點數；點數總覽仍包含全部餘額。</p>}
       }
     }
   </section>}

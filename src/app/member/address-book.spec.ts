@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { AddressBook } from './address-book';
 import { AddressFields, addressErrors, emptyAddress, RECIPIENT_AREAS } from './address-fields';
 import { MEMBER_FEATURES } from './member-api';
+import { AuthService } from '../services/auth';
 import { environment } from '../../enviroments/enviroment';
 import { vi } from 'vitest';
 export const validAddress = {
@@ -43,6 +44,13 @@ describe('AddressBook Mock lifecycle', () => {
     http.expectOne(url).flush(rows);
     return f;
   }
+  it('同會員資料 fills the recipient name and phone from the member profile', async () => {
+    TestBed.inject(AuthService).setUser({ id: 3, name: '會員本人', phone: '0922333444', role: 'member' } as never);
+    const f = setup(), c = f.componentInstance;
+    await c.edit();
+    c.useMemberContact();
+    expect(c.draft()).toEqual(expect.objectContaining({ recipientName: '會員本人', phone: '0922333444', county: '' }));
+  });
   it('adds only after a successful server response and reads the server list back', async () => {
     const f = setup(),
       c = f.componentInstance;

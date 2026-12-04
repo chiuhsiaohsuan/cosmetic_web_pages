@@ -35,13 +35,19 @@ export class MemberApi {
   private unavailable() {
     return throwError(() => ({ status: 503, error: { code: 'NOT_AVAILABLE' } }));
   }
-  profile(name: string, phone: string) {
+  profile(name: string, phone: string, birthday?: string | null) {
     return this.features.profile
-      ? this.http.patch<{ name: string; phone: string }>(
+      ? this.http.patch<{ name: string; phone: string; birthday?: string | null }>(
           this.url + '/profile',
-          { name, phone },
+          birthday === undefined ? { name, phone } : { name, phone, birthday },
           { withCredentials: true },
         )
+      : this.unavailable();
+  }
+  /** 基本資料 as stored, including the birthday (which the login session does not carry). */
+  readProfile() {
+    return this.features.profile
+      ? this.http.get<{ name: string; phone: string; birthday: string | null }>(this.url + '/profile', { withCredentials: true })
       : this.unavailable();
   }
   addresses() {

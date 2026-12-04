@@ -37,6 +37,20 @@ test('profile only accepts validated name and phone; does not write email or sen
   ])
     await assert.rejects(f.service.updateProfile(c, body));
 });
+test('基本資料 reads and saves the birthday; leaving it out keeps the stored one', async () => {
+  const f = fixture(),
+    c = f.context();
+  assert.deepEqual(await f.service.getProfile(c), { name: 'Synthetic', phone: '0912345678', birthday: null });
+  assert.deepEqual(await f.service.updateProfile(c, { name: '甲', phone: '0912345678', birthday: '1990-02-28' }), {
+    name: '甲', phone: '0912345678', birthday: '1990-02-28',
+  });
+  await f.service.updateProfile(c, { name: '乙', phone: '0912345678' });
+  assert.equal((await f.service.getProfile(c)).birthday, '1990-02-28');
+  for (const birthday of ['1990-02-30', '1899-12-31', '2999-01-01', '1990/02/28', 19900228])
+    await assert.rejects(f.service.updateProfile(c, { name: '甲', phone: '0912345678', birthday }), /生日/);
+  await f.service.updateProfile(c, { name: '甲', phone: '0912345678', birthday: '' });
+  assert.equal((await f.service.getProfile(c)).birthday, null);
+});
 test('first address defaults; later addresses do not replace it; reads are private', async () => {
   const f = fixture(),
     c = f.context();

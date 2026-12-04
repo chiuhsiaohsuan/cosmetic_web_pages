@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Navbar } from './navbar';
 import { AuthService } from '../services/auth';
+import { SkuCartStore } from '../catalog/sku-cart';
 
 describe('Navbar', () => {
   let component: Navbar;
@@ -58,6 +59,16 @@ describe('Navbar', () => {
     f.componentInstance.productOpen.set(true); f.detectChanges();
     const links = [...f.nativeElement.querySelectorAll('.product-links a strong')].map((s: any) => s.textContent);
     expect(links).toEqual(['承檍好食', '美妝保養']);
+  });
+  it('counts the items in the new product cart on the cart icon', () => {
+    const http = TestBed.inject(HttpTestingController);
+    http.match((r) => r.url.endsWith('/cart/capabilities')).forEach((r) => r.flush({ cartEnabled: true, checkoutAllowed: false }));
+    const store = TestBed.inject(SkuCartStore);
+    store.lines.set([{ quantity: 2 }, { quantity: 1 }] as never);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.cart-link .badge').textContent.trim()).toBe('3');
+    store.lines.set([]); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.cart-link .badge')).toBeNull();
   });
   it('product disclosure opens by button, closes on Escape and outside click, and retains all-products link', () => {
     fixture.detectChanges();

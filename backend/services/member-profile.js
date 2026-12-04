@@ -149,6 +149,12 @@ function createMemberService({
     };
   }
   return {
+    /** 基本資料 as stored: name, phone and birthday (the session copy has no birthday). */
+    getProfile: (context) =>
+      tx(context, async (r, user) => {
+        const p = await r.profile(user.id);
+        return { name: p?.name ?? '', phone: p?.phone ?? '', birthday: p?.birthday || null };
+      }),
     async updateProfile(context, body) {
       const p = v.profile(body);
       return tx(context, async (r, user) => {

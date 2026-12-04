@@ -40,11 +40,12 @@ function memberPoints(points: PointsService, auth: AuthService, destroy: Destroy
     } @else if (!items().length) {
       <p class="state">兌換商品準備中，敬請期待。</p>
     } @else {
-      <div class="grid sf-grid">
+      <div class="grid sf-grid mall-grid">
         @for (i of items(); track i.skuId) {
-          <a class="card sf-card" [routerLink]="['/points-mall/item', i.skuId]">
-            <span class="image sf-card-image"><img [src]="api.publicImage(i.imageId)" [alt]="i.name" loading="lazy" (error)="fallback($event)" />
-              @if (i.stock === 0) { <span class="sold-out">已兌換完畢</span> }</span>
+          <a class="card sf-card" [class.is-sold-out]="i.stock === 0" [routerLink]="['/points-mall/item', i.skuId]">
+            <span class="image sf-card-image"><img [src]="api.publicImage(i.imageId)" [alt]="i.name" loading="lazy" draggable="false" (error)="fallback($event)" />
+              @if (i.stock === 0) { <span class="sold-out">已兌換完畢</span> }
+              <span class="card-cta" aria-hidden="true">查看商品</span></span>
             <span class="info sf-card-body">
               <span class="name sf-card-name">{{ i.name }}</span>
               @if (i.label && i.label !== '標準') { <span class="label sf-card-meta">{{ i.label }}</span> }
