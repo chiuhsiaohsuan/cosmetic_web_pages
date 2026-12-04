@@ -285,6 +285,13 @@ describe('D2-B route source and SKU selection', () => {
     expect(c.legacy()).toBe(true);
     expect(api.legacySku).toHaveBeenCalledWith('701');
   });
+  it('the division heading uses the name, eyebrow and intro set in 後台 › 商品分類', () => {
+    const c0 = TestBed.runInInjectionContext(() => new FamilyCatalog());
+    expect(c0.heading()).toEqual({ eyebrow: 'BEAUTY & CARE', name: '美妝・保養・美容', intro: '' }); // nothing loaded: built-in name, no intro
+    api.divisions.mockReturnValue(of({ items: [{ divisionId: '1', code: 'beauty', name: '美妝保養', eyebrow: '', intro: '每天好好照顧自己。', version: '1', groups: [] }] }));
+    const c = TestBed.runInInjectionContext(() => new FamilyCatalog());
+    expect(c.heading()).toEqual({ eyebrow: '', name: '美妝保養', intro: '每天好好照顧自己。' });
+  });
   it('list filtering and numbered pages are server queries and reset the page when filters change', () => {
     api.list.mockReturnValue(
       of({ items: [family()], total: '81', nextCursor: 'opaque', checkoutAllowed: false }),

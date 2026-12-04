@@ -65,6 +65,12 @@
       - **驗證：** 900 = tables 90、fk 184、checks 110（其餘不變：triggers 55、views 1、routines 1、auditView 2）；`SHOW GRANTS FOR 'cosmetic_v2_app'@'127.0.0.1'` 多一行 `GRANT SELECT, INSERT ON cosmetic_v2.order_payment_groups`。
       - **回退：** 表內只有合併關係、沒有金額或狀態，必要時可在沒有資料時 `DROP TABLE cosmetic_v2.order_payment_groups;`（後端會自動視為沒有合併匯款）。
       - **演練站已驗證（2026-12-03）：** 套用後 900 = 90／184／110；購物車同時買商品（#9，NT$ 870）與療程（#10，NT$ 1,600）→ 一次結帳建立合併匯款 #9 → 會員申報一次 NT$ 2,470 → 後台「確認整筆收款」一次 → 兩張皆「已付款／已成立」，療程開放預約。另驗證「只換點數商品（郵局運費 NT$ 80）＋療程（NT$ 1,600）」：合併匯款 #11 → 會員申報一次 NT$ 1,680（含匯款時間）→ 後台確認一次 → 兌換單運費核帳完成並扣點（`paid`），療程已付款可預約，兩筆申報同為末五碼 24680。
+- [ ] **053 事業部副標（2026-12-04 新增，baseline-9，增量升級）：** `business_divisions` 新增兩個可空欄位 `eyebrow`（英文小標，60 字）、`intro`（副標，200 字），改在後台「商品分類 › 編輯事業部」編輯；既有的美妝／食品／生技三筆會填入目前前台顯示的文字，所以畫面不會變。沒有新增資料表、外鍵、check 或權限（站台帳號原本就能 UPDATE 這張表）。
+      - **時機：** 在主機部署含副標功能的後端**之前**執行。後端若先上也不會壞：前後台照常運作，只是不顯示副標，在後台儲存副標會提示「資料庫尚未套用 053」。
+      - **指令（root，socket）：** 先核對雜湊 `sha256sum backend/schema/cosmetic_v2/053-division-copy.sql` = `5280434e136d3a443b61465a07d5733c45f42e60941a2dcbf2aca9860a4f0491`，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/053-division-copy.sql`。
+      - **驗證：** 900 仍為 tables 90、fk 184、checks 110；`sudo mysql -e "SELECT code,eyebrow,intro FROM cosmetic_v2.business_divisions"` 美妝／食品／生技三筆有文字，療程為 NULL。
+      - **回退：** 不需要回退；舊版後端不讀這兩個欄位。若一定要移除：`ALTER TABLE cosmetic_v2.business_divisions DROP COLUMN intro, DROP COLUMN eyebrow;`。
+      - **演練站已驗證（2026-12-04）：** 套用後 900 = 90／184／110；後台把美妝的副標改成其他文字並儲存 → 前台 /products/beauty 立即顯示新副標 → 改回原文也正常。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

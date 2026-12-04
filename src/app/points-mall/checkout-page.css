@@ -100,3 +100,10 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,su
 .pm-group p { margin: 0 0 10px; }
 
 .delivery-kind { margin-left: 8px; color: #7b8577; font-size: 12px; font-weight: 400; }
+/* Small icon-only actions (逾期待匯款訂單: 重新檢查 / 收合). */
+.pm-head-actions{display:inline-flex;align-items:center;gap:6px}
+.pm-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:1px solid transparent;border-radius:50%;background:transparent;color:#5a6b5c;cursor:pointer;transition:background .18s,color .18s,border-color .18s}
+.pm-icon-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pm-icon-btn:hover:not(:disabled){border-color:#d5ddd3;background:#f1f5ef;color:#2f4a37}
+.pm-icon-btn:focus-visible{outline:2px solid #31533c;outline-offset:2px}
+.pm-icon-btn:disabled{opacity:.4;cursor:default}

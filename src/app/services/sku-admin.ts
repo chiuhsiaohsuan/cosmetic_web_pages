@@ -3,7 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../enviroments/enviroment';
 import { ContentLayout } from '../shared/product-content-v2';
 
-export interface TaxonomyDivision { id: string; code: string; name: string; sort_order: number; is_active: boolean; show_in_nav: boolean; version: string; }
+export interface TaxonomyDivision { id: string; code: string; name: string; eyebrow?: string | null; intro?: string | null; sort_order: number; is_active: boolean; show_in_nav: boolean; version: string; }
 export interface TaxonomyGroup { id: string; division_id: string | null; name: string; slug: string; sort_order: number; is_active: boolean; show_in_nav: boolean; version: string; }
 export interface TaxonomyCategory { id: string; division_id: string | null; group_id: string | null; name: string; slug: string; sort_order: number; is_active: boolean; show_in_nav: boolean; version: string; }
 export interface TaxonomyData { divisions: TaxonomyDivision[]; groups: TaxonomyGroup[]; categories: TaxonomyCategory[]; }
@@ -66,10 +66,10 @@ export class SkuAdminApi {
   taxonomy() {
     return this.http.get<TaxonomyData>(this.taxonomyBase, { withCredentials: true });
   }
-  createDivision(body: { code: string; name: string; sortOrder: number; isActive: boolean; showInNav: boolean }) {
+  createDivision(body: { code: string; name: string; eyebrow?: string; intro?: string; sortOrder: number; isActive: boolean; showInNav: boolean }) {
     return this.http.post<{ id: string; version: string }>(`${this.taxonomyBase}/divisions`, body, { withCredentials: true, headers: this.headers() });
   }
-  patchDivision(id: string, body: { expectedVersion: string; name: string; sortOrder: number; isActive: boolean; showInNav: boolean }) {
+  patchDivision(id: string, body: { expectedVersion: string; name: string; eyebrow?: string; intro?: string; sortOrder: number; isActive: boolean; showInNav: boolean }) {
     return this.http.patch<{ id: string; version: string }>(`${this.taxonomyBase}/divisions/${encodeURIComponent(id)}`, body, { withCredentials: true, headers: this.headers() });
   }
   createGroup(body: { divisionId: string; name: string; slug: string; sortOrder: number; isActive: boolean; showInNav: boolean }) {

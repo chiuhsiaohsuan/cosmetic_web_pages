@@ -17,9 +17,9 @@
         name="orderId"
         type="search"
         [ngModel]="orderIdSearch()"
-        (ngModelChange)="orderIdSearch.set($event)"
+        (ngModelChange)="queueOrderSearch($event)"
         placeholder="輸入編號，例如 #801"
-        [disabled]="loading() || saving()"
+        [disabled]="saving()"
         autocomplete="off"
       />
     </div>
@@ -54,8 +54,7 @@
       </select>
     </div>
     <div class="filter-actions">
-      <button type="submit" [disabled]="loading() || saving()">查詢訂單</button
-      ><button
+      <button
         type="button"
         class="secondary"
         (click)="clearSearch()"

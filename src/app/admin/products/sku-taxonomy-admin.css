@@ -130,7 +130,8 @@ button.link {
 /* The form fills the dialog; a fixed min-width wider than the dialog's content box caused a horizontal scrollbar. */
 .taxonomy-dialog { box-sizing: border-box; overflow-x: hidden; }
 .taxonomy-dialog form { min-width: 0; gap: 14px; }
-.taxonomy-dialog input:not([type='checkbox']) { box-sizing: border-box; width: 100%; }
+.taxonomy-dialog :is(input:not([type='checkbox']), textarea) { box-sizing: border-box; width: 100%; }
+.taxonomy-dialog textarea { min-height: 64px; resize: vertical; font: inherit; line-height: 1.6; }
 .dialog-actions { justify-content: flex-end; margin-top: 6px; }
 :host .dialog-actions .danger { margin-right: auto; border: 1px solid #c9a9a4 !important; background: #fff !important; color: #a23b2f !important; }
 :host .dialog-actions .danger:hover:not(:disabled) { background: #fbf1ef !important; }

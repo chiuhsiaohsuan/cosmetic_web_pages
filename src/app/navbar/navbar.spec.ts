@@ -47,6 +47,18 @@ describe('Navbar', () => {
     f.componentInstance.productOpen.set(true); f.detectChanges();
     expect([...f.nativeElement.querySelectorAll('.product-links a')].map((a: any) => a.getAttribute('href'))).toEqual(['/products/beauty']);
   });
+  it('shows division names and order as set in 後台 › 商品分類', async () => {
+    const f = TestBed.createComponent(Navbar);
+    f.detectChanges();
+    TestBed.inject(HttpTestingController).match((r) => r.url.endsWith('/business-divisions'))
+      .forEach((r) => r.flush({ items: [
+        { divisionId: '3', code: 'food', name: '承檍好食', version: '1', groups: [] },
+        { divisionId: '1', code: 'beauty', name: '美妝保養', version: '1', groups: [] },
+      ] }));
+    f.componentInstance.productOpen.set(true); f.detectChanges();
+    const links = [...f.nativeElement.querySelectorAll('.product-links a strong')].map((s: any) => s.textContent);
+    expect(links).toEqual(['承檍好食', '美妝保養']);
+  });
   it('product disclosure opens by button, closes on Escape and outside click, and retains all-products link', () => {
     fixture.detectChanges();
     const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('.product-trigger');

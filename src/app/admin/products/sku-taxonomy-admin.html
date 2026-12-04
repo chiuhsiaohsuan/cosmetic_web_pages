@@ -74,6 +74,16 @@
         <label><span class="field-label">名稱<span class="req" aria-hidden="true">*</span></span>
           <input name="name" [(ngModel)]="d.name" [maxlength]="nameLimit[d.level]" required autofocus />
         </label>
+        @if (d.level === 'division' && d.code !== 'treatment') {
+          <label>英文小標
+            <input name="eyebrow" [(ngModel)]="d.eyebrow" maxlength="60" placeholder="例如：BEAUTY & CARE" autocomplete="off" />
+            <small>顯示在事業部頁面名稱上方；留空就不顯示。</small>
+          </label>
+          <label>副標
+            <textarea name="intro" [(ngModel)]="d.intro" maxlength="200" rows="2" placeholder="例如：從每日保養到細緻護理，探索照顧自己的方式。"></textarea>
+            <small>顯示在事業部頁面名稱下方；留空就不顯示。</small>
+          </label>
+        }
         @if (!d.id && d.level !== 'division') {
           <label>網址代稱
             <input name="slug" [(ngModel)]="d.slug" maxlength="120" autocomplete="off" />

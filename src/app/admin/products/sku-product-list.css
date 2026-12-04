@@ -57,3 +57,5 @@
 .product-head > span, .row-link > span { text-align: center !important; justify-self: stretch; }
 .col-name { justify-content: center; }
 .col-edit { text-align: center !important; }
+.header-actions .export-stock { min-height: 42px; }
+.header-actions .stocktake-open { min-height: 42px; }

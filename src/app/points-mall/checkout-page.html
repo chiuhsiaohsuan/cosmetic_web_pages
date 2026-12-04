@@ -118,8 +118,14 @@
           <div class="pm-order-head">
             <h2 id="pm-expiry-title">逾期待匯款訂單</h2>
             <span class="pm-head-actions">
-              <button type="button" class="pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="loadExpiry()">重新檢查</button>
-              @if (!batchPending()) { <button type="button" class="pm-btn pm-ghost" (click)="closeExpiry()">收合</button> }
+              <button type="button" class="icon pm-icon-btn" aria-label="重新檢查" title="重新檢查" [disabled]="locked() || loading()" (click)="loadExpiry()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+              </button>
+              @if (!batchPending()) {
+                <button type="button" class="icon pm-icon-btn" aria-label="收合" title="收合" (click)="closeExpiry()">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+                </button>
+              }
             </span>
           </div>
           @if (batchPending(); as b) {

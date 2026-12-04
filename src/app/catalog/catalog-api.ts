@@ -53,6 +53,9 @@ export interface PublicDivision {
   divisionId: string;
   code: string;
   name: string;
+  /** Page copy from 後台 › 商品分類 ('' = not shown; absent before migration 053). */
+  eyebrow?: string;
+  intro?: string;
   version: string;
   groups: { groupId: string; name: string; categories: { categoryId: string; name: string }[] }[];
 }
@@ -230,6 +233,8 @@ export class CatalogApi {
             !validId(d.divisionId) ||
             !['beauty', 'food', 'agriculture'].includes(d.code) ||
             typeof d.name !== 'string' ||
+            (d.eyebrow !== undefined && typeof d.eyebrow !== 'string') ||
+            (d.intro !== undefined && typeof d.intro !== 'string') ||
             !Array.isArray(d.groups)
           )
             invalid();

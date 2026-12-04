@@ -66,7 +66,15 @@ export class FamilyDetail {
   private pricing = inject(CartService);
   /** Items in the cart (same count as the navbar badge). */
   readonly cartCount = this.pricing.totalQuantity;
-  divisionName(code: string) { return divisionFor(code)?.name ?? ''; }
+  /**
+   * Division names as set in 後台 › 商品分類 (null until loaded: the crumb waits rather than flashing an old name).
+   * A division that is switched off has no page, so it gets no crumb; if the list cannot load, the built-in name is used.
+   */
+  private liveDivisions = signal<Map<string, string> | null>(null);
+  divisionName(code: string) {
+    const live = this.liveDivisions();
+    return live ? (live.get(code) ?? '') : '';
+  }
   private refresh = new Subject<void>();
   family = signal<PublicFamily | null>(null);
   /** Introduction images as full URLs, for the gallery tab. */
@@ -87,6 +95,10 @@ export class FamilyDetail {
   });
   subtotal = computed(() => Number(multiplyMoney(this.pricing.unitPrice(this.selectedPrice()), this.quantity())));
   constructor() {
+    this.api.divisions().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (r) => this.liveDivisions.set(new Map(r.items.map((d) => [d.code, d.name]))),
+      error: () => this.liveDivisions.set(new Map(['beauty', 'food', 'agriculture'].map((c) => [c, divisionFor(c)?.name ?? '']))),
+    });
     combineLatest([
       this.route.paramMap,
       this.route.queryParamMap,
