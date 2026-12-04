@@ -285,16 +285,25 @@ describe('D2-B route source and SKU selection', () => {
     expect(c.legacy()).toBe(true);
     expect(api.legacySku).toHaveBeenCalledWith('701');
   });
-  it('list filtering and next page are server queries and reset cursor when filters change', () => {
+  it('list filtering and numbered pages are server queries and reset the page when filters change', () => {
+    api.list.mockReturnValue(
+      of({ items: [family()], total: '81', nextCursor: 'opaque', checkoutAllowed: false }),
+    );
     const c = TestBed.runInInjectionContext(() => new FamilyCatalog());
     expect(api.list.mock.calls[0][0].division).toBe('beauty');
-    c.next();
-    expect(router.navigate.mock.lastCall[1].queryParams.cursor).toBe('opaque');
+    expect(api.list.mock.calls[0][0].page).toBeUndefined();
+    expect(c.totalPages()).toBe(11);
+    expect(c.pageNumbers()).toEqual([1, 2, 3, 4, null, 11]);
+    c.goToPage(3);
+    expect(router.navigate.mock.lastCall[1].queryParams.page).toBe(3);
+    query.next(convertToParamMap({ page: '6' }));
+    expect(api.list.mock.lastCall[0].page).toBe('6');
+    expect(c.pageNumbers()).toEqual([1, null, 5, 6, 7, null, 11]);
     c.chooseGroup('1');
     expect(router.navigate.mock.lastCall[1].queryParams).toEqual({
       groupId: '1',
       categoryId: null,
-      cursor: null,
+      page: null,
     });
     query.next(convertToParamMap({ search: '找不到', sort: 'price-desc' }));
     expect(api.list.mock.lastCall[0].q).toBe('找不到');

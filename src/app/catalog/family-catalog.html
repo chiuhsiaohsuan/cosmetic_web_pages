@@ -102,7 +102,12 @@
   } @else {
     <div class="product-grid sf-grid">
       @for (f of page()!.items; track f.familyId) {
-        <article class="card sf-card" [attr.data-family]="f.familyId" [attr.data-division]="f.division">
+        <article
+          class="card sf-card"
+          [class.is-sold-out]="f.availability === 'sold_out'"
+          [attr.data-family]="f.familyId"
+          [attr.data-division]="f.division"
+        >
           <div class="image-wrapper sf-card-image">
             <img
               [src]="api.image(f.imageUrl)"
@@ -116,31 +121,57 @@
             @if (f.availability === 'sold_out') {
               <span class="sold-out">售完</span>
             }
-            <a
-              class="view-product"
-              [routerLink]="['/products/family', f.familyId]"
-              [attr.aria-label]="'查看商品：' + f.name"
-              >查看商品</a
-            >
           </div>
           <div class="product-info sf-card-body">
             <h3 class="sf-card-name">
               <a [routerLink]="['/products/family', f.familyId]">{{ f.name }}</a>
             </h3>
             <p class="family-specs sf-card-meta" [title]="f.labels.join(' / ')">
-              {{ f.variantCount }} 種規格 · {{ f.labels.join(' / ') }}
+              @if (f.variantCount > 1) {
+                <span class="spec-count">{{ f.variantCount }} 種規格</span>
+              }
+              <span class="spec-labels">{{ f.labels.join(' / ') }}</span>
             </p>
             <app-product-price class="sf-card-price" [summary]="price(f)" [compact]="true" [catalogMode]="true" />
           </div>
         </article>
       }
     </div>
-    @if (cursor() || page()?.nextCursor) {
+    @if (totalPages() > 1) {
       <nav class="pagination" aria-label="商品分頁">
-        @if (cursor()) {
-          <button (click)="first()">回第一頁</button>
+        <button
+          type="button"
+          class="page-step"
+          aria-label="上一頁"
+          [disabled]="currentPage() === 1"
+          (click)="goToPage(currentPage() - 1)"
+        >
+          ‹
+        </button>
+        @for (n of pageNumbers(); track $index) {
+          @if (n === null) {
+            <span class="page-gap" aria-hidden="true">…</span>
+          } @else {
+            <button
+              type="button"
+              [class.active]="currentPage() === n"
+              [attr.aria-current]="currentPage() === n ? 'page' : null"
+              [attr.aria-label]="'第 ' + n + ' 頁'"
+              (click)="goToPage(n)"
+            >
+              {{ n }}
+            </button>
+          }
         }
-        <button [disabled]="!page()?.nextCursor" (click)="next()">下一頁</button>
+        <button
+          type="button"
+          class="page-step"
+          aria-label="下一頁"
+          [disabled]="currentPage() === totalPages()"
+          (click)="goToPage(currentPage() + 1)"
+        >
+          ›
+        </button>
       </nav>
     }
   }

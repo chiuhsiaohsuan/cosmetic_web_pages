@@ -37,7 +37,8 @@ export class FamilyCatalog {
   sort = signal('default');
   groupId = signal('');
   categoryId = signal('');
-  cursor = signal('');
+  currentPage = signal(1);
+  readonly pageSize = 8;
   divisionSlug = this.route.snapshot.data['division'] || '';
   division = divisionFor(this.divisionSlug);
   title = this.division?.name || '商品與服務';
@@ -47,6 +48,22 @@ export class FamilyCatalog {
       .filter((d) => !this.divisionSlug || d.code === this.divisionSlug)
       .flatMap((d) => d.groups),
   );
+  totalPages = computed(() => Math.max(1, Math.ceil(Number(this.page()?.total || 0) / this.pageSize)));
+  /** 1 … 4 5 6 … 12 — first, last and the pages around the current one; null marks a gap. */
+  pageNumbers = computed<(number | null)[]>(() => {
+    const total = this.totalPages(),
+      cur = this.currentPage(),
+      shown = new Set([1, total, cur - 1, cur, cur + 1].filter((n) => n >= 1 && n <= total));
+    if (cur <= 3) [2, 3, 4].forEach((n) => n <= total && shown.add(n));
+    if (cur >= total - 2) [total - 1, total - 2, total - 3].forEach((n) => n >= 1 && shown.add(n));
+    const sorted = [...shown].sort((a, b) => a - b),
+      out: (number | null)[] = [];
+    sorted.forEach((n, i) => {
+      if (i && n - sorted[i - 1] > 1) out.push(null);
+      out.push(n);
+    });
+    return out;
+  });
   categories = computed(() =>
     this.groups()
       .filter((g) => !this.groupId() || g.groupId === this.groupId())
@@ -66,14 +83,15 @@ export class FamilyCatalog {
           this.sort.set(query.get('sort') || 'default');
           this.groupId.set(query.get('groupId') || '');
           this.categoryId.set(query.get('categoryId') || '');
-          this.cursor.set(query.get('cursor') || '');
-          const filter: Record<string, string> = { sort: this.sort(), limit: '8' };
+          const pageNo = Number(query.get('page') || 1);
+          this.currentPage.set(Number.isSafeInteger(pageNo) && pageNo >= 1 && pageNo <= 10000 ? pageNo : 1);
+          const filter: Record<string, string> = { sort: this.sort(), limit: String(this.pageSize) };
           for (const [k, v] of Object.entries({
             division: this.divisionSlug,
             q: this.search(),
             groupId: this.groupId(),
             categoryId: this.categoryId(),
-            cursor: this.cursor(),
+            page: this.currentPage() > 1 ? String(this.currentPage()) : '',
           }))
             if (v) filter[k] = v;
           this.unavailable.set(false);
@@ -104,7 +122,7 @@ export class FamilyCatalog {
   change(params: Record<string, string | null>) {
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { ...params, cursor: null },
+      queryParams: { ...params, page: null },
       queryParamsHandling: 'merge',
     });
   }
@@ -114,17 +132,14 @@ export class FamilyCatalog {
   clear() {
     this.router.navigate([], { relativeTo: this.route, queryParams: {} });
   }
-  next() {
-    const cursor = this.page()?.nextCursor;
-    if (cursor)
-      this.router.navigate([], {
-        relativeTo: this.route,
-        queryParams: { cursor },
-        queryParamsHandling: 'merge',
-      });
-  }
-  first() {
-    this.change({});
+  goToPage(n: number) {
+    if (n < 1 || n > this.totalPages() || n === this.currentPage()) return;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: n > 1 ? n : null },
+      queryParamsHandling: 'merge',
+    });
+    document.querySelector('.product-toolbar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   retry() {
     this.refresh.next();

@@ -180,6 +180,19 @@ test('search/filter/price cursor pagination has no duplicate family or string-ID
     R.list(c, { limit: '1', sort: 'price-asc', cursor: first.nextCursor + 'tamper' }, settings),
     { code: 'SKU_CURSOR_INVALID' },
   );
+  const pages = await Promise.all(
+    [1, 2, 3].map((page) => R.list(c, { limit: '1', sort: 'price-asc', page: String(page) }, settings)),
+  );
+  assert.deepEqual(
+    pages.map((p) => p.items[0].familyId),
+    [first.items[0].familyId, second.items[0].familyId, pages[2].items[0].familyId],
+  );
+  assert.equal(new Set(pages.map((p) => p.items[0].familyId)).size, 3);
+  assert.equal((await R.list(c, { limit: '1', page: '4' }, settings)).items.length, 0);
+  for (const bad of [{ page: '0' }, { page: '1.5' }, { page: 'x' }, { page: '2', cursor: first.nextCursor }])
+    await assert.rejects(R.list(c, { limit: '1', sort: 'price-asc', ...bad }, settings), {
+      code: 'SKU_QUERY_INVALID',
+    });
   assert.equal((await R.list(c, { q: 'SYN-30' }, settings)).total, '3');
   assert.equal((await R.list(c, { q: 'missing' }, settings)).total, '0');
 });

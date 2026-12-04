@@ -265,6 +265,7 @@ function fixture() {
             (Number(r.regular_min) === price && idSort(r.family_id, id) > 0),
         );
       }
+      if (sql.includes(' OFFSET ')) return [all.slice(args.at(-1), args.at(-1) + args.at(-2))];
       return [sql.includes(' LIMIT ') ? all.slice(0, args.at(-1)) : all];
     }
     if (sql.startsWith('SELECT f.id AS family_id,COUNT(*)'))
