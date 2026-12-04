@@ -1,5 +1,5 @@
 import { sumMoney, multiplyMoney, subtractMoney } from '../shared/money';
-import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { focusFirstInvalid } from '../shared/form-guard';
 import { ServiceCartStore, ServiceCheckoutResult } from '../commerce/service-cart';
 import { AuthService } from '../services/auth';
@@ -17,6 +17,7 @@ import { CatalogApi } from './catalog-api';
 import { SkuCartStore } from './sku-cart';
 import { AddressFields, emptyAddress, addressErrors, phoneValid } from '../member/address-fields';
 import { DeliveryOption, QuoteRecipient } from './sku-cart';
+import { MemberApi, RecipientAddress } from '../member/member-api';
 const emptyStore = () => ({ recipientName: '', phone: '', storeId: '', storeName: '', storeAddress: '' });
 import { SkuOrderPreview } from './sku-order-preview';
 import { Checkout } from '../checkout/checkout';
@@ -95,6 +96,11 @@ export class SkuCartPage {
   pointsShort() { const a = this.available(); return a !== null && a < this.mall.totalPoints(); }
   address = emptyAddress();
   addressError = '';
+  private memberApi = inject(MemberApi);
+  private cd = inject(ChangeDetectorRef);
+  /** The member's 常用收件地址, offered (and the default one filled in) on the checkout form. */
+  readonly savedAddresses = signal<RecipientAddress[]>([]);
+  savedAddressId = '';
   // Methods mode: the chosen admin-managed shipping method and, for store pickup, the store details.
   deliveryCode = '';
   storePickup = emptyStore();
@@ -211,12 +217,56 @@ export class SkuCartPage {
       this.mallApi.capabilities().subscribe({ next: (c) => this.mallDelivery.set(c.enabled ? c.delivery as DeliveryOption[] : []), error: () => this.mallDelivery.set([]) });
     }
     effect(() => {
-      this.store.identityEpoch();
+      const epoch = this.store.identityEpoch();
       this.address = emptyAddress();
       this.addressError = '';
       this.deliveryCode = '';
       this.storePickup = emptyStore();
+      untracked(() => this.prefill(epoch));
     });
+  }
+  /** Signed-in member's own name and phone (not for guest buyers or admins). */
+  memberContact(): { name: string; phone: string } | null {
+    const u = this.auth.getUser();
+    if (!u || u.role === 'guest' || u.role === 'admin') return null;
+    const name = String(u.name ?? '').trim(), phone = String(u.phone ?? '').trim();
+    return name || phone ? { name, phone } : null;
+  }
+  /** Start the form from what the member already has: default saved address, and their name / phone for store pickup. */
+  private prefill(epoch: number) {
+    this.savedAddresses.set([]);
+    this.savedAddressId = '';
+    const me = this.memberContact();
+    if (!me) return;
+    this.storePickup = { ...this.storePickup, recipientName: me.name, phone: me.phone };
+    if (!this.memberApi.features.addresses) return;
+    this.memberApi.addresses().subscribe({
+      next: (list) => {
+        if (epoch !== this.store.identityEpoch()) return;
+        this.savedAddresses.set(list);
+        const pick = list.find((a) => a.isDefault) ?? list[0];
+        const blank = !this.address.recipientName && !this.address.phone && !this.address.county && !this.address.detail;
+        if (pick && blank) this.useSavedAddress(String(pick.id));
+        this.cd.markForCheck();
+      },
+      error: () => this.savedAddresses.set([]),
+    });
+  }
+  useSavedAddress(id: string) {
+    this.savedAddressId = id;
+    const a = this.savedAddresses().find((x) => String(x.id) === id);
+    if (!a) return;
+    this.updateAddress({ ...emptyAddress(), recipientName: a.recipientName, phone: a.phone, county: a.county,
+      district: a.district, postalCode: a.postalCode, detail: a.detail });
+  }
+  /** 同會員資料: recipient name and phone from the member profile. */
+  useMemberContact() {
+    const me = this.memberContact();
+    if (!me) return;
+    if (this.isStorePickup()) {
+      this.updateStore('recipientName', me.name);
+      this.updateStore('phone', me.phone);
+    } else this.updateAddress({ ...this.address, recipientName: me.name, phone: me.phone });
   }
   quote(confirm = false) {
     if (this.methodsMode() && !this.selectedDelivery()) {

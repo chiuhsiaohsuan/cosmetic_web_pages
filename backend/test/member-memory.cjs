@@ -35,6 +35,10 @@ function fixture() {
       traces.push(['user', id]);
       return state.users.find((u) => u.id === id);
     },
+    async profile(id) {
+      const u = state.users.find((x) => x.id === id);
+      return u && { name: u.name, phone: u.phone, birthday: u.birthday ?? null };
+    },
     async updateProfile(id, p) {
       Object.assign(
         state.users.find((u) => u.id === id),

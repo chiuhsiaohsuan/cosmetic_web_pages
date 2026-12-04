@@ -17,7 +17,11 @@ function createMemberRepository(pool) {
     return {
       lockUser: (id) => one('SELECT * FROM users WHERE id=? FOR UPDATE', [id]),
       updateProfile: (id, p) =>
-        rows('UPDATE users SET name=?,phone=? WHERE id=?', [p.name, p.phone, id]),
+        Object.hasOwn(p, 'birthday')
+          ? rows('UPDATE users SET name=?,phone=?,birthday=? WHERE id=?', [p.name, p.phone, p.birthday, id])
+          : rows('UPDATE users SET name=?,phone=? WHERE id=?', [p.name, p.phone, id]),
+      profile: (id) =>
+        one("SELECT name,phone,DATE_FORMAT(birthday,'%Y-%m-%d') AS birthday FROM users WHERE id=?", [id]),
       listAddresses: (id) =>
         rows(
           'SELECT a.*, (d.address_id=a.id) AS is_default FROM member_addresses a LEFT JOIN member_address_defaults d ON d.user_id=a.user_id WHERE a.user_id=? ORDER BY a.id',

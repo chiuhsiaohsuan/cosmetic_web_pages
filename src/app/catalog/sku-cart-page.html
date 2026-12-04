@@ -246,6 +246,9 @@
         @if (isStorePickup()) {
           <fieldset class="store-pickup">
             <legend>超商取貨門市</legend>
+            @if (memberContact()) {
+              <div class="recipient-shortcuts"><button type="button" class="link-button" (click)="useMemberContact()">同會員資料</button></div>
+            }
             <label><span class="field-label">取件人姓名<span class="req" aria-hidden="true">*</span></span>
               <input [ngModel]="storePickup.recipientName" (ngModelChange)="updateStore('recipientName', $event)" maxlength="50" autocomplete="name" required />
             </label>
@@ -266,6 +269,21 @@
             <p class="hint">請先至超商官網查詢門市代碼與名稱後填寫。</p>
           </fieldset>
         } @else if ((!methodsMode() && !mallOnly()) || selectedDelivery()) {
+          @if (memberContact()) {
+            <div class="recipient-shortcuts">
+              @if (savedAddresses().length) {
+                <label class="saved-address">常用收件地址
+                  <select [ngModel]="savedAddressId" (ngModelChange)="useSavedAddress($event)" name="savedAddress">
+                    <option value="" disabled>請選擇常用地址</option>
+                    @for (a of savedAddresses(); track a.id) {
+                      <option [value]="'' + a.id">{{ a.recipientName }}{{ a.isDefault ? '（預設）' : '' }} · {{ a.county }}{{ a.district }}{{ a.detail }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              <button type="button" class="link-button" (click)="useMemberContact()">同會員資料</button>
+            </div>
+          }
           <app-address-fields [value]="address" [attempted]="attempted" (valueChange)="updateAddress($event)" />
         }
         @if (addressError) {

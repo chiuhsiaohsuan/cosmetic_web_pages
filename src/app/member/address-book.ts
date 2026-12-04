@@ -3,6 +3,7 @@ import { dialogs } from '../shared/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, HostListener, inject, signal } from '@angular/core';
 import { MemberApi, RecipientAddress } from './member-api';
+import { AuthService } from '../services/auth';
 import { AddressFields, addressErrors, emptyAddress, fullAddress } from './address-fields';
 @Component({
   selector: 'app-address-book',
@@ -30,15 +31,13 @@ import { AddressFields, addressErrors, emptyAddress, fullAddress } from './addre
           </h3>
           <p>{{ a.phone }}</p>
           <p>{{ format(a) }}</p>
-          <button type="button" (click)="edit(a)" [disabled]="busy()">
-            編輯 {{ a.recipientName }}
-          </button>
-          <button type="button" (click)="makeDefault(a)" [disabled]="busy() || a.isDefault">
-            設為預設
-          </button>
-          <button type="button" (click)="remove(a)" [disabled]="busy()">
-            刪除 {{ a.recipientName }}
-          </button>
+          <div class="actions">
+            <button type="button" (click)="edit(a)" [disabled]="busy()" [attr.aria-label]="'編輯 ' + a.recipientName + ' 的地址'">編輯</button>
+            <button type="button" (click)="makeDefault(a)" [disabled]="busy() || a.isDefault">
+              {{ a.isDefault ? '目前預設' : '設為預設' }}
+            </button>
+            <button type="button" (click)="remove(a)" [disabled]="busy()" [attr.aria-label]="'刪除 ' + a.recipientName + ' 的地址'">刪除</button>
+          </div>
         </article>
       }
     </div>
@@ -49,9 +48,15 @@ import { AddressFields, addressErrors, emptyAddress, fullAddress } from './addre
     }
     @if (draft(); as d) {
       <section aria-label="地址編輯面板" class="editor">
-        <h3>{{ d.id ? '編輯地址' : '新增地址' }}</h3>
+        <div class="editor-head">
+          <h3>{{ d.id ? '編輯地址' : '新增地址' }}</h3>
+          @if (memberContact()) {
+            <button type="button" class="same-as-member" (click)="useMemberContact()" [disabled]="busy()">同會員資料</button>
+          }
+        </div>
         <app-address-fields [value]="d" (valueChange)="draft.set($event)" />
         <p role="status">{{ dirty() ? '地址有未儲存的變更。' : '此地址可獨立編輯與儲存。' }}</p>
+        <div class="actions">
         <button
           type="button"
           (click)="save()"
@@ -68,6 +73,7 @@ import { AddressFields, addressErrors, emptyAddress, fullAddress } from './addre
           <button type="button" (click)="validate()">檢查地址格式（不儲存）</button>
         }
         <button type="button" (click)="cancel()" [disabled]="busy()">取消編輯</button>
+        </div>
       </section>
     }`,
   styleUrl: './member.css',
@@ -85,6 +91,18 @@ export class AddressBook {
   private createKey = crypto.randomUUID();
   pendingRequest = signal<string | null>(null);
   format = fullAddress;
+  private auth = inject(AuthService);
+  /** The member's own name and phone from 會員資料. */
+  memberContact(): { name: string; phone: string } | null {
+    const u = this.auth.getUser();
+    const name = String(u?.name ?? '').trim(), phone = String(u?.phone ?? '').trim();
+    return name || phone ? { name, phone } : null;
+  }
+  /** 同會員資料: fill the recipient name and phone from the member profile. */
+  useMemberContact() {
+    const me = this.memberContact(), d = this.draft();
+    if (me && d) this.draft.set({ ...d, recipientName: me.name, phone: me.phone });
+  }
   ngOnInit() {
     if (this.api.features.addresses) this.load();
   }

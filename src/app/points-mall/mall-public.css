@@ -101,3 +101,32 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .buy-row { flex-wrap: wrap; }
   .buy-row .grow { flex: 1 1 100%; order: -1; }
 }
+
+/* ---- 2026-12-04 list cards: same look as the 商品 list (hairline grid, pale stage with a disc, serif name, 查看商品 on hover) ---- */
+.mall-grid { gap: 0; padding: 0 1px 1px 0; }
+.mall-grid .card { position: relative; margin: 0 -1px -1px 0; border: 1px solid #dcdfd6; border-radius: 0; background: #f7f7f2; box-shadow: none; transform: none; transition: background 240ms ease; }
+.mall-grid .card:hover { z-index: 1; background: #f0f1ea; box-shadow: none; transform: none; }
+.mall-grid .card:focus-visible { outline: 2px solid #31533c; outline-offset: -2px; }
+.mall-grid .card .image { display: flex; align-items: center; justify-content: center; overflow: hidden; background: #f0f4ee; }
+.mall-grid .card .image::after { content: ''; position: absolute; top: 50%; left: 50%; width: 78%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: #dfe6dc; transition: transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1); pointer-events: none; }
+.mall-grid .card .image img { position: relative; z-index: 1; width: 72%; height: 84%; object-fit: contain; transition: transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.mall-grid .card:hover .image img { transform: scale(1.04); }
+.mall-grid .card:hover .image::after { transform: translate(-50%, -50%) scale(1.03); }
+.mall-grid .card.is-sold-out .image img { opacity: .55; filter: grayscale(.6); }
+.mall-grid .card .sold-out { z-index: 2; top: 14px; left: 14px; padding: 4px 12px; border: 0; border-radius: 999px; background: rgba(48, 67, 51, .82); color: #fff; font-size: 12px; letter-spacing: .08em; }
+.mall-grid .card .card-cta { position: absolute; bottom: 7%; left: 50%; z-index: 2; padding: 9px 24px; border-radius: 999px; background: #6b8f78; color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .08em; white-space: nowrap; opacity: 0; transform: translate(-50%, 8px); transition: opacity 240ms ease, transform 240ms ease; pointer-events: none; }
+.mall-grid .card:hover .card-cta, .mall-grid .card:focus-visible .card-cta { opacity: 1; transform: translate(-50%, 0); }
+.mall-grid .card .info { gap: 10px; padding: 26px 20px 24px; }
+.mall-grid .card .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: #3a3f38; font-family: var(--font-heading); font-size: 17px; font-weight: 500; line-height: 1.6; letter-spacing: .04em; }
+.mall-grid .card .points { margin-top: auto; padding-top: 6px; }
+.mall-grid .card:hover .name { text-decoration: none; }
+@media (max-width: 760px) {
+  .mall-grid { gap: 0; }
+  .mall-grid .card .info { gap: 8px; padding: 16px 12px 18px; }
+  .mall-grid .card .name { font-size: 15px; }
+  .mall-grid .card .card-cta { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mall-grid .card .image img, .mall-grid .card .image::after, .mall-grid .card .card-cta { transition: none; }
+  .mall-grid .card:hover .image img { transform: none; }
+}

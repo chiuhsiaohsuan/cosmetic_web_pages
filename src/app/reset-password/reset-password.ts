@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
 import { Location } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { timeout } from 'rxjs';
@@ -20,6 +20,8 @@ export class ResetPasswordComponent {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private location=inject(Location);private destroy=inject(DestroyRef);private timer:ReturnType<typeof setTimeout>|null=null;
+  // The app runs without zone.js: redraw after the reply, or the button stays on 處理中….
+  private cd=inject(ChangeDetectorRef);
   busy=false;unknown=false;completed=false;
 
   token = '';
@@ -70,8 +72,8 @@ export class ResetPasswordComponent {
       next: (res) => {
 
         this.busy=false;this.newPassword='';this.confirmPassword='';
-        if(res?.success!==true){this.unknown=true;this.errorMessage='重設結果尚未確認，請停止送出並先核對登入狀態。';return;}
-        this.completed=true;this.token='';this.message='密碼重設成功，請重新登入。';
+        if(res?.success!==true){this.unknown=true;this.cd.markForCheck();this.errorMessage='重設結果尚未確認，請停止送出並先核對登入狀態。';return;}
+        this.completed=true;this.token='';this.message='密碼重設成功，請重新登入。';this.cd.markForCheck();
 
         this.timer=setTimeout(() => {
           this.router.navigate(['/login']);
@@ -82,6 +84,7 @@ export class ResetPasswordComponent {
       error: (err) => {
         this.busy=false;this.newPassword='';this.confirmPassword='';this.unknown=err.status==null||err.status===0||err.status>=500||err.error?.outcome==='unknown';
         this.errorMessage =this.unknown?'重設結果尚未確認，請停止送出並先核對登入狀態。':err.error?.message || '重設密碼失敗';
+        this.cd.markForCheck();
 
       }
 

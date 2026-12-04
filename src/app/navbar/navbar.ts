@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BUSINESS_DIVISIONS } from '../shared/business-divisions';
 import { AuthService } from '../services/auth';
 import { CartService } from '../services/cart';
+import { SkuCartStore } from '../catalog/sku-cart';
 import { NotificationBell, NotificationStore } from '../member/notifications';
 import { COMMERCE_RELEASE_UI } from '../commerce/commerce-features';
 import { CatalogApi } from '../catalog/catalog-api';
@@ -55,7 +56,8 @@ export class Navbar implements OnInit {
   private cartService = inject(CartService);
   private notifications = inject(NotificationStore);
   private router = inject(Router);
-  cartCount = this.cartService.totalQuantity;
+  private skuCart = inject(SkuCartStore);
+  cartCount = this.skuCart.count;
   /** 漢堡選單 */
   isMenuOpen = signal(false);
 
@@ -163,6 +165,7 @@ export class Navbar implements OnInit {
   constructor(public auth: AuthService) {}
 
   ngOnInit() {
+    this.skuCart.init();
     this.catalog.divisions().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (response) => {
         // Names and order come from 後台 › 商品分類; the short menu description stays built in.

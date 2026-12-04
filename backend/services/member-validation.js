@@ -29,8 +29,26 @@ function phone(value) {
   return p;
 }
 function profile(body) {
-  fields(body, ['name', 'phone']);
-  return { name: text(body.name, 1, 50, '姓名'), phone: phone(body.phone) };
+  fields(body, ['name', 'phone', 'birthday']);
+  const result = { name: text(body.name, 1, 50, '姓名'), phone: phone(body.phone) };
+  // Older pages send only name and phone: the stored birthday is then left as it is.
+  if (Object.hasOwn(body, 'birthday')) result.birthday = birthday(body.birthday);
+  return result;
+}
+/** 生日: 'YYYY-MM-DD' (a real date from 1900-01-01 to today, Taipei time), or '' / null to clear it. */
+function birthday(value, at = Date.now()) {
+  if (value === null || value === '') return null;
+  const today = new Date(at + 8 * 3600e3).toISOString().slice(0, 10);
+  if (
+    typeof value !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    Number.isNaN(Date.parse(value + 'T00:00:00Z')) ||
+    new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) !== value ||
+    value < '1900-01-01' ||
+    value > today
+  )
+    fail('INVALID_BIRTHDAY', '生日格式不正確');
+  return value;
 }
 function address(body, update = false) {
   fields(body, [
@@ -93,6 +111,7 @@ module.exports = {
   text,
   phone,
   profile,
+  birthday,
   address,
   version,
   id,

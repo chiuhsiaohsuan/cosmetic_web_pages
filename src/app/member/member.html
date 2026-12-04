@@ -52,6 +52,16 @@
                   [(ngModel)]="user().phone"
                   required
               /></label>
+              <label
+                ><span class="field-label">生日</span><input
+                  name="birthday"
+                  type="date"
+                  autocomplete="bday"
+                  min="1900-01-01"
+                  [max]="today"
+                  [(ngModel)]="user().birthday"
+                  [disabled]="!birthdayLoaded()"
+              /></label>
               <p>Email：{{ user().email }}（修改請至「帳號安全」分頁）</p>
               @if (!api.features.profile) {
                 <p class="notice">新版基本資料儲存 API 尚未開放；填寫不會更新帳號。</p>
@@ -76,9 +86,12 @@
             (changed)="emailChanged($event)"
             (sessionExpired)="emailSessionExpired()"
           />
+          <section class="security-card" aria-labelledby="password-title">
+          <h3 id="password-title">修改密碼</h3>
+          <p>新密碼至少 8 碼，英文、數字或符號皆可。</p>
           <form (ngSubmit)="changePassword()">
             <fieldset [disabled]="passwordBusy()">
-              <legend>修改密碼</legend>
+              <legend>確認目前密碼並設定新密碼</legend>
               <label
                 ><span class="field-label">目前密碼<span class="req" aria-hidden="true">*</span></span><input
                   type="password"
@@ -116,6 +129,7 @@
           @if (passwordMessage()) {
             <p role="status">{{ passwordMessage() }}</p>
           }
+          </section>
         </section>
       }
       @if (section() === 'addresses') {

@@ -372,3 +372,37 @@ a {
 .group-note { margin: 10px 0; padding: 10px 14px; border: 1px solid #ead9b0; border-radius: 10px; background: #fffaf0; color: #5f4a16; font-size: 14px; line-height: 1.7; }
 
 .delivery-kind { margin-left: 8px; color: #7b8577; font-size: 12px; font-weight: 400; }
+
+.recipient-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin: 0 0 8px;
+  grid-column: 1 / -1;
+}
+.recipient-shortcuts .saved-address {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 320px;
+  font-size: 14px;
+}
+.recipient-shortcuts select {
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #b5c0b1;
+  border-radius: 8px;
+  font: inherit;
+  background: #fff;
+}
+.recipient-shortcuts .link-button {
+  min-height: 46px;
+  padding: 10px 18px;
+  border: 1px solid #cbd6c5;
+  border-radius: 9px;
+  background: #fff;
+  color: #2f4a37;
+  font: inherit;
+  cursor: pointer;
+}
+.recipient-shortcuts .link-button:hover { border-color: #405e48; }

@@ -9,7 +9,7 @@ import { normalizeEmail } from '../services/email-policy';
   selector: 'app-email-change',
   imports: [FormsModule, DatePipe],
   styleUrl: './member.css',
-  template: ` <section aria-labelledby="email-title">
+  template: ` <section class="security-card" aria-labelledby="email-title">
     <h3 id="email-title">修改 Email</h3>
     <p>目前 Email：{{ currentEmail() }}</p>
     @if (!api.features.emailChange) {
@@ -19,7 +19,7 @@ import { normalizeEmail } from '../services/email-policy';
       <fieldset [disabled]="busy() || unknown() || !!challenge()">
         <legend>重新確認身分與新信箱</legend>
         <label
-          >新 Email<input
+          ><span class="field-label">新 Email<span class="req" aria-hidden="true">*</span></span><input
             type="email"
             name="newEmail"
             autocomplete="email"
@@ -28,14 +28,14 @@ import { normalizeEmail } from '../services/email-policy';
             required
         /></label>
         <label
-          >目前密碼<input
+          ><span class="field-label">目前密碼<span class="req" aria-hidden="true">*</span></span><input
             type="password"
             name="password"
             autocomplete="current-password"
             [(ngModel)]="password"
             required
         /></label>
-        <button [disabled]="!api.features.emailChange || busy() || unknown()">驗證密碼並寄送驗證碼</button>
+        <button type="submit" [disabled]="!api.features.emailChange || busy() || unknown()">驗證密碼並寄送驗證碼</button>
       </fieldset>
     </form>
     @if (challenge(); as c) {
@@ -47,7 +47,7 @@ import { normalizeEmail } from '../services/email-policy';
       </p>
       <form (ngSubmit)="verify()">
         <label
-          >八位數驗證碼<input
+          ><span class="field-label">八位數驗證碼<span class="req" aria-hidden="true">*</span></span><input
             name="code"
             inputmode="numeric"
             autocomplete="one-time-code"
@@ -55,7 +55,7 @@ import { normalizeEmail } from '../services/email-policy';
             pattern="[0-9]{8}"
             [(ngModel)]="code"
             required /></label
-        ><button [disabled]="busy() || unknown() || expired()">確認變更 Email</button>
+        ><button type="submit" [disabled]="busy() || unknown() || expired()">確認變更 Email</button>
       </form>
       <button type="button" (click)="resend()" [disabled]="busy() || unknown() || resendWait()">
         重送驗證碼

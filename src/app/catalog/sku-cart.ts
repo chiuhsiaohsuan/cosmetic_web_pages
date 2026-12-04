@@ -1,9 +1,10 @@
 import { isCanonicalMoney, multiplyMoney, parseMoneyToCents } from '../shared/money';
-import { Injectable, DestroyRef, inject, signal } from '@angular/core';
+import { Injectable, DestroyRef, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of, throwError } from 'rxjs';
 import { AuthService } from '../services/auth';
+import { CartService } from '../services/cart';
 import { environment } from '../../enviroments/enviroment';
 import { PublicFamily, PublicSku } from './catalog-api';
 const GUEST_CART_KEY = 'cosmetic.sku-guest-cart.v1';
@@ -173,6 +174,11 @@ export class SkuCartStore {
   deliveryError = signal('');
   pendingMerge = signal(false);
   logged = signal(false);
+  private legacy = inject(CartService);
+  /** Items in the cart, for the cart icon badges: the SKU cart once it is switched on, else the old product cart. */
+  readonly count = computed(() =>
+    !this.capabilityReady() ? 0 : this.enabled() ? this.lines().reduce((n, l) => n + l.quantity, 0) : this.legacy.totalQuantity(),
+  );
   constructor() {
     this.auth.loginStatus$.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
       const next = this.auth.getUser()?.id == null ? null : String(this.auth.getUser().id);
