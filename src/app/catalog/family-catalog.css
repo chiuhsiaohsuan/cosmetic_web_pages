@@ -1,35 +1,174 @@
-.family-specs {
+/*
+ * 商品列表卡片。Shared base look lives in src/app/shared/storefront-detail.css (.sf-grid / .sf-card);
+ * these component rules (emulated encapsulation = higher specificity) refine it for the 商品 list.
+ */
+.product-grid {
+  gap: 28px 24px;
+}
+.product-grid .card {
+  border: 1px solid #e6e8e0;
+  border-radius: 18px;
+  background: #fff;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease;
+}
+.product-grid .card:hover {
+  transform: translateY(-4px);
+  border-color: #d5ddcc;
+  box-shadow: 0 22px 40px -24px rgba(38, 58, 40, 0.35);
+}
+.product-grid .card:has(a:focus-visible) {
+  outline: 2px solid #31533c;
+  outline-offset: 3px;
+}
+.product-grid .card a:focus-visible {
+  outline: none;
+}
+
+/* Image stage: soft spotlight background + a faint floor shadow under the bottle. */
+.product-grid .card .image-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #fdfdfa 0%, #f1f4ed 58%, #e7ece2 100%);
+}
+.product-grid .card .image-wrapper::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  width: 46%;
+  height: 7%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(40, 52, 40, 0.16), transparent);
+  pointer-events: none;
+}
+.product-grid .card .image-wrapper img {
+  position: relative;
+  z-index: 1;
+  width: 74%;
+  height: 82%;
+  object-fit: contain;
+  transition: transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.product-grid .card:hover .image-wrapper img {
+  transform: translateY(-3px) scale(1.05);
+}
+.product-grid .card.is-sold-out .image-wrapper img {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+.product-grid .card .sold-out {
+  top: 14px;
+  left: 14px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(48, 67, 51, 0.82);
+  color: #fff;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+/* Text block: name (2 lines reserved so prices line up), spec chip, price on a divider. */
+.product-grid .card .product-info {
+  gap: 10px;
+  padding: 18px 20px 20px;
+}
+.product-grid .card .product-info h3 {
+  display: -webkit-box;
+  min-height: 3em !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.product-grid .card .family-specs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
   font-size: 13px;
   color: #6a7267;
-  line-height: 1.6;
-  margin: 8px 0;
+}
+.spec-count {
+  flex: 0 0 auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #eef2ea;
+  color: #4a6250;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.spec-labels {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.view-product {
-  text-decoration: none;
-  text-align: center;
-  box-sizing: border-box;
+.product-grid .card .sf-card-price {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px dashed #e4e7de;
 }
-.search-control input {
-  padding-left: 16px;
+
+/* Numbered pagination: ‹ 1 2 3 … 9 › */
+.pagination {
+  align-items: center;
+  gap: 8px;
+  margin-top: 56px;
 }
 .pagination button {
-  width: auto;
-  min-width: 100px;
-  min-height: 44px;
-  height: auto;
-  padding: 10px 16px;
-  border-radius: 8px;
-  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--catalog-border);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--catalog-ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
 }
-.card:focus-within .view-product {
-  opacity: 1;
-  transform: translate(-50%, 0);
+.pagination button:hover:not(:disabled):not(.active) {
+  background: #e9eee4;
+  border-color: #c9d3c1;
+}
+.pagination button.active {
+  background: #405844;
+  border-color: #405844;
+  color: #fff;
+  cursor: default;
+}
+.pagination .page-step {
+  font-size: 22px;
+  line-height: 1;
+}
+.pagination button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.page-gap {
+  width: 24px;
+  text-align: center;
+  color: var(--catalog-muted);
+}
+
+.search-control input {
+  padding-left: 16px;
 }
 a:focus-visible,
 button:focus-visible,
@@ -38,10 +177,47 @@ input:focus-visible {
   outline: 2px solid #31533c;
   outline-offset: 4px;
 }
-@media (hover: none) {
-  .view-product {
-    opacity: 1;
-    transform: translate(-50%, 0);
+
+@media (max-width: 1100px) {
+  .product-grid {
+    gap: 24px 18px;
+  }
+}
+@media (max-width: 600px) {
+  .product-grid {
+    gap: 14px 12px;
+  }
+  .product-grid .card {
+    border-radius: 14px;
+  }
+  .product-grid .card .product-info {
+    gap: 8px;
+    padding: 12px 12px 14px;
+  }
+  .product-grid .card .product-info h3 {
+    font-size: 14px;
+  }
+  .product-grid .card .family-specs {
+    font-size: 12px;
+  }
+  .product-grid .card .sf-card-price {
+    padding-top: 10px;
+  }
+  .pagination {
+    gap: 6px;
+    margin-top: 40px;
+  }
+  .pagination button {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-grid .card,
+  .product-grid .card:hover,
+  .product-grid .card:hover .image-wrapper img {
+    transform: none;
+    transition: none;
   }
 }
 

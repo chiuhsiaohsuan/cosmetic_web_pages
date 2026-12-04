@@ -266,7 +266,12 @@ async function hydrate(c, rows, quantityPreviewLimit) {
   });
 }
 async function list(c, query, { codec, quantityPreviewLimit = 0 }) {
-  const o = options(query);
+  const { page: pageParam, ...rest } = query,
+    o = options(rest),
+    // Numbered pages (1-based) for the storefront's 1 2 3 … bar; `cursor` stays for callers that page forward.
+    pageNo = Number(pageParam ?? 1);
+  if (!Number.isSafeInteger(pageNo) || pageNo < 1 || pageNo > 10000 || (pageParam !== undefined && query.cursor))
+    V.fail('SKU_QUERY_INVALID', '商品查詢條件不正確', 400);
   await validateFilters(c, o);
   const f = filters(o),
     grouped = aggregate + f.sql + ' GROUP BY f.id',
@@ -302,8 +307,8 @@ async function list(c, query, { codec, quantityPreviewLimit = 0 }) {
       ? 'a.family_id DESC'
       : `a.regular_min IS NULL ASC,a.regular_min ${o.sort === 'price-asc' ? 'ASC' : 'DESC'},a.family_id ASC`;
   const [found] = await c.query(
-    `SELECT ${aggregateColumns} FROM (${grouped}) a${condition} ORDER BY ${order} LIMIT ?`,
-    [...params, o.limit + 1],
+    `SELECT ${aggregateColumns} FROM (${grouped}) a${condition} ORDER BY ${order} LIMIT ?${pageNo > 1 ? ' OFFSET ?' : ''}`,
+    [...params, o.limit + 1, ...(pageNo > 1 ? [(pageNo - 1) * o.limit] : [])],
   );
   const page = found.slice(0, o.limit),
     last = page.at(-1),
