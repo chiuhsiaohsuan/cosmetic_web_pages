@@ -68,7 +68,7 @@ function bestOffers(promotions, sku) {
  * Kinds that checkout applies so far. The storefront only announces these: a banner for 滿額免運 before checkout gives
  * free shipping would mislead buyers. Phase 3 adds 'threshold', phase 4 'bonus_points'.
  */
-const APPLIED_KINDS = ['percent_off', 'sale_price', 'threshold'];
+const APPLIED_KINDS = ['percent_off', 'sale_price', 'threshold', 'bonus_points'];
 
 /** Storefront texts of the promotions running now (公告列 / 側邊提示卡), for applied kinds only. */
 async function activeAnnouncements(c, now = new Date()) {
@@ -121,4 +121,35 @@ function bestThreshold(thresholds, goodsCents, shippingCents) {
   return best && bestValue > 0n ? best : null;
 }
 
-module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, activeThresholds, bestThreshold, APPLIED_KINDS };
+// ---------- 點數贈點 (phase 4) ----------
+/** Running 點數贈點 promotions (always members only: guests earn no points). Before 054: none. */
+async function activeBonuses(c, now = new Date()) {
+  const at = now.toISOString().replace('T', ' ').replace('Z', '');
+  let rows;
+  try {
+    [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id,name,min_amount,bonus_points,points_multiplier FROM promotions
+WHERE is_enabled=1 AND kind='bonus_points' AND starts_at<=? AND ends_at>? ORDER BY id`, [at, at]);
+  } catch (e) {
+    if (e.code === 'ER_NO_SUCH_TABLE') return [];
+    throw e;
+  }
+  return rows.map((r) => ({ promotionId: r.id, name: r.name, minAmount: Number(r.min_amount ?? 0),
+    bonusPoints: r.bonus_points === null ? null : Number(r.bonus_points), pointsMultiplier: r.points_multiplier === null ? null : Number(r.points_multiplier) }));
+}
+/** Points an order earns: NT$1 of goods = 1 point (base), plus the pinned 點數贈點 when the goods still reach its threshold. */
+function pointsWithBonus(basePoints, goodsCents, bonus) {
+  if (!bonus || goodsCents < BigInt(bonus.minAmount) * 100n || basePoints <= 0) return basePoints;
+  return bonus.pointsMultiplier ? basePoints * bonus.pointsMultiplier : basePoints + bonus.bonusPoints;
+}
+/** The one 點數贈點 an order gets: the one adding most points to these goods (lower id on a tie); null if none applies. */
+function bestBonus(bonuses, goodsCents) {
+  const base = Number(goodsCents / 100n);
+  let best = null, extra = 0;
+  for (const b of bonuses) {
+    const more = pointsWithBonus(base, goodsCents, b) - base;
+    if (more > extra) { best = b; extra = more; }
+  }
+  return best;
+}
+
+module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, activeThresholds, bestThreshold, activeBonuses, bestBonus, pointsWithBonus, APPLIED_KINDS };

@@ -1,11 +1,11 @@
 'use strict';
 const P=require('./commerce-policy'),S=require('./commerce-store'),N=require('./commerce-notifications'),Points=require('./commerce-points'),V=require('./sku-validation'),M=require('./money');
 const parse=v=>typeof v==='string'?JSON.parse(v):v;
-async function record(c,{orderId,kind,pricing,now=new Date()}){
+async function record(c,{orderId,kind,pricing,bonus=null,now=new Date()}){
  await S.assertSchema(c);if(!['physical','service'].includes(kind)||pricing.version!==P.MONEY_MODE)P.fail('COMMERCE_POLICY_INVALID','訂單政策不正確',503);
  const goods=P.integerMoney(pricing.subtotal),shipping=Number(M.parseMoneyToCents(P.integerMoney(pricing.shippingFee))/100n);
  await c.query('INSERT INTO commerce_order_terms(order_id,policy_version,kind,pricing,goods_paid,shipping_paid,payment_due_at,created_at) VALUES(?,?,?,?,?,?,?,?)',[orderId,P.VERSION,kind,JSON.stringify(pricing),goods,shipping,P.sqlDate(P.paymentDeadline(now)),P.sqlDate(now)]);
- await c.query('UPDATE orders SET points_earn_policy=? WHERE id=? AND points_earn_policy IS NULL',[JSON.stringify({version:P.VERSION,grantEvent:'order_completed',maturityDays:8,expiryMonths:12,shipping:'excluded',oldOrders:'preserve'}),orderId]);
+ await c.query('UPDATE orders SET points_earn_policy=? WHERE id=? AND points_earn_policy IS NULL',[JSON.stringify({version:P.VERSION,grantEvent:'order_completed',maturityDays:8,expiryMonths:12,shipping:'excluded',oldOrders:'preserve',...(bonus?{bonus}:{})}),orderId]);
  return {paymentDueAt:P.paymentDeadline(now).toISOString(),goodsPaid:Number(goods),shippingPaid:shipping};
 }
 async function reportPayment(c,actor,id,body,now=new Date()){

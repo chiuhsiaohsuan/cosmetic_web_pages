@@ -58,6 +58,8 @@ export interface SkuQuote {
   pricing?: { version: string; discountBps: number; itemsSubtotal: string; subtotal: string; shippingFee: string; total: string; discountAmount: string; roundingAdjustment: string; exactDiscountedCentsNumerator: string; exactDiscountedCentsDenominator: string; promotionDiscount?: string };
   /** 滿額優惠 applied to this order (行銷活動). */
   threshold?: { promotionId: string; name: string; membersOnly: boolean; minAmount: string; discount: string; freeShipping: boolean; waivedShippingFee: string };
+  /** 點數贈點 preview (members): points this order would earn with the bonus. Display only. */
+  bonus?: { promotionId: string; name: string; estimatedPoints: number };
   lines: SkuCartLine[];
   regularSubtotal: string;
   subtotal: string;

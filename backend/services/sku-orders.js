@@ -251,7 +251,9 @@ async function create(
   );
   const orderId = V.id(String(order.insertId), 'sku');
   let releaseTerms;
-  if(policy.releaseVersion)releaseTerms=await require('./commerce-orders').record(c,{orderId,kind:'physical',pricing:pricingSnapshot});
+  // 點數贈點 (members): pinned on the order now, so later edits of the promotion never change what this order earns.
+  const bonus=policy.releaseVersion&&buyer.member?require('./promotion-engine').bestBonus(await require('./promotion-engine').activeBonuses(c),M.parseMoneyToCents(pricingSnapshot.subtotal)):null;
+  if(policy.releaseVersion)releaseTerms=await require('./commerce-orders').record(c,{orderId,kind:'physical',pricing:pricingSnapshot,bonus});
   else await require('./points-earn-policy').captureForNewOrder(c, orderId);
   for (const [itemIndex,{ line: l, snapshot: s }] of snapshots.entries()) {
     const p = products.get(l.skuId),

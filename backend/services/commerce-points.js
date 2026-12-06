@@ -2,6 +2,11 @@
 const M=require('./money');
 const P=require('./commerce-policy'),C=require('./points-completion-policy'),R=require('./points-repository'),N=require('./commerce-notifications');
 const earnedFromCents=cents=>C.earnedPoints((cents/100n)*100n);
+/** The 點數贈點 pinned on the order when it was placed (orders.points_earn_policy.bonus), or null. */
+function pinnedBonus(order){let p=order?.points_earn_policy;try{if(typeof p==='string')p=JSON.parse(p);}catch{P.fail('POINTS_DATA_INVALID','點數規則資料不一致',503);}const b=p?.bonus;if(!b)return null;
+ if(!Number.isSafeInteger(b.minAmount)||b.minAmount<0||(b.pointsMultiplier==null)===(b.bonusPoints==null)||(b.pointsMultiplier!=null&&!(Number.isSafeInteger(b.pointsMultiplier)&&b.pointsMultiplier>=2&&b.pointsMultiplier<=10))||(b.bonusPoints!=null&&!(Number.isSafeInteger(b.bonusPoints)&&b.bonusPoints>0)))P.fail('POINTS_DATA_INVALID','點數贈點資料不一致',503);return b;}
+/** Points for the goods kept: base 1 point per NT$1, plus the pinned bonus while the kept goods reach its threshold. */
+const orderPoints=(order,cents)=>require('./promotion-engine').pointsWithBonus(earnedFromCents(cents),cents,pinnedBonus(order));
 const {dateColumns}=require('./commerce-store');
 const number=v=>{const n=Number(v||0);if(!Number.isSafeInteger(n)||n<0)P.fail('POINTS_DATA_INVALID','點數資料不一致',503);return n;};
 async function totals(c,user){const [[r]]=await c.query('SELECT pending_points,available_points,debt_points FROM points_accounts WHERE user_id=? FOR UPDATE',[user]);if(!r)P.fail('POINTS_ACCOUNT_UNAVAILABLE','點數帳戶不存在',503);return {pending:number(r.pending_points),available:number(r.available_points),debt:number(r.debt_points)};}
@@ -19,7 +24,7 @@ async function postCompletion(c,order,terms,now){
  if(!['none','partial'].includes(terms.refund_state)||await openRefunds(c,order.id))return {status:'held_refund'};
  const goodsPaidCents=M.parseMoneyToCents(String(terms.goods_paid)),refundedCents=M.parseMoneyToCents(String(terms.refunded_goods));
  if(refundedCents>goodsPaidCents)P.fail('POINTS_DATA_INVALID','商品退款金額超過實付金額',503);
- const points=earnedFromCents(goodsPaidCents-refundedCents);if(!points)return {status:'no_points'};
+ const points=orderPoints(order,goodsPaidCents-refundedCents);if(!points)return {status:'no_points'};
  const times=C.timeline(P.fromSql(terms.completed_at));
  return R.postEarn(c,{userId:order.user_id,orderId:order.id,points,ruleId:null,maturesAt:new Date(times.effectiveAt),now,reason:P.VERSION});
 }
@@ -59,7 +64,7 @@ async function recover(c,{order,terms,refundId,actor,now=new Date()}){
  const [[expired]]=await c.query("SELECT COALESCE(SUM(a.points),0) AS n FROM points_allocations a JOIN points_transactions t ON t.id=a.txn_id WHERE a.lot_id=? AND t.type='expire'",[lot.id]);
  const goodsPaidCents=M.parseMoneyToCents(String(terms.goods_paid)),refundedCents=M.parseMoneyToCents(String(terms.refunded_goods));
  if(refundedCents>goodsPaidCents)P.fail('POINTS_DATA_INVALID','商品退款金額超過實付金額',503);
- const retained=earnedFromCents(goodsPaidCents-refundedCents);
+ const retained=orderPoints(order,goodsPaidCents-refundedCents);
  const target=Math.max(0,number(lot.points)-retained-number(expired.n));
  const need=Math.max(0,target-number(terms.points_recovered));if(!need)return {recovered:0,debt:0};
  const account=await totals(c,order.user_id);let pending=0,available=0,debt=0,allocations=[];

@@ -208,6 +208,9 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
   const pricing=release?require('./commerce-policy').pricing(cart.items.filter(x=>x.subtotal).map(x=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n):null;
   if(pricing)for(const item of cart.items){if(item.regularPrice)require('./commerce-policy').integerMoney(item.regularPrice);if(item.memberPrice)require('./commerce-policy').integerMoney(item.memberPrice);}
   const quotedTotal=pricing?pricing.total:M.formatCents(total+shipping);
+  // 點數贈點 preview for members (display only: the order pins the promotion running when it is placed).
+  let bonus=null;
+  if(pricing&&cart.member!==false){const goods=M.parseMoneyToCents(pricing.subtotal),b=E.bestBonus(await E.activeBonuses(c),goods);if(b)bonus={promotionId:b.promotionId,name:b.name,estimatedPoints:E.pointsWithBonus(Number(goods/100n),goods,b)};}
   const envelope = {
     calculationVersion: calculationVersion(p),
     ownerId: actor,
@@ -246,6 +249,7 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     total: quotedTotal,
     ...(pricing?{pricing}:{}),
     ...(threshold ? { threshold } : {}),
+    ...(bonus ? { bonus } : {}),
     policyVersion: p.version,
     quoteToken: blockers.length ? null : tokens.issue(envelope, p.ttlSeconds),
     expiresInSeconds: p.ttlSeconds,

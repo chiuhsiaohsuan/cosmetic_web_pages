@@ -90,3 +90,18 @@ test('pricing spreads a 滿額 discount over lines in whole NT$ and never below 
  assert.equal(P.pricing(['100.00'],'80.00',0).promotionDiscount,undefined); // unchanged shape without a discount
  assert.throws(()=>P.pricing(['100.00'],'0.00',0,150n),{code:'DISCOUNT_INVALID'}); // not whole NT$
 });
+
+test('點數贈點 is pinned on a member order when it is placed',async()=>releaseEnv(async()=>{
+ const f=fixture(),product=f.state.products[0];product.price='2000.00';product.member_price='2000.00';f.state.commerceTerms=[];
+ const at=(d)=>new Date(Date.now()+d*86400e3).toISOString().replace('T',' ').replace('Z','');
+ f.state.promotions.push({is_enabled:1,starts_at:at(-1),ends_at:at(5),kind:'bonus_points',audience:'members',id:'9',name:'點數加倍',min_amount:1000,points_multiplier:2});
+ const wrapped={query:async(sql,args)=>metadata(sql)||f.query(sql,args)},p={...P.configureShipping({...policy,shippingFee:'80.00'}),discountBps:0};
+ const cart=await Cart.get(f,'1000',policy);await Cart.mutate(f,'1000',[{skuId:String(product.id),quantity:1}],cart.revision,'release-cart-00000003',policy);
+ const codec=Q.codec(Buffer.alloc(32,9)),quote=(await Q.quote(wrapped,'1000',{recipient},{codec,policy:p})).result;
+ assert.deepEqual(quote.bonus,{promotionId:'9',name:'點數加倍',estimatedPoints:4000});
+ const body={items:[{skuId:String(product.id),quantity:1}],quoteToken:quote.quoteToken,recipient,paymentMethod:'bank_transfer',receiverEmail:'synthetic@example.invalid'};
+ const c=await f.pool.getConnection();const original=c.query.bind(c);c.query=async(sql,args)=>{const m=metadata(sql);if(m)return m;if(sql.startsWith('INSERT INTO commerce_order_terms')){f.state.commerceTerms.push(args);return [{affectedRows:1}];}return original(sql,args);};
+ try{await c.beginTransaction();await Orders.create(c,'1000',body,{key:'release-order-0000003',codec,policy:p,isolationLevel:'READ COMMITTED'});await c.commit();
+  const pinned=f.state.orders[0].points_earn_policy;assert.deepEqual(pinned.bonus,{promotionId:'9',name:'點數加倍',minAmount:1000,bonusPoints:null,pointsMultiplier:2});}
+ finally{c.release();}
+}));

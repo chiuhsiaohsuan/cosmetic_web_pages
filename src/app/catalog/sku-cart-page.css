@@ -415,3 +415,4 @@ a {
 .threshold-hint strong { color: #9b3d2e; }
 .quote-result .threshold-line dd { color: #9b3d2e; }
 .quote-result .waived { margin-right: 6px; color: #8a8f86; }
+.quote-result .bonus-note { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: #f3ede4; color: #6e4a1e; }

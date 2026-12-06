@@ -353,6 +353,11 @@ function fixture() {
       return [state.categories.filter((c) => c.is_active)];
     // points-hold-compatibility: active mall reservations block legacy point writers.
     if (sql.startsWith('SELECT order_id FROM points_mall_point_holds WHERE user_id=?')) return [(state.mallHolds || []).filter(h => String(h.userId) === String(args[0])).map(h => ({ order_id: h.orderId }))];
+    if (sql.includes('FROM promotions') && sql.includes("kind='bonus_points'")) {
+      const at = args[0];
+      return [state.promotions.filter((p) => p.is_enabled && p.kind === 'bonus_points' && p.starts_at <= at && p.ends_at > at)
+        .map((p) => ({ id: p.id, name: p.name, min_amount: p.min_amount ?? 0, bonus_points: p.bonus_points ?? null, points_multiplier: p.points_multiplier ?? null }))];
+    }
     if (sql.includes('FROM promotions') && sql.includes("kind='threshold'")) {
       const at = args[0];
       return [state.promotions.filter((p) => p.is_enabled && p.kind === 'threshold' && p.starts_at <= at && p.ends_at > at)

@@ -351,6 +351,7 @@
                 <dd>NT$ {{ q.total | number: '1.0-0' }}</dd>
               </div>
             </dl>
+            @if (q.bonus; as b) { <p class="bonus-note">本筆訂單預計回饋 <strong>{{ b.estimatedPoints | number }} 點</strong>（含「{{ b.name }}」，訂單完成後發放）</p> }
             @if (q.pricing) { <p>優惠已計入上方金額，運費不計入回饋點數。</p> }
             @if (q.blockers.length) {
               <p class="error">商品庫存或配送方式有變動，請調整購物車或收件資料後再試。</p>
