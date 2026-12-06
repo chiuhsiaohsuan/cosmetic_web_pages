@@ -8,6 +8,8 @@ import { environment } from '../../enviroments/enviroment';
 export interface PromotionAnnouncement {
   id: string; name: string; kind: string; membersOnly: boolean;
   bannerText: string; sideTitle: string; sideText: string; endsAt: string;
+  /** 滿額優惠 details (kind 'threshold'), for the cart's 「再買 NT$ X」 hint. */
+  threshold?: { minAmount: number; discountAmount: number; freeShipping: boolean };
 }
 
 @Injectable({ providedIn: 'root' })

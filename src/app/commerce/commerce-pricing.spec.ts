@@ -14,4 +14,14 @@ describe('release quote exact reconciliation',()=>{
   const decimal=quote();decimal.lines[0].memberPrice='199.01';expect(()=>validateReleasePricing(decimal)).toThrow();
  });
  it('preserves legacy quote validation without imposing the new policy',()=>expect(()=>validateReleasePricing({} as SkuQuote)).not.toThrow());
+ it('accepts a 滿額 discount only when the quote names the same amount',()=>{
+  // 398 → 85 折 ceiling 339 → 滿額 −100 = 239; free shipping.
+  const q=quote();Object.assign(q,{subtotal:'239.00',shippingFee:'0.00',total:'239.00'});Object.assign(q.pricing!,{subtotal:'239.00',shippingFee:'0.00',total:'239.00',promotionDiscount:'100.00'});
+  q.threshold={promotionId:'2',name:'滿 300 折 100 免運',membersOnly:false,minAmount:'300.00',discount:'100.00',freeShipping:true,waivedShippingFee:'80.00'};
+  expect(()=>validateReleasePricing(q)).not.toThrow();
+  const unnamed={...q,threshold:undefined};expect(()=>validateReleasePricing(unnamed)).toThrow(/滿額/);
+  const other={...q,threshold:{...q.threshold,discount:'50.00'}};expect(()=>validateReleasePricing(other)).toThrow(/滿額/);
+  const freeOnly=quote();Object.assign(freeOnly,{shippingFee:'0.00',total:'339.00'});Object.assign(freeOnly.pricing!,{shippingFee:'0.00',total:'339.00'});
+  freeOnly.threshold={...q.threshold,discount:'0.00'};expect(()=>validateReleasePricing(freeOnly)).not.toThrow();
+ });
 });

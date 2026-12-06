@@ -121,6 +121,7 @@
               @if (d.order.reported_at) { <div><dt>匯款申報</dt><dd>{{ d.order.reported_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</dd></div> }
               <div><dt>商品金額</dt><dd>NT$ {{ d.order.goods_paid | money }}</dd></div>
               <div><dt>運費</dt><dd>{{ +d.order.shipping_paid > 0 ? 'NT$ ' + (d.order.shipping_paid | money) : '免運' }}</dd></div>
+              @if (orderPromotion(d); as op) { <div><dt>滿額優惠</dt><dd>{{ op.name }}{{ +op.discount > 0 ? '（−NT$ ' + (op.discount | money) + '）' : '' }}{{ op.freeShipping ? '・免運' : '' }}</dd></div> }
               <div><dt>退款</dt><dd>{{ refundLabel(d.order.refund_state) }}</dd></div>
             </dl>
             <h3 class="detail-title">購買內容</h3>

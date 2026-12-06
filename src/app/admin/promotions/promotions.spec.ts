@@ -54,7 +54,7 @@ describe('後台 › 行銷活動', () => {
   it('lists promotions with status filters and says which kinds checkout applies so far', () => {
     const f = open([promo({}), promo({ id: '2', name: '停用活動', enabled: false, status: 'disabled' })]);
     const text = f.nativeElement.textContent;
-    expect(text).toContain('滿額優惠、點數贈點');
+    expect(text).toContain('點數贈點');
     expect(text).toContain('全館 85 折');
     f.componentInstance.filter.set('disabled'); f.detectChanges();
     expect(f.nativeElement.querySelectorAll('.promo-table tbody tr').length).toBe(1);

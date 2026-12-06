@@ -137,6 +137,15 @@ export class CommercePage {
   toggleDetail(id: string) { if (String(this.selected()?.order?.order_id) === String(id)) this.closeDetail(); else void this.detail(id); }
   closeDetail() { const id = this.selected()?.order?.order_id; this.selected.set(null); this.shipping.set(null);
     if (id) setTimeout(() => this.document.querySelector<HTMLButtonElement>('#order-card-' + id + ' .order-footer button')?.focus({ preventScroll: false }), 0); }
+  /** 滿額優惠 recorded with the order (in every line's snapshot); its discount is already in 商品金額. */
+  orderPromotion(d: any): { name: string; discount: string; freeShipping: boolean } | null {
+    for (const i of d?.items ?? []) {
+      let snap = i.product_snapshot;
+      try { if (typeof snap === 'string') snap = JSON.parse(snap); } catch { snap = null; }
+      if (snap?.orderPromotion?.name) return snap.orderPromotion;
+    }
+    return null;
+  }
   refundStatusLabel(status: string) { return ({ requested: '審核中', approved: '已核准', rejected: '未核准' } as Record<string, string>)[status] ?? status; }
   refundLabel(state: string) { return ({ none: '無', requested: '退款申請審核中', processing: '退款處理中', partial: '已部分退款', full: '已全額退款' } as Record<string, string>)[state] ?? state; }
   async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);this.loadShipping(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount)));this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason=''; } catch (e) { this.showError(e); } }

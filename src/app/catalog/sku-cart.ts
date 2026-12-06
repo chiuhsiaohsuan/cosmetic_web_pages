@@ -55,7 +55,9 @@ export interface SkuCartDto {
   stockReserved: false;
 }
 export interface SkuQuote {
-  pricing?: { version: string; discountBps: number; itemsSubtotal: string; subtotal: string; shippingFee: string; total: string; discountAmount: string; roundingAdjustment: string; exactDiscountedCentsNumerator: string; exactDiscountedCentsDenominator: string };
+  pricing?: { version: string; discountBps: number; itemsSubtotal: string; subtotal: string; shippingFee: string; total: string; discountAmount: string; roundingAdjustment: string; exactDiscountedCentsNumerator: string; exactDiscountedCentsDenominator: string; promotionDiscount?: string };
+  /** 滿額優惠 applied to this order (行銷活動). */
+  threshold?: { promotionId: string; name: string; membersOnly: boolean; minAmount: string; discount: string; freeShipping: boolean; waivedShippingFee: string };
   lines: SkuCartLine[];
   regularSubtotal: string;
   subtotal: string;
@@ -99,10 +101,14 @@ export function validateReleasePricing(q: SkuQuote): void {
   const p=q.pricing;if(!p)return;
   // v2 = same single-ceiling math under the 8-day completion policy; v1 kept for quotes issued before it.
   if(!['integer-ceiling-v1','integer-ceiling-v2'].includes(p.version)||!Number.isSafeInteger(p.discountBps)||p.discountBps<0||p.discountBps>10000||p.exactDiscountedCentsDenominator!=='10000')throw Error('報價政策無法驗證');
-  const fields=[p.itemsSubtotal,p.subtotal,p.shippingFee,p.total,p.discountAmount,p.roundingAdjustment];
+  const fields=[p.itemsSubtotal,p.subtotal,p.shippingFee,p.total,p.discountAmount,p.roundingAdjustment,...(p.promotionDiscount!==undefined?[p.promotionDiscount]:[])];
   if(!fields.every(isCanonicalMoney))throw Error('報價金額無法驗證');
+  // 滿額優惠: whole NT$, taken off after the ceiling; the quote names it, and only then.
+  const promo=p.promotionDiscount===undefined?0n:parseMoneyToCents(p.promotionDiscount);
+  const expectedPromo=q.threshold?parseMoneyToCents(q.threshold.discount):0n;
+  if(promo<0n||promo%100n!==0n||promo!==expectedPromo)throw Error('滿額優惠無法驗證');
   const original=q.lines.reduce((sum,line)=>sum+parseMoneyToCents(line.subtotal??'0.00'),0n),numerator=original*BigInt(10000-p.discountBps),rounded=((numerator+999999n)/1000000n)*100n;
-  if(q.lines.some(line=>[line.regularPrice,line.memberPrice,line.unitPrice].some(price=>price!==null&&parseMoneyToCents(price)%100n!==0n))||parseMoneyToCents(p.shippingFee)%100n!==0n||parseMoneyToCents(p.itemsSubtotal)!==original||p.exactDiscountedCentsNumerator!==String(numerator)||parseMoneyToCents(p.subtotal)!==rounded||parseMoneyToCents(p.total)!==rounded+parseMoneyToCents(p.shippingFee)||parseMoneyToCents(p.discountAmount)!==original-numerator/10000n||parseMoneyToCents(p.roundingAdjustment)!==rounded-numerator/10000n||q.subtotal!==p.subtotal||q.total!==p.total||q.shippingFee!==p.shippingFee)throw Error('報價進位結果無法驗證');
+  if(q.lines.some(line=>[line.regularPrice,line.memberPrice,line.unitPrice].some(price=>price!==null&&parseMoneyToCents(price)%100n!==0n))||parseMoneyToCents(p.shippingFee)%100n!==0n||parseMoneyToCents(p.itemsSubtotal)!==original||p.exactDiscountedCentsNumerator!==String(numerator)||parseMoneyToCents(p.subtotal)!==rounded-promo||parseMoneyToCents(p.total)!==rounded-promo+parseMoneyToCents(p.shippingFee)||parseMoneyToCents(p.discountAmount)!==original-numerator/10000n||parseMoneyToCents(p.roundingAdjustment)!==rounded-numerator/10000n||q.subtotal!==p.subtotal||q.total!==p.total||q.shippingFee!==p.shippingFee)throw Error('報價進位結果無法驗證');
 }
 export function validateCart(r: SkuCartDto, owner: string): SkuCartDto {
   if (

@@ -68,23 +68,57 @@ function bestOffers(promotions, sku) {
  * Kinds that checkout applies so far. The storefront only announces these: a banner for 滿額免運 before checkout gives
  * free shipping would mislead buyers. Phase 3 adds 'threshold', phase 4 'bonus_points'.
  */
-const APPLIED_KINDS = ['percent_off', 'sale_price'];
+const APPLIED_KINDS = ['percent_off', 'sale_price', 'threshold'];
 
 /** Storefront texts of the promotions running now (公告列 / 側邊提示卡), for applied kinds only. */
 async function activeAnnouncements(c, now = new Date()) {
   const at = now.toISOString().replace('T', ' ').replace('Z', '');
   let rows;
   try {
-    [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id,name,kind,audience,banner_text,side_title,side_text,
+    [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id,name,kind,audience,banner_text,side_title,side_text,min_amount,discount_amount,free_shipping,
 DATE_FORMAT(ends_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS ends_at FROM promotions
-WHERE is_enabled=1 AND kind IN (?) AND starts_at<=? AND ends_at>? AND (banner_text IS NOT NULL OR side_title IS NOT NULL OR side_text IS NOT NULL)
-ORDER BY starts_at DESC,id DESC LIMIT 10`, [APPLIED_KINDS, at, at]);
+WHERE is_enabled=1 AND kind IN (?) AND starts_at<=? AND ends_at>? AND (kind='threshold' OR banner_text IS NOT NULL OR side_title IS NOT NULL OR side_text IS NOT NULL)
+ORDER BY starts_at DESC,id DESC LIMIT 20`, [APPLIED_KINDS, at, at]);
   } catch (e) {
     if (e.code === 'ER_NO_SUCH_TABLE') return [];
     throw e;
   }
   return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, membersOnly: r.audience === 'members',
-    bannerText: r.banner_text || '', sideTitle: r.side_title || '', sideText: r.side_text || '', endsAt: new Date(r.ends_at).toISOString() }));
+    bannerText: r.banner_text || '', sideTitle: r.side_title || '', sideText: r.side_text || '', endsAt: new Date(r.ends_at).toISOString(),
+    ...(r.kind === 'threshold' ? { threshold: { minAmount: Number(r.min_amount), discountAmount: r.discount_amount === null ? 0 : Number(r.discount_amount), freeShipping: Number(r.free_shipping) === 1 } } : {}) }));
 }
 
-module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, APPLIED_KINDS };
+// ---------- 滿額優惠 (phase 3) ----------
+/** Running 滿額 promotions this buyer may get (會員限定 ones for members only). Before 054: none. */
+async function activeThresholds(c, isMember, now = new Date()) {
+  const at = now.toISOString().replace('T', ' ').replace('Z', '');
+  let rows;
+  try {
+    [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id,name,audience,min_amount,discount_amount,free_shipping FROM promotions
+WHERE is_enabled=1 AND kind='threshold' AND starts_at<=? AND ends_at>? ORDER BY id`, [at, at]);
+  } catch (e) {
+    if (e.code === 'ER_NO_SUCH_TABLE') return [];
+    throw e;
+  }
+  return rows.filter((r) => isMember || r.audience !== 'members').map((r) => ({
+    id: r.id, name: r.name, membersOnly: r.audience === 'members',
+    minCents: BigInt(Number(r.min_amount)) * 100n,
+    discountCents: r.discount_amount === null ? 0n : BigInt(Number(r.discount_amount)) * 100n,
+    freeShipping: Number(r.free_shipping) === 1,
+  }));
+}
+/**
+ * The one 滿額 promotion an order gets: among those whose threshold the goods reach, the one worth most to the buyer
+ * (discount + the shipping it waives); on a tie the lower id. Promotions of this kind never stack. Null if none.
+ */
+function bestThreshold(thresholds, goodsCents, shippingCents) {
+  let best = null, bestValue = -1n;
+  for (const t of thresholds) {
+    if (goodsCents < t.minCents) continue;
+    const value = t.discountCents + (t.freeShipping ? shippingCents : 0n);
+    if (value > bestValue) { best = t; bestValue = value; }
+  }
+  return best && bestValue > 0n ? best : null;
+}
+
+module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, activeThresholds, bestThreshold, APPLIED_KINDS };
