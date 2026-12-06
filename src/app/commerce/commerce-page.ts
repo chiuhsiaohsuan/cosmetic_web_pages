@@ -1,4 +1,6 @@
-import { Component, Injector, inject, signal, computed } from '@angular/core';
+import { contactOf } from '../shared/member-contact';
+import { MoneyPipe } from '../shared/money.pipe';
+import { Component, ElementRef, Injector, effect, inject, signal, computed, viewChild } from '@angular/core';
 import { MemberPageHeader } from '../member/member-page-header';
 import { ProductContent, ProductFacts } from '../shared/product-content-v2';
 import { CatalogApi } from '../catalog/catalog-api';
@@ -29,7 +31,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts],
+  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {
@@ -89,6 +91,7 @@ export class CommercePage {
   private route = inject(ActivatedRoute);
   async ngOnInit() {
     if(!this.user())try{await firstValueFrom(this.auth.restoreSession());}catch{}
+    if(!this.admin()){const me=contactOf(this.user());this.name||=me.name;this.phone||=me.phone;this.email||=me.email;this.payerName||=me.name;}
     await this.load();
     // Right after checkout (/orders?orderId=…&created=1[&group=…]) open that order so the payment details are in view.
     const q=this.route.snapshot?.queryParamMap, id=q?.get('orderId');
@@ -110,7 +113,33 @@ export class CommercePage {
       }
     } catch (e) { this.showError(e); } finally { this.busy.set(false); }
   }
-  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount)));this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason=''; } catch (e) { this.showError(e); } }
+  /** Shipping for the open order (members): recipient, chosen delivery and the shipments the shop recorded. */
+  shipping = signal<{ orderId: string; receiverName: string; receiverPhone: string; receiverAddress: string; delivery: string; shipments: any[] } | null>(null);
+  private loadShipping(id: string) {
+    this.shipping.set(null);
+    if (this.admin()) return;
+    this.http.get<any>(environment.apiUrl + '/orders/' + encodeURIComponent(id)).subscribe({
+      next: (o) => { if (String(this.selected()?.order?.order_id) !== String(id)) return;
+        this.shipping.set({ orderId: String(id), receiverName: o.receiver_name || '', receiverPhone: o.receiver_phone || '', receiverAddress: o.receiver_address || '',
+          delivery: o.delivery?.label || '', shipments: Array.isArray(o.shipments) ? o.shipments : [] }); },
+      error: () => this.shipping.set(null),
+    });
+  }
+  /** Members see the order detail in a pop-up (the list can be long); admins keep it in the page. */
+  private orderDialog = viewChild<ElementRef<HTMLDialogElement>>('orderDialog');
+  private showDialog = effect(() => {
+    const el = this.orderDialog()?.nativeElement;
+    if (el && this.selected() && !this.admin() && !el.open) { if (typeof el.showModal === 'function') el.showModal(); else el.setAttribute('open', ''); }
+  });
+  dialogClosed() { if (this.selected() && !this.admin()) this.closeDetail(); }
+  backdropClick(e: MouseEvent) { if (e.target === e.currentTarget && !this.admin()) this.closeDetail(); }
+  /** 查看 / 收合訂單明細. */
+  toggleDetail(id: string) { if (String(this.selected()?.order?.order_id) === String(id)) this.closeDetail(); else void this.detail(id); }
+  closeDetail() { const id = this.selected()?.order?.order_id; this.selected.set(null); this.shipping.set(null);
+    if (id) setTimeout(() => this.document.querySelector<HTMLButtonElement>('#order-card-' + id + ' .order-footer button')?.focus({ preventScroll: false }), 0); }
+  refundStatusLabel(status: string) { return ({ requested: '審核中', approved: '已核准', rejected: '未核准' } as Record<string, string>)[status] ?? status; }
+  refundLabel(state: string) { return ({ none: '無', requested: '退款申請審核中', processing: '退款處理中', partial: '已部分退款', full: '已全額退款' } as Record<string, string>)[state] ?? state; }
+  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);this.loadShipping(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount)));this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason=''; } catch (e) { this.showError(e); } }
   async getQuote(id: string) { this.error.set('');try { this.quote.set(await firstValueFrom(this.http.post<any>(this.base + '/services/' + encodeURIComponent(id) + '/quote', {})));setTimeout(()=>this.document.getElementById('service-quote')?.scrollIntoView({behavior:'smooth',block:'start'}),0); } catch (e) { this.showError(e); } }
   async mutate(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST') {
     if (this.busy() || this.unknown()) return; this.busy.set(true); this.error.set('');this.notice.set('');

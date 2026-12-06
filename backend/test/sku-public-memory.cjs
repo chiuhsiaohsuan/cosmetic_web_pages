@@ -113,11 +113,12 @@ function fixture() {
         .slice(1, -1)
         .replace(/!([!%_])/g, '$1')
         .toLowerCase();
-      at++;
+      // A product number matches only in full (and only ASCII text is compared with it).
+      const code = sql.includes('product_code=?') ? String(args[at++]).toLowerCase() : null;
       rows = rows.filter(
         (r) =>
           r.f.name.toLowerCase().includes(q) ||
-          rows.some((x) => x.f.id === r.f.id && x.p.product_code.toLowerCase().includes(q)),
+          (code !== null && rows.some((x) => x.f.id === r.f.id && x.p.product_code.toLowerCase() === code)),
       );
     }
     if (sql.includes(' AND f.id=? GROUP BY')) {

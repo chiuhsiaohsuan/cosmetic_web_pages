@@ -31,7 +31,16 @@
     <li [class.unread]="!n.readAt" [class.important]="n.category === 'security'">
       <button type="button" class="notification-row" (click)="open(n)" [disabled]="store.busy()"
         [attr.aria-label]="(n.readAt ? '' : '未讀：') + n.title">
-        <span class="category-icon" [attr.data-category]="n.category" aria-hidden="true">{{ icons[n.category] || '•' }}</span>
+        <span class="category-icon" [attr.data-category]="n.category" aria-hidden="true"><svg viewBox="0 0 24 24">
+          @switch (n.category) {
+            @case ('order') { <path d="M7 3h10v18l-2.5-1.6L12 21l-2.5-1.6L7 21z" /><path d="M10 8h4M10 12h4" /> }
+            @case ('payment') { <rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18M7 15h3" /> }
+            @case ('shipment') { <path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.6" /><circle cx="17" cy="17.5" r="1.6" /> }
+            @case ('security') { <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /> }
+            @case ('points') { <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z" /> }
+            @default { <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" /> }
+          }
+        </svg></span>
         <span class="notification-text">
           <span class="notification-meta">{{ labels[n.category] || '通知' }}{{ n.category === 'security' ? '・重要' : '' }}<span class="dot-sep">・</span><time [attr.datetime]="n.createdAt" [title]="(n.createdAt | date: 'yyyy/MM/dd HH:mm' : '+0800') ?? ''">{{ when(n.createdAt) }}</time></span>
           <strong>{{ n.title }}</strong>

@@ -1,4 +1,7 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { contactOf, defaultAddress } from '../shared/member-contact';
+import { MemberApi } from '../member/member-api';
+import { MoneyPipe } from '../shared/money.pipe';
+import { Component, DestroyRef, OnInit, computed, inject, signal, ChangeDetectorRef } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -25,12 +28,13 @@ const ADMIN_FILTERS = [['awaiting_dispatch', '待出貨'], ['awaiting_review', '
 // prices, fees, stock or deadlines: it renders API values and the API's allowed actions.
 @Component({
   selector: 'app-points-checkout-page',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, AddressFields],
+  imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, AddressFields],
   templateUrl: './checkout-page.html',
   styleUrl: './checkout-page.css',
 })
 export class PointsCheckoutPage implements OnInit {
   private api = inject(PointsMallCheckoutApi); private auth = inject(AuthService); private points = inject(PointsService);
+  private memberApi = inject(MemberApi); private cd = inject(ChangeDetectorRef);
   private route = inject(ActivatedRoute); private router = inject(Router); private destroy = inject(DestroyRef);
   readonly admin = this.route.snapshot.data['checkoutAdmin'] === true;
   readonly orderId = this.route.snapshot.paramMap.get('orderId');
@@ -79,6 +83,7 @@ export class PointsCheckoutPage implements OnInit {
       this.batchKey = 'p4-checkout-batch:' + String(this.auth.getUser()?.id);
       try { const b = JSON.parse(sessionStorage.getItem(this.batchKey) || 'null'); if (b && typeof b.key === 'string' && Array.isArray(b.orderIds)) this.batchPending.set(b); } catch { /* ignore */ }
     }
+    if (!this.admin && this.view === 'catalog') this.prefillRecipient();
     this.loading.set(true);
     this.api.capabilities().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: c => {
@@ -91,6 +96,22 @@ export class PointsCheckoutPage implements OnInit {
     });
   }
 
+  /** Start the recipient from the member: name / phone, and the default saved address. */
+  private prefillRecipient() {
+    const me = contactOf(this.auth.getUser());
+    this.store = { ...this.store, recipientName: me.name, phone: me.phone };
+    this.address = { ...this.address, recipientName: me.name, phone: me.phone };
+    if (!this.memberApi.features.addresses) return;
+    this.memberApi.addresses().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (list) => {
+        const a = defaultAddress(list);
+        if (!a || this.identityChanged() || this.address.county || this.address.detail) return;
+        this.address = { ...emptyAddress(), recipientName: a.recipientName, phone: a.phone, county: a.county, district: a.district, postalCode: a.postalCode, detail: a.detail };
+        this.cd.markForCheck();
+      },
+      error: () => undefined,
+    });
+  }
   // ---------- catalog ----------
   max(p: CheckoutProduct) { return Math.max(0, Math.min(p.perOrderLimit, p.stock, 99)); }
   setQuantity(p: CheckoutProduct, value: number) {

@@ -1,3 +1,6 @@
+import { AuthService } from '../services/auth';
+import { contactOf } from '../shared/member-contact';
+import { MoneyPipe } from '../shared/money.pipe';
 import { parseMoneyToCents, formatCents } from '../shared/money';
 import { dialogs } from '../shared/dialog';
 import { Component, inject, signal } from '@angular/core';
@@ -8,7 +11,7 @@ import { environment } from '../../enviroments/enviroment';
 
 @Component({
   selector: 'app-payment',
-  imports: [FormsModule, RouterLink],
+  imports: [MoneyPipe, FormsModule, RouterLink],
   templateUrl: './payment.html',
   styleUrl: './payment.css',
 })
@@ -19,13 +22,15 @@ export class Payment {
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private auth = inject(AuthService);
 
   // 訂單資料
   orderId = signal(0);
   totalAmount = signal<string | number>('0.00');
 
   // 付款資料
-  payerName = signal('');
+  // 匯款人 starts as the member's own name (editable: someone else may transfer).
+  payerName = signal(contactOf(this.auth.getUser()).name);
   accountLast5 = signal('');
   amount = signal<string | number>('0.00');
 

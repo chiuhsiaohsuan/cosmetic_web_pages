@@ -5,6 +5,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { SkuOrderPreview } from './sku-order-preview';
 import { SkuCartStore } from './sku-cart';
+import { AuthService } from '../services/auth';
 import { BUSINESS_DEMO } from '../shared/business-divisions';
 describe('D2-D checkout preview boundary', () => {
   let http: HttpTestingController, cart: any, fixture: any, c: SkuOrderPreview;
@@ -57,6 +58,15 @@ describe('D2-D checkout preview boundary', () => {
     c.email = 'demo@example.invalid';
   }
   afterEach(() => http.verify());
+  it('starts 聯絡 Email from the signed-in member, but not for guest buyers', () => {
+    const auth = TestBed.inject(AuthService);
+    auth.setUser({ id: 5, name: '會員', email: 'member@example.test', role: 'member' } as never);
+    fixture = TestBed.createComponent(SkuOrderPreview);
+    expect(fixture.componentInstance.email).toBe('member@example.test');
+    auth.setUser({ id: 6, name: '訪客', email: 'guest@example.test', role: 'guest' } as never);
+    expect(TestBed.createComponent(SkuOrderPreview).componentInstance.email).toBe('');
+    http.match((r) => r.url.endsWith('/orders/capabilities')).forEach((r) => r.flush({ checkoutEnabled: true, serviceCheckoutEnabled: false }));
+  });
   it('rejects malformed email and unapproved payment methods before sending', () => {
     c.email = 'invalid'; c.submit(); http.expectNone(r => r.method === 'POST');
     c.email = 'member@example.test'; c.paymentMethod = 'card'; c.submit();

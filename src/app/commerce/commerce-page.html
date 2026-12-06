@@ -91,14 +91,14 @@
             <label class="search">搜尋訂單編號<input type="search" [ngModel]="orderSearch()" (ngModelChange)="orderSearch.set($event)" placeholder="輸入訂單編號" /></label>
           </section>
           @for(o of filteredMemberOrders();track o.order_id){
-            <article class="order-card">
+            <article class="order-card" [id]="'order-card-' + o.order_id">
               <header class="order-header"><div><h2>訂單 #{{o.order_id}}</h2><p class="date">{{o.created_at | date:'yyyy/MM/dd HH:mm':'+0800'}}</p></div><span class="badge">{{o.order_status}}</span></header>
               <div class="order-body"><p class="product-summary">{{o.kind==='service'?'療程訂單':'商品訂單'}} · 商品內容請查看訂單明細</p>
                 <div class="summary-grid"><div><span>付款方式</span><strong>銀行匯款</strong></div><div><span>付款狀態</span><strong>{{o.payment_status}}</strong></div><div><span>訂單金額</span><strong>NT$ {{o.total_amount | number:'1.0-0'}}</strong></div></div>
                 @if(o.payment_group; as g){<p class="hint group-hint">合併匯款 #{{g.groupId}}：與訂單 {{ otherOrders(g, o.order_id) }} 一起匯款，合計 NT$ {{ g.total | number:'1.0-0' }}</p>}
                 @if(canBookService(o)){<p class="hint">{{o.appointment_status==='scheduled'?'療程預約已確認，可查看時間與進度。':'收款已核對，請前往療程預約選擇時段；已送出申請者可查看確認進度。'}}</p>}
               </div>
-              <footer class="order-footer">@if(canBookService(o)){<a routerLink="/member/booking">{{o.appointment_status==='scheduled'?'查看預約進度':'前往預約'}}</a>}<button type="button" (click)="detail(o.order_id)" [disabled]="busy()">查看訂單明細</button></footer>
+              <footer class="order-footer">@if(canBookService(o)){<a routerLink="/member/booking">{{o.appointment_status==='scheduled'?'查看預約進度':'前往預約'}}</a>}<button type="button" (click)="toggleDetail(o.order_id)" [disabled]="busy()" aria-haspopup="dialog">查看訂單明細</button></footer>
             </article>
           } @empty { @if(!busy() && !error()){<div class="empty"><h2>目前沒有符合條件的訂單</h2><p>可切換分類或清除搜尋條件。</p></div>} }
         }
@@ -111,9 +111,41 @@
         </tbody></table></div>
         }
         @if (selected(); as d) {
-          <section><h2>訂單 #{{ d.order.order_id }}</h2><p>商品實付 {{ d.order.goods_paid }} 元，運費 {{ d.order.shipping_paid }} 元；退款狀態 {{ d.order.refund_state }}。</p><p>訂單建立（台北）：{{ d.order.created_at | date:'yyyy/MM/dd HH:mm:ss':'+0800' }}；匯款申報：{{ d.order.reported_at | date:'yyyy/MM/dd HH:mm:ss':'+0800' }}。</p>
-            @for (i of d.items; track $index) { <p>{{ i.product_name_snapshot }} × {{ i.quantity }}，單價 {{ i.price }}</p> }
-            @for (p of d.payments; track p.id) { <p>付款申報 #{{ p.id }}：{{ p.payer_name }}，末五碼 {{ p.account_last5 }}，{{ p.amount }} 元，{{ p.status }}</p> }
+          <dialog #orderDialog class="order-dialog" [class.inline]="admin()" [attr.open]="admin() ? '' : null" (close)="dialogClosed()" (click)="backdropClick($event)" aria-labelledby="order-detail-title">
+          @if (!admin() && notice()) { <p class="dialog-notice" role="status">{{ notice() }}</p> }
+          <section id="order-detail" class="order-detail" aria-labelledby="order-detail-title">
+            <header class="detail-head"><h2 id="order-detail-title">訂單 #{{ d.order.order_id }} 明細</h2>
+              <button type="button" class="detail-close" (click)="closeDetail()" aria-label="關閉訂單明細"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>關閉</button></header>
+            <dl class="detail-summary">
+              <div><dt>訂單建立</dt><dd>{{ d.order.created_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</dd></div>
+              @if (d.order.reported_at) { <div><dt>匯款申報</dt><dd>{{ d.order.reported_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</dd></div> }
+              <div><dt>商品金額</dt><dd>NT$ {{ d.order.goods_paid | money }}</dd></div>
+              <div><dt>運費</dt><dd>{{ +d.order.shipping_paid > 0 ? 'NT$ ' + (d.order.shipping_paid | money) : '免運' }}</dd></div>
+              <div><dt>退款</dt><dd>{{ refundLabel(d.order.refund_state) }}</dd></div>
+            </dl>
+            <h3 class="detail-title">購買內容</h3>
+            <ul class="detail-list">@for (i of d.items; track $index) { <li><span>{{ i.product_name_snapshot }} <small>× {{ i.quantity }}</small></span><span>單價 NT$ {{ i.price | money }}</span></li> }</ul>
+            @if (d.payments?.length) {
+              <h3 class="detail-title">付款紀錄</h3>
+              <ul class="detail-list">@for (p of d.payments; track p.id) { <li><span>{{ p.payer_name }}・帳號末五碼 {{ p.account_last5 }}</span><span>NT$ {{ p.amount | money }}・{{ p.status }}</span></li> }</ul>
+            }
+            @if (!admin() && d.order.kind === 'physical') {
+              <h3 class="detail-title">配送資訊</h3>
+              @if (shipping(); as sh) {
+                <dl class="detail-summary shipping">
+                  @if (sh.delivery) { <div><dt>配送方式</dt><dd>{{ sh.delivery }}</dd></div> }
+                  @if (sh.receiverName) { <div><dt>收件人</dt><dd>{{ sh.receiverName }}{{ sh.receiverPhone ? '・' + sh.receiverPhone : '' }}</dd></div> }
+                  @if (sh.receiverAddress) { <div class="wide"><dt>收件地址</dt><dd>{{ sh.receiverAddress }}</dd></div> }
+                </dl>
+                @for (x of sh.shipments; track x.id) {
+                  <div class="shipment-card">
+                    <p class="shipment-status"><strong>{{ x.logistics_status || '處理中' }}</strong>@if (x.shipped_at) {<span>出貨 {{ x.shipped_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}@if (x.delivered_at) {<span>送達 {{ x.delivered_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}</p>
+                    <p>{{ x.carrier_name || '物流業者' }}@if (x.tracking_number) {・單號 <span class="tracking">{{ x.tracking_number }}</span>}</p>
+                    @if (x.tracking_url) { <a [href]="x.tracking_url" target="_blank" rel="noopener noreferrer">查詢物流進度 ↗</a> }
+                  </div>
+                } @empty { <p class="hint">尚未出貨；出貨後會在這裡顯示物流業者與單號。</p> }
+              } @else { <p class="hint">正在讀取配送資訊…</p> }
+            }
             @if (d.payment_group; as g) {
               <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong><p>此訂單與訂單 {{ otherOrders(g, d.order.order_id) }} 是同一次結帳建立的，請<strong>一次匯款合計 NT$ {{ g.total | number:'1.0-0' }}</strong>，申報一次即可；確認收款後所有訂單會一起更新。</p>@if (g.parts) {<ul class="group-parts">@for (p of g.parts; track p.orderId) {<li>#{{ p.orderId }} {{ p.kind === 'points_shipping' ? '點數兌換運費' : '訂單金額' }} NT$ {{ p.amount | number:'1.0-0' }}</li>}</ul>}</div>
             }
@@ -127,19 +159,19 @@
             }
             @if (d.order.payment_status === '未付款' && d.order.order_status === '待付款') { <form class="inline-action-form" (ngSubmit)="cancel(d.order.order_id)"><label><span class="field-label">取消原因<span class="req" aria-hidden="true">*</span></span><input name="cancelReason" [(ngModel)]="cancelReason" maxlength="200" required /></label><button type="submit" [disabled]="busy() || unknown()">取消未付款訂單</button></form> }
             @if (canRequestRefund(d)) {
-              <h3>退款申請</h3><p>退款申請不會自動匯款或回補庫存；管理員確認實際退款後才會核准。</p>
+              <h3 class="detail-title">申請退款</h3><p class="hint">送出後由客服確認，核准並完成退款後會通知您。</p>
               <form class="refund-request-form" (ngSubmit)="requestRefund(d)">
               @if (d.order.kind === 'physical') {
-                <p>請選擇退回商品及數量；商品退款金額會依下單時各商品折扣後的實付金額計算。</p>
+                <p class="hint">請填寫要退回的數量；退款金額依下單時的實付金額（含會員折扣）計算。</p>
                 @for (i of d.items; track i.id) {
-                  <label>{{ i.product_name_snapshot }}（該列實付 {{ i.goods_paid_snapshot }} 元；已退款 {{ i.refunded_quantity }} / {{ i.quantity }} 件）
+                  <label><span class="field-label">{{ i.product_name_snapshot }}</span><small class="field-hint">實付 NT$ {{ i.goods_paid_snapshot | money }}・共 {{ i.quantity }} 件{{ +i.refunded_quantity ? '，已退 ' + i.refunded_quantity + ' 件' : '' }}</small>
                     <input [name]="'refundQty-' + i.id" type="number" min="0" step="1" [max]="maximumRefundable(i)" [(ngModel)]="refundQuantities[i.id]" [disabled]="busy() || unknown() || maximumRefundable(i) === 0" />
                   </label>
                 }
               } @else {
-                <label><span class="field-label">商品退款元數<span class="req" aria-hidden="true">*</span></span><input name="refundGoods" type="number" min="0" step="1" [(ngModel)]="refundGoods" required /></label>
+                <label><span class="field-label">商品退款金額<span class="req" aria-hidden="true">*</span></span><input name="refundGoods" type="number" min="0" step="1" [(ngModel)]="refundGoods" required /></label>
               }
-              <label>運費退款元數<input name="refundShipping" type="number" min="0" step="1" [(ngModel)]="refundShipping" /></label><label><span class="field-label">原因<span class="req" aria-hidden="true">*</span></span><input name="refundReason" [(ngModel)]="refundReason" maxlength="255" required /></label><button type="submit" [disabled]="busy() || unknown()">送出退款申請</button>
+              <label><span class="field-label">運費退款金額</span><input name="refundShipping" type="number" min="0" step="1" [(ngModel)]="refundShipping" /></label><label><span class="field-label">退款原因<span class="req" aria-hidden="true">*</span></span><input name="refundReason" [(ngModel)]="refundReason" maxlength="255" required /></label><button type="submit" [disabled]="busy() || unknown()">送出退款申請</button>
               </form>
             }
             @if (d.order.kind === 'service' && d.order.payment_status === '已付款' && d.order.refund_state !== 'full') {
@@ -148,10 +180,11 @@
             }
             @if (d.order.kind === 'physical' && d.order.order_status === '已出貨' && d.order.payment_status === '已付款') { <button (click)="complete(d.order)" [disabled]="busy() || unknown()">確認已收貨，完成訂單</button> }
             @for (r of d.refunds; track r.id) {
-              <p>退款 #{{ r.id }}：商品 {{ r.goods_amount }} 元＋運費 {{ r.shipping_amount }} 元，{{ r.status }}；{{ r.reason }}</p>
-              @if (r.items?.length) { <ul>@for(item of r.items;track item.order_item_id){<li>{{ item.product_name_snapshot }} × {{ item.quantity }}，退款 {{ item.goods_amount }} 元</li>}</ul> }
+              <p>退款申請 #{{ r.id }}：商品 NT$ {{ r.goods_amount | money }}{{ +r.shipping_amount ? '＋運費 NT$ ' + (r.shipping_amount | money) : '' }}・{{ refundStatusLabel(r.status) }}<br /><small>原因：{{ r.reason }}</small></p>
+              @if (r.items?.length) { <ul>@for(item of r.items;track item.order_item_id){<li>{{ item.product_name_snapshot }} × {{ item.quantity }}，退款 NT$ {{ item.goods_amount | money }}</li>}</ul> }
             }
           </section>
+          </dialog>
         }
         </div>
         @if (admin()) {
@@ -167,8 +200,8 @@
             }
           </section>
           <section id="commerce-refunds-panel" class="commerce-panel" [hidden]="adminTab()!=='refunds'"><h2>退款審核</h2><label>實際退款憑證 / 參考號碼<span class="field-hint">核准退款時必填</span><input id="refund-reference" [(ngModel)]="refundReference" maxlength="100" /></label>
-            @for (r of refunds(); track r.id) { <article><p>訂單 #{{ r.order_id }} / 退款 #{{ r.id }}：商品 {{ r.goods_amount }} 元、運費 {{ r.shipping_amount }} 元，原因：{{ r.reason }}，{{ r.status }}</p>
-              @if (r.items?.length) { <ul>@for(item of r.items;track item.order_item_id){<li>{{ item.product_name_snapshot }} × {{ item.quantity }}，退款 {{ item.goods_amount }} 元</li>}</ul> }
+            @for (r of refunds(); track r.id) { <article><p>訂單 #{{ r.order_id }} / 退款 #{{ r.id }}：商品 {{ r.goods_amount | money }} 元、運費 {{ r.shipping_amount | money }} 元，原因：{{ r.reason }}，{{ r.status }}</p>
+              @if (r.items?.length) { <ul>@for(item of r.items;track item.order_item_id){<li>{{ item.product_name_snapshot }} × {{ item.quantity }}，退款 {{ item.goods_amount | money }} 元</li>}</ul> }
               @if(r.status === 'requested'){<button (click)="decide(r.id,true)" [disabled]="busy() || unknown()">確認已退款並回收點數</button><button (click)="decide(r.id,false)" [disabled]="busy() || unknown()">拒絕申請</button>}</article> }
           </section>
           <section class="commerce-panel" [hidden]="adminTab()!=='services'"><h2>新增單次療程</h2><p>不使用實體庫存；請先於商品主檔與規格管理上傳主圖並取得已保存資產 ID。</p>

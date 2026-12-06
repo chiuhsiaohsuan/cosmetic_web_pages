@@ -1,3 +1,4 @@
+import { MoneyPipe } from '../shared/money.pipe';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -6,13 +7,13 @@ import { timeout } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PointsService } from '../services/points';
 import { PointsMallShippingApi,ShippingCapabilities,ShippingOrder,ShippingCancellationReceipt } from '../services/points-mall-shipping';
-@Component({selector:'app-points-shipping-order',imports:[DatePipe,DecimalPipe,FormsModule,RouterLink],styleUrl:'./redemption.css',template:`
+@Component({selector:'app-points-shipping-order',imports:[MoneyPipe, DatePipe,DecimalPipe,FormsModule,RouterLink],styleUrl:'./redemption.css',template:`
  <main class="redeem"><a routerLink="/points-mall">← 回點數商城</a><h1>兌換訂單與取消</h1>
  @if(error()){<p role="alert">{{error()}}</p>}
  @if(order()?.shipment;as shipment){<section aria-label="配送資訊"><h2>配送資訊</h2><p>物流代碼：{{shipment.carrierCode}}</p><p>託運單號：{{shipment.trackingNumber}}</p><p>出貨時間：{{shipment.shippedAt|date:'yyyy/MM/dd HH:mm':'GMT+8'}}（台北）</p></section>}
  @if(unknown()){<p role="alert">取消結果尚未確認，請保留原請求鍵 {{pendingKey}}，不要重送。</p><button [disabled]="busy()||identityChanged()" (click)="lookup()">查詢原取消結果</button>}
  @if(result();as r){<p role="status">取消已確認：恢復可用 {{r.restoredPoints|number}} 點；原批次已到期 {{r.expiredPoints|number}} 點，不恢復可用額，不延長效期。</p>@if(r.refundReviewRequired){<p>已收運費仍待人工核定退款，不代表已退款。</p>}}
- @if(order();as o){<section><h2>訂單 #{{o.orderId}}</h2><p>{{o.pointsSpent|number}} 點；運費 {{o.shippingFee}} 元，{{o.shippingPaymentStatus==='paid'?'已核款':'尚未核款'}}。</p><p>狀態：{{o.fulfillmentStatus==='cancelled'?'已取消':o.fulfillmentStatus==='shipped'?'已出貨':'待出貨'}}</p>
+ @if(order();as o){<section><h2>訂單 #{{o.orderId}}</h2><p>{{o.pointsSpent|number}} 點；運費 {{o.shippingFee | money}} 元，{{o.shippingPaymentStatus==='paid'?'已核款':'尚未核款'}}。</p><p>狀態：{{o.fulfillmentStatus==='cancelled'?'已取消':o.fulfillmentStatus==='shipped'?'已出貨':'待出貨'}}</p>
  <p>{{o.destination.recipientName}} · {{o.destination.phone}}</p>
  @if(o.cancellation;as c){<p>取消原因：{{c.reason}}；台北 {{c.cancelledAt|date:'yyyy/MM/dd HH:mm:ss':'+0800'}}。</p><p>恢復 {{c.restoredPoints|number}} 點；到期不恢復 {{c.expiredPoints|number}} 點。</p>}
  @if(o.refundReviewRequired){<p>運費退款待人工處理，付款紀錄不因取消而變成已退款。</p>}

@@ -146,10 +146,18 @@ function filters(o) {
       args.push(value);
     }
   if (o.q) {
-    sql +=
-      " AND (f.name LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM products search_sku WHERE search_sku.family_id=f.id AND search_sku.status='active' AND search_sku.catalog_visibility='public' AND search_sku.fulfillment_type='physical' AND search_sku.category_id=f.category_id AND search_sku.product_code LIKE ? ESCAPE '!'))";
-    const q = '%' + o.q.replace(/[!%_]/g, (x) => '!' + x) + '%';
-    args.push(q, q);
+    // Shoppers search by name (any part of it). A product number counts only when typed in full: a partial match
+    // ("7") would list products whose names have nothing to do with it. product_code is an ASCII column, so other
+    // text is never compared with it (a MySQL collation error, and it could not match anyway).
+    const name = '%' + o.q.replace(/[!%_]/g, (x) => '!' + x) + '%';
+    if (/^[\x20-\x7e]+$/.test(o.q.trim())) {
+      sql +=
+        " AND (f.name LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM products search_sku WHERE search_sku.family_id=f.id AND search_sku.status='active' AND search_sku.catalog_visibility='public' AND search_sku.fulfillment_type='physical' AND search_sku.category_id=f.category_id AND search_sku.product_code=?))";
+      args.push(name, o.q.trim());
+    } else {
+      sql += " AND f.name LIKE ? ESCAPE '!'";
+      args.push(name);
+    }
   }
   if (o.featured) sql += " AND JSON_EXTRACT(f.content_layout,'$.featured')=CAST('true' AS JSON)";
   if (o.skinType) {

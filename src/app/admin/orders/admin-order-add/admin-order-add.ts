@@ -1,3 +1,4 @@
+import { MoneyPipe } from '../../../shared/money.pipe';
 import { multiplyMoney, sumMoney } from '../../../shared/money';
 import { Component, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -16,7 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-admin-order-add',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [MoneyPipe, CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './admin-order-add.html',
   styleUrl: './admin-order-add.css'
 })

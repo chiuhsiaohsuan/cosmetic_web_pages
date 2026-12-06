@@ -1,3 +1,4 @@
+import { contactOf } from '../shared/member-contact';
 import { sumMoney, multiplyMoney, subtractMoney } from '../shared/money';
 import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { focusFirstInvalid } from '../shared/form-guard';
@@ -54,7 +55,7 @@ export class SkuCartPage {
       this.guestBusy.set(false);
     }
   }
-  serviceContact = { name: this.auth.getUser()?.name ?? '', phone: '', email: this.auth.getUser()?.email ?? '' };
+  serviceContact = contactOf(this.auth.getUser());
   readonly serviceBusy = signal(false);
   readonly serviceResult = signal<ServiceCheckoutResult | null>(null);
   async checkoutServices() {

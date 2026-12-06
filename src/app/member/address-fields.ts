@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, linkedSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RecipientAddress } from './member-api';
 import { ADDRESS_DATA_VERSION, TAIWAN_POSTAL_AREAS } from './taiwan-postal-areas';
@@ -41,7 +41,7 @@ export const fullAddress = (a: RecipientAddress) =>
         ><span class="field-label">收件人姓名<span class="req" aria-hidden="true">*</span></span><input
           autocomplete="shipping name"
           maxlength="50"
-          [ngModel]="value().recipientName"
+          [ngModel]="current().recipientName"
           (ngModelChange)="change('recipientName', $event)"
           required
       /></label>
@@ -50,7 +50,7 @@ export const fullAddress = (a: RecipientAddress) =>
           type="tel"
           autocomplete="shipping tel"
           maxlength="24"
-          [ngModel]="value().phone"
+          [ngModel]="current().phone"
           (ngModelChange)="change('phone', $event)"
           required
           [attr.aria-invalid]="attempted() && !phoneOk() ? 'true' : null"
@@ -59,7 +59,7 @@ export const fullAddress = (a: RecipientAddress) =>
         ><span class="field-label">縣市<span class="req" aria-hidden="true">*</span></span><select
           aria-label="縣市"
           autocomplete="shipping address-level1"
-          [ngModel]="value().county"
+          [ngModel]="current().county"
           (ngModelChange)="countyChanged($event)"
           required
         >
@@ -73,9 +73,9 @@ export const fullAddress = (a: RecipientAddress) =>
         ><span class="field-label">鄉鎮市區<span class="req" aria-hidden="true">*</span></span><select
           aria-label="鄉鎮市區"
           autocomplete="shipping address-level2"
-          [ngModel]="value().district"
+          [ngModel]="current().district"
           (ngModelChange)="districtChanged($event)"
-          [disabled]="!value().county"
+          [disabled]="!current().county"
           required
         >
           <option value="">請選擇鄉鎮市區</option>
@@ -86,7 +86,7 @@ export const fullAddress = (a: RecipientAddress) =>
       >
       <label
         >郵遞區號（三碼）<input
-          [value]="value().postalCode"
+          [value]="current().postalCode"
           readonly
           aria-describedby="postal-help"
       /></label>
@@ -94,12 +94,12 @@ export const fullAddress = (a: RecipientAddress) =>
         ><span class="field-label">詳細地址<span class="req" aria-hidden="true">*</span></span><input
           autocomplete="shipping street-address"
           maxlength="150"
-          [ngModel]="value().detail"
+          [ngModel]="current().detail"
           (ngModelChange)="change('detail', $event)"
           placeholder="道路、門牌、樓層或村里地址"
           minlength="3"
           required
-          [attr.aria-invalid]="attempted() && value().detail.trim().length < 3 ? 'true' : null"
+          [attr.aria-invalid]="attempted() && current().detail.trim().length < 3 ? 'true' : null"
       /></label>
     </div>
     <p id="postal-help" class="hint">
@@ -150,21 +150,31 @@ export const fullAddress = (a: RecipientAddress) =>
 })
 export class AddressFields {
   value = input.required<RecipientAddress>();
+  /**
+   * The latest value, including edits not yet passed back by the page. Browser autofill fills several fields in one
+   * go; building each change on `value()` alone would let the next field overwrite the one just filled (the page has
+   * not sent the new value back yet). Resets to the page's value whenever it changes.
+   */
+  readonly current = linkedSignal(() => this.value());
   valueChange = output<RecipientAddress>();
   /** Set by the page after a failed submit: wrong phone / short address are then marked on the field. */
   attempted = input(false);
-  phoneOk() { return phoneValid(this.value().phone); }
+  phoneOk() { return phoneValid(this.current().phone); }
   readonly version = ADDRESS_DATA_VERSION;
   readonly counties = [...new Set(RECIPIENT_AREAS.map((x) => x.county))];
   districts() {
-    return RECIPIENT_AREAS.filter((x) => x.county === this.value().county);
+    return RECIPIENT_AREAS.filter((x) => x.county === this.current().county);
   }
   change(key: keyof RecipientAddress, value: string) {
-    this.valueChange.emit({ ...this.value(), [key]: value });
+    this.push({ ...this.current(), [key]: value });
+  }
+  private push(next: RecipientAddress) {
+    this.current.set(next);
+    this.valueChange.emit(next);
   }
   countyChanged(county: string) {
-    this.valueChange.emit({
-      ...this.value(),
+    this.push({
+      ...this.current(),
       county,
       district: '',
       postalCode: '',
@@ -173,8 +183,8 @@ export class AddressFields {
   }
   districtChanged(district: string) {
     const area = this.districts().find((x) => x.district === district);
-    this.valueChange.emit({
-      ...this.value(),
+    this.push({
+      ...this.current(),
       district,
       postalCode: area?.postalCode || '',
       dataVersion: ADDRESS_DATA_VERSION,

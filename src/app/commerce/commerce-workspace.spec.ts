@@ -70,7 +70,7 @@ describe('commerce task sections', () => {
     const actions = f.nativeElement.querySelectorAll('#commerce-refunds-panel button');
     expect(actions.length).toBe(2);
     expect(f.nativeElement.querySelector('#commerce-refunds-panel').textContent).toContain('合成商品 × 1');
-    expect(f.nativeElement.querySelector('#commerce-refunds-panel').textContent).toContain('退款 100.00 元');
+    expect(f.nativeElement.querySelector('#commerce-refunds-panel').textContent).toContain('退款 100 元');
     expect(Array.from(actions).every((button: any) => button.disabled)).toBe(true);
     expect(c.error()).toContain('SYNTHETIC');
     expect(mutate).not.toHaveBeenCalled();
@@ -98,7 +98,25 @@ describe('commerce task sections', () => {
     f.detectChanges();
     const quantity=f.nativeElement.querySelector('input[type="number"]') as HTMLInputElement;
     expect(quantity.max).toBe('1');
-    expect(f.nativeElement.textContent).toContain('已退款 1 / 2 件');
-    expect(f.nativeElement.textContent).toContain('依下單時各商品折扣後的實付金額計算');
+    expect(f.nativeElement.textContent).toContain('共 2 件，已退 1 件');
+    expect(f.nativeElement.textContent).toContain('依下單時的實付金額（含會員折扣）計算');
+  });
+  it('opens a readable order detail with shipping, and the same button collapses it',async()=>{
+    const f=await page('member'),c=f.componentInstance,h=TestBed.inject(HttpTestingController);
+    void c.toggleDetail('42');
+    h.expectOne((r)=>r.url.endsWith('/commerce/orders/42')).flush({payment_group:null,
+      order:{order_id:'42',kind:'physical',payment_status:'已付款',order_status:'已出貨',refund_state:'none',goods_paid:'7760.00',shipping_paid:'130.00',created_at:'2026-12-04T15:08:22.000Z'},
+      items:[{id:'51',product_name_snapshot:'合成精華',quantity:2,price:'3880.00',refunded_quantity:0,goods_paid_snapshot:'7760.00'}],payments:[],refunds:[]});
+    await f.whenStable();
+    h.expectOne((r)=>r.url.endsWith('/api/orders/42')).flush({receiver_name:'合成收件人',receiver_phone:'0912345678',receiver_address:'100 臺北市中正區測試路一號',
+      delivery:{label:'宅配'},shipments:[{id:1,carrier_name:'合成物流',tracking_number:'AB123',tracking_url:'https://example.test/t',logistics_status:'運送中',shipped_at:'2026-12-05T01:00:00.000Z'}]});
+    await f.whenStable();f.detectChanges();
+    const dialog=f.nativeElement.querySelector('dialog.order-dialog') as HTMLDialogElement;
+    expect(dialog.hasAttribute('open')).toBe(true);expect(dialog.classList.contains('inline')).toBe(false);expect(dialog.querySelector('#order-detail')).not.toBeNull();
+    const text=f.nativeElement.querySelector('#order-detail').textContent;
+    for(const want of ['NT$ 7,760','NT$ 130','單價 NT$ 3,880','退款無','宅配','合成收件人','合成物流','AB123','運送中'])expect(text.replace(/\s+/g,'')).toContain(want.replace(/\s+/g,''));
+    expect(text).not.toContain('7760.00');expect(text).not.toContain('none');
+    c.toggleDetail('42');f.detectChanges();
+    expect(f.nativeElement.querySelector('#order-detail')).toBeNull();
   });
 });

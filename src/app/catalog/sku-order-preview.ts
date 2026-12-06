@@ -1,3 +1,4 @@
+import { AuthService } from '../services/auth';
 import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -150,6 +151,12 @@ import { GuestCheckoutService } from '../services/guest-checkout';
 export class SkuOrderPreview {
   cart = inject(SkuCartStore);
   readonly guest = inject(GuestCheckoutService);
+  private auth = inject(AuthService);
+  /** The signed-in member's own Email, to start the 聯絡 Email field from (guest buyers type theirs). */
+  private memberEmail() {
+    const u = this.auth.getUser();
+    return u && u.role !== 'guest' && typeof u.email === 'string' ? u.email.trim() : '';
+  }
   private http = inject(HttpClient);
   private router = inject(Router);
   demo = inject(BUSINESS_DEMO);
@@ -246,6 +253,7 @@ export class SkuOrderPreview {
       this.email = memory.email;
       this.reason = memory.reason;
     }
+    if (!this.email) this.email = this.memberEmail();
     inject(DestroyRef).onDestroy(() => {
       this.save();
       this.epoch++;
@@ -270,7 +278,7 @@ export class SkuOrderPreview {
       this.cancelled.set(false);
       this.error.set('');
       this.busy.set(false);
-      this.email = '';
+      this.email = this.memberEmail();
       this.reason = '';
       this.body = null;
       this.key = crypto.randomUUID();

@@ -2,3 +2,37 @@
 
 /* 合併匯款 (one transfer for the orders of one checkout) */
 .group-box{margin:12px 0;padding:14px 18px;border:1px solid #ead9b0;border-radius:12px;background:#fffaf0;color:#5f4a16;line-height:1.8}.group-box p{margin:6px 0 0}.group-hint{color:#7a5a14!important}
+
+/* 訂單明細 (member): summary list, items, payments, shipping */
+.order-detail{scroll-margin-top:96px}
+.order-detail .detail-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.order-detail .detail-head h2{margin:0}
+.order-detail .detail-close{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 14px;border:1px solid #d6ddd1;border-radius:999px;background:#fff;color:#3b4a3e;font-size:14px;cursor:pointer}
+.order-detail .detail-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.order-detail .detail-close:hover{border-color:#405e48}
+.detail-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;margin:12px 0 4px;padding:16px 18px;border-radius:12px;background:#f5f6f0}
+.detail-summary div{min-width:0}.detail-summary .wide{grid-column:1/-1}
+.detail-summary dt{font-size:12px;color:#6b7769;letter-spacing:.04em}
+.detail-summary dd{margin:2px 0 0;font-size:15px;color:#2f3a31;overflow-wrap:anywhere}
+.detail-title{margin:22px 0 8px;font-size:16px;font-weight:600}
+.detail-list{margin:0;padding:0;list-style:none;border-top:1px solid #e4e8df}
+.detail-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:10px 2px;border-bottom:1px solid #e4e8df}
+.detail-list small{color:#6b7769}
+.shipment-card{margin:10px 0;padding:14px 18px;border:1px solid #dfe5da;border-radius:12px;background:#fff}
+.shipment-card p{margin:2px 0}
+.shipment-status{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.shipment-status strong{color:#2f5a3c}.shipment-status span{font-size:13px;color:#6b7769}
+.shipment-card .tracking{font-family:ui-monospace,Consolas,monospace;letter-spacing:.03em}
+.shipment-card a{display:inline-block;margin-top:6px;color:#2f5a3c}
+.refund-request-form .field-hint{display:block;margin-top:-4px;font-size:13px;color:#6b7769}
+
+/* 訂單明細 pop-up (members). Admins get the same content inline (.inline). */
+.order-dialog{box-sizing:border-box;width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:0;border-radius:18px;background:var(--member-card,#fffefa);color:inherit;box-shadow:0 24px 60px rgba(31,45,35,.22);overflow:auto;overscroll-behavior:contain}
+.order-dialog::backdrop{background:rgba(28,36,30,.45)}
+.order-dialog>.order-detail{margin:0;border:0;border-radius:0;padding:28px 30px 30px}
+.order-dialog .detail-head{position:sticky;top:-28px;z-index:1;margin:-28px -30px 12px;padding:22px 30px 14px;background:inherit;border-bottom:1px solid #e4e8df}
+.dialog-notice{margin:0;padding:14px 30px;background:#eef3ea;color:#2f5a3c;font-size:14px}
+.order-dialog.inline{position:static;width:auto;max-height:none;margin:0;border-radius:0;box-shadow:none;overflow:visible;background:transparent}
+.order-dialog.inline>.order-detail{padding:revert-layer}
+.order-dialog.inline .detail-head{position:static;margin:0 0 8px;padding:0;border:0}
+@media(max-width:600px){.detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.order-dialog{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0}.order-dialog>.order-detail{padding:20px 18px 28px}.order-dialog .detail-head{top:-20px;margin:-20px -18px 12px;padding:16px 18px 12px}}

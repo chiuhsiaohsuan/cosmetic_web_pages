@@ -180,7 +180,6 @@ export class NotificationList {
     { value: 'all', label: '全部' }, { value: 'order', label: '訂單' }, { value: 'payment', label: '付款' },
     { value: 'shipment', label: '配送' }, { value: 'points', label: '點數' }, { value: 'security', label: '帳號安全' },
   ];
-  readonly icons: Record<string, string> = { order: '單', payment: '款', shipment: '送', security: '安', points: '點' };
   /** 剛剛 / N 分鐘前 / N 小時前 / N 天前, then the Taipei date. */
   when(iso: string) {
     const t = Date.parse(iso);

@@ -751,13 +751,14 @@
     }
 
 
+    /* Phones: keep 更多 on the right of the heading (not left under it). */
     .news-heading {
 
-        align-items: flex-start;
+        align-items: center;
 
-        flex-direction: column;
+        flex-direction: row;
 
-        gap: 20px;
+        gap: 16px;
     }
 
 

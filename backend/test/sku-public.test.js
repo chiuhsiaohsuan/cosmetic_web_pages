@@ -305,7 +305,7 @@ test('LIKE wildcards are escaped and business filtering cannot be inferred from 
   const f = fixture();
   await R.list({ query: f.query }, { q: '%_!', division: 'beauty' }, settings);
   const query = f.calls.find((c) => c.sql.includes('AS total'));
-  assert.deepEqual(query.args, ['beauty', '%!%!_!!%', '%!%!_!!%']);
+  assert.deepEqual(query.args, ['beauty', '%!%!_!!%', '%_!']); // name LIKE (escaped), product number exact
   assert.match(query.sql, /c.division_id=f.division_id/);
   assert.match(query.sql, /g.division_id=f.division_id/);
   assert.match(query.sql, /p.category_id=f.category_id/);
@@ -343,4 +343,17 @@ test('home-page and skin-type filters read the product page flags; unknown value
   assert.deepEqual(query.args, ['beauty', 'dry']);
   for (const bad of [{ featured: 'yes' }, { skinType: 'oily-ish' }])
     await assert.rejects(R.list({ query: f.query }, bad, settings), { code: 'SKU_QUERY_INVALID' });
+});
+
+test('shoppers find products by any part of the name, but by product number only in full', async () => {
+  const f = fixture(),
+    c = { query: f.query };
+  const total = async (q) => (await R.list(c, { q }, settings)).total;
+  assert.equal(await total('精華'), '1');
+  assert.equal(await total('SYN-30'), '1');
+  for (const q of ['3', 'SYN', 'SYN-3']) assert.equal(await total(q), '0', q);
+  // Chinese text is never compared with the ASCII product_code column (MySQL collation error).
+  await R.list(c, { q: '精華' }, settings);
+  const chinese = f.calls.filter((x) => x.sql.includes('f.name LIKE')).at(-1);
+  assert.ok(!chinese.sql.includes('product_code'));
 });
