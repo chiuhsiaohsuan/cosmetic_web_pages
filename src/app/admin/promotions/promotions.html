@@ -1,0 +1,301 @@
+<section class="promo-admin">
+  <header class="page-header">
+    <div>
+      <h1>行銷活動</h1>
+      <p class="lead">打折、特價、滿額優惠與點數贈點。活動停用後保留紀錄，不會刪除。</p>
+    </div>
+    <button class="admin-action-create" type="button" (click)="startCreate()" [disabled]="saving()">＋ 新增活動</button>
+  </header>
+
+  <p class="phase-note" role="note">
+    <strong>目前為第 1 階段：</strong>可先建立與預覽活動，<strong>結帳與前台尚未套用</strong>；之後的版本上線後，進行中的活動會自動生效。
+  </p>
+
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="load()">重新載入</button></p>
+  }
+  @if (message()) {
+    <p class="notice success" role="status">{{ message() }}</p>
+  }
+
+  <nav class="filters" aria-label="活動狀態">
+    @for (f of filters; track f.id) {
+      <button type="button" [class.secondary]="filter() !== f.id" [attr.aria-pressed]="filter() === f.id" (click)="filter.set(f.id)">{{ f.label }} <span>{{ count(f.id) }}</span></button>
+    }
+  </nav>
+
+  @if (loading()) {
+    <p role="status">正在載入…</p>
+  } @else if (!rows().length) {
+    <div class="empty">
+      <p>尚未建立任何活動。</p>
+      <div class="kind-starters">
+        @for (k of kinds; track k) { <button type="button" class="secondary" (click)="startCreate(k)">＋ {{ kindLabel[k] }}</button> }
+      </div>
+    </div>
+  } @else {
+    <section class="admin-list-card">
+      <div class="admin-table-scroll" tabindex="0">
+        <table class="promo-table">
+          <thead><tr><th>活動</th><th>內容</th><th>期間（台北）</th><th>狀態</th><th></th></tr></thead>
+          <tbody>
+            @for (p of shown(); track p.id) {
+              <tr [class.inactive]="p.status === 'disabled' || p.status === 'ended'">
+                <td><strong>{{ p.name }}</strong><small>{{ kindLabel[p.kind] }}@if (p.badgeText) { · 標籤「{{ p.badgeText }}」}</small></td>
+                <td>{{ summary(p) }}</td>
+                <td class="when">{{ when(p.startsAt) }}<br />～ {{ when(p.endsAt) }}</td>
+                <td><span class="admin-status" [attr.data-state]="p.status === 'active' ? 'active' : p.status === 'scheduled' ? 'draft' : 'inactive'">{{ statusLabel[p.status] }}</span></td>
+                <td class="ops">
+                  <button type="button" class="icon-text" (click)="startEdit(p)" [disabled]="saving()">編輯</button>
+                  <button type="button" class="icon-text" (click)="startEdit(p, true)" [disabled]="saving()" title="以這個活動為範本建立新活動">複製</button>
+                  <button type="button" class="icon-text" [class.danger]="p.enabled" (click)="toggleEnabled(p)" [disabled]="saving()">{{ p.enabled ? '停用' : '啟用' }}</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="muted">沒有{{ filterLabel() }}的活動。</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>
+
+@if (editing()) {
+  <dialog #editor class="promo-dialog" (cancel)="$event.preventDefault(); requestClose()" aria-labelledby="promo-editor-title">
+    <form (ngSubmit)="save()">
+      <header class="dialog-head">
+        <h2 id="promo-editor-title">{{ draft.id ? '編輯活動' : '新增活動' }}</h2>
+        <button type="button" class="icon close" (click)="requestClose()" aria-label="關閉">✕</button>
+      </header>
+
+      <div class="dialog-body">
+        <fieldset class="kinds" [disabled]="!!draft.id">
+          <legend>活動類型{{ draft.id ? '（建立後不可變更）' : '' }}</legend>
+          @for (k of kinds; track k) {
+            <label class="kind" [class.on]="draft.kind === k">
+              <input type="radio" name="kind" [value]="k" [ngModel]="draft.kind" (ngModelChange)="changeKind($event)" />
+              <strong>{{ kindLabel[k] }}</strong>
+              <small>
+                @switch (k) {
+                  @case ('percent_off') { 全館、事業部、分類或指定商品打折 }
+                  @case ('sale_price') { 逐一設定商品規格的特價 }
+                  @case ('threshold') { 滿額折抵金額或免運 }
+                  @case ('bonus_points') { 滿額加贈點數或點數加倍 }
+                }
+              </small>
+            </label>
+          }
+        </fieldset>
+
+        <div class="grid">
+          <label class="wide"><span class="field-label">活動名稱<span class="req" aria-hidden="true">*</span></span>
+            <input name="name" [(ngModel)]="draft.name" maxlength="60" placeholder="例如：開幕慶全館 9 折" required />
+          </label>
+          @if (draft.kind !== 'bonus_points') {
+            <fieldset class="audience wide">
+              <legend>適用對象</legend>
+              <label class="radio"><input type="radio" name="audience" value="all" [(ngModel)]="draft.audience" (ngModelChange)="preview.set(null)" /> 所有人（含訪客結帳）</label>
+              <label class="radio"><input type="radio" name="audience" value="members" [(ngModel)]="draft.audience" (ngModelChange)="preview.set(null)" /> 僅限會員（會員限定）</label>
+            </fieldset>
+          }
+          <label><span class="field-label">開始（台北時間）<span class="req" aria-hidden="true">*</span></span>
+            <input name="starts" type="datetime-local" [(ngModel)]="draft.starts" required />
+          </label>
+          <label><span class="field-label">結束（台北時間）<span class="req" aria-hidden="true">*</span></span>
+            <input name="ends" type="datetime-local" [(ngModel)]="draft.ends" required />
+          </label>
+        </div>
+
+        @switch (draft.kind) {
+          @case ('percent_off') {
+            <section class="block">
+              <h3>折扣</h3>
+              <div class="inline">
+                <label class="zhe">打 <input name="zhe" type="number" min="5" max="99" step="1" [(ngModel)]="draft.zhe" (ngModelChange)="preview.set(null)" /> 折</label>
+                @if (example(); as ex) { <span class="hint">例：原價 NT$ 1,000 → NT$ {{ ex | money }}（85 折填 85，9 折填 90；零頭進位到元）</span> }
+              </div>
+              <h3>適用範圍</h3>
+              <div class="inline">
+                <label class="radio"><input type="radio" name="scope" value="all" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 全館一般商品</label>
+                <label class="radio"><input type="radio" name="scope" value="targets" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 指定事業部、分類或商品</label>
+              </div>
+              @if (draft.scope === 'targets') {
+                @if (!taxonomy()) { <p role="status">正在載入分類…</p> }
+                <div class="targets">
+                  @for (d of divisions(); track d.id) {
+                    <div class="division">
+                      <label class="check strong"><input type="checkbox" [checked]="hasTarget('division', d.id)" (change)="toggleTarget('division', d.id)" /> {{ d.name }}（整個事業部）</label>
+                      @if (!hasTarget('division', d.id)) {
+                        <div class="cats">
+                          @for (c of categoriesOf(d.id); track c.id) {
+                            <label class="check"><input type="checkbox" [checked]="hasTarget('category', c.id)" (change)="toggleTarget('category', c.id)" /> {{ c.name }}</label>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+                <div class="picker">
+                  <label><span class="field-label">指定商品（選填）</span>
+                    <input type="search" name="familySearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱搜尋" autocomplete="off" />
+                  </label>
+                  @if (searching()) { <p class="hint" role="status">搜尋中…</p> }
+                  @if (searchResults().length) {
+                    <ul class="results">
+                      @for (f of searchResults(); track f.familyId) {
+                        <li><span>{{ f.name }}</span><button type="button" class="secondary small" (click)="addFamilyTarget(f)" [disabled]="hasTarget('family', f.familyId)">{{ hasTarget('family', f.familyId) ? '已加入' : '加入' }}</button></li>
+                      }
+                    </ul>
+                  }
+                  @if (familyTargets().length) {
+                    <div class="chips">
+                      @for (t of familyTargets(); track t.id) {
+                        <span class="chip">{{ familyName(t.id) }}<button type="button" (click)="toggleTarget('family', t.id)" [attr.aria-label]="'移除 ' + familyName(t.id)">✕</button></span>
+                      }
+                    </div>
+                  }
+                </div>
+                <p class="hint">療程與點數商城商品不參加活動。未上架的商品上架後也會套用。</p>
+              }
+            </section>
+          }
+          @case ('sale_price') {
+            <section class="block">
+              <h3>特價商品</h3>
+              <label><span class="field-label">加入商品</span>
+                <input type="search" name="priceSearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱搜尋，加入後逐一填寫各規格特價" autocomplete="off" />
+              </label>
+              @if (searching()) { <p class="hint" role="status">搜尋中…</p> }
+              @if (searchResults().length) {
+                <ul class="results">
+                  @for (f of searchResults(); track f.familyId) {
+                    <li><span>{{ f.name }} <small>{{ f.skus.length }} 個規格</small></span><button type="button" class="secondary small" (click)="addFamilyPrices(f)">加入</button></li>
+                  }
+                </ul>
+              }
+              @if (draft.prices.length) {
+                <div class="admin-table-scroll">
+                  <table class="price-table">
+                    <thead><tr><th>商品 / 規格</th><th class="num">原價</th><th class="num">會員價</th><th class="num">特價</th><th></th></tr></thead>
+                    <tbody>
+                      @for (x of draft.prices; track x.skuId) {
+                        <tr>
+                          <td>{{ x.familyName || '載入中…' }}<small>{{ x.label }}</small></td>
+                          <td class="num">{{ x.regularPrice ? 'NT$ ' + (x.regularPrice | money) : '—' }}</td>
+                          <td class="num">{{ x.memberPrice !== null ? 'NT$ ' + (x.memberPrice | money) : '—' }}</td>
+                          <td class="num"><input type="number" min="1" step="1" [name]="'price-' + x.skuId" [(ngModel)]="x.price" [attr.aria-label]="x.familyName + ' ' + x.label + ' 特價'" /></td>
+                          <td><button type="button" class="icon" (click)="removePrice(x.skuId)" [attr.aria-label]="'移除 ' + x.familyName + ' ' + x.label">✕</button></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </section>
+          }
+          @case ('threshold') {
+            <section class="block">
+              <h3>滿額條件</h3>
+              <div class="grid">
+                <label><span class="field-label">商品金額滿（NT$）<span class="req" aria-hidden="true">*</span></span>
+                  <input name="minAmount" type="number" min="1" step="1" [(ngModel)]="draft.minAmount" />
+                </label>
+                <label><span class="field-label">折抵金額（NT$，可不填）</span>
+                  <input name="discountAmount" type="number" min="1" step="1" [(ngModel)]="draft.discountAmount" />
+                </label>
+              </div>
+              <label class="check"><input type="checkbox" name="freeShipping" [(ngModel)]="draft.freeShipping" /> 同時免運費</label>
+              <p class="hint">以折扣後的商品金額（不含運費）判斷是否達到門檻；同一筆訂單只套用一個最划算的滿額優惠，可與特價、打折同時享有。</p>
+            </section>
+          }
+          @case ('bonus_points') {
+            <section class="block">
+              <h3>贈點條件</h3>
+              <label><span class="field-label">商品金額滿（NT$，不限金額請留空）</span>
+                <input name="minAmount" type="number" min="0" step="1" [(ngModel)]="draft.minAmount" />
+              </label>
+              <div class="inline">
+                <label class="radio"><input type="radio" name="bonusMode" value="times" [(ngModel)]="draft.bonusMode" /> 點數加倍</label>
+                <label class="radio"><input type="radio" name="bonusMode" value="points" [(ngModel)]="draft.bonusMode" /> 加贈固定點數</label>
+              </div>
+              @if (draft.bonusMode === 'times') {
+                <label class="zhe">點數 <input name="pointsMultiplier" type="number" min="2" max="10" step="1" [(ngModel)]="draft.pointsMultiplier" /> 倍</label>
+              } @else {
+                <label class="zhe">加贈 <input name="bonusPoints" type="number" min="1" step="1" [(ngModel)]="draft.bonusPoints" /> 點</label>
+              }
+              <p class="hint">只限會員（訪客結帳不累積點數）；點數與一般回饋同時發放、同樣在完成訂單後生效。</p>
+            </section>
+          }
+        }
+
+        <section class="block">
+          <h3>前台顯示（選填）</h3>
+          <div class="grid">
+            @if (draft.kind === 'percent_off' || draft.kind === 'sale_price') {
+              <label><span class="field-label">商品標籤（20 字內）</span>
+                <input name="badgeText" [(ngModel)]="draft.badgeText" maxlength="20" placeholder="例如：開幕首選" />
+              </label>
+            }
+            <label class="wide"><span class="field-label">頁面上方公告列（80 字內）</span>
+              <input name="bannerText" [(ngModel)]="draft.bannerText" maxlength="80" placeholder="例如：開幕慶 全館 9 折，滿 3,000 免運" />
+            </label>
+            <label><span class="field-label">側邊提示卡標題（30 字內）</span>
+              <input name="sideTitle" [(ngModel)]="draft.sideTitle" maxlength="30" placeholder="例如：滿 3,000 免運費" />
+            </label>
+            <label><span class="field-label">側邊提示卡內容（60 字內）</span>
+              <input name="sideText" [(ngModel)]="draft.sideText" maxlength="60" placeholder="例如：全台宅配、超商皆適用" />
+            </label>
+          </div>
+          @if (draft.kind === 'percent_off' || draft.kind === 'sale_price') {
+            <p class="hint">商品卡片與商品頁會自動顯示「xx%OFF」與活動價；商品標籤會另外顯示在卡片右上角。</p>
+          }
+        </section>
+
+        @if (draft.kind === 'percent_off' || draft.kind === 'sale_price') {
+          <section class="block preview">
+            <div class="inline between">
+              <h3>影響預覽</h3>
+              <button type="button" class="secondary" (click)="runPreview()" [disabled]="previewing()">{{ previewing() ? '計算中…' : '預覽影響的商品' }}</button>
+            </div>
+            @if (preview(); as pv) {
+              @if (pv.overlaps.length) {
+                <p class="notice warn" role="status">期間重疊的價格活動：{{ pv.overlaps.map(o => o.name).join('、') }}。同一商品會自動以最低價計算，不會疊加折扣。</p>
+              }
+              <p class="hint">目前販售中的規格共 {{ pv.total }} 個{{ pv.total > pv.rows.length ? '（列出前 ' + pv.rows.length + ' 個）' : '' }}。</p>
+              @if (pv.rows.length) {
+                <div class="admin-table-scroll">
+                  <table class="price-table">
+                    <thead><tr><th>商品 / 規格</th><th class="num">原價</th><th class="num">會員價</th><th class="num">活動價</th><th class="num">會員實付</th><th class="num">訪客實付</th></tr></thead>
+                    <tbody>
+                      @for (r of pv.rows; track r.skuId) {
+                        <tr>
+                          <td>{{ r.familyName }}<small>{{ r.label }}</small></td>
+                          <td class="num">NT$ {{ r.regularPrice | money }}</td>
+                          <td class="num">{{ r.memberPrice !== null ? 'NT$ ' + (r.memberPrice | money) : '—' }}</td>
+                          <td class="num strong">NT$ {{ r.promotionPrice | money }}</td>
+                          <td class="num" [class.member-wins]="memberPays(r) < +r.promotionPrice">
+                            NT$ {{ memberPays(r) | money }}@if (memberPays(r) < +r.promotionPrice) {<small>會員價較低</small>}
+                          </td>
+                          <td class="num">NT$ {{ guestPays(r) | money }}@if (draft.audience === 'members') {<small>會員限定，訪客付原價</small>}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            }
+          </section>
+        }
+
+        <label class="check enable"><input type="checkbox" name="enabled" [(ngModel)]="draft.enabled" /> 啟用（到了開始時間就生效；取消勾選則先儲存為停用）</label>
+        @if (formError()) { <p class="notice error" role="alert">{{ formError() }}</p> }
+      </div>
+
+      <footer class="dialog-foot">
+        <button type="button" class="secondary" (click)="requestClose()" [disabled]="saving()">取消</button>
+        <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? '儲存中…' : '儲存活動' }}</button>
+      </footer>
+    </form>
+  </dialog>
+}

@@ -68,6 +68,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         icon: 'mall',
         description: '兌換商品、所需點數與庫存',
       },
+      {
+        label: '行銷活動',
+        path: '/admin/promotions',
+        icon: 'promotions',
+        description: '打折、特價、滿額優惠與點數贈點',
+      },
     ],
   },
   {

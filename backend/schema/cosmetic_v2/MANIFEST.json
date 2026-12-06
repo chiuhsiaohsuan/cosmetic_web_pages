@@ -1,5 +1,5 @@
 {
-  "version": "cosmetic_v2-baseline-9",
+  "version": "cosmetic_v2-baseline-10",
   "schema": "cosmetic_v2",
   "host": "localhost",
   "appHost": "127.0.0.1",
@@ -9,9 +9,9 @@
     "sha256": "18f0622cc83e0ac58cdc3f59efb5ef883a99c3599aa3d0738b29741ee3f103cc"
   },
   "expect": {
-    "tables": 90,
-    "foreignKeys": 184,
-    "checks": 110,
+    "tables": 93,
+    "foreignKeys": 187,
+    "checks": 114,
     "triggers": 55,
     "views": 1,
     "routines": 1,
@@ -26,8 +26,8 @@
   "grants": {
     "definer": 29,
     "mallTables": 52,
-    "siteTables": 91,
-    "siteWriteTables": 59,
+    "siteTables": 94,
+    "siteWriteTables": 62,
     "siteLockGrants": {
       "order_items": "UPDATE (`id`)",
       "commerce_refund_items": "UPDATE (`refund_id`)",
@@ -44,6 +44,7 @@
     "051-mixed-checkout-links.sql",
     "052-payment-groups.sql",
     "053-division-copy.sql",
+    "054-promotions.sql",
     "900-verify-readonly.sql",
     "901-site-account-readonly.sql"
   ],
@@ -64,7 +65,8 @@
     "baseline-6 (2026-11-27): 051-mixed-checkout-links.sql adds points_mall_order_links (+1 table, +3 FK, +1 CHECK), the linked_hold/linked_released redemption states (payment_state CHECK replaced, same name) and grants (mall SELECT/INSERT, site SELECT). 900 output must show tables 89, fk 182, checks 109.",
     "baseline-7 (2026-12-01): 010 creates the locked DEFINER with IDENTIFIED BY RANDOM PASSWORD ACCOUNT LOCK. Production MySQL runs validate_password (policy MEDIUM), which rejected the password-less CREATE USER with ERROR 1819 at line 5 after CREATE DATABASE had already run. Verified on mysql:8.4.13 with component_validate_password: original 010 reproduces ERROR 1819; fixed build 010-051 has 0 errors, 900 = tables 89, fk 182, checks 109, triggers 55, auditView 2; 901 auditRows 2, no forbidden privileges; definer account_locked=Y. MySQL prints the generated definer password, so discard 010 stdout (do not log it). 020-051 and 900/901 are unchanged.",
     "baseline-8 (2026-12-03): 052-payment-groups.sql adds order_payment_groups (+1 table, +2 FK, +1 CHECK) for 合併匯款: orders from one cart checkout are paid with one bank transfer and confirmed once. Grants: site SELECT/INSERT only (no UPDATE/DELETE); mall none. 900 output must show tables 90, fk 184, checks 110. 010-051 and 900/901 are unchanged.",
-    "baseline-9 (2026-12-04): 053-division-copy.sql adds two optional columns to business_divisions (eyebrow varchar(60), intro varchar(200)) so the 事業部 page copy is edited in 後台 › 商品分類, and fills them for existing beauty/food/agriculture rows with the copy shown so far. No table, FK, CHECK or grant change: 900 output stays tables 90, fk 184, checks 110. 010-052 and 900/901 are unchanged."
+    "baseline-9 (2026-12-04): 053-division-copy.sql adds two optional columns to business_divisions (eyebrow varchar(60), intro varchar(200)) so the 事業部 page copy is edited in 後台 › 商品分類, and fills them for existing beauty/food/agriculture rows with the copy shown so far. No table, FK, CHECK or grant change: 900 output stays tables 90, fk 184, checks 110. 010-052 and 900/901 are unchanged.",
+    "baseline-10 (2026-12-06): 054-promotions.sql adds 行銷活動: promotions (+1 table, +3 CHECK; audience all / members for 會員限定 promotions), promotion_targets (+1 table, +1 FK) and promotion_sku_prices (+1 table, +2 FK, +1 CHECK). Rows of promotions are never deleted (is_enabled switches a promotion off); an edit replaces the target / price lists. Grants: site SELECT/INSERT/UPDATE on promotions, SELECT/INSERT/DELETE on the two lists; mall none. Phase 1 only stores promotions (admin page); checkout does not read them yet. 900 output must show tables 93, fk 187, checks 114. 010-053 and 900/901 are unchanged."
   ],
   "files": {
     "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
@@ -77,6 +79,7 @@
     "900-verify-readonly.sql": "51fda5268e30884da2c2b7c11188e96ffac33ca2b53e905d253b9d15a55aa702",
     "901-site-account-readonly.sql": "bfd378a2006b2a790247f4e95a0a568c8654482748b9e6f39f6158e9bc13d6a0",
     "052-payment-groups.sql": "62517374fbf4f1feaf29753829d60a5836439b0b027ad2535292ebaf692eac27",
-    "053-division-copy.sql": "5280434e136d3a443b61465a07d5733c45f42e60941a2dcbf2aca9860a4f0491"
+    "053-division-copy.sql": "5280434e136d3a443b61465a07d5733c45f42e60941a2dcbf2aca9860a4f0491",
+    "054-promotions.sql": "94e200a815a7e32b188f6085568223eb90c0ff2ee1aa524243b62caa548d3bb3"
   }
 }
