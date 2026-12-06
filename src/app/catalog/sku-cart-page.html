@@ -52,7 +52,10 @@
           <div class="description">
             <a [routerLink]="['/product', line.skuId]">{{ line.name }}</a>
             <p class="spec">{{ line.label || '規格暫不可用' }}</p>
-            @if (line.regularPrice !== null) {
+            @if (line.promotion && line.unitPrice !== null && line.regularPrice !== null) {
+              <p class="was"><s>NT$ {{ line.regularPrice | number: '1.0-0' }}</s></p>
+              <p class="promo">活動價 NT$ {{ line.unitPrice | number: '1.0-0' }}<span class="promo-name">{{ line.promotion.name }}</span></p>
+            } @else if (line.regularPrice !== null) {
               <p>NT$ {{ line.regularPrice | number: '1.0-0' }}</p>
               @if (line.memberPrice !== null) {
                 <p class="member">會員價 NT$ {{ line.memberPrice | number: '1.0-0' }}</p>

@@ -284,3 +284,27 @@ input:focus-visible {
 .state-link {
   text-decoration: underline;
 }
+
+/* 行銷活動: %OFF (left) and the custom tag (right) on the image; a sold-out label moves below the %OFF. */
+.product-grid .card .promo-off,
+.product-grid .card .promo-tag {
+  position: absolute;
+  top: 14px;
+  z-index: 2;
+  padding: 4px 11px;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+.product-grid .card .promo-off { left: 14px; background: #9b3d2e; }
+.product-grid .card .promo-tag { right: 14px; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(121, 92, 68, 0.88); }
+.product-grid .card .promo-off ~ .sold-out,
+.product-grid .card .sold-out ~ .promo-off { top: 48px; }
+@media (max-width: 600px) {
+  .product-grid .card .promo-off, .product-grid .card .promo-tag { top: 10px; padding: 3px 8px; font-size: 11px; }
+  .product-grid .card .promo-off { left: 10px; }
+  .product-grid .card .promo-tag { right: 10px; }
+}

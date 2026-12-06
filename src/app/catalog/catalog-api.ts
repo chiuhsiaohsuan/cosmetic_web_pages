@@ -6,6 +6,7 @@ import { catchError, map, of, throwError } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 import { BUSINESS_DEMO } from '../shared/business-divisions';
 import { CatalogPrice } from '../shared/catalog-price';
+import { PromotionOffer, SkuPromotion } from '../shared/promotion-price';
 
 export interface PublicSku {
   skuId: string;
@@ -21,6 +22,8 @@ export interface PublicSku {
   skuVersion: string;
   stockVersion: string;
   checkoutAllowed: false;
+  /** 行銷活動: best promotion price for everyone and for members (absent before the server has promotions). */
+  promotion?: SkuPromotion;
 }
 export interface PriceSummary {
   kind: 'single' | 'from' | 'range' | 'unavailable';
@@ -109,7 +112,8 @@ export function validateFamily(f: PublicFamily): PublicFamily {
       s.maxQuantity < 0 ||
       s.maxQuantity > 100 ||
       (s.availability === 'sold_out' && s.maxQuantity !== 0) ||
-      typeof s.label !== 'string'
+      typeof s.label !== 'string' ||
+      (s.promotion !== undefined && !validPromotion(s.promotion, s.regularPrice))
     )
       invalid();
   }
@@ -280,4 +284,17 @@ export class CatalogApi {
     if (this.demo && value && /^\/uploads\/demo-[a-z0-9-]+\.svg$/.test(value)) return value;
     return '/catalog-placeholder.svg';
   }
+}
+
+/** A promotion offer must be a whole-NT$ price below the regular price, with its % off and audience. */
+function validOffer(o: PromotionOffer | null, regular: string, membersAllowed: boolean): boolean {
+  if (o === null) return true;
+  try {
+    return typeof o === 'object' && /^[1-9]\d{0,18}$/.test(o.promotionId) && typeof o.name === 'string' && typeof o.badgeText === 'string' &&
+      typeof o.membersOnly === 'boolean' && (membersAllowed || !o.membersOnly) && Number.isInteger(o.percentOff) && o.percentOff >= 0 && o.percentOff < 100 &&
+      parseMoneyToCents(o.price) > 0n && parseMoneyToCents(o.price) % 100n === 0n && parseMoneyToCents(o.price) < parseMoneyToCents(regular) && !Number.isNaN(Date.parse(o.endsAt));
+  } catch { return false; }
+}
+function validPromotion(p: SkuPromotion, regular: string): boolean {
+  return !!p && typeof p === 'object' && validOffer(p.all, regular, false) && validOffer(p.members, regular, true);
 }

@@ -57,7 +57,7 @@ test('family list aggregates before LIMIT, batches SKU reads, keeps BIGINT strin
   assert.equal(p.items[0].priceSummary.member.min, '1080.00');
   assert.equal(p.items[0].priceSummary.kind, 'from');
   assert.deepEqual(p.items[0].mediaUrls, ['/api/v2/catalog/assets/102']);
-  assert.equal(f.calls.length, 5);
+  assert.equal(f.calls.length, 6); // + one read of the promotions running now
   assert.match(f.calls[1].sql, /GROUP BY f.id\) a.*ORDER BY.*LIMIT/s);
   assert.ok(!f.calls.some((x) => x.sql.includes('OFFSET')));
 });
@@ -356,4 +356,36 @@ test('shoppers find products by any part of the name, but by product number only
   await R.list(c, { q: '精華' }, settings);
   const chinese = f.calls.filter((x) => x.sql.includes('f.name LIKE')).at(-1);
   assert.ok(!chinese.sql.includes('product_code'));
+});
+
+test('行銷活動: every option carries the best promotion price for everyone and for members', async () => {
+  const f = fixture();
+  const at = (d) => new Date(Date.now() + d * 86400e3).toISOString().replace('T', ' ').replace('Z', '');
+  const running = { is_enabled: 1, starts_at: at(-1), ends_at: at(5) };
+  f.state.promotions.push(
+    { ...running, id: '1', name: '全館 9 折', kind: 'percent_off', scope: 'all', audience: 'all', percent_off_bps: 1000, badge_text: '開幕慶' },
+    { ...running, id: '2', name: '會員特價', kind: 'sale_price', scope: 'all', audience: 'members', prices: [{ sku_id: '901', price: 800 }] },
+    { ...running, id: '3', name: '還沒開始', kind: 'percent_off', scope: 'all', audience: 'all', percent_off_bps: 5000, starts_at: at(1) },
+    { ...running, id: '4', name: '停用', kind: 'percent_off', scope: 'all', audience: 'all', percent_off_bps: 5000, is_enabled: 0 },
+  );
+  const item = (await R.list({ query: f.query }, {}, settings)).items[0];
+  const sku = item.skus.find((s) => s.skuId === '901');
+  assert.equal(sku.regularPrice, '1200.00');
+  assert.deepEqual(
+    [sku.promotion.all.price, sku.promotion.all.percentOff, sku.promotion.all.badgeText, sku.promotion.all.membersOnly],
+    ['1080.00', 10, '開幕慶', false],
+  );
+  assert.deepEqual([sku.promotion.members.price, sku.promotion.members.promotionId, sku.promotion.members.percentOff], ['800.00', '2', 33]);
+  // Prices themselves are untouched: the buyer's unit is chosen at the cart from regular / member / these offers.
+  assert.equal(item.priceSummary.regular.min, '1200.00');
+});
+
+test('行銷活動: no promotions table yet (054 not applied) means no promotions, not an error', async () => {
+  const f = fixture();
+  const query = async (sql, args) => {
+    if (sql.includes('FROM promotions')) throw Object.assign(Error('missing'), { code: 'ER_NO_SUCH_TABLE' });
+    return f.query(sql, args);
+  };
+  const item = (await R.list({ query }, {}, settings)).items[0];
+  assert.deepEqual(item.skus[0].promotion, { all: null, members: null });
 });

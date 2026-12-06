@@ -121,13 +121,17 @@
             @if (f.availability === 'sold_out') {
               <span class="sold-out">售完</span>
             }
+            @if (promo(f); as pr) {
+              <span class="promo-off">{{ pr.membersOnly ? '會員 ' : '' }}{{ pr.percentOff }}%OFF</span>
+              @if (pr.badgeText) { <span class="promo-tag">{{ pr.badgeText }}</span> }
+            }
             <span class="card-cta" aria-hidden="true">查看商品</span>
           </div>
           <div class="product-info sf-card-body">
             <h3 class="sf-card-name">
               <a [routerLink]="['/products/family', f.familyId]">{{ f.name }}</a>
             </h3>
-            <app-product-price class="sf-card-price" [summary]="price(f)" [compact]="true" [catalogMode]="true" />
+            <app-product-price class="sf-card-price" [summary]="price(f)" [promotion]="promo(f)" [compact]="true" [catalogMode]="true" />
           </div>
         </article>
       }

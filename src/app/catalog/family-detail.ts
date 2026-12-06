@@ -3,7 +3,7 @@ import { ProductContent, ProductFacts } from '../shared/product-content-v2';
 import { Component, computed, DestroyRef, effect, Injector, inject, signal, untracked } from '@angular/core';
 import { AuthService } from '../services/auth';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DecimalPipe, Location } from '@angular/common';
+import { DecimalPipe, DatePipe, Location } from '@angular/common';
 import {
   combineLatest,
   catchError,
@@ -18,11 +18,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CatalogApi, PublicFamily, PublicSku } from './catalog-api';
 import { ProductDetail } from '../product-detail/product-detail';
 import { CartService } from '../services/cart';
+import { memberOnlyOffer, viewerPrice } from '../shared/promotion-price';
 import { SkuCartStore } from './sku-cart';
 import { divisionFor } from '../shared/business-divisions';
 @Component({
   selector: 'app-family-detail',
-  imports: [ProductContent, ProductFacts, ProductDetail, RouterLink, DecimalPipe],
+  imports: [ProductContent, ProductFacts, ProductDetail, RouterLink, DecimalPipe, DatePipe],
   templateUrl: './family-detail.html',
   styleUrls: ['../product-detail/product-detail.css', './family-detail.css'],
 })
@@ -56,7 +57,11 @@ export class FamilyDetail {
   regularPrice() { return Number(this.selected()?.regularPrice ?? 0); }
   memberPrice() { const m = this.selected()?.memberPrice; return m === null || m === undefined ? null : Number(m); }
   hasMemberPrice() { const m = this.memberPrice(); return m !== null && m < this.regularPrice(); }
-  unitPrice() { return this.memberPricing() && this.hasMemberPrice() ? this.memberPrice()! : this.regularPrice(); }
+  /** What this viewer pays for the selected option — regular, member or 行銷活動 price, the same rule as checkout. */
+  readonly viewer = computed(() => { const s = this.selected(); return s ? viewerPrice(s, this.memberPricing()) : null; });
+  /** A 會員限定 offer a guest would get by signing in. */
+  readonly memberOffer = computed(() => { const s = this.selected(); return s && !this.memberPricing() ? memberOnlyOffer(s) : null; });
+  unitPrice() { return this.viewer()?.unit ?? this.regularPrice(); }
   currentUrl() { return this.router.url; }
   api = inject(CatalogApi);
   private route = inject(ActivatedRoute);
@@ -93,7 +98,7 @@ export class FamilyDetail {
         }
       : null;
   });
-  subtotal = computed(() => Number(multiplyMoney(this.pricing.unitPrice(this.selectedPrice()), this.quantity())));
+  subtotal = computed(() => Number(multiplyMoney(String(this.unitPrice()), this.quantity())));
   constructor() {
     this.api.divisions().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (r) => this.liveDivisions.set(new Map(r.items.map((d) => [d.code, d.name]))),

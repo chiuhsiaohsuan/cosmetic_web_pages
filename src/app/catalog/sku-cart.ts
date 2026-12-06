@@ -7,6 +7,7 @@ import { AuthService } from '../services/auth';
 import { CartService } from '../services/cart';
 import { environment } from '../../enviroments/enviroment';
 import { PublicFamily, PublicSku } from './catalog-api';
+import { viewerPrice } from '../shared/promotion-price';
 const GUEST_CART_KEY = 'cosmetic.sku-guest-cart.v1';
 function readGuestCart(): SkuCartLine[] {
   try {
@@ -37,6 +38,8 @@ export interface SkuCartLine {
   regularPrice: string | null;
   memberPrice: string | null;
   unitPrice: string | null;
+  /** 行銷活動 that set unitPrice (null: regular or member price). */
+  promotion?: { promotionId: string; name: string; badgeText: string; percentOff: number } | null;
   subtotal: string | null;
   imageUrl: string | null;
   productKind: string | null;
@@ -294,6 +297,8 @@ export class SkuCartStore {
         this.error.set('數量超出目前可供應量');
         return;
       }
+      // Display only: checkout prices on the server. A guest gets promotions for everyone, never 會員限定 ones.
+      const v = viewerPrice(s, false), unit = `${v.unit}.00`;
       const line: SkuCartLine = {
         cartItemId: null,
         skuId: s.skuId,
@@ -304,8 +309,9 @@ export class SkuCartStore {
         maxQuantity: s.maxQuantity,
         regularPrice: s.regularPrice,
         memberPrice: s.memberPrice,
-        unitPrice: s.regularPrice,
-        subtotal: multiplyMoney(s.regularPrice, n),
+        unitPrice: unit,
+        promotion: v.offer ? { promotionId: v.offer.promotionId, name: v.offer.name, badgeText: v.offer.badgeText, percentOff: v.offer.percentOff } : null,
+        subtotal: multiplyMoney(unit, n),
         imageUrl: s.imageUrl || f.imageUrl,
         productKind: f.productKind,
         fulfillmentKind: 'shipping',

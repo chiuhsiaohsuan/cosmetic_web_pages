@@ -1,0 +1,90 @@
+'use strict';
+// 行銷活動 phase 2: which price promotions (打折 / 特價) apply to a product option right now, and at what price.
+// The public catalog attaches the result to every option; the cart, the quote and the order read it from there,
+// so the storefront, the cart and the order always show the same price.
+const R = require('./promotion-rules');
+
+/**
+ * Enabled 打折 / 特價 promotions running at `now`. Before schema 054 is applied the table does not exist:
+ * that means "no promotions", never an error. Any other failure stops the caller (prices must not guess).
+ */
+async function activePricePromotions(c, now = new Date()) {
+  const at = now.toISOString().replace('T', ' ').replace('Z', '');
+  let rows;
+  try {
+    [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id,name,kind,scope,audience,percent_off_bps,badge_text,
+DATE_FORMAT(ends_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS ends_at FROM promotions
+WHERE is_enabled=1 AND kind IN ('percent_off','sale_price') AND starts_at<=? AND ends_at>? ORDER BY id`, [at, at]);
+  } catch (e) {
+    if (e.code === 'ER_NO_SUCH_TABLE') return [];
+    throw e;
+  }
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const [targets] = await c.query('SELECT CAST(promotion_id AS CHAR) AS promotion_id,target_type,CAST(target_id AS CHAR) AS target_id FROM promotion_targets WHERE promotion_id IN (?)', [ids]);
+  const [prices] = await c.query('SELECT CAST(promotion_id AS CHAR) AS promotion_id,CAST(sku_id AS CHAR) AS sku_id,price FROM promotion_sku_prices WHERE promotion_id IN (?)', [ids]);
+  return rows.map((r) => ({
+    id: r.id, name: r.name, kind: r.kind, scope: r.scope, membersOnly: r.audience === 'members',
+    percentOffBps: r.percent_off_bps === null ? null : Number(r.percent_off_bps),
+    badgeText: r.badge_text || '', endsAt: new Date(r.ends_at).toISOString(),
+    targets: new Set(targets.filter((t) => t.promotion_id === r.id).map((t) => `${t.target_type}:${t.target_id}`)),
+    prices: new Map(prices.filter((x) => x.promotion_id === r.id).map((x) => [x.sku_id, BigInt(Number(x.price)) * 100n])),
+  }));
+}
+
+/** Every promotion price on offer for one option of a general product, cheapest first. */
+function offersFor(promotions, { skuId, familyId, categoryId, divisionId, regularCents }) {
+  const offers = [];
+  for (const p of promotions) {
+    let cents = null;
+    if (p.kind === 'sale_price') cents = p.prices.get(String(skuId)) ?? null;
+    else if (p.scope === 'all' || p.targets.has(`family:${familyId}`) || p.targets.has(`category:${categoryId}`) || p.targets.has(`division:${divisionId}`))
+      cents = R.percentPriceCents(regularCents, p.percentOffBps);
+    if (cents !== null && cents < BigInt(regularCents)) offers.push({ promotionId: p.id, name: p.name, badgeText: p.badgeText, endsAt: p.endsAt, membersOnly: p.membersOnly, cents });
+  }
+  return offers.sort((a, b) => (a.cents < b.cents ? -1 : a.cents > b.cents ? 1 : Number(a.promotionId) - Number(b.promotionId)));
+}
+
+/** The public shape of the best offer: price as money, and % off against the regular price (rounded down). */
+function publicOffer(o, regularCents) {
+  if (!o) return null;
+  const off = Number(((BigInt(regularCents) - o.cents) * 100n) / BigInt(regularCents));
+  return { promotionId: o.promotionId, name: o.name, badgeText: o.badgeText, endsAt: o.endsAt, membersOnly: o.membersOnly, price: R.formatCents(o.cents), percentOff: off };
+}
+
+/**
+ * The best promotion price for everyone (guests included) and for members (all + 會員限定).
+ * Member price is NOT compared here: the buyer's final unit is R.lowestUnit, which also weighs the member price.
+ */
+function bestOffers(promotions, sku) {
+  const offers = offersFor(promotions, sku);
+  return {
+    all: publicOffer(offers.find((o) => !o.membersOnly), sku.regularCents),
+    members: publicOffer(offers[0], sku.regularCents),
+  };
+}
+
+/**
+ * Kinds that checkout applies so far. The storefront only announces these: a banner for 滿額免運 before checkout gives
+ * free shipping would mislead buyers. Phase 3 adds 'threshold', phase 4 'bonus_points'.
+ */
+const APPLIED_KINDS = ['percent_off', 'sale_price'];
+
+/** Storefront texts of the promotions running now (公告列 / 側邊提示卡), for applied kinds only. */
+async function activeAnnouncements(c, now = new Date()) {
+  const at = now.toISOString().replace('T', ' ').replace('Z', '');
+  let rows;
+  try {
+    [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id,name,kind,audience,banner_text,side_title,side_text,
+DATE_FORMAT(ends_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS ends_at FROM promotions
+WHERE is_enabled=1 AND kind IN (?) AND starts_at<=? AND ends_at>? AND (banner_text IS NOT NULL OR side_title IS NOT NULL OR side_text IS NOT NULL)
+ORDER BY starts_at DESC,id DESC LIMIT 10`, [APPLIED_KINDS, at, at]);
+  } catch (e) {
+    if (e.code === 'ER_NO_SUCH_TABLE') return [];
+    throw e;
+  }
+  return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, membersOnly: r.audience === 'members',
+    bannerText: r.banner_text || '', sideTitle: r.side_title || '', sideText: r.side_text || '', endsAt: new Date(r.ends_at).toISOString() }));
+}
+
+module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, APPLIED_KINDS };

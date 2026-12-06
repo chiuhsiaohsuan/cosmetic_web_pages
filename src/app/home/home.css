@@ -810,3 +810,9 @@
     }
 
 }
+
+/* 行銷活動 badges on featured products */
+.product-image .promo-off,
+.product-image .promo-tag { position: absolute; top: 12px; z-index: 2; padding: 3px 10px; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .06em; }
+.product-image .promo-off { left: 12px; background: #9b3d2e; }
+.product-image .promo-tag { right: 12px; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(121, 92, 68, .88); }

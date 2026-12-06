@@ -65,6 +65,8 @@ function fixture() {
       { id: '102', status: 'staged', stored_path: 'products/private.png' },
     ],
     media: [],
+    // 行銷活動 (schema 054): none unless a test adds some.
+    promotions: [],
     missingSchema: false,
   };
   const calls = [];
@@ -285,6 +287,7 @@ function fixture() {
               category_id: r.c.id,
               category_name: r.c.name,
               division: r.d.code,
+              division_id: r.d.id,
             };
           }),
       ];
@@ -350,6 +353,15 @@ function fixture() {
       return [state.categories.filter((c) => c.is_active)];
     // points-hold-compatibility: active mall reservations block legacy point writers.
     if (sql.startsWith('SELECT order_id FROM points_mall_point_holds WHERE user_id=?')) return [(state.mallHolds || []).filter(h => String(h.userId) === String(args[0])).map(h => ({ order_id: h.orderId }))];
+    if (sql.includes('FROM promotions') && sql.includes('WHERE is_enabled=1')) {
+      const at = args[0];
+      return [state.promotions.filter((p) => p.is_enabled && ['percent_off', 'sale_price'].includes(p.kind) && p.starts_at <= at && p.ends_at > at)
+        .map((p) => ({ id: p.id, name: p.name, kind: p.kind, scope: p.scope, audience: p.audience, percent_off_bps: p.percent_off_bps ?? null, badge_text: p.badge_text ?? null, ends_at: new Date(p.ends_at.replace(' ', 'T') + 'Z').toISOString() }))];
+    }
+    if (sql.includes('FROM promotion_targets WHERE promotion_id IN'))
+      return [state.promotions.filter((p) => args[0].includes(p.id)).flatMap((p) => (p.targets || []).map((t) => ({ promotion_id: p.id, target_type: t.type, target_id: t.id })))];
+    if (sql.includes('FROM promotion_sku_prices WHERE promotion_id IN'))
+      return [state.promotions.filter((p) => args[0].includes(p.id)).flatMap((p) => (p.prices || []).map((x) => ({ promotion_id: p.id, sku_id: x.sku_id, price: x.price })))];
     throw Error('Unmocked public SQL: ' + sql);
   };
   return {

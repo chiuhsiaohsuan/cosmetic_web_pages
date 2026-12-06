@@ -81,6 +81,22 @@ describe('D2-B public DTO and API', () => {
     expect(displayPrice(f)?.basisId).toBe('901');
     expect(displayPrice(f)?.regularFrom).toBe(true);
   });
+  it('accepts 行銷活動 offers below the regular price and refuses anything else', () => {
+    const offer = { promotionId: '3', name: '全館 9 折', badgeText: '', endsAt: '2026-12-31T15:59:00.000Z', membersOnly: false, price: '1080.00', percentOff: 10 };
+    const ok = family();
+    ok.skus[0].promotion = { all: offer, members: { ...offer, membersOnly: true, price: '900.00', percentOff: 25 } };
+    expect(validateFamily(ok).skus[0].promotion?.members?.price).toBe('900.00');
+    for (const bad of [
+      { all: { ...offer, price: ok.skus[0].regularPrice }, members: null }, // not below the regular price
+      { all: { ...offer, membersOnly: true }, members: null }, // 會員限定 offered to everyone
+      { all: { ...offer, price: '1080.50' }, members: null }, // not a whole NT$
+      { all: { ...offer, promotionId: 'x' }, members: null },
+    ]) {
+      const f = family();
+      f.skus[0].promotion = bad as never;
+      expect(() => validateFamily(f)).toThrow();
+    }
+  });
   it('supports crossed ranges without inventing a price pair', () => {
     const f = family();
     f.skus[1].memberPrice = '900.00';
@@ -218,7 +234,8 @@ describe('D2-B route source and SKU selection', () => {
       image: vi.fn(() => '/catalog-placeholder.svg'),
     };
     router = { navigate: vi.fn(() => Promise.resolve(true)) };
-    cart = { unitPrice: (p: any) => p?.member_price ?? p?.price ?? 0, addToCart: vi.fn() };
+    // A signed-in member: unit prices are member prices.
+    cart = { unitPrice: (p: any) => p?.member_price ?? p?.price ?? 0, isMember: () => true, addToCart: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         { provide: CatalogApi, useValue: api },

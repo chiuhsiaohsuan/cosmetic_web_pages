@@ -406,3 +406,7 @@ a {
   cursor: pointer;
 }
 .recipient-shortcuts .link-button:hover { border-color: #405e48; }
+/* 行銷活動 on a cart line */
+.line .was { margin: 0; color: #8a8f86; font-size: 13px; }
+.line .promo { margin: 2px 0 0; color: #9b3d2e; font-weight: 600; }
+.line .promo-name { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #f6e4df; color: #9b3d2e; font-size: 12px; font-weight: 500; }

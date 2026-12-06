@@ -207,7 +207,9 @@ async function create(
         regularPrice: s.regularPrice,
         memberPrice: s.memberPrice ?? s.regularPrice,
         unitPrice: l.unitPrice,
-        priceBasis: buyer.member ? 'member' : 'regular',
+        // 行銷活動 (schema 055): a line priced by a promotion names it; refunds and reports read it from here.
+        priceBasis: l.promotion ? 'promotion' : buyer.member ? 'member' : 'regular',
+        ...(l.promotion ? { promotion: { id: l.promotion.promotionId, name: l.promotion.name, percentOff: l.promotion.percentOff } } : {}),
         eligibility: { source: buyer.member ? 'database_active_member' : 'guest_checkout', buyerId: owner },
         division: f.division,
         group: f.group,

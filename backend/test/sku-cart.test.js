@@ -447,3 +447,31 @@ test('HTTP PUT/merge strict fields, current ownership, quote-only POST and no or
   assert.equal((await r.json()).checkoutAllowed, false);
   assert.equal((await a.fetch('/orders', { method: 'POST' })).status, 404);
 });
+
+test('行銷活動: the cart charges the lowest of regular, member and promotion prices, and the quote agrees', async () => {
+  const f = cartFixture();
+  f.state.users.push({ id: 1002, role: 'guest', status: 'active', is_deleted: 0 });
+  const at = (d) => new Date(Date.now() + d * 86400e3).toISOString().replace('T', ' ').replace('Z', '');
+  const running = { is_enabled: 1, starts_at: at(-1), ends_at: at(5) };
+  f.state.promotions.push(
+    { ...running, id: '1', name: '全館 85 折', kind: 'percent_off', scope: 'all', audience: 'all', percent_off_bps: 1500, badge_text: '開幕慶' },
+    { ...running, id: '2', name: '會員特價', kind: 'sale_price', scope: 'all', audience: 'members', prices: [{ sku_id: '902', price: 3000 }] },
+  );
+  await seed(f, '1000');
+  await seed(f, '1002');
+  const unit = async (owner, sku) => (await Cart.get(f, owner, settings)).items.find((x) => x.skuId === sku);
+  // 901: regular 1,200, member 1,080 → 85 折 = 1,020 is lowest for both.
+  const m901 = await unit('1000', '901'), g901 = await unit('1002', '901');
+  assert.deepEqual([m901.unitPrice, m901.promotion.promotionId, m901.subtotal], ['1020.00', '1', '2040.00']);
+  assert.deepEqual([g901.unitPrice, g901.promotion.name], ['1020.00', '全館 85 折']);
+  // 902: regular 4,800, member 4,320 → member sees the 會員限定 3,000; a guest gets 85 折 = 4,080.
+  const m902 = await unit('1000', '902'), g902 = await unit('1002', '902');
+  assert.deepEqual([m902.unitPrice, m902.promotion.promotionId], ['3000.00', '2']);
+  assert.deepEqual([g902.unitPrice, g902.promotion.promotionId], ['4080.00', '1']);
+  const q = (await Q.quote(f, '1000', { recipient }, { codec: tokens(), policy })).result;
+  assert.equal(q.lines.find((x) => x.skuId === '901').unitPrice, '1020.00');
+  // A promotion that ends between quote and order changes the price: the old quote no longer matches the cart.
+  f.state.promotions[0].ends_at = at(-0.5);
+  assert.equal((await unit('1000', '901')).unitPrice, '1080.00');
+  assert.equal((await unit('1000', '901')).promotion, null);
+});

@@ -22,6 +22,7 @@
         <div class="sf-main">
           <figure class="sf-media">
             <img [src]="api.image(s.imageUrl || f.imageUrl)" [alt]="f.name + ' ' + s.label" (error)="failed($event)" />
+            @if (viewer()?.offer?.badgeText) { <span class="sf-media-tag">{{ viewer()!.offer!.badgeText }}</span> }
           </figure>
           <div class="sf-info">
             <p class="sf-eyebrow">{{ f.group.name }}・{{ f.category.name }}</p>
@@ -31,7 +32,13 @@
             }
             <app-product-facts [layout]="f.contentLayout" />
             <div class="sf-price" aria-live="polite">
-              @if (memberPricing() && hasMemberPrice()) {
+              @if (viewer()?.source === 'promotion') {
+                <p class="sf-price-now"><span class="sf-price-tag promo">{{ viewer()!.offer!.membersOnly ? '會員限定' : '活動價' }}</span>NT$ {{ unitPrice() | number: '1.0-0' }}<span class="sf-price-off">{{ viewer()!.offer!.percentOff }}%OFF</span></p>
+                <p class="sf-price-was">原價 <s>NT$ {{ regularPrice() | number: '1.0-0' }}</s>・{{ viewer()!.offer!.name }}（至 {{ viewer()!.offer!.endsAt | date: 'M/d HH:mm' : '+0800' }}）</p>
+                @if (!memberPricing() && hasMemberPrice() && memberPrice()! < unitPrice()) {
+                  <p class="sf-price-sub">會員價 NT$ {{ memberPrice() | number: '1.0-0' }}<a routerLink="/login" [queryParams]="{ returnUrl: currentUrl() }">登入享會員價</a></p>
+                }
+              } @else if (memberPricing() && hasMemberPrice()) {
                 <p class="sf-price-now"><span class="sf-price-tag">會員價</span>NT$ {{ unitPrice() | number: '1.0-0' }}</p>
                 <p class="sf-price-was">原價 <s>NT$ {{ regularPrice() | number: '1.0-0' }}</s></p>
               } @else {
@@ -39,6 +46,9 @@
                 @if (hasMemberPrice()) {
                   <p class="sf-price-sub">會員價 NT$ {{ memberPrice() | number: '1.0-0' }}<a routerLink="/login" [queryParams]="{ returnUrl: currentUrl() }">登入享會員價</a></p>
                 }
+              }
+              @if (memberOffer(); as mo) {
+                <p class="sf-price-sub member-offer">會員限定 NT$ {{ mo.price | number: '1.0-0' }}（{{ mo.name }}）<a routerLink="/login" [queryParams]="{ returnUrl: currentUrl() }">登入享優惠</a></p>
               }
             </div>
             <div class="sf-panel">

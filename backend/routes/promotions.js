@@ -25,4 +25,20 @@ function createPromotionAdminRouter({ pool, verifyToken, verifyAdmin }) {
   return admin;
 }
 
-module.exports = { createPromotionAdminRouter };
+/** Storefront: 公告列 / 側邊提示卡 texts of the promotions running now (no login; short public cache). */
+function createPromotionPublicRouter({ pool }) {
+  const router = express.Router();
+  router.get('/active', async (_req, res) => {
+    try {
+      res.set('Cache-Control', 'public, max-age=60');
+      res.json({ items: await require('../services/promotion-engine').activeAnnouncements(pool) });
+    } catch (e) {
+      console.error('promotion announcements failed:', e.code || e.message);
+      res.set('Cache-Control', 'no-store');
+      res.json({ items: [] }); // announcements are decoration: never break a page over them
+    }
+  });
+  return router;
+}
+
+module.exports = { createPromotionAdminRouter, createPromotionPublicRouter };
