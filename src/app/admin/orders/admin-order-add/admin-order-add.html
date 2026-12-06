@@ -41,7 +41,7 @@
       <select aria-label="選擇訂單商品" formControlName="selectedProductId">
         <option value="">請選擇商品</option>
         @for (product of filteredProducts(); track product.id) {
-          <option value="{{ product.id }}">#{{product.id}} {{ product.name }} - ${{ product.price }} · 庫存 {{product.stock}}</option>
+          <option value="{{ product.id }}">#{{product.id}} {{ product.name }} - ${{ product.price | money }} · 庫存 {{product.stock}}</option>
         }
       </select>
       <input type="number" formControlName="selectedQuantity" min="1" />
@@ -66,14 +66,14 @@
               <tr>
                 <td>{{ item.product_name }}</td>
                 <td>{{ item.quantity }}</td>
-                <td>${{ item.price }}</td>
-                <td>${{ item.subtotal }}</td>
+                <td>${{ item.price | money }}</td>
+                <td>${{ item.subtotal | money }}</td>
                 <td><button type="button" (click)="removeItem($index)">移除</button></td>
               </tr>
             }
           </tbody>
         </table>
-        <div class="order-total">總金額：${{ orderTotal() }}</div>
+        <div class="order-total">總金額：${{ orderTotal() | money }}</div>
       </div>
     }
 

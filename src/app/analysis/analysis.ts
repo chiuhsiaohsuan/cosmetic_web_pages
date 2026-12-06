@@ -1,3 +1,4 @@
+import { MoneyPipe } from '../shared/money.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { catchError, map, of, switchMap } from 'rxjs';
 import { ProductService } from '../services/product';
@@ -18,7 +19,7 @@ interface RecommendedProduct { id: string; name: string; category: string; price
 
 @Component({
   selector: 'app-analysis',
-  imports: [RouterLink],
+  imports: [MoneyPipe, RouterLink],
   templateUrl: './analysis.html',
   styleUrl: './analysis.css',
 })

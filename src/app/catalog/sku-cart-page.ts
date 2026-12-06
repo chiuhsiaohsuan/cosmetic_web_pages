@@ -1,4 +1,8 @@
+import { contactOf } from '../shared/member-contact';
 import { sumMoney, multiplyMoney, subtractMoney } from '../shared/money';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { PromotionAnnouncement, PromotionAnnouncementsApi } from '../shared/promotion-announcements';
+import { CartService } from '../services/cart';
 import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { focusFirstInvalid } from '../shared/form-guard';
 import { ServiceCartStore, ServiceCheckoutResult } from '../commerce/service-cart';
@@ -54,7 +58,7 @@ export class SkuCartPage {
       this.guestBusy.set(false);
     }
   }
-  serviceContact = { name: this.auth.getUser()?.name ?? '', phone: '', email: this.auth.getUser()?.email ?? '' };
+  serviceContact = contactOf(this.auth.getUser());
   readonly serviceBusy = signal(false);
   readonly serviceResult = signal<ServiceCheckoutResult | null>(null);
   async checkoutServices() {
@@ -131,9 +135,30 @@ export class SkuCartPage {
     return errors;
   }
   subtotal() { return sumMoney(this.store.lines().map(line => line.subtotal ?? '0.00')); }
+  private announcements = toSignal(inject(PromotionAnnouncementsApi).items$, { initialValue: [] as PromotionAnnouncement[] });
+  private viewerIsMember = inject(CartService).isMember;
+  /**
+   * 滿額優惠 hint under the cart: how much more for the next threshold, or that one is reached (checkout applies it).
+   * Only promotions this buyer may get (會員限定 for members). Display only: checkout decides on the server.
+   */
+  readonly thresholdHint = computed(() => {
+    if (!this.store.lines().length) return null;
+    const goods = Number(this.subtotal());
+    const list = this.announcements().filter((a) => a.threshold && (this.viewerIsMember() || !a.membersOnly)).map((a) => ({ ...a.threshold!, name: a.name }));
+    if (!list.length) return null;
+    const text = (t: { discountAmount: number; freeShipping: boolean }) =>
+      [t.discountAmount ? '折 NT$ ' + t.discountAmount.toLocaleString('en-US') : '', t.freeShipping ? '免運' : ''].filter(Boolean).join('・');
+    const reached = list.filter((t) => goods >= t.minAmount).sort((a, b) => b.discountAmount - a.discountAmount || Number(b.freeShipping) - Number(a.freeShipping))[0];
+    const next = list.filter((t) => goods < t.minAmount).sort((a, b) => a.minAmount - b.minAmount)[0];
+    return {
+      reached: reached ? { name: reached.name, text: text(reached) } : null,
+      next: next ? { name: next.name, text: text(next), missing: next.minAmount - goods } : null,
+    };
+  });
   regularSubtotal() { return sumMoney(this.store.lines().map(line => multiplyMoney(line.regularPrice ?? '0.00', line.quantity))); }
   discount() { return subtractMoney(this.regularSubtotal(), this.subtotal()); }
-  quoteDiscount(regular: string, subtotal: string) { return subtractMoney(regular, subtotal); }
+  /** Member and price-promotion savings; the 滿額 discount (shown on its own line) is added back. */
+  quoteDiscount(regular: string, subtotal: string, promotionDiscount?: string) { return subtractMoney(regular, promotionDiscount ? sumMoney([subtotal, promotionDiscount]) : subtotal); }
   recipient(): QuoteRecipient {
     if (this.isStorePickup()) {
       const s = this.storePickup;

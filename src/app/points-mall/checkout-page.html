@@ -93,7 +93,7 @@
           @if (quote(); as q) {
             <dl class="pm-totals">
               <div><dt>使用點數</dt><dd>{{ q.totalPoints | number }} 點</dd></div>
-              <div><dt>運費</dt><dd>{{ q.paymentRequired ? q.shippingFee + ' 元' : '免運' }}</dd></div>
+              <div><dt>運費</dt><dd>{{ q.paymentRequired ? (q.shippingFee | money) + ' 元' : '免運' }}</dd></div>
             </dl>
             <p class="pm-note">@if (q.paymentRequired) { 成立後先保留點數與庫存，請於訂單頁顯示的 24 小時期限內匯款並提交資料；逾期將自動取消。 } @else { 免運費：確認後立即扣點並成立訂單，不需匯款。 }</p>
             @if (q.paymentRequired) {
@@ -203,7 +203,7 @@
             <dl class="pm-facts">
               @if (admin && recipient(o); as r) { <div><dt>收件人</dt><dd>{{ r }}</dd></div> }
               <div><dt>點數</dt><dd>{{ o.totalPoints | number }} 點</dd></div>
-              <div><dt>運費</dt><dd>{{ o.shippingFee === '0.00' ? '免運' : o.shippingFee + ' 元' }}</dd></div>
+              <div><dt>運費</dt><dd>{{ o.shippingFee === '0.00' ? '免運' : (o.shippingFee | money) + ' 元' }}</dd></div>
               @if (o.createdAt) { <div><dt>成立時間</dt><dd>{{ o.createdAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</dd></div> }
             </dl>
             @if (o.linkedOrderId && (!admin || o.paymentState === 'linked_hold')) {
@@ -219,7 +219,7 @@
                 @if (groupCashOrder(); as cash) { <a class="pm-btn pm-primary" routerLink="/orders" [queryParams]="{ orderId: cash }">前往我的訂單申報</a> }</div>
             }
             @if (!admin && view === 'detail' && o.actions.includes('submit') && !paymentGroup()) {
-              <div class="pm-bank"><strong>運費匯款資訊（{{ o.shippingFee }} 元）</strong>
+              <div class="pm-bank"><strong>運費匯款資訊（{{ o.shippingFee | money }} 元）</strong>
                 @if (cap()?.bankTransferInstructions; as b) { <p>{{ b }}</p> } @else { <p>匯款資訊尚未提供，請聯絡客服。</p> }
               </div>
             }
@@ -244,7 +244,7 @@
                   <summary>匯款紀錄（{{ o.payments.length }}）</summary>
                   <ul>
                     @for (p of o.payments; track p.paymentId) {
-                      <li>#{{ p.paymentId }}・{{ p.status }}・{{ p.amount }} 元・末五碼 {{ p.accountLast5 }}@if (p.transferredAt) { ・匯款 {{ p.transferredAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} }</li>
+                      <li>#{{ p.paymentId }}・{{ p.status }}・{{ p.amount | money }} 元・末五碼 {{ p.accountLast5 }}@if (p.transferredAt) { ・匯款 {{ p.transferredAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} }</li>
                     }
                   </ul>
                 </details>

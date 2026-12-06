@@ -172,4 +172,15 @@ describe('Official postal area linkage', () => {
     expect(changed.postalCode).toBe('802');
     expect(addressErrors(changed)).toEqual([]);
   });
+  it('keeps every field when autofill fills several at once (before the page passes the value back)', () => {
+    const f = TestBed.createComponent(AddressFields);
+    f.componentRef.setInput('value', emptyAddress());
+    let changed: any;
+    f.componentInstance.valueChange.subscribe((a) => (changed = a));
+    f.componentInstance.change('recipientName', '自動填入');
+    f.componentInstance.change('detail', '中清北街17號');
+    expect(changed).toEqual(expect.objectContaining({ recipientName: '自動填入', detail: '中清北街17號' }));
+    f.componentRef.setInput('value', { ...emptyAddress(), recipientName: '頁面重設' });
+    expect(f.componentInstance.current().recipientName).toBe('頁面重設');
+  });
 });

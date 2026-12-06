@@ -1,4 +1,6 @@
 'use strict';
+const E = require('./promotion-engine');
+const M = require('./money');
 // SELECT-only, caller-owned connection. No checkout, inferred grouping or stock writer.
 const crypto = require('node:crypto'),
   V = require('./sku-validation');
@@ -146,10 +148,18 @@ function filters(o) {
       args.push(value);
     }
   if (o.q) {
-    sql +=
-      " AND (f.name LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM products search_sku WHERE search_sku.family_id=f.id AND search_sku.status='active' AND search_sku.catalog_visibility='public' AND search_sku.fulfillment_type='physical' AND search_sku.category_id=f.category_id AND search_sku.product_code LIKE ? ESCAPE '!'))";
-    const q = '%' + o.q.replace(/[!%_]/g, (x) => '!' + x) + '%';
-    args.push(q, q);
+    // Shoppers search by name (any part of it). A product number counts only when typed in full: a partial match
+    // ("7") would list products whose names have nothing to do with it. product_code is an ASCII column, so other
+    // text is never compared with it (a MySQL collation error, and it could not match anyway).
+    const name = '%' + o.q.replace(/[!%_]/g, (x) => '!' + x) + '%';
+    if (/^[\x20-\x7e]+$/.test(o.q.trim())) {
+      sql +=
+        " AND (f.name LIKE ? ESCAPE '!' OR EXISTS(SELECT 1 FROM products search_sku WHERE search_sku.family_id=f.id AND search_sku.status='active' AND search_sku.catalog_visibility='public' AND search_sku.fulfillment_type='physical' AND search_sku.category_id=f.category_id AND search_sku.product_code=?))";
+      args.push(name, o.q.trim());
+    } else {
+      sql += " AND f.name LIKE ? ESCAPE '!'";
+      args.push(name);
+    }
   }
   if (o.featured) sql += " AND JSON_EXTRACT(f.content_layout,'$.featured')=CAST('true' AS JSON)";
   if (o.skinType) {
@@ -218,10 +228,12 @@ function summary(row, skus) {
 }
 async function hydrate(c, rows, quantityPreviewLimit) {
   if (!rows.length) return [];
+  // 行銷活動: the promotions running now, read once for the whole page.
+  const promotions = await E.activePricePromotions(c);
   const ids = rows.map((r) => V.id(String(r.family_id))),
     marks = ids.map(() => 'CAST(? AS UNSIGNED)').join(',');
   const [families] = await c.query(
-    `SELECT CAST(f.id AS CHAR) AS family_id,f.name,f.description,f.slug,f.content_layout,d.code AS division,CAST(g.id AS CHAR) AS group_id,g.name AS group_name,CAST(c.id AS CHAR) AS category_id,c.name AS category_name,f.product_kind,CAST(f.version AS CHAR) AS version,CAST(f.main_asset_id AS CHAR) AS main_asset_id ${joins} WHERE ${publicWhere} AND f.id IN (${marks}) GROUP BY f.id,d.code,g.id,c.id`,
+    `SELECT CAST(f.id AS CHAR) AS family_id,f.name,f.description,f.slug,f.content_layout,d.code AS division,CAST(d.id AS CHAR) AS division_id,CAST(g.id AS CHAR) AS group_id,g.name AS group_name,CAST(c.id AS CHAR) AS category_id,c.name AS category_name,f.product_kind,CAST(f.version AS CHAR) AS version,CAST(f.main_asset_id AS CHAR) AS main_asset_id ${joins} WHERE ${publicWhere} AND f.id IN (${marks}) GROUP BY f.id,d.code,d.id,g.id,c.id`,
     ids,
   );
   const [skus] = await c.query(
@@ -235,9 +247,14 @@ async function hydrate(c, rows, quantityPreviewLimit) {
   return rows.map((row) => {
     const f = families.find((f) => String(f.family_id) === String(row.family_id));
     if (!f) V.fail('SKU_CATALOG_DATA_INVALID', '商品查詢結果不一致', 503);
+    // Treatments never take part in promotions; general goods get the best price on offer for everyone and for members.
+    const general = f.product_kind === 'fixed_physical' && f.division !== 'treatment';
     const items = skus
       .filter((s) => String(s.family_id) === String(row.family_id))
-      .map((s) => skuDto(s, quantityPreviewLimit));
+      .map((s) => skuDto(s, quantityPreviewLimit))
+      .map((sku) => ({ ...sku, promotion: general && promotions.length
+        ? E.bestOffers(promotions, { skuId: sku.skuId, familyId: String(row.family_id), categoryId: String(f.category_id), divisionId: String(f.division_id), regularCents: M.parseMoneyToCents(sku.regularPrice) })
+        : { all: null, members: null } }));
     if (String(items.length) !== count(row.variant_count))
       V.fail('SKU_CATALOG_DATA_INVALID', '商品規格查詢結果不一致', 503);
     return {

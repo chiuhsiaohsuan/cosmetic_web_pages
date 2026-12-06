@@ -406,3 +406,13 @@ a {
   cursor: pointer;
 }
 .recipient-shortcuts .link-button:hover { border-color: #405e48; }
+/* 行銷活動 on a cart line */
+.line .was { margin: 0; color: #8a8f86; font-size: 13px; }
+.line .promo { margin: 2px 0 0; color: #9b3d2e; font-weight: 600; }
+.line .promo-name { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #f6e4df; color: #9b3d2e; font-size: 12px; font-weight: 500; }
+/* 滿額優惠 */
+.threshold-hint { margin: 16px 0 0; padding: 12px 16px; border-radius: 10px; background: #fbf0eb; color: #7a3b2e; font-size: 14px; }
+.threshold-hint strong { color: #9b3d2e; }
+.quote-result .threshold-line dd { color: #9b3d2e; }
+.quote-result .waived { margin-right: 6px; color: #8a8f86; }
+.quote-result .bonus-note { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: #f3ede4; color: #6e4a1e; }

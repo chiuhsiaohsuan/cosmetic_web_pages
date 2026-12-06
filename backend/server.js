@@ -132,6 +132,9 @@ app.use('/api/admin/home-banners', homeBannerRouters.admin);
 const shippingMethodRouters = require('./routes/shipping-methods').createShippingMethodRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/shipping-methods', shippingMethodRouters.publicRouter);
 app.use('/api/admin/shipping-methods', shippingMethodRouters.admin);
+// 行銷活動 (schema 054/055): admin maintenance, and storefront announcements of the promotions checkout applies.
+app.use('/api/admin/promotions', require('./routes/promotions').createPromotionAdminRouter({ pool: db.promise(), verifyToken, verifyAdmin }));
+app.use('/api/promotions', require('./routes/promotions').createPromotionPublicRouter({ pool: db.promise() }));
 app.use(
     '/api/skin-analysis',
     skinAnalysisRouter

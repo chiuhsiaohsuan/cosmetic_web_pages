@@ -55,3 +55,27 @@ test('newly activated 500 points settle 500 of 800 debt before becoming spendabl
 test('already expired unused points are excluded from refund debt',async()=>{
  const db=fixture({effective:true,spent:300,expired:700,refunded:1000});const r=await Points.recover(db,{order:db.s.order,terms:db.s.terms,refundId:'13',actor,now:at});assert.deepEqual(r,{recovered:300,debt:300});assert.equal(db.s.account.debt_points,300);
 });
+
+test('點數贈點 pinned on the order: refunds recover with the same formula (2× shrinks, a fixed bonus goes below its threshold)',async()=>{
+ // NT$1,000 of goods at 2× = 2,000 points; refund NT$400 → keep 600 × 2 = 1,200 → recover 800.
+ const db=fixture({refunded:400});db.s.order.points_earn_policy={version:'x',bonus:{promotionId:'4',name:'點數加倍',minAmount:0,bonusPoints:null,pointsMultiplier:2}};
+ db.s.lot.points=2000;db.s.account.pending_points=2000;
+ assert.deepEqual(await Points.recover(db,{order:db.s.order,terms:db.s.terms,refundId:'30',actor,now:new Date(at.getTime()-86400000)}),{recovered:800,debt:0});
+ // 滿 NT$800 加贈 200: 1,000 goods = 1,200 points; refund NT$300 → keep 700 (< 800) → 700 points → recover 500.
+ const fixed=fixture({refunded:300});fixed.s.order.points_earn_policy=JSON.stringify({version:'x',bonus:{promotionId:'5',name:'滿額贈點',minAmount:800,bonusPoints:200,pointsMultiplier:null}});
+ fixed.s.lot.points=1200;fixed.s.account.pending_points=1200;
+ assert.deepEqual(await Points.recover(fixed,{order:fixed.s.order,terms:fixed.s.terms,refundId:'31',actor,now:new Date(at.getTime()-86400000)}),{recovered:500,debt:0});
+ // A damaged bonus never guesses points.
+ const bad=fixture({refunded:300});bad.s.order.points_earn_policy={bonus:{minAmount:0,bonusPoints:100,pointsMultiplier:2}};
+ await assert.rejects(Points.recover(bad,{order:bad.s.order,terms:bad.s.terms,refundId:'32',actor,now:at}),{code:'POINTS_DATA_INVALID'});
+});
+
+test('點數贈點: the best one adds most points, and only while the goods reach its threshold',()=>{
+ const E=require('../services/promotion-engine');
+ const bonuses=[{promotionId:'1',minAmount:0,bonusPoints:100,pointsMultiplier:null},{promotionId:'2',minAmount:3000,bonusPoints:null,pointsMultiplier:2},{promotionId:'3',minAmount:0,bonusPoints:null,pointsMultiplier:3}];
+ assert.equal(E.bestBonus(bonuses,99000n).promotionId,'3'); // 990 × 3 beats +100 and the unreached 2×
+ assert.equal(E.bestBonus([bonuses[0]],5000n).promotionId,'1'); // 50 + 100
+ assert.equal(E.bestBonus([bonuses[1]],299900n),null); // NT$2,999 < 3,000
+ assert.equal(E.pointsWithBonus(500,50000n,bonuses[1]),500);
+ assert.equal(E.pointsWithBonus(0,0n,bonuses[0]),0); // nothing kept, no bonus
+});

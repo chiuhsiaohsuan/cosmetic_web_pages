@@ -1,3 +1,6 @@
+import { AuthService } from '../services/auth';
+import { contactOf, defaultAddress } from '../shared/member-contact';
+import { MoneyPipe } from '../shared/money.pipe';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -9,18 +12,18 @@ import { RecipientAddress } from '../member/member-api';
 import { DeliveryCode, PointsMallShippingApi, ShippingCapabilities, ShippingQuote, ShippingRequest, StoreRecipient,ShippingRedemptionReceipt } from '../services/points-mall-shipping';
 
 @Component({
-  selector: 'app-points-shipping-checkout', imports: [FormsModule, RouterLink, DecimalPipe], styleUrl: './redemption.css',
+  selector: 'app-points-shipping-checkout', imports: [MoneyPipe, FormsModule, RouterLink, DecimalPipe], styleUrl: './redemption.css',
   template: `<main class="redeem"><a routerLink="/points-mall">← 回點數商城</a><h1>點數兌換與配送確認</h1>
     @if(!canSubmitMode()){<p class="notice" role="status">兌換尚未開放，目前只核對點數與配送費，不扣點、不保留庫存或建立訂單。</p>}
     @if(unknown()){<p role="alert">提交結果尚未確認，請保留請求鍵 {{pendingKey}}，不要重送。</p><button [disabled]="busy()||identityChanged()" (click)="lookup()">查詢原請求結果</button>}
-    @if(receipt();as r){<p role="status">兌換訂單 #{{r.orderId}} 已建立，使用 {{r.pointsSpent}} 點；運費 {{r.shippingFee}} 元尚待匯款核對。請勿再次提交。</p><a [routerLink]="['/member/points/mall/orders',r.orderId]">查看最新訂單 / 取消規則</a>}
+    @if(receipt();as r){<p role="status">兌換訂單 #{{r.orderId}} 已建立，使用 {{r.pointsSpent}} 點；運費 {{r.shippingFee | money}} 元尚待匯款核對。請勿再次提交。</p><a [routerLink]="['/member/points/mall/orders',r.orderId]">查看最新訂單 / 取消規則</a>}
     @if (error()) { <p role="alert">{{ error() }}</p> }
     @if (capabilities()?.readEnabled && !identityChanged()) {
       <fieldset [disabled]="busy()||unknown()||!!receipt()"><legend>兌換資料</legend>
       <section><h2>配送方式</h2><p>商品以全點數兌換，僅運費另行匯款；商品與運費均不累點。</p>
         <label>兌換數量<input type="number" min="1" max="99" [ngModel]="quantity()" (ngModelChange)="changeQuantity($event)" /></label>
         <label>配送方式<select [ngModel]="deliveryCode()" (ngModelChange)="changeDelivery($event)"><option value="">請選擇配送方式</option>
-          @for (d of capabilities()!.delivery; track d.code) { <option [value]="d.code">{{ d.label }} · 運費 {{ d.fee }} 元</option> }</select></label>
+          @for (d of capabilities()!.delivery; track d.code) { <option [value]="d.code">{{ d.label }} · 運費 {{ d.fee | money }} 元</option> }</select></label>
         @if (selected()?.destination === 'address') {
           <label>收件地址<select [ngModel]="addressId()" (ngModelChange)="changeAddress($event)"><option value="">請選擇地址</option>
             @for (a of addresses(); track a.id) { <option [value]="a.id">{{ a.recipientName }} · {{ a.county }}{{ a.district }}{{ a.detail }}</option> }</select></label>
@@ -41,7 +44,7 @@ import { DeliveryCode, PointsMallShippingApi, ShippingCapabilities, ShippingQuot
     }
     @if (quote(); as q) {
       <section aria-label="配送確認內容"><h2>兌換確認</h2><p>{{ q.pointsEach | number }} 點 × {{ q.quantity }} 件 = {{ q.requiredPoints | number }} 點</p>
-        <p>運費 {{ q.cashTotal }} 元，另以銀行匯款支付；商品現金金額 0 元。</p>
+        <p>運費 {{ q.cashTotal | money }} 元，另以銀行匯款支付；商品現金金額 0 元。</p>
         @if (q.sufficientPoints) { <p>預估剩餘 {{ q.remainingPoints | number }} 點</p> } @else { <p role="alert">可使用點數不足，不能以現金補足商品點數。</p> }
         <p>收件人：{{ q.destination.recipientName }} · {{ q.destination.phone }}</p>
         @if (q.destination.kind === 'store') { <p>{{ q.destination.storeId }} · {{ q.destination.storeName }} · {{ q.destination.storeAddress }}</p> }
@@ -72,7 +75,10 @@ export class PointsShippingCheckout {
       this.store.set({ recipientName: '', phone: '', storeId: '', storeName: '', storeAddress: '' });
       this.identityChanged.set(true); this.error.set('登入身分已變更，請返回商城重新載入。'); }, this.destroy);
   }
+  private auth = inject(AuthService);
   ngOnInit() {
+    const me = contactOf(this.auth.getUser());
+    this.store.update((s) => ({ ...s, recipientName: s.recipientName || me.name, phone: s.phone || me.phone }));
     const id = this.route.snapshot.paramMap.get('productId') ?? '';
     if (!/^[1-9]\d{0,9}$/.test(id) || BigInt(id) > 2147483647n) { this.error.set('找不到此兌換商品。'); return; }
     this.api.capabilities().pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: value => {
@@ -80,7 +86,8 @@ export class PointsShippingCheckout {
       this.capabilities.set(value);
       if (!value.readEnabled) { this.error.set('配送報價尚未開放。'); return; }
       this.points.redemptionAddresses().pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: addresses => {
-        if (!this.identityChanged()) { this.addresses.set(addresses); if (!addresses.length) this.addressError.set('尚未儲存收件地址。'); }
+        if (!this.identityChanged()) { this.addresses.set(addresses); if (!addresses.length) this.addressError.set('尚未儲存收件地址。');
+          const start = defaultAddress(addresses); if (start && !this.addressId()) this.addressId.set(String(start.id)); }
       }, error: () => this.addressError.set('地址暫時無法讀取，請稍後再試。') });
     }, error: () => this.error.set('暫時無法核對配送政策，請稍後再試。') });
   }

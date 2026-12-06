@@ -13,6 +13,8 @@ import {
 } from 'rxjs';
 import { CatalogApi, CatalogPage, PublicDivision, displayPrice } from './catalog-api';
 import { ProductPrice } from '../shared/product-price';
+import { CardPromotion, cardPromotion } from '../shared/promotion-price';
+import { CartService } from '../services/cart';
 import { divisionFor } from '../shared/business-divisions';
 @Component({
   selector: 'app-family-catalog',
@@ -22,6 +24,9 @@ import { divisionFor } from '../shared/business-divisions';
 })
 export class FamilyCatalog {
   api = inject(CatalogApi);
+  private member = inject(CartService).isMember;
+  /** 行銷活動 on a card: %OFF badge, the custom tag and the promotion price, for this viewer (member or not). */
+  promo(f: { skus: Parameters<typeof cardPromotion>[0] }): CardPromotion | null { return cardPromotion(f.skus, this.member()); }
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroy = inject(DestroyRef);

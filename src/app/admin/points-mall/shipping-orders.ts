@@ -1,3 +1,4 @@
+import { MoneyPipe } from '../../shared/money.pipe';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +24,7 @@ function safeText(value: string, limit: number): string {
 type Review = { action: ShippingAdminAction; orderId: string; expectedVersion: string;
   amount?: string; bankReceivedAt?: string; reference?: string; carrierCode?: string; trackingNumber?: string };
 @Component({
-  selector: 'app-points-mall-shipping-orders', imports: [FormsModule, RouterLink, DatePipe, DecimalPipe],
+  selector: 'app-points-mall-shipping-orders', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe],
   styleUrl: '../../points-mall/redemption.css',
   template: `<main class="redeem"><a routerLink="/admin/points-mall">← 點數商城管理</a><h1>點數商城運費與配送核對</h1>
     @if(!canWrite()){<p class="notice" role="status">目前只供核對。核款、出貨及取消交易尚未開放，不會變更付款、庫存或點數。</p>}
@@ -37,18 +38,18 @@ type Review = { action: ShippingAdminAction; orderId: string; expectedVersion: s
     @if (order(); as o) {
       <section aria-label="最新點數訂單"><h2>訂單 #{{ o.orderId }}</h2><p>核對版本 {{ o.version }} · SKU #{{ o.skuId }}</p>
         <p>{{ o.pointsEach | number }} 點 × {{ o.quantity }} 件 = {{ o.pointsSpent | number }} 點；商品現金金額 0 元。</p>
-        <p>{{ deliveryLabel(o.deliveryCode) }} · 運費 {{ o.shippingFee }} 元 · {{ o.shippingPaymentStatus === 'paid' ? '已核款' : '未核款' }} · {{ statusLabel(o.fulfillmentStatus) }}</p>
+        <p>{{ deliveryLabel(o.deliveryCode) }} · 運費 {{ o.shippingFee | money }} 元 · {{ o.shippingPaymentStatus === 'paid' ? '已核款' : '未核款' }} · {{ statusLabel(o.fulfillmentStatus) }}</p>
         <p>{{ o.destination.recipientName }} · {{ o.destination.phone }}</p>
         @if (o.destination.kind === 'store') { <p>{{ o.destination.storeId }} · {{ o.destination.storeName }} · {{ o.destination.storeAddress }}</p> }
         @else { <p>{{ o.destination.postalCode }} {{ o.destination.county }}{{ o.destination.district }}{{ o.destination.detail }}</p> }
-        @if (o.receipt; as r) { <h3>人工核款紀錄</h3><p>入帳 {{ r.bankReceivedAt | date:'yyyy/MM/dd HH:mm':'GMT+8' }}（台北） · {{ r.amount }} 元</p>
+        @if (o.receipt; as r) { <h3>人工核款紀錄</h3><p>入帳 {{ r.bankReceivedAt | date:'yyyy/MM/dd HH:mm':'GMT+8' }}（台北） · {{ r.amount | money }} 元</p>
           <p>參考碼 {{ r.reference }} · 核對人 #{{ r.confirmedBy }}</p> }
         @if (o.cancellation; as c) { <h3>取消紀錄</h3><p>{{ c.reason }} · {{ c.cancelledAt | date:'yyyy/MM/dd HH:mm':'GMT+8' }}（台北）</p>
           <p>恢復可用 {{ c.restoredPoints | number }} 點；原批次已到期 {{ c.expiredPoints | number }} 點，不恢復可用額。</p> }
         @if (o.refundReviewRequired) { <p class="notice">運費已收款，取消後須另行人工核定退款；此畫面不代表已退款。</p> }
       </section>
       @if (o.fulfillmentStatus === 'pending' && o.shippingPaymentStatus === 'unpaid') {
-        <section><h2>核款資料草稿</h2><p>只核對運費 {{ o.shippingFee }} 元，不產生商品或運費累點。</p>
+        <section><h2>核款資料草稿</h2><p>只核對運費 {{ o.shippingFee | money }} 元，不產生商品或運費累點。</p>
           <label>銀行入帳時間（台北）<input type="datetime-local" [disabled]="submitting()||unknown()" [ngModel]="bankLocal()" (ngModelChange)="changeBank($event)" /></label>
           <label>入帳參考碼<input maxlength="100" [disabled]="submitting()||unknown()" [ngModel]="reference()" (ngModelChange)="changeReference($event)" /></label>
           <button type="button" (click)="reviewPayment()">核對草稿內容</button>
@@ -62,7 +63,7 @@ type Review = { action: ShippingAdminAction; orderId: string; expectedVersion: s
       }
       @if (review(); as r) {
         <section aria-label="操作草稿確認"><h2>{{ r.action === 'ship' ? '出貨' : '核款' }}草稿確認</h2><p>訂單 #{{ r.orderId }} · 版本 {{ r.expectedVersion }}</p>
-          @if (r.action === 'confirm_payment') { <p>{{ r.amount }} 元 · 台北 {{ r.bankReceivedAt | date:'yyyy/MM/dd HH:mm':'GMT+8' }} · {{ r.reference }}</p> }
+          @if (r.action === 'confirm_payment') { <p>{{ r.amount | money }} 元 · 台北 {{ r.bankReceivedAt | date:'yyyy/MM/dd HH:mm':'GMT+8' }} · {{ r.reference }}</p> }
           @else { <p>{{ deliveryLabel(r.carrierCode!) }} · {{ r.trackingNumber }}</p> }
           <p>這是未儲存草稿，尚未變更訂單；正式提交前須重新核對最新版本。</p><button type="button" [disabled]="!canWrite()||submitting()||unknown()||loading()||lookupBusy()" (click)="submit()">{{canWrite()?'確認並提交操作':'確認操作（尚未開放）'}}</button>
         </section>

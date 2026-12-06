@@ -3,6 +3,7 @@ const crypto = require('node:crypto'),
   V = require('./sku-validation'),
   Cart = require('./sku-cart');
 const M = require('./money');
+const E = require('./promotion-engine');
 const CALCULATION_VERSION = 2;
 const RELEASE_CALCULATION_VERSION = 3;
 const calculationVersion=p=>p?.releaseVersion===require('./commerce-policy').VERSION?RELEASE_CALCULATION_VERSION:CALCULATION_VERSION;
@@ -195,12 +196,21 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
       (n, x) => n + (x.subtotal ? M.parseMoneyToCents(x.subtotal) : 0n),
       0n,
     ),
-    shippingFee = delivery ? delivery.fee : p.shippingFee,
-    shipping = M.parseMoneyToCents(shippingFee);
+    listedShippingFee = delivery ? delivery.fee : p.shippingFee,
+    shipping = M.parseMoneyToCents(listedShippingFee);
   if (total + shipping > M.MAX_CENTS) V.fail('SKU_CART_TOTAL_OVERFLOW', '報價金額超出範圍', 409);
-  const pricing=calculationVersion(p)===RELEASE_CALCULATION_VERSION?require('./commerce-policy').pricing(cart.items.filter(x=>x.subtotal).map(x=>x.subtotal),shippingFee,p.discountBps||0):null;
+  const release = calculationVersion(p) === RELEASE_CALCULATION_VERSION;
+  // 滿額優惠 (行銷活動 phase 3, release pricing only): goods at their (promotion) prices, before shipping, decide it.
+  const deal = release ? E.bestThreshold(await E.activeThresholds(c, cart.member !== false), total, shipping) : null;
+  const shippingFee = deal?.freeShipping ? '0.00' : listedShippingFee;
+  const threshold = deal ? { promotionId: deal.id, name: deal.name, membersOnly: deal.membersOnly, minAmount: M.formatCents(deal.minCents),
+    discount: M.formatCents(deal.discountCents), freeShipping: deal.freeShipping, waivedShippingFee: deal.freeShipping ? listedShippingFee : '0.00' } : null;
+  const pricing=release?require('./commerce-policy').pricing(cart.items.filter(x=>x.subtotal).map(x=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n):null;
   if(pricing)for(const item of cart.items){if(item.regularPrice)require('./commerce-policy').integerMoney(item.regularPrice);if(item.memberPrice)require('./commerce-policy').integerMoney(item.memberPrice);}
   const quotedTotal=pricing?pricing.total:M.formatCents(total+shipping);
+  // 點數贈點 preview for members (display only: the order pins the promotion running when it is placed).
+  let bonus=null;
+  if(pricing&&cart.member!==false){const goods=M.parseMoneyToCents(pricing.subtotal),b=E.bestBonus(await E.activeBonuses(c),goods);if(b)bonus={promotionId:b.promotionId,name:b.name,estimatedPoints:E.pointsWithBonus(Number(goods/100n),goods,b)};}
   const envelope = {
     calculationVersion: calculationVersion(p),
     ownerId: actor,
@@ -218,6 +228,7 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...(delivery ? { delivery: deliverySnapshot(delivery) } : {}),
     total: quotedTotal,
     ...(pricing?{pricing}:{}),
+    ...(threshold ? { threshold } : {}),
   };
   const changed =
     !!previous &&
@@ -237,6 +248,8 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...(delivery ? { delivery: deliverySnapshot(delivery) } : {}),
     total: quotedTotal,
     ...(pricing?{pricing}:{}),
+    ...(threshold ? { threshold } : {}),
+    ...(bonus ? { bonus } : {}),
     policyVersion: p.version,
     quoteToken: blockers.length ? null : tokens.issue(envelope, p.ttlSeconds),
     expiresInSeconds: p.ttlSeconds,

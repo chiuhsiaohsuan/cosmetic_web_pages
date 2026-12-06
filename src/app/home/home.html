@@ -87,6 +87,11 @@
                         [alt]="family.name"
                         loading="lazy">
 
+                    @if (promo(family); as pr) {
+                        <span class="promo-off">{{ pr.membersOnly ? '會員 ' : '' }}{{ pr.percentOff }}%OFF</span>
+                        @if (pr.badgeText) { <span class="promo-tag">{{ pr.badgeText }}</span> }
+                    }
+
                     <span class="product-view">
                         查看商品
                     </span>
@@ -101,7 +106,7 @@
 
                     <div class="product-bottom">
 
-                        <app-product-price [summary]="price(family)" [compact]="true" [catalogMode]="true" />
+                        <app-product-price [summary]="price(family)" [promotion]="promo(family)" [compact]="true" [catalogMode]="true" />
 
                     </div>
 

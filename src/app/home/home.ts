@@ -9,6 +9,8 @@ import { ProductService } from '../services/product';
 import { NewsService, News } from '../services/news';
 import { environment } from '../../enviroments/enviroment';
 import { CatalogApi, PublicFamily, displayPrice } from '../catalog/catalog-api';
+import { CardPromotion, cardPromotion } from '../shared/promotion-price';
+import { CartService } from '../services/cart';
 import { catchError, map, of, switchMap } from 'rxjs';
 
 @Component({
@@ -26,6 +28,9 @@ export class Home implements OnInit, OnDestroy {
   products = signal<any[]>([]);
   families = signal<PublicFamily[]>([]);
   price = displayPrice;
+  private member = inject(CartService).isMember;
+  /** 行銷活動 badge and price on a featured product. */
+  promo(f: PublicFamily): CardPromotion | null { return cardPromotion(f.skus, this.member()); }
   catalogImage = (value: string | null) => this.catalog.image(value);
   latestNews = signal<News[]>([]);
   hotProducts = computed(()=>{

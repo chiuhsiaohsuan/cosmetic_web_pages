@@ -7,6 +7,7 @@ import { AuthService } from '../services/auth';
 import { CartService } from '../services/cart';
 import { environment } from '../../enviroments/enviroment';
 import { PublicFamily, PublicSku } from './catalog-api';
+import { viewerPrice } from '../shared/promotion-price';
 const GUEST_CART_KEY = 'cosmetic.sku-guest-cart.v1';
 function readGuestCart(): SkuCartLine[] {
   try {
@@ -37,6 +38,8 @@ export interface SkuCartLine {
   regularPrice: string | null;
   memberPrice: string | null;
   unitPrice: string | null;
+  /** 行銷活動 that set unitPrice (null: regular or member price). */
+  promotion?: { promotionId: string; name: string; badgeText: string; percentOff: number } | null;
   subtotal: string | null;
   imageUrl: string | null;
   productKind: string | null;
@@ -52,7 +55,11 @@ export interface SkuCartDto {
   stockReserved: false;
 }
 export interface SkuQuote {
-  pricing?: { version: string; discountBps: number; itemsSubtotal: string; subtotal: string; shippingFee: string; total: string; discountAmount: string; roundingAdjustment: string; exactDiscountedCentsNumerator: string; exactDiscountedCentsDenominator: string };
+  pricing?: { version: string; discountBps: number; itemsSubtotal: string; subtotal: string; shippingFee: string; total: string; discountAmount: string; roundingAdjustment: string; exactDiscountedCentsNumerator: string; exactDiscountedCentsDenominator: string; promotionDiscount?: string };
+  /** 滿額優惠 applied to this order (行銷活動). */
+  threshold?: { promotionId: string; name: string; membersOnly: boolean; minAmount: string; discount: string; freeShipping: boolean; waivedShippingFee: string };
+  /** 點數贈點 preview (members): points this order would earn with the bonus. Display only. */
+  bonus?: { promotionId: string; name: string; estimatedPoints: number };
   lines: SkuCartLine[];
   regularSubtotal: string;
   subtotal: string;
@@ -96,10 +103,14 @@ export function validateReleasePricing(q: SkuQuote): void {
   const p=q.pricing;if(!p)return;
   // v2 = same single-ceiling math under the 8-day completion policy; v1 kept for quotes issued before it.
   if(!['integer-ceiling-v1','integer-ceiling-v2'].includes(p.version)||!Number.isSafeInteger(p.discountBps)||p.discountBps<0||p.discountBps>10000||p.exactDiscountedCentsDenominator!=='10000')throw Error('報價政策無法驗證');
-  const fields=[p.itemsSubtotal,p.subtotal,p.shippingFee,p.total,p.discountAmount,p.roundingAdjustment];
+  const fields=[p.itemsSubtotal,p.subtotal,p.shippingFee,p.total,p.discountAmount,p.roundingAdjustment,...(p.promotionDiscount!==undefined?[p.promotionDiscount]:[])];
   if(!fields.every(isCanonicalMoney))throw Error('報價金額無法驗證');
+  // 滿額優惠: whole NT$, taken off after the ceiling; the quote names it, and only then.
+  const promo=p.promotionDiscount===undefined?0n:parseMoneyToCents(p.promotionDiscount);
+  const expectedPromo=q.threshold?parseMoneyToCents(q.threshold.discount):0n;
+  if(promo<0n||promo%100n!==0n||promo!==expectedPromo)throw Error('滿額優惠無法驗證');
   const original=q.lines.reduce((sum,line)=>sum+parseMoneyToCents(line.subtotal??'0.00'),0n),numerator=original*BigInt(10000-p.discountBps),rounded=((numerator+999999n)/1000000n)*100n;
-  if(q.lines.some(line=>[line.regularPrice,line.memberPrice,line.unitPrice].some(price=>price!==null&&parseMoneyToCents(price)%100n!==0n))||parseMoneyToCents(p.shippingFee)%100n!==0n||parseMoneyToCents(p.itemsSubtotal)!==original||p.exactDiscountedCentsNumerator!==String(numerator)||parseMoneyToCents(p.subtotal)!==rounded||parseMoneyToCents(p.total)!==rounded+parseMoneyToCents(p.shippingFee)||parseMoneyToCents(p.discountAmount)!==original-numerator/10000n||parseMoneyToCents(p.roundingAdjustment)!==rounded-numerator/10000n||q.subtotal!==p.subtotal||q.total!==p.total||q.shippingFee!==p.shippingFee)throw Error('報價進位結果無法驗證');
+  if(q.lines.some(line=>[line.regularPrice,line.memberPrice,line.unitPrice].some(price=>price!==null&&parseMoneyToCents(price)%100n!==0n))||parseMoneyToCents(p.shippingFee)%100n!==0n||parseMoneyToCents(p.itemsSubtotal)!==original||p.exactDiscountedCentsNumerator!==String(numerator)||parseMoneyToCents(p.subtotal)!==rounded-promo||parseMoneyToCents(p.total)!==rounded-promo+parseMoneyToCents(p.shippingFee)||parseMoneyToCents(p.discountAmount)!==original-numerator/10000n||parseMoneyToCents(p.roundingAdjustment)!==rounded-numerator/10000n||q.subtotal!==p.subtotal||q.total!==p.total||q.shippingFee!==p.shippingFee)throw Error('報價進位結果無法驗證');
 }
 export function validateCart(r: SkuCartDto, owner: string): SkuCartDto {
   if (
@@ -294,6 +305,8 @@ export class SkuCartStore {
         this.error.set('數量超出目前可供應量');
         return;
       }
+      // Display only: checkout prices on the server. A guest gets promotions for everyone, never 會員限定 ones.
+      const v = viewerPrice(s, false), unit = `${v.unit}.00`;
       const line: SkuCartLine = {
         cartItemId: null,
         skuId: s.skuId,
@@ -304,8 +317,9 @@ export class SkuCartStore {
         maxQuantity: s.maxQuantity,
         regularPrice: s.regularPrice,
         memberPrice: s.memberPrice,
-        unitPrice: s.regularPrice,
-        subtotal: multiplyMoney(s.regularPrice, n),
+        unitPrice: unit,
+        promotion: v.offer ? { promotionId: v.offer.promotionId, name: v.offer.name, badgeText: v.offer.badgeText, percentOff: v.offer.percentOff } : null,
+        subtotal: multiplyMoney(unit, n),
         imageUrl: s.imageUrl || f.imageUrl,
         productKind: f.productKind,
         fulfillmentKind: 'shipping',

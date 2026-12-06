@@ -3,6 +3,7 @@
 const V = require('./sku-validation'),
   C = require('./sku-public-catalog');
 const M = require('./money');
+const R = require('./promotion-rules');
 const money = (n) => V.money(String(n).includes('.') ? String(n) : String(n) + '.00');
 function items(input, allowZero = false) {
   if (!Array.isArray(input) || input.length > 100)
@@ -81,7 +82,17 @@ async function line(c, r, settings, member = true) {
   }
   const s = f.skus.find((x) => x.skuId === base.skuId);
   if (!s) return base;
-  const unit = member ? (s.memberPrice ?? s.regularPrice) : s.regularPrice;
+  // 行銷活動: the buyer pays the lowest of the regular price, the member price (members) and the best promotion
+  // price they may have (會員限定 offers reach members only). The catalog attached the offers to the option.
+  const offer = (member ? s.promotion?.members : s.promotion?.all) || null;
+  const best = R.lowestUnit({
+    regularCents: M.parseMoneyToCents(s.regularPrice),
+    memberCents: s.memberPrice === null ? null : M.parseMoneyToCents(s.memberPrice),
+    isMember: member,
+    promotions: offer ? [{ promotionId: offer.promotionId, cents: M.parseMoneyToCents(offer.price), membersOnly: offer.membersOnly }] : [],
+  });
+  const unit = M.formatCents(best.cents);
+  const promotion = typeof best.source === 'object' ? { promotionId: offer.promotionId, name: offer.name, badgeText: offer.badgeText, percentOff: offer.percentOff } : null;
   const n = M.parseMoneyToCents(unit) * BigInt(r.quantity);
   if (n > M.MAX_CENTS) V.fail('SKU_CART_TOTAL_OVERFLOW', '商品金額超出範圍', 409);
   return {
@@ -97,6 +108,7 @@ async function line(c, r, settings, member = true) {
     regularPrice: s.regularPrice,
     memberPrice: s.memberPrice,
     unitPrice: unit,
+    promotion,
     subtotal: M.formatCents(n),
     maxQuantity: s.maxQuantity,
     status:

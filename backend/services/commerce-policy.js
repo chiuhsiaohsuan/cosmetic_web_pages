@@ -16,19 +16,28 @@ function transferInstructions(env){const value=env.COMMERCE_BANK_TRANSFER_INSTRU
 function bookingUrl(value){if(!value)return null;try{const u=new URL(value);return u.protocol==='https:'&&['line.me','lin.ee'].includes(u.hostname)&&!u.username&&!u.password&&!u.hash?u.href:null;}catch{return null;}}
 function configureShipping(policy,env=process.env){if(!enabled(env))return policy;if(!policy)fail('COMMERCE_POLICY_INVALID','需先核准配送政策',503);pricing([],policy.shippingFee??'0.00',Number(env.COMMERCE_DISCOUNT_BPS||0));return {...policy,releaseVersion:VERSION,moneyMode:MONEY_MODE,discountBps:Number(env.COMMERCE_DISCOUNT_BPS||0),paymentMethods:['bank_transfer']};}
 function integerMoney(value){const cents=M.parseMoneyToCents(value);if(cents%100n)fail('INTEGER_PRICE_REQUIRED','售價必須為整數元');return M.formatCents(cents);}
-function pricing(amounts,shippingFee='0.00',discountBps=0){
+/**
+ * promotionDiscount (滿額優惠, whole NT$ in cents) comes off the paid goods after the member discount ceiling, and is
+ * spread over the lines with the same largest-remainder rule, so refunds of a line return what it really cost.
+ * The field appears in the result only when there is such a discount, so quotes without one are unchanged.
+ */
+function pricing(amounts,shippingFee='0.00',discountBps=0,promotionDiscount=0n){
  if(!Number.isSafeInteger(discountBps)||discountBps<0||discountBps>10000)fail('DISCOUNT_INVALID','折扣設定不正確');
  const itemCents=amounts.map(a=>M.parseMoneyToCents(integerMoney(a)));
  const original=itemCents.reduce((n,a)=>n+a,0n),shipping=M.parseMoneyToCents(integerMoney(shippingFee));
  // Keep 1/10000 of a cent until ONE final ceiling; no binary float or line rounding.
  const numerator=original*BigInt(10000-discountBps),paid=((numerator+999999n)/1000000n)*100n;
  const floorCents=numerator/10000n;
+ const promo=BigInt(promotionDiscount);if(promo<0n||promo%100n)fail('DISCOUNT_INVALID','滿額折抵金額不正確');
+ const promoCents=promo>paid?paid:promo,goods=paid-promoCents;
  const allocations=itemCents.map((amount,index)=>({index,cents:original?paid*amount/original:0n,remainder:original?paid*amount%original:0n}));
  let remainder=paid-allocations.reduce((sum,item)=>sum+item.cents,0n);
  const ranked=[...allocations].sort((a,b)=>a.remainder===b.remainder?a.index-b.index:a.remainder>b.remainder?-1:1);
  for(let i=0;remainder>0n;i++,remainder--)ranked[i].cents++;
+ // 滿額折抵 in whole NT$: each line's share by amount, leftover dollars to the largest remainders.
+ if(promoCents&&original){const dollars=promoCents/100n,shares=itemCents.map((amount,index)=>({index,d:dollars*amount/original,r:dollars*amount%original}));let left=dollars-shares.reduce((n,x)=>n+x.d,0n);for(const x of [...shares].sort((a,b)=>a.r===b.r?a.index-b.index:a.r>b.r?-1:1)){if(left<=0n)break;x.d++;left--;}for(const x of shares)allocations[x.index].cents-=x.d*100n;}
  const itemPaidAmounts=allocations.map(item=>M.formatCents(item.cents));
- const result={version:MONEY_MODE,discountBps,itemsSubtotal:M.formatCents(original),subtotal:M.formatCents(paid),itemPaidAmounts:Object.freeze(itemPaidAmounts),shippingFee:M.formatCents(shipping),total:M.formatCents(paid+shipping),discountAmount:M.formatCents(original-floorCents),roundingAdjustment:M.formatCents(paid-floorCents),exactDiscountedCentsNumerator:numerator.toString(),exactDiscountedCentsDenominator:'10000'};
+ const result={version:MONEY_MODE,discountBps,itemsSubtotal:M.formatCents(original),subtotal:M.formatCents(goods),itemPaidAmounts:Object.freeze(itemPaidAmounts),shippingFee:M.formatCents(shipping),total:M.formatCents(goods+shipping),discountAmount:M.formatCents(original-floorCents),roundingAdjustment:M.formatCents(paid-floorCents),exactDiscountedCentsNumerator:numerator.toString(),exactDiscountedCentsDenominator:'10000',...(promoCents?{promotionDiscount:M.formatCents(promoCents)}:{})};
  return Object.freeze(result);
 }
 function utc(value){

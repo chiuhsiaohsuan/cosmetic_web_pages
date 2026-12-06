@@ -1,3 +1,5 @@
+import { defaultAddress } from '../shared/member-contact';
+import { MoneyPipe } from '../shared/money.pipe';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +23,7 @@ const failure = (e: any) => REASONS[e?.error?.code] || (e?.status === 401 ? '登
 const addressText = (a: RecipientAddress) => `${a.postalCode} ${a.county}${a.district}${a.detail}`;
 
 @Component({
-  selector: 'app-redemption-checkout', imports: [RouterLink, FormsModule, DecimalPipe], styleUrl: './redemption.css',
+  selector: 'app-redemption-checkout', imports: [MoneyPipe, RouterLink, FormsModule, DecimalPipe], styleUrl: './redemption.css',
   template: `<main class="redeem">
     <a routerLink="/points-mall">← 回點數商城</a><h1>點數兌換確認</h1>
     <p class="notice" role="status">兌換尚未開放。您可以核對商品、數量與收件地址；目前不會扣點、扣庫存或建立訂單。</p>
@@ -76,7 +78,7 @@ export class RedemptionCheckout implements OnInit {
     const id = this.route.snapshot.paramMap.get('productId') ?? '';
     if (!/^[1-9]\d{0,9}$/.test(id)) { this.loadError.set('找不到此兌換商品。'); return; }
     this.api.mallItem(id).subscribe({ next: r => this.detail.set(r), error: e => this.loadError.set(failure(e)) });
-    this.api.redemptionAddresses().subscribe({ next: r => { this.addresses.set(r); if (!r.length) this.addressError.set('您尚未儲存收件地址，請先前往會員地址簿。'); }, error: () => this.addressError.set('地址簿尚未開放或暫時無法讀取，不能以空白地址建立訂單。') });
+    this.api.redemptionAddresses().subscribe({ next: r => { this.addresses.set(r); if (!r.length) this.addressError.set('您尚未儲存收件地址，請先前往會員地址簿。'); const start = defaultAddress(r); if (start && !this.addressId()) this.addressId.set(String(start.id)); }, error: () => this.addressError.set('地址簿尚未開放或暫時無法讀取，不能以空白地址建立訂單。') });
   }
   private invalidate() { this.generation++; this.quote.set(null); this.reviewError.set(''); this.busy.set(false); }
   changeQuantity(n: number) { this.quantity.set(n); this.invalidate(); }
@@ -92,12 +94,12 @@ export class RedemptionCheckout implements OnInit {
 }
 
 @Component({
-  selector: 'app-redemption-history', imports: [RouterLink, DecimalPipe], styleUrl: './redemption.css',
+  selector: 'app-redemption-history', imports: [MoneyPipe, RouterLink, DecimalPipe], styleUrl: './redemption.css',
   template: `<main class="redeem"><a routerLink="/member/points">← 我的點數</a><h1>點數兌換歷史</h1>
     <p>只列出已提交的點數兌換訂單；確認頁不會產生紀錄。</p><p><a routerLink="/member/points/redemptions/result">依請求鍵查詢兌換結果</a></p>
     @if (error()) { <p role="alert">{{ error() }}</p><button (click)="load()" [disabled]="busy()">重新讀取</button> }
     @if (!page() && busy()) { <p role="status">正在載入兌換紀錄…</p> }
-    @if (page(); as p) { @for (r of p.items; track r.orderId) { <section><h2>訂單 #{{ r.orderId }} · {{ r.orderStatus }}</h2><h3>{{ r.productName || '商品名稱請查看原始訂單' }}</h3><p>{{ r.quantity }} 件 · {{ r.pointsSpent | number }} 點</p><p>運費 {{ r.shippingFee }} 元 · {{ r.shippingPaymentStatus === 'not_required' ? '無須現金付款' : r.shippingPaymentStatus }}</p>@if(shippingUI && r.fulfillmentFlow === 'shipping_bank_v1'){<a [routerLink]="['/member/points/mall/orders', r.orderId]">查看配送、核款與取消</a>} @else {<a routerLink="/member/points/redemptions/result" [queryParams]="{orderId: r.orderId}">查看兌換訂單詳情</a>}</section> } @empty { <p>目前沒有已提交的兌換訂單。</p> }
+    @if (page(); as p) { @for (r of p.items; track r.orderId) { <section><h2>訂單 #{{ r.orderId }} · {{ r.orderStatus }}</h2><h3>{{ r.productName || '商品名稱請查看原始訂單' }}</h3><p>{{ r.quantity }} 件 · {{ r.pointsSpent | number }} 點</p><p>運費 {{ r.shippingFee | money }} 元 · {{ r.shippingPaymentStatus === 'not_required' ? '無須現金付款' : r.shippingPaymentStatus }}</p>@if(shippingUI && r.fulfillmentFlow === 'shipping_bank_v1'){<a [routerLink]="['/member/points/mall/orders', r.orderId]">查看配送、核款與取消</a>} @else {<a routerLink="/member/points/redemptions/result" [queryParams]="{orderId: r.orderId}">查看兌換訂單詳情</a>}</section> } @empty { <p>目前沒有已提交的兌換訂單。</p> }
       @if (p.nextCursor) { <button (click)="load(true)" [disabled]="busy()">載入更多兌換紀錄</button> }
     }<a routerLink="/points-mall">前往點數商城</a></main>`,
 })
@@ -112,14 +114,14 @@ export class RedemptionHistoryPage implements OnInit {
 }
 
 @Component({
-  selector: 'app-redemption-result', imports: [RouterLink, FormsModule, DecimalPipe], styleUrl: './redemption.css',
+  selector: 'app-redemption-result', imports: [MoneyPipe, RouterLink, FormsModule, DecimalPipe], styleUrl: './redemption.css',
   template: `<main class="redeem"><a routerLink="/member/points/redemptions">← 兌換歷史</a><h1>兌換結果查詢</h1>
     <p>操作結果不明時，請先查詢原請求鍵；系統不會自動重試兌換。</p>
     <label>原兌換請求鍵 <input [ngModel]="key()" (ngModelChange)="changeKey($event)" [disabled]="busy()" maxlength="100" /></label><button (click)="resolve()" [disabled]="busy()">查詢原請求結果</button>
     @if (busy()) { <p role="status">正在查詢已提交資料…</p> }
     @if (message()) { <p role="status">{{ message() }}</p> }
     @if (error()) { <p role="alert">{{ error() }}</p> }
-    @if (order(); as o) { @if (o.redemption; as r) { <section aria-label="已提交兌換訂單"><h2>已查得兌換訂單 #{{ o.id }}</h2><p>目前狀態：{{ o.order_status }}</p><h3>{{ r.product_name_snapshot }}</h3><p>{{ r.points_each | number }} 點 × {{ r.quantity }} 件 = {{ r.points_spent | number }} 點</p><p>扣點交易 #{{ r.debit_txn_id }}</p><p>運費 {{ r.shipping_fee }} 元 · {{ r.shipping_payment_status === 'not_required' ? '免運，無須現金付款' : r.shipping_payment_status }}</p><h3>收件與配送</h3><p>{{ o.receiver_name }} · {{ o.receiver_phone }}</p><p>{{ o.receiver_address }}</p>@for (s of o.shipments || []; track s.id) { <p>{{ s.carrier_name }} · {{ s.tracking_number }} · {{ s.logistics_status }}</p> } @empty { <p>尚無配送資料。</p> }<p>取消、返點與退款政策尚未開放，請聯絡客服。</p><a routerLink="/orders">前往我的訂單</a></section> } }
+    @if (order(); as o) { @if (o.redemption; as r) { <section aria-label="已提交兌換訂單"><h2>已查得兌換訂單 #{{ o.id }}</h2><p>目前狀態：{{ o.order_status }}</p><h3>{{ r.product_name_snapshot }}</h3><p>{{ r.points_each | number }} 點 × {{ r.quantity }} 件 = {{ r.points_spent | number }} 點</p><p>扣點交易 #{{ r.debit_txn_id }}</p><p>運費 {{ r.shipping_fee | money }} 元 · {{ r.shipping_payment_status === 'not_required' ? '免運，無須現金付款' : r.shipping_payment_status }}</p><h3>收件與配送</h3><p>{{ o.receiver_name }} · {{ o.receiver_phone }}</p><p>{{ o.receiver_address }}</p>@for (s of o.shipments || []; track s.id) { <p>{{ s.carrier_name }} · {{ s.tracking_number }} · {{ s.logistics_status }}</p> } @empty { <p>尚無配送資料。</p> }<p>取消、返點與退款政策尚未開放，請聯絡客服。</p><a routerLink="/orders">前往我的訂單</a></section> } }
   </main>`,
 })
 export class RedemptionResultPage implements OnInit {

@@ -71,7 +71,7 @@ describe('shipping confirmation page (HTTP mocked, no submit adapter)', () => {
     const req = http.expectOne(r => r.url.endsWith('/mall/quote'));
     expect(req.request.withCredentials).toBe(true); expect(req.request.body.destination.storeId).toBe('001234');
     expect(req.request.body.addressId).toBeUndefined(); req.flush(quote); f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('運費 60.00 元');
+    expect(f.nativeElement.textContent).toContain('運費 60 元');
     expect(f.nativeElement.querySelector('section[aria-label="配送確認內容"] button').disabled).toBe(true);
     c.changeStore('storeName', '另一門市'); expect(c.quote()).toBeNull();
     c.review(); http.expectOne(r => r.url.endsWith('/mall/quote')).flush({ ...quote, destination: { ...quote.destination, storeName: '另一門市' } });

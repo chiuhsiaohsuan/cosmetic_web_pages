@@ -71,6 +71,18 @@
       - **驗證：** 900 仍為 tables 90、fk 184、checks 110；`sudo mysql -e "SELECT code,eyebrow,intro FROM cosmetic_v2.business_divisions"` 美妝／食品／生技三筆有文字，療程為 NULL。
       - **回退：** 不需要回退；舊版後端不讀這兩個欄位。若一定要移除：`ALTER TABLE cosmetic_v2.business_divisions DROP COLUMN intro, DROP COLUMN eyebrow;`。
       - **演練站已驗證（2026-12-04）：** 套用後 900 = 90／184／110；後台把美妝的副標改成其他文字並儲存 → 前台 /products/beauty 立即顯示新副標 → 改回原文也正常。
+- [ ] **054 行銷活動（2026-12-06 新增，baseline-10，增量升級）：** 新增 `promotions`（活動本身：類型、適用對象〔所有人 / 會員限定〕、折數、滿額門檻、贈點、前台顯示文字、期間、啟用）、`promotion_targets`（打折的適用事業部 / 分類 / 商品）、`promotion_sku_prices`（特價規格與價格）三張表。活動只停用、不刪除；編輯時會整批替換適用範圍與特價清單。權限：站台帳號 promotions 可 SELECT / INSERT / UPDATE，兩張清單可 SELECT / INSERT / DELETE；商城帳號不使用。**第 1 階段只有後台管理與預覽，結帳與前台尚未讀取活動。**
+      - **時機：** 在主機部署含「行銷活動」後台的後端**之前**執行。後端若先上也不會壞：其他功能照常，只有後台「行銷活動」頁顯示「資料庫尚未套用 054（行銷活動）」。
+      - **指令（root，socket）：** 先核對雜湊 `echo "94e200a815a7e32b188f6085568223eb90c0ff2ee1aa524243b62caa548d3bb3  backend/schema/cosmetic_v2/054-promotions.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/054-promotions.sql`。
+      - **驗證：** 900 為 tables 93、fk 187、checks 114；`sudo mysql -e "SHOW GRANTS FOR 'cosmetic_v2_app'@'127.0.0.1'" | grep promotion` 應有三行（promotions：SELECT, INSERT, UPDATE；promotion_targets、promotion_sku_prices：SELECT, INSERT, DELETE）。
+      - **回退：** 舊版後端不讀這三張表，不需要回退。若一定要移除（會刪掉已建立的活動）：`DROP TABLE cosmetic_v2.promotion_sku_prices, cosmetic_v2.promotion_targets, cosmetic_v2.promotions;`。
+      - **演練站已驗證（2026-12-06）：** 套用後 tables 93、fk 187、checks 114；CHECK 擋下缺折數的打折、缺門檻或缺優惠內容的滿額、贈點與倍數同時設定、非會員限定的贈點、非全館的滿額、結束早於開始；後台建立四種活動、修改（版本衝突回 409、不能改類型）、停用、預覽（精華液分類 85 折：880 → 748、1,280 → 1,088），療程規格與療程事業部會被拒絕。
+- [ ] **055 活動價訂單（2026-12-06 新增，baseline-11，增量升級）：** `order_items` 原本的 CHECK（`chk_sku_order_snapshot`）規定單價只能等於原價或會員價快照，用活動價下單會被資料庫拒絕。055 以同名重建這條 CHECK，只多允許價格依據 `promotion`（單價大於 0 且低於原價快照），其餘條件一字未改。不新增資料表、外鍵或權限，CHECK 數量不變。
+      - **時機：** 054 之後、在主機部署「結帳套用活動價」（行銷活動第 2 階段）的後端**之前**執行。若後端先上而 055 未執行，有活動進行中時含活動價的訂單會建立失敗（沒有活動時不受影響）。
+      - **指令（root，socket）：** `echo "fb7c7f145b495ad3b34fdf05f0b43ce34a7afd8480000ea231b501fc4ef3f5e5  backend/schema/cosmetic_v2/055-promotion-price-basis.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/055-promotion-price-basis.sql`。
+      - **驗證：** 900 仍為 tables 93、fk 187、checks 114；`sudo mysql -N -e "SELECT LOCATE('promotion',CHECK_CLAUSE)>0 FROM information_schema.check_constraints WHERE constraint_schema='cosmetic_v2' AND constraint_name='chk_sku_order_snapshot'"` 應為 1。
+      - **回退：** 尚未有活動價訂單時，可用 020 中原本的條件重建同名 CHECK；已有活動價訂單後舊條件會不成立，不能回退（改為停用所有活動即可）。
+      - **演練站已驗證（2026-12-06）：** 套用後 checks 114、條件含 promotion，既有訂單資料全部符合新條件。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

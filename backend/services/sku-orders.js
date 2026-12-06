@@ -207,7 +207,9 @@ async function create(
         regularPrice: s.regularPrice,
         memberPrice: s.memberPrice ?? s.regularPrice,
         unitPrice: l.unitPrice,
-        priceBasis: buyer.member ? 'member' : 'regular',
+        // 行銷活動 (schema 055): a line priced by a promotion names it; refunds and reports read it from here.
+        priceBasis: l.promotion ? 'promotion' : buyer.member ? 'member' : 'regular',
+        ...(l.promotion ? { promotion: { id: l.promotion.promotionId, name: l.promotion.name, percentOff: l.promotion.percentOff } } : {}),
         eligibility: { source: buyer.member ? 'database_active_member' : 'guest_checkout', buyerId: owner },
         division: f.division,
         group: f.group,
@@ -215,6 +217,8 @@ async function create(
         productKind: f.productKind,
         fulfillmentKind: 'shipping',
         shipping: { policyVersion: policy.version, fee: q.result.shippingFee, ...(q.result.delivery ? { delivery: q.result.delivery } : {}) },
+        // 滿額優惠 of the whole order (its discount is already spread into each line's paid amount).
+        ...(q.result.threshold ? { orderPromotion: q.result.threshold } : {}),
         imageUrl: s.imageUrl || f.imageUrl,
       },
     });
@@ -224,7 +228,7 @@ async function create(
     ...snapshots.map(({ line }) => M.multiplyMoney(line.unitPrice, line.quantity)), q.result.shippingFee,
   ]);
   let pricingSnapshot=q.result.pricing;
-  if(policy.releaseVersion){const pricing=require('./commerce-policy').pricing(snapshots.map(({line})=>M.multiplyMoney(line.unitPrice,line.quantity)),q.result.shippingFee,policy.discountBps||0);if(V.digest(pricing)!==V.digest(q.result.pricing)||V.digest(pricing)!==V.digest(original.pricing))V.fail('SKU_ORDER_TOTAL_MISMATCH','折扣或進位快照不符',503);pricingSnapshot=pricing;expectedTotal=pricing.total;}
+  if(policy.releaseVersion){const pricing=require('./commerce-policy').pricing(snapshots.map(({line})=>M.multiplyMoney(line.unitPrice,line.quantity)),q.result.shippingFee,policy.discountBps||0,q.result.threshold?M.parseMoneyToCents(q.result.threshold.discount):0n);if(V.digest(q.result.threshold||null)!==V.digest(original.threshold||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','滿額優惠已變更，請重新確認金額',409);if(V.digest(pricing)!==V.digest(q.result.pricing)||V.digest(pricing)!==V.digest(original.pricing))V.fail('SKU_ORDER_TOTAL_MISMATCH','折扣或進位快照不符',503);pricingSnapshot=pricing;expectedTotal=pricing.total;}
   if(policy.releaseVersion&&(!Array.isArray(pricingSnapshot.itemPaidAmounts)||pricingSnapshot.itemPaidAmounts.length!==snapshots.length))V.fail('SKU_ORDER_TOTAL_MISMATCH','商品折後金額快照不完整',503);
   if (expectedTotal !== Cart.money(q.result.total))
     V.fail('SKU_ORDER_TOTAL_MISMATCH', 'Order lines and shipping do not match the server quote', 503);
@@ -247,7 +251,9 @@ async function create(
   );
   const orderId = V.id(String(order.insertId), 'sku');
   let releaseTerms;
-  if(policy.releaseVersion)releaseTerms=await require('./commerce-orders').record(c,{orderId,kind:'physical',pricing:pricingSnapshot});
+  // 點數贈點 (members): pinned on the order now, so later edits of the promotion never change what this order earns.
+  const bonus=policy.releaseVersion&&buyer.member?require('./promotion-engine').bestBonus(await require('./promotion-engine').activeBonuses(c),M.parseMoneyToCents(pricingSnapshot.subtotal)):null;
+  if(policy.releaseVersion)releaseTerms=await require('./commerce-orders').record(c,{orderId,kind:'physical',pricing:pricingSnapshot,bonus});
   else await require('./points-earn-policy').captureForNewOrder(c, orderId);
   for (const [itemIndex,{ line: l, snapshot: s }] of snapshots.entries()) {
     const p = products.get(l.skuId),

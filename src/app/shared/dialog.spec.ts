@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { DialogHost, DialogService } from './dialog';
+import { DialogHost, DialogService, dialogs } from './dialog';
 
 describe('site dialogs (instead of alert / confirm)', () => {
   it('confirm resolves with the answer and alert waits for OK; later dialogs queue', async () => {
@@ -16,6 +16,8 @@ describe('site dialogs (instead of alert / confirm)', () => {
   });
 
   it('renders the message with OK / cancel buttons, and Escape cancels a confirmation', async () => {
+    // The site has one shared queue; another spec in the same run may have left a question unanswered.
+    while (dialogs.current()) dialogs.close(false);
     TestBed.configureTestingModule({ imports: [DialogHost] });
     const f = TestBed.createComponent(DialogHost), host = f.componentInstance;
     const answer = host.dialog.confirm('確定刪除此地址？', { okText: '刪除', danger: true });
