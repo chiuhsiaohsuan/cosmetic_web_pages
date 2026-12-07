@@ -108,6 +108,12 @@
       - **驗證：** 900 為 tables 99、fk 194、checks 121；站台權限 100 表／68 可寫。
       - **回退：** 舊版後端不讀新欄位與新表，不需要回退。若一定要回退：先刪除 `target_type='tag'` 的範圍列、把 `storefront_blocks` 的三欄清空後移除（連同 FK／CHECK），再刪除 `storefront_catalog_sections`，最後把 `target_type` 改回三種。
       - **演練站已驗證（2026-12-07）：** 套用後 tables 99、fk 194、checks 121，站台權限 100 表／68 可寫。後台建立「優惠組合」標籤並點選加到兩項商品（自動儲存，列上顯示「✓ 已儲存」，頁首提示 4 秒後消失）；「改為自訂目錄」建立精選／三個事業部／更多，調整排序、把事業部設為預設收合、新增「優惠組合」連結；小卡片設定「客服對話」圖示，另新增一張上傳圖片的卡片；以「優惠組合」標籤建立搭配優惠。前台選購指南依自訂順序顯示且可收合、小卡片顯示圖示與圖片、優惠組合頁的「去選購」連到該標籤商品；會員購物車 2 件 30ml 提示「已符合」，報價：原價 1,760、會員 −180、搭配優惠（標籤）−380、滿額 −100、免運，應付 1,100（測試時暫停演練站 #5、#6、#12 並調低組合價，測完已恢復）。
+- [ ] **060 商品排序（置頂商品）（2026-12-08 新增，baseline-16，增量升級）：** 新增 `product_family_pins`（`family_id` 主鍵、`sort_order`；+1 表、+1 FK 至 `product_families`，無 CHECK）。前台「預設排序」先列置頂商品（依後台拖曳的順序），其餘商品照舊依上架時間新到舊。站台帳號 SELECT／INSERT／DELETE（後台每次整份替換，不需要 UPDATE）。不涉及價格、庫存、訂單資料。
+      - **時機：** 059 之後、重啟含本次功能的後端之前執行（可與 058、059 同一次維護）。後端若先上也不會壞：前台照舊依上架時間排序；只有後台「前台展示 › 商品排序」會提示「資料庫尚未套用 060（商品排序）」。
+      - **指令（root，socket）：** `echo "9694a7c65d70e3557e5d25879afa16fb06eb60326ad769b9204086c4c2a44119  backend/schema/cosmetic_v2/060-product-pins.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/060-product-pins.sql`。
+      - **驗證：** 900 為 tables 100、fk 195、checks 121；站台權限 101 表／69 可寫。
+      - **回退：** 舊版後端不讀這張表，不需要回退。若一定要回退：`DROP TABLE cosmetic_v2.product_family_pins`（只有排序資料，刪除後前台回到依上架時間排序）。
+      - **演練站已驗證（2026-12-08）：** 套用後 tables 100、fk 195、checks 121，站台權限 101 表／69 可寫。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

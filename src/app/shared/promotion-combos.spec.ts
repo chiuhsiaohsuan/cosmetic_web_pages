@@ -33,8 +33,11 @@ describe('優惠組合 on the storefront', () => {
     let h = comboHints([bundle, mix], [line('1', '10', 1), line('2', '11', 1)], false);
     expect(h.reached).toEqual(['「精華組合」組合價']);
     expect(h.next).toBe('再選 2 件（保養），即享「任選三件」任選 3 件 NT$ 1,000');
+    expect(h.action).toEqual({ kind: 'mix', comboId: mix.id });
     h = comboHints([bundle], [line('1', '10', 1)], false);
     expect(h.next).toContain('再加入「乳霜」');
+    // 一鍵補齊: exactly what the set still lacks.
+    expect(h.action).toEqual({ kind: 'bundle', comboId: bundle.id, items: [{ familyId: bundle.items![1].familyId, skuId: bundle.items![1].skuId, quantity: bundle.items![1].quantity }] });
     h = comboHints([bundle], [line('1', '10', 1), line('2', '11', 1, true)], false);
     expect(h.reached).toEqual([]);
     expect(comboHints([{ ...bundle, membersOnly: true }], [line('1', '10', 1), line('2', '11', 1)], false).reached).toEqual([]);

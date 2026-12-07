@@ -1,5 +1,5 @@
 {
-  "version": "cosmetic_v2-baseline-15",
+  "version": "cosmetic_v2-baseline-16",
   "schema": "cosmetic_v2",
   "host": "localhost",
   "appHost": "127.0.0.1",
@@ -9,8 +9,8 @@
     "sha256": "18f0622cc83e0ac58cdc3f59efb5ef883a99c3599aa3d0738b29741ee3f103cc"
   },
   "expect": {
-    "tables": 99,
-    "foreignKeys": 194,
+    "tables": 100,
+    "foreignKeys": 195,
     "checks": 121,
     "triggers": 55,
     "views": 1,
@@ -26,8 +26,8 @@
   "grants": {
     "definer": 29,
     "mallTables": 52,
-    "siteTables": 100,
-    "siteWriteTables": 68,
+    "siteTables": 101,
+    "siteWriteTables": 69,
     "siteLockGrants": {
       "order_items": "UPDATE (`id`)",
       "commerce_refund_items": "UPDATE (`refund_id`)",
@@ -50,6 +50,7 @@
     "057-tag-styles.sql",
     "058-combo-promotions.sql",
     "059-storefront-guide.sql",
+    "060-product-pins.sql",
     "900-verify-readonly.sql",
     "901-site-account-readonly.sql"
   ],
@@ -76,7 +77,8 @@
     "baseline-12 (2026-12-06): 056-storefront-display.sql adds 前台展示: product_tags (+2 CHECK), product_tag_items (+2 FK), product_family_display_tags (+1 composite FK: the shown tag must be one of the product's tags) and storefront_blocks (公告列 / 側邊小卡片 / 快速選購 links, +2 CHECK; links are site paths or https only). Grants: site SELECT/INSERT/UPDATE on product_tags, SELECT/INSERT/DELETE on the two tag lists, SELECT/INSERT/UPDATE/DELETE on storefront_blocks; mall none. No price, stock or order data. 900 output must show tables 97, fk 190, checks 118. 010-055 and 900/901 are unchanged.",
     "baseline-13 (2026-12-07): 057-tag-styles.sql widens product_tags.tone to ten colours (green, gold, neutral, ink, sage, rose, blush, terracotta, blue, plum) and adds product_tags.shape (ribbon / label / pill / outline, default ribbon) for 後台 › 前台展示. Existing tags keep their colour and the ribbon style. No table, FK, CHECK or grant change: 900 output stays tables 97, fk 190, checks 118. 010-056 and 900/901 are unchanged.",
     "baseline-14 (2026-12-07): 058-combo-promotions.sql adds 優惠組合 (行銷活動 phase 5): promotions.kind gains mix_match (搭配優惠: buy min_quantity items of a range; % off, NT$ off or a set price per set) and bundle (組合價: fixed options x quantity for set_price); new columns min_quantity and set_price; chk_promotions_kind_values is replaced under the same name (rules of the four existing kinds unchanged, new rules appended). New table promotion_bundle_items (+1 table, +2 FK, +1 CHECK). Grant: site SELECT/INSERT/DELETE on promotion_bundle_items; mall none. Orders keep one line per option; the combo discount is spread into goods_paid_snapshot. 900 output must show tables 98, fk 192, checks 119; site grants 99 tables / 67 writable. 010-057 and 900/901 are unchanged.",
-    "baseline-15 (2026-12-07): 059-storefront-guide.sql: promotion_targets.target_type gains 'tag' (搭配優惠 may cover the products of a 商品標籤; target_id = product_tags.id, checked by the application like the other target types). New table storefront_catalog_sections (選購指南 set by hand: 精選 tags / one 事業部's 分類 / links, each open or folded at first; +1 table, +1 FK, +1 CHECK). storefront_blocks gains icon (built-in 小卡片 icon name), image_path (uploaded picture under /uploads/storefront/) and section_id (+1 FK to the sections, +1 CHECK: icon or picture, never both; only 小卡片 carry them; only links carry a section). Grant: site SELECT/INSERT/UPDATE/DELETE on storefront_catalog_sections; mall none. No price, stock or order data. 900 output must show tables 99, fk 194, checks 121; site grants 100 tables / 68 writable. 010-058 and 900/901 are unchanged."
+    "baseline-15 (2026-12-07): 059-storefront-guide.sql: promotion_targets.target_type gains 'tag' (搭配優惠 may cover the products of a 商品標籤; target_id = product_tags.id, checked by the application like the other target types). New table storefront_catalog_sections (選購指南 set by hand: 精選 tags / one 事業部's 分類 / links, each open or folded at first; +1 table, +1 FK, +1 CHECK). storefront_blocks gains icon (built-in 小卡片 icon name), image_path (uploaded picture under /uploads/storefront/) and section_id (+1 FK to the sections, +1 CHECK: icon or picture, never both; only 小卡片 carry them; only links carry a section). Grant: site SELECT/INSERT/UPDATE/DELETE on storefront_catalog_sections; mall none. No price, stock or order data. 900 output must show tables 99, fk 194, checks 121; site grants 100 tables / 68 writable. 010-058 and 900/901 are unchanged.",
+    "baseline-16 (2026-12-08): 060-product-pins.sql adds 商品排序 置頂商品: product_family_pins (family_id PK, sort_order; +1 table, +1 FK to product_families, no CHECK). The storefront 預設排序 lists pinned products first in that order, then the rest newest first. Grant: site SELECT/INSERT/DELETE (the admin replaces the whole list); mall none. No price, stock or order data. 900 output must show tables 100, fk 195, checks 121; site grants 101 tables / 69 writable. 010-059 and 900/901 are unchanged."
   ],
   "files": {
     "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
@@ -95,6 +97,7 @@
     "056-storefront-display.sql": "56989bc330d699460ffe5917da6320d8d4137cc6669c3b3e13ae2a56974a6e70",
     "057-tag-styles.sql": "20a5805cee83e1d10700cee347e848287f69ca18510d5b6c91eeb6dd92626ace",
     "058-combo-promotions.sql": "5c4d5440804c7d9aa3b0f25c0a5f93d86ade3b6da1be5f0140dee984c3489357",
-    "059-storefront-guide.sql": "e8221a3540b071ba40b286fca8311e578cde9aa40d7693d808b362c279b99beb"
+    "059-storefront-guide.sql": "e8221a3540b071ba40b286fca8311e578cde9aa40d7693d808b362c279b99beb",
+    "060-product-pins.sql": "9694a7c65d70e3557e5d25879afa16fb06eb60326ad769b9204086c4c2a44119"
   }
 }

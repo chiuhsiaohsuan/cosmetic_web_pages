@@ -410,6 +410,37 @@ LEFT JOIN product_family_display_tags d ON d.family_id=i.family_id AND d.tag_id=
   return result;
 }
 
+// ---------- 商品排序: 置頂商品 (060) ----------
+const MAX_PINS = 60;
+const NO_060 = '資料庫尚未套用 060（商品排序）';
+const missing060 = (e) => e && e.code === 'ER_NO_SUCH_TABLE' && /product_family_pins/.test(e.message || e.sqlMessage || '');
+/** The pinned products in order, with what the admin needs to recognise them. Before 060: { ready: false }. */
+async function listPins(c) {
+  try {
+    const [rows] = await c.query(`SELECT CAST(p.family_id AS CHAR) AS family_id,f.name,f.status FROM product_family_pins p
+JOIN product_families f ON f.id=p.family_id ORDER BY p.sort_order,p.family_id`);
+    return { ready: true, items: rows.map((r) => ({ familyId: r.family_id, name: r.name, status: r.status })) };
+  } catch (e) { if (missing060(e)) return { ready: false, items: [] }; throw e; }
+}
+/** Saves the whole 置頂 list at once (order = array order); general products only. */
+async function setPins(pool, body) {
+  fields(body, ['familyIds']);
+  const ids = body.familyIds;
+  if (!Array.isArray(ids) || ids.length > MAX_PINS || ids.some((x) => typeof x !== 'string' || !ID.test(x))) invalid(`置頂商品最多 ${MAX_PINS} 項`);
+  if (new Set(ids).size !== ids.length) invalid('置頂商品不可重複');
+  try {
+    return await transaction(pool, async (c) => {
+      if (ids.length) {
+        const [found] = await c.query("SELECT CAST(id AS CHAR) AS id FROM product_families WHERE id IN (?) AND product_kind='fixed_physical'", [ids]);
+        if (found.length !== ids.length) fail('STOREFRONT_NOT_FOUND', '有商品不存在或不是一般商品，請重新整理後再試', 404);
+      }
+      await c.query('DELETE FROM product_family_pins');
+      if (ids.length) await c.query('INSERT INTO product_family_pins(family_id,sort_order) VALUES ?', [ids.map((id, i) => [id, (i + 1) * 10])]);
+      return listPins(c);
+    });
+  } catch (e) { if (missing060(e)) fail('STOREFRONT_SCHEMA_PENDING', NO_060, 503); throw e; }
+}
+
 /** Unused 小卡片 pictures are kept this long: a newer one may still be in an open editor, not saved yet. */
 const SWEEP_MIN_AGE_MS = 24 * 3600 * 1000;
 /**
@@ -436,5 +467,5 @@ async function sweepImages(c, { dir, remove, now = Date.now(), minAgeMs = SWEEP_
   return old;
 }
 
-module.exports = { sweepImages, SWEEP_MIN_AGE_MS, listTags, createTag, updateTag, listProductTags, setProductTags, bulkProductTag, listBlocks, createBlock, updateBlock, deleteBlock, publicContent, tagsForFamilies,
+module.exports = { listPins, setPins, MAX_PINS, sweepImages, SWEEP_MIN_AGE_MS, listTags, createTag, updateTag, listProductTags, setProductTags, bulkProductTag, listBlocks, createBlock, updateBlock, deleteBlock, publicContent, tagsForFamilies,
   listSections, createSection, updateSection, deleteSection, orderSections, customizeCatalog, resetCatalog, TONES, SHAPES, PLACEMENTS, ICONS };

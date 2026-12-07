@@ -195,7 +195,12 @@
       <p class="threshold-hint combo-hint" role="status">
         @if (h.reached.length) { 已符合{{ h.reached.join('、') }}，結帳時自動折抵。 }
         @if (h.next) { {{ h.next }}。 }
+        @switch (h.action?.kind) {
+          @case ('mix') { <a class="go" [routerLink]="['/offers', h.action!.comboId]">去挑選 →</a> }
+          @case ('bundle') { <button type="button" class="fill" (click)="fillCombo()" [disabled]="filling() || store.busy() || store.loading()">{{ filling() ? '加入中…' : '一鍵補齊' }}</button> }
+        }
         <a routerLink="/offers">看所有優惠組合 →</a>
+        @if (fillError()) { <span class="fill-error" role="alert">{{ fillError() }}</span> }
       </p>
     }
     @if (!store.logged()) {

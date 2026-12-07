@@ -68,11 +68,13 @@ export interface HintLine { skuId: string; familyId: string; quantity: number; n
  * Cart hints (display only — the quote shows what checkout really applies): which combos the cart already makes, and
  * what is missing for the closest one. 特價 items never count, like at checkout.
  */
-export function comboHints(combos: ComboOffer[], lines: HintLine[], isMember: boolean): { reached: string[]; next: string | null } {
+/** What the cart hint offers for the closest combo: its 搭配優惠 page, or the options a 組合價 set still lacks. */
+export type HintAction = { kind: 'mix'; comboId: string } | { kind: 'bundle'; comboId: string; items: { familyId: string; skuId: string; quantity: number }[] };
+export function comboHints(combos: ComboOffer[], lines: HintLine[], isMember: boolean): { reached: string[]; next: string | null; action: HintAction | null } {
   const reached: string[] = [];
-  let next: { text: string; missing: number } | null = null;
+  let next: { text: string; missing: number; action: HintAction } | null = null;
   const usable = lines.filter((l) => !l.onPromotion);
-  const consider = (text: string, missing: number) => { if (!next || missing < next.missing) next = { text, missing }; };
+  const consider = (text: string, missing: number, action: HintAction) => { if (!next || missing < next.missing) next = { text, missing, action }; };
   for (const c of combos) {
     if (c.membersOnly && !isMember) continue;
     if (c.kind === 'bundle') {
@@ -80,14 +82,16 @@ export function comboHints(combos: ComboOffer[], lines: HintLine[], isMember: bo
       if (parts.every((p) => p.have >= p.i.quantity)) { reached.push(`「${c.name}」組合價`); continue; }
       const missing = parts.filter((p) => p.have < p.i.quantity);
       if (missing.length < parts.length)
-        consider(`再加入${missing.map((p) => `「${p.i.familyName}${p.i.label ? ' ' + p.i.label : ''}」`).join('、')}，即享「${c.name}」${comboHeadline(c)}`, missing.reduce((n, p) => n + p.i.quantity - p.have, 0));
+        consider(`再加入${missing.map((p) => `「${p.i.familyName}${p.i.label ? ' ' + p.i.label : ''}」`).join('、')}，即享「${c.name}」${comboHeadline(c)}`, missing.reduce((n, p) => n + p.i.quantity - p.have, 0),
+          { kind: 'bundle', comboId: c.id, items: missing.map((p) => ({ familyId: p.i.familyId, skuId: p.i.skuId, quantity: p.i.quantity - p.have })) });
     } else {
       const n = usable.filter((l) => c.scope === 'all' || (c.familyIds ?? []).includes(l.familyId)).reduce((s, l) => s + l.quantity, 0);
       if (n >= c.minQuantity!) reached.push(`「${c.name}」${comboHeadline(c)}`);
-      else if (n > 0) consider(`再選 ${c.minQuantity! - n} 件${comboRange(c) === '全館一般商品' ? '' : '（' + comboRange(c) + '）'}，即享「${c.name}」${comboHeadline(c)}`, c.minQuantity! - n);
+      else if (n > 0) consider(`再選 ${c.minQuantity! - n} 件${comboRange(c) === '全館一般商品' ? '' : '（' + comboRange(c) + '）'}，即享「${c.name}」${comboHeadline(c)}`, c.minQuantity! - n, { kind: 'mix', comboId: c.id });
     }
   }
-  return { reached, next: next ? (next as { text: string }).text : null };
+  const best = next as { text: string; action: HintAction } | null;
+  return { reached, next: best ? best.text : null, action: best ? best.action : null };
 }
 
 /**

@@ -71,6 +71,8 @@ function fixture() {
     tags: [],
     tagItems: [],
     displayTags: [],
+    // 置頂商品 (schema 060): family ids in order; null = the table does not exist yet.
+    pins: null,
     missingSchema: false,
   };
   const calls = [];
@@ -175,6 +177,10 @@ function fixture() {
     if (/^(UPDATE|INSERT|DELETE|ALTER|CREATE|DROP)\b/i.test(sql))
       throw Error('D2-B write forbidden');
     if (sql.startsWith('SET TRANSACTION')) return [{}];
+    if (sql.includes('FROM product_family_pins')) {
+      if (state.pins === null) throw Object.assign(Error('no table'), { code: 'ER_NO_SUCH_TABLE' });
+      return [state.pins.map((id) => ({ family_id: String(id) }))];
+    }
     if (sql.includes('INFORMATION_SCHEMA.COLUMNS'))
       return [
         state.missingSchema
@@ -262,7 +268,9 @@ function fixture() {
               idSort(a.family_id, b.family_id)
           : -idSort(a.family_id, b.family_id),
       );
-      if (sql.includes(' WHERE a.family_id<'))
+      if (sql.includes(' WHERE a.family_id IN (?)')) all = all.filter((r) => args[at].includes(String(r.family_id)));
+      else if (sql.includes(' WHERE a.family_id NOT IN (?)')) all = all.filter((r) => !args[at].includes(String(r.family_id)));
+      else if (sql.includes(' WHERE a.family_id<'))
         all = all.filter((r) => idSort(r.family_id, args[at]) < 0);
       else if (sql.includes(' WHERE a.regular_min IS NULL AND'))
         all = all.filter((r) => r.regular_min === null && idSort(r.family_id, args[at]) > 0);

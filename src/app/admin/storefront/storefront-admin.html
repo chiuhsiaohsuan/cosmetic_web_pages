@@ -10,6 +10,7 @@
     <button type="button" [class.secondary]="tab() !== 'tags'" [attr.aria-pressed]="tab() === 'tags'" (click)="tab.set('tags')">商品標籤</button>
     <button type="button" [class.secondary]="tab() !== 'catalog'" [attr.aria-pressed]="tab() === 'catalog'" (click)="tab.set('catalog')">快速選購目錄</button>
     <button type="button" [class.secondary]="tab() !== 'notices'" [attr.aria-pressed]="tab() === 'notices'" (click)="tab.set('notices')">公告列與小卡片</button>
+    <button type="button" [class.secondary]="tab() !== 'pins'" [attr.aria-pressed]="tab() === 'pins'" (click)="openPins()">商品排序</button>
   </nav>
 
   @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" class="secondary" (click)="error.set('')">知道了</button></p> }
@@ -270,6 +271,64 @@
         <ng-container *ngTemplateOutlet="blockTable; context: { $implicit: 'side_card' }" />
       </section>
     }
+    @case ('pins') {
+      <section class="admin-list-card pins">
+        <header class="admin-list-header">
+          <div class="head-text">
+            <h2>置頂商品</h2>
+            <p class="hint">商品列表選「預設排序」時，先列這些商品（依下表順序），其餘商品照舊依上架時間由新到舊。拖曳或用 ↑↓ 調整，變更自動儲存。最多 {{ maxPins }} 項。</p>
+          </div>
+          <span class="pin-state" role="status">
+            @switch (pinState()) {
+              @case ('saving') { <span class="saving">儲存中…</span> }
+              @case ('saved') { <span class="saved">✓ 已儲存</span> }
+              @case ('failed') { <span class="failed">未儲存</span> <button type="button" class="retry" (click)="retryPins()">重試</button> }
+            }
+          </span>
+        </header>
+        @if (!pinsReady()) {
+          <p class="notice warn" role="status">資料庫尚未套用 060（商品排序），套用後才能設定置頂商品；前台目前依上架時間排序。</p>
+        } @else if (!pinsLoaded()) {
+          <p role="status">正在載入…</p>
+        } @else {
+          <table class="pin-table">
+            <thead><tr><th>順序</th><th>商品</th><th></th></tr></thead>
+            <tbody>
+              @for (p of pins(); track p.familyId; let i = $index, last = $last) {
+                <tr [class.dragging]="pinDrag.dragging(i)" [class.drop-above]="pinDrag.above(i)" [class.drop-below]="pinDrag.below(i)"
+                  draggable="true" (dragstart)="pinDrag.start(i, $event)" (dragover)="pinDrag.enter(i, $event)" (drop)="pinDrag.drop(i, $event)" (dragend)="pinDrag.end()">
+                  <td class="order">
+                    <span class="grip" aria-hidden="true" title="拖曳排序">⠿</span>{{ i + 1 }}
+                    <button type="button" class="icon-text" (click)="movePin(i, -1)" [disabled]="i === 0" [attr.aria-label]="'上移 ' + p.name">↑</button>
+                    <button type="button" class="icon-text" (click)="movePin(i, 1)" [disabled]="last" [attr.aria-label]="'下移 ' + p.name">↓</button>
+                  </td>
+                  <td class="name">{{ p.name }}@if (p.status !== 'active') {<small>{{ p.status === 'draft' ? '草稿' : '未上架' }}・前台不顯示</small>}</td>
+                  <td class="ops"><button type="button" class="icon-text danger" (click)="unpin(p)" [attr.aria-label]="'取消置頂 ' + p.name">取消置頂</button></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="3" class="muted">尚未設定置頂商品，前台依上架時間由新到舊排列。</td></tr>
+              }
+            </tbody>
+          </table>
+          <div class="pin-add">
+            <h3>加入置頂</h3>
+            <form class="pin-search" (ngSubmit)="searchPins()">
+              <input name="pinQuery" [(ngModel)]="pinQuery" maxlength="50" placeholder="搜尋商品名稱" aria-label="搜尋商品名稱" />
+              <button type="submit" class="secondary" [disabled]="pinSearching()">{{ pinSearching() ? '搜尋中…' : '搜尋' }}</button>
+            </form>
+            <ul class="pin-results">
+              @for (r of pinResults(); track r.familyId) {
+                <li>
+                  <span>{{ r.name }}@if (r.status !== 'active') {<small>{{ r.status === 'draft' ? '草稿' : '未上架' }}</small>}</span>
+                  @if (pinned(r.familyId)) { <span class="muted">已置頂</span> }
+                  @else { <button type="button" class="icon-text" (click)="pin(r)" [disabled]="pins().length >= maxPins">置頂</button> }
+                </li>
+              } @empty { <li class="muted">{{ pinSearching() ? '搜尋中…' : '找不到商品' }}</li> }
+            </ul>
+          </div>
+        }
+      </section>
+    }
   }
 </section>
 
@@ -356,7 +415,7 @@
               {{ uploading() ? '上傳中…' : d.image ? '更換圖片' : '上傳圖片' }}
             </label>
             @if (d.image) { <button type="button" class="secondary" (click)="clearMedia()">移除圖片</button> }
-            <span class="hint">PNG / JPEG / WebP，5 MB 內；建議橫式 16:9（例如 800 × 450），會顯示在卡片上方。</span>
+            <span class="hint">PNG / JPEG / WebP，5 MB 內；上傳後自動從中間裁成橫式 16:9、縮到最大 800 × 450，顯示在卡片上方。重點請放在畫面中央。</span>
           </div>
         </fieldset>
         <figure class="card-preview" aria-label="小卡片預覽">

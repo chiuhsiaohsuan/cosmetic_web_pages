@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom, Observable } from 'rxjs';
 import { SkuAdminApi, TaxonomyCategory, TaxonomyData, TaxonomyDivision, TaxonomyGroup } from '../../services/sku-admin';
 import { BUSINESS_DIVISIONS } from '../../shared/business-divisions';
+import { DragOrder, moved } from '../drag-order';
 /** Storefront divisions plus 療程 (treatment categories; not a storefront product area). */
 const ADMIN_DIVISIONS: { slug: string; name: string; adminName: string; eyebrow?: string; intro?: string }[] = [...BUSINESS_DIVISIONS, { slug: 'treatment', name: '療程', adminName: '療程' }];
 
@@ -26,6 +27,7 @@ interface Draft {
   showInNav: boolean;
 }
 type QuickRow = TaxonomyDivision | TaxonomyGroup | TaxonomyCategory;
+interface QuickLine { level: Level; key: string; name: string; row: QuickRow; }
 const NAME_LIMIT:Record<Level, number> = { division: 100, group: 50, category: 100 };
 const NO_COPY = { eyebrow: '', intro: '', saved: { eyebrow: '', intro: '' } };
 const LEVEL_LABEL: Record<Level, string> = { division: '事業部', group: '母分類', category: '分類' };
@@ -84,7 +86,7 @@ export class SkuTaxonomyAdmin {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly chains = new Map<string, Promise<void>>();
   /** Every row in tree order: each division, its parent categories, their categories. */
-  readonly quickRows = computed(() => this.divisions().flatMap((d) => [
+  readonly quickRows = computed<QuickLine[]>(() => this.divisions().flatMap((d) => [
     { level: 'division' as Level, key: 'division:' + d.id, name: this.divisionTitle(d), row: d as QuickRow },
     ...this.groupsFor(d.id).flatMap((g) => [
       { level: 'group' as Level, key: 'group:' + g.id, name: g.name, row: g as QuickRow },
@@ -97,6 +99,24 @@ export class SkuTaxonomyAdmin {
     this.queueQuick(level, id, field === 'sort_order' ? 500 : 0);
   }
   retryQuick(level: Level, id: string) { this.queueQuick(level, id, 0); }
+  /** Drag (or ↑↓) moves a row among its siblings only: divisions, the parent categories of one division, the categories of one parent. */
+  private parentKey(r: QuickLine) { return r.level + ':' + (r.level === 'group' ? (r.row as TaxonomyGroup).division_id : r.level === 'category' ? (r.row as TaxonomyCategory).group_id : ''); }
+  private siblings(r: QuickLine) { return this.quickRows().filter((x) => this.parentKey(x) === this.parentKey(r)); }
+  readonly quickDrag = new DragOrder(
+    (from, to) => { const rows = this.quickRows(), sibs = this.siblings(rows[from]); this.reorderSiblings(moved(sibs, sibs.indexOf(rows[from]), sibs.indexOf(rows[to]))); },
+    () => false,
+    (from, to) => { const rows = this.quickRows(); return !!rows[from] && !!rows[to] && this.parentKey(rows[from]) === this.parentKey(rows[to]); },
+  );
+  canMove(r: QuickLine, step: -1 | 1) { const s = this.siblings(r), i = s.indexOf(r) + step; return i >= 0 && i < s.length; }
+  moveQuick(r: QuickLine, step: -1 | 1) {
+    if (!this.canMove(r, step)) return;
+    const s = this.siblings(r), i = s.indexOf(r);
+    this.reorderSiblings(moved(s, i, i + step));
+  }
+  /** New 排序 values 0, 10, 20… in the new order; only rows whose value changes are saved. */
+  private reorderSiblings(list: QuickLine[]) {
+    list.forEach((x, i) => { if (x.row.sort_order !== i * 10) this.quickSet(x.level, x.row.id, 'sort_order', i * 10); });
+  }
   pendingQuick() { return Object.values(this.rowState()).some((s) => s === 'saving'); }
   private queueQuick(level: Level, id: string, delay: number) {
     const key = level + ':' + id;

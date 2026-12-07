@@ -31,6 +31,55 @@ describe('後台 › 前台展示', () => {
   let sections: object[] = [];
   beforeEach(() => { sections = []; });
 
+  it('商品排序: pinned products move by drag or ↑↓ and are added or removed; every change saves the whole list, one save at a time', async () => {
+    const f = open(), c = f.componentInstance;
+    const rose = { familyId: '8', name: '玫瑰精華', status: 'draft' }, pdrn = { familyId: '7', name: 'PDRN 精華', status: 'active' };
+    c.openPins();
+    http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/storefront/pins')).flush({ ready: true, items: [pdrn] });
+    http.expectOne((r) => r.url.endsWith('/storefront/product-tags')).flush({ total: 2, items: [
+      { ...pdrn, tagIds: [], displayTagId: null }, { ...rose, tagIds: [], displayTagId: null }] });
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('.pin-results')!.textContent).toContain('已置頂');
+    c.pin(c.pinResults()[1]);
+    const first = http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/storefront/pins'));
+    expect(first.request.body).toEqual({ familyIds: ['7', '8'] });
+    // While that save runs, quick moves go out afterwards as one save of the final order.
+    c.movePin(1, -1); c.movePin(0, 1);
+    expect(c.pinState()).toBe('saving');
+    first.flush({ ready: true, items: [pdrn, rose] });
+    await f.whenStable();
+    const second = http.expectOne((r) => r.method === 'PUT');
+    expect(second.request.body).toEqual({ familyIds: ['7', '8'] });
+    second.flush({ ready: true, items: [pdrn, rose] });
+    await f.whenStable(); f.detectChanges();
+    expect(c.pinState()).toBe('saved');
+    expect(el.querySelector('.pin-table')!.textContent).toContain('草稿・前台不顯示');
+    // Drag the second row above the first.
+    const ev = () => ({ preventDefault() {}, dataTransfer: null }) as unknown as DragEvent;
+    c.pinDrag.start(1, ev()); c.pinDrag.enter(0, ev()); c.pinDrag.drop(0, ev());
+    const dragged = http.expectOne((r) => r.method === 'PUT');
+    expect(dragged.request.body).toEqual({ familyIds: ['8', '7'] });
+    dragged.flush({ ready: true, items: [rose, pdrn] });
+    await f.whenStable();
+    c.unpin(c.pins()[0]);
+    const failed = http.expectOne((r) => r.method === 'PUT');
+    expect(failed.request.body).toEqual({ familyIds: ['7'] });
+    failed.flush({ message: '置頂商品儲存失敗' }, { status: 500, statusText: 'x' });
+    await f.whenStable(); f.detectChanges();
+    expect(c.pinState()).toBe('failed');
+    expect(el.querySelector('.pin-state')!.textContent).toContain('重試');
+  });
+
+  it('商品排序 before 060 says the database is not ready', () => {
+    const f = open(), c = f.componentInstance;
+    c.openPins();
+    http.expectOne((r) => r.url.endsWith('/storefront/pins')).flush({ ready: false, items: [] });
+    http.expectOne((r) => r.url.endsWith('/storefront/product-tags')).flush({ total: 0, items: [] });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('資料庫尚未套用 060');
+  });
+
   it('a product\'s shown tag stays one of its tags; quick clicks save by themselves, once', async () => {
     vi.useFakeTimers();
     const c = open().componentInstance;

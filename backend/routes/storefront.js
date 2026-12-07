@@ -33,7 +33,8 @@ function createStorefrontRouters({ pool, verifyToken, verifyAdmin }) {
   admin.put('/blocks/:id', run(async (req) => { const r = await S.updateBlock(pool, req.params.id, req.body); dropImages(r.oldImages); return { item: r.item }; }));
   admin.delete('/blocks/:id', run(async (req) => { const r = await S.deleteBlock(pool, req.params.id, req.body || {}); dropImages(r.oldImages); return { deleted: true }; }));
   // 小卡片 picture (059): stored first, referenced when the card is saved.
-  admin.post('/images', files.uploader('storefront', 'image'), (req, res) => {
+  // Shown at 16:9 on the card: cropped from the centre and shrunk to at most 800×450 (≈ twice the card's width).
+  admin.post('/images', files.uploader('storefront', 'image', false, { resize: { width: 800, height: 450 } }), (req, res) => {
     if (!req.newImages?.length) return res.status(400).json({ code: 'STOREFRONT_INVALID', message: '請選擇圖片' });
     req.uploadsCommitted = true;
     res.json({ image: '/uploads/' + req.newImages[0] });
@@ -48,6 +49,9 @@ function createStorefrontRouters({ pool, verifyToken, verifyAdmin }) {
       .then((gone) => { if (gone.length) console.log(JSON.stringify({ event: 'storefront_images_swept', count: gone.length })); })
       .catch((e) => console.error('storefront image sweep failed:', e.code || e.message));
   };
+  // 商品排序: 置頂商品 (060).
+  admin.get('/pins', run((req) => S.listPins(pool)));
+  admin.put('/pins', run((req) => S.setPins(pool, req.body)));
   // 選購指南 sections (059).
   admin.get('/catalog-sections', run(async () => ({ items: await S.listSections(pool) })));
   admin.put('/catalog-sections/order', run((req) => S.orderSections(pool, req.body)));

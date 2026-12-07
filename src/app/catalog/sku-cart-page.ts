@@ -10,7 +10,7 @@ import { ServiceCartStore, ServiceCheckoutResult } from '../commerce/service-car
 import { AuthService } from '../services/auth';
 import { GuestCheckoutService, guestError } from '../services/guest-checkout';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, forkJoin } from 'rxjs';
 import { MallCartStore } from '../points-mall/mall-cart';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 import { PointsService } from '../services/points';
@@ -164,6 +164,26 @@ export class SkuCartPage {
     const h = comboHints(this.combos(), lines.map((l) => ({ skuId: l.skuId, familyId: l.familyId ?? '', quantity: l.quantity, name: l.name, onPromotion: !!l.promotion })), this.viewerIsMember());
     return h.reached.length || h.next ? h : null;
   });
+  /** 一鍵補齊: adds what the closest 組合價 set still lacks (the hint names those options). */
+  readonly filling = signal(false);
+  readonly fillError = signal('');
+  async fillCombo() {
+    const a = this.comboHint()?.action;
+    if (!a || a.kind !== 'bundle' || this.filling()) return;
+    this.filling.set(true); this.fillError.set('');
+    try {
+      const ids = [...new Set(a.items.map((i) => i.familyId))];
+      const families = await firstValueFrom(forkJoin(ids.map((id) => this.api.family(id))));
+      const parts = a.items.map((i) => {
+        const family = families.find((f) => f.familyId === i.familyId), sku = family?.skus.find((s) => s.skuId === i.skuId);
+        return family && sku ? { family, sku, quantity: i.quantity } : null;
+      });
+      if (parts.some((p) => !p)) { this.fillError.set('組合中有商品目前無法購買'); return; }
+      if (!this.store.addSet(parts as NonNullable<(typeof parts)[number]>[])) this.fillError.set(this.store.error() || '目前無法加入購物車，請稍後再試');
+    } catch {
+      this.fillError.set('組合商品資料載入失敗，請稍後再試');
+    } finally { this.filling.set(false); }
+  }
   regularSubtotal() { return sumMoney(this.store.lines().map(line => multiplyMoney(line.regularPrice ?? '0.00', line.quantity))); }
   discount() { return subtractMoney(this.regularSubtotal(), this.subtotal()); }
   /** Member and price-promotion savings: everything off the regular prices except 優惠組合 and 滿額 (shown on their own lines). */

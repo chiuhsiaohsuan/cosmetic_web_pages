@@ -309,6 +309,17 @@ async function hydrate(c, rows, quantityPreviewLimit) {
     };
   });
 }
+/** 置頂商品 in order (060); none before 060. */
+const MAX_PINS = 60;
+async function pinnedFamilies(c) {
+  try {
+    const [rows] = await c.query(`SELECT CAST(family_id AS CHAR) AS family_id FROM product_family_pins ORDER BY sort_order,family_id LIMIT ${MAX_PINS}`);
+    return rows.map((r) => String(r.family_id));
+  } catch (e) {
+    if (e && e.code === 'ER_NO_SUCH_TABLE') return [];
+    throw e;
+  }
+}
 async function list(c, query, { codec, quantityPreviewLimit = 0 }) {
   const { page: pageParam, ...rest } = query,
     o = options(rest),
@@ -326,6 +337,22 @@ async function list(c, query, { codec, quantityPreviewLimit = 0 }) {
   );
   if (count(total.invalid_count) !== '0')
     V.fail('SKU_CATALOG_DATA_INVALID', '商品價格或庫存資料需要確認', 503);
+  // 置頂商品 (060): when the storefront asks for 預設排序, the pinned products come first in the admin's order, then the
+  // rest newest first. Paging is by page number here; cursor paging (the sitemap, no sort given) keeps plain id order.
+  const pins = rest.sort === 'default' && !query.cursor ? await pinnedFamilies(c) : [];
+  if (pins.length) {
+    const start = (pageNo - 1) * o.limit;
+    const [pinnedRows] = await c.query(`SELECT ${aggregateColumns} FROM (${grouped}) a WHERE a.family_id IN (?)`, [...f.args, pins]);
+    const pinned = pins.map((id) => pinnedRows.find((r) => String(r.family_id) === id)).filter(Boolean);
+    const head = pinned.slice(start, start + o.limit), need = o.limit - head.length, offset = Math.max(0, start - pinned.length);
+    let tail = [];
+    if (need > 0)
+      [tail] = await c.query(
+        `SELECT ${aggregateColumns} FROM (${grouped}) a WHERE a.family_id NOT IN (?) ORDER BY a.family_id DESC LIMIT ?${offset ? ' OFFSET ?' : ''}`,
+        [...f.args, pins, need, ...(offset ? [offset] : [])],
+      );
+    return { items: await hydrate(c, [...head, ...tail], quantityPreviewLimit), total: count(total.total), nextCursor: null, checkoutAllowed: false };
+  }
   let condition = '',
     params = [...f.args];
   if (query.cursor) {

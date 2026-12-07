@@ -417,3 +417,7 @@ a {
 .quote-result .waived { margin-right: 6px; color: #8a8f86; }
 .quote-result .bonus-note { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--promo-gold-soft); color: var(--promo-gold-ink); }
 .combo-hint a { margin-left: 6px; color: var(--color-brand-strong); font-weight: 600; white-space: nowrap; }
+.combo-hint .go { margin-left: 8px; }
+.combo-hint .fill { margin: 0 2px 0 8px; padding: 4px 14px; border: 0; border-radius: 999px; background: var(--color-brand-strong); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.combo-hint .fill:disabled { opacity: .55; cursor: default; }
+.combo-hint .fill-error { display: block; margin-top: 6px; color: #9e2f26; }

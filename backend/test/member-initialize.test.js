@@ -241,6 +241,9 @@ try {
 });
 
 const accountTool = require('../../verification/initialize-member-synthetic.cjs');
+// The account tool only runs against the local synthetic MySQL whose data folder is tmp/mysql8-p3/data (git-ignored, removed
+// after the member setup was done); without it these checks cannot run, so they say why instead of failing.
+const NO_P3_MYSQL=fs.existsSync(path.resolve(__dirname,'../../tmp/mysql8-p3/data'))?false:'needs the local synthetic MySQL (tmp/mysql8-p3/data, not in git)';
 function accountSchemaFixture() {
   const columns=Object.entries(accountTool.memberColumns).flatMap(([t,cs]) => Object.entries(cs).map(([n,type]) => ({
     t,n,type,nullable:'NO',collation:t==='users' && n==='email'?'utf8mb4_0900_ai_ci':n==='email_canonical'?'utf8mb4_bin':null,
@@ -296,33 +299,33 @@ function accountMock({existing=[],failure=null,busy=false,extraPrivilege=false,r
   }}};
 }
 function accountInput(){return {...credentials(),reviewedPreview:accountTool.renderAccountsPreview(),exclusiveAdminConfirmed:true};}
-test('account-only preflight executes SELECT exclusively and does not require new passwords',async()=>{
+test('account-only preflight executes SELECT exclusively and does not require new passwords',{skip:NO_P3_MYSQL},async()=>{
   const f=accountMock(),input={admin:'synthetic-admin',adminPassword:''};
   const result=await accountTool.completeAccounts(input,f.mysql,{inspectSchema:async()=>accountSchemaFixture()});
   assert.equal(result.status,'PASS');assert.equal(result.readOnlyConfirmed,true);
   assert.ok(f.statements.every(s=>/^SELECT /.test(s)));assert.equal(f.connections,1);
 });
-test('partially existing account at any host reports privilege differences without GRANT, reset or repair',async()=>{
+test('partially existing account at any host reports privilege differences without GRANT, reset or repair',{skip:NO_P3_MYSQL},async()=>{
   const f=accountMock({existing:[{user:'mem_app_64c9ab31',host:'%'}],extraPrivilege:true});
   const result=await accountTool.completeAccounts(accountInput(),f.mysql,{apply:true,inspectSchema:async()=>accountSchemaFixture()});
   assert.equal(result.errorClass,'ACCOUNT_ALREADY_EXISTS_STOP');assert.equal(result.accounts[0].differences.forbidden,true);
   assert.ok(result.accounts[0].differences.missing.length>0);assert.ok(f.statements.every(s=>/^SELECT /.test(s)));
 });
-test('account completion rejects schema/index/FK/zero-data changes before any mutation',async()=>{
+test('account completion rejects schema/index/FK/zero-data changes before any mutation',{skip:NO_P3_MYSQL},async()=>{
   for(const mutate of [s=>s.tables.pop(),s=>s.columns.shift(),s=>s.indexes.pop(),s=>s.foreignKeys.pop(),s=>s.counts.users=1]){
     const f=accountMock(),schema=accountSchemaFixture();mutate(schema);
     const result=await accountTool.completeAccounts(accountInput(),f.mysql,{apply:true,inspectSchema:async()=>schema});
     assert.equal(result.errorClass,'MEMBER_SCHEMA_NOT_READY');assert.ok(f.statements.every(s=>/^SELECT /.test(s)));
   }
 });
-test('account-only path executes exactly two source CREATE USER and 38 source GRANT, preserves schema, and verifies logins',async()=>{
+test('account-only path executes exactly two source CREATE USER and 38 source GRANT, preserves schema, and verifies logins',{skip:NO_P3_MYSQL},async()=>{
   const f=accountMock(),p=accountTool.accountPlan();
   const result=await accountTool.completeAccounts(accountInput(),f.mysql,{apply:true,inspectSchema:async()=>accountSchemaFixture()});
   assert.equal(result.status,'PASS');assert.equal(result.readOnlyRestored,true);assert.equal(result.schemaUnchanged,true);assert.equal(f.connections,3);
   assert.deepEqual(f.statements.filter(s=>!s.startsWith('SELECT ')),[SQL.disable,...p.creates,...p.grants,SQL.restore]);
   assert.equal(p.grants.length,38);assert.ok(!f.statements.some(s=>/CREATE DATABASE|CREATE TABLE|ALTER |DROP |REVOKE|CALL |ROLLBACK|INSERT |DELETE |UPDATE /.test(s) && !s.startsWith('GRANT ')));
 });
-test('account completion stops for concurrent administrator work, unknown CREATE/GRANT, or extra privileges; never retries',async()=>{
+test('account completion stops for concurrent administrator work, unknown CREATE/GRANT, or extra privileges; never retries',{skip:NO_P3_MYSQL},async()=>{
   for(const options of [{busy:true},{failure:'create'},{failure:'grant'},{extraPrivilege:true}]){
     const f=accountMock(options),result=await accountTool.completeAccounts(accountInput(),f.mysql,{apply:true,inspectSchema:async()=>accountSchemaFixture()});
     assert.equal(result.status,'FAIL');assert.equal(result.automaticRetry,false);
@@ -330,7 +333,7 @@ test('account completion stops for concurrent administrator work, unknown CREATE
     if(options.busy)assert.ok(f.statements.every(s=>s.startsWith('SELECT ')));else assert.equal(result.readOnlyRestored,true);
   }
 });
-test('account completion restoration disconnect reports READ_ONLY_RESTORE_UNVERIFIED without reconnect',async()=>{
+test('account completion restoration disconnect reports READ_ONLY_RESTORE_UNVERIFIED without reconnect',{skip:NO_P3_MYSQL},async()=>{
   const f=accountMock({failure:'grant',restoreFailure:true}),result=await accountTool.completeAccounts(accountInput(),f.mysql,{apply:true,inspectSchema:async()=>accountSchemaFixture()});
   assert.equal(result.status,'READ_ONLY_RESTORE_UNVERIFIED');assert.equal(result.readOnlyRestored,false);assert.equal(f.connections,1);
   assert.equal(f.statements.filter(s=>s===SQL.restore).length,1);assert.equal(result.partialArtifactsMayExist,true);
@@ -341,13 +344,13 @@ test('account completion rejects a changed approval snapshot before connecting',
   const result=await accountTool.completeAccounts(input,f.mysql,{apply:true,inspectSchema:async()=>accountSchemaFixture()});
   assert.equal(result.errorClass,'ACCOUNT_PREVIEW_MISMATCH');assert.equal(f.connections,0);
 });
-test('completed accounts with lost readonly readback remain unverified, never successful',async()=>{
+test('completed accounts with lost readonly readback remain unverified, never successful',{skip:NO_P3_MYSQL},async()=>{
   const f=accountMock({restoreReadbackFailure:true});
   const result=await accountTool.completeAccounts(accountInput(),f.mysql,{apply:true,inspectSchema:async()=>accountSchemaFixture()});
   assert.equal(result.status,'READ_ONLY_RESTORE_UNVERIFIED');assert.equal(result.readOnlyRestored,false);assert.equal(f.connections,3);
   assert.equal(f.statements.filter(s=>s===SQL.restore).length,1);
 });
-test('account verification detects schema/data drift without repairing or rerunning migrations',async()=>{
+test('account verification detects schema/data drift without repairing or rerunning migrations',{skip:NO_P3_MYSQL},async()=>{
   const f=accountMock();let reads=0;
   const result=await accountTool.completeAccounts(accountInput(),f.mysql,{apply:true,inspectSchema:async()=>{const s=accountSchemaFixture();if(reads++)s.counts.users=1;return s;}});
   assert.equal(result.errorClass,'MEMBER_SCHEMA_OR_DATA_CHANGED');assert.equal(result.readOnlyRestored,true);

@@ -420,3 +420,29 @@ test('搭配優惠 選購頁: the list takes a promotion id (combo) and checks i
   assert.throws(() => C.options({ combo: '1 OR 1=1' }));
   assert.throws(() => C.options({ combo: '0' }));
 });
+
+test('060 置頂商品: 預設排序 lists pinned products first in the admin\'s order, then the rest newest first, by page', async () => {
+  const f = fixture(), base = f.state.families[0], product = f.state.products[0];
+  for (let n = 1; n <= 4; n++) {
+    const id = (BigInt(base.id) + BigInt(n)).toString();
+    f.state.families.push({ ...base, id, name: 'Other ' + n });
+    f.state.products.push({ ...structuredClone(product), id: 920 + n, family_id: id });
+  }
+  const c = { query: f.query }, ids = (r) => r.items.map((x) => x.familyId.slice(-1));
+  // Before 060 (no table) and with no pins: newest first, as before.
+  assert.deepEqual(ids(await R.list(c, { sort: 'default', limit: '10' }, settings)), ['5', '4', '3', '2', '1']); // ids end in 1 (base) to 5
+  f.state.pins = [];
+  const plain = ids(await R.list(c, { sort: 'default', limit: '10' }, settings));
+  f.state.pins = [base.id, (BigInt(base.id) + 2n).toString(), '9999'];
+  const all = await R.list(c, { sort: 'default', limit: '10' }, settings);
+  assert.deepEqual(ids(all), ['1', '3', '5', '4', '2']); // pinned 1 then 3 (9999 is not a listed product), then newest first
+  assert.equal(all.total, '5'); assert.equal(all.nextCursor, null);
+  assert.equal(new Set(ids(all)).size, 5);
+  // Pages split across the pinned head and the tail without gaps or repeats.
+  const pages = [];
+  for (const page of ['1', '2', '3']) pages.push(...(await R.list(c, { sort: 'default', limit: '2', page }, settings)).items.map((x) => x.familyId));
+  assert.deepEqual(pages, all.items.map((x) => x.familyId));
+  // A pinned product outside the filter is not shown; price sorts and cursor paging ignore pins.
+  assert.deepEqual(ids(await R.list(c, { sort: 'price-asc', limit: '10' }, settings)).length, 5);
+  assert.deepEqual(ids(await R.list(c, { limit: '10' }, settings)), plain);
+});

@@ -20,6 +20,8 @@ export interface BlockInput {
   sortOrder: number; active: boolean; startsAt: string | null; endsAt: string | null;
 }
 /** 選購指南 section (059). */
+/** 商品排序 (060): a pinned product as the admin list shows it. */
+export interface PinRow { familyId: string; name: string; status: string; }
 export type SectionSource = 'tags' | 'division' | 'links';
 export interface CatalogSectionRow { id: string; title: string; source: SectionSource; divisionId: string | null; sortOrder: number; startOpen: boolean; active: boolean; version: string; }
 export interface SectionInput { title: string; source: SectionSource; divisionId: string | null; sortOrder: number; startOpen: boolean; active: boolean; }
@@ -68,6 +70,9 @@ export class StorefrontAdminApi {
     return this.http.delete<{ deleted: true }>(`${this.base}/catalog-sections/${encodeURIComponent(id)}`, { body: { expectedVersion } });
   }
   /** 拖曳排序: every section id in the new order, saved at once. */
+  /** 置頂商品 (060): ready=false before the migration. */
+  pins() { return this.http.get<{ ready: boolean; items: PinRow[] }>(`${this.base}/pins`); }
+  savePins(familyIds: string[]) { return this.http.put<{ ready: boolean; items: PinRow[] }>(`${this.base}/pins`, { familyIds }); }
   orderSections(ids: string[]) { return this.http.put<{ items: CatalogSectionRow[] }>(`${this.base}/catalog-sections/order`, { ids }); }
   /** 改為自訂目錄 (writes the automatic guide as sections) / 恢復自動目錄 (removes every section). */
   customizeCatalog() { return this.http.post<{ items: CatalogSectionRow[] }>(`${this.base}/catalog/customize`, {}); }

@@ -6,14 +6,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { dialogs } from '../../shared/dialog';
 import {
-  AdminBlock, AdminTag, BlockInput, BlockPlacement, CatalogSectionRow, PLACEMENT_LABEL, ProductTagRow, SHAPE_LABEL, SOURCE_LABEL, SectionInput, SectionSource,
+  AdminBlock, AdminTag, BlockInput, BlockPlacement, CatalogSectionRow, PLACEMENT_LABEL, PinRow, ProductTagRow, SHAPE_LABEL, SOURCE_LABEL, SectionInput, SectionSource,
   StorefrontAdminApi, TONE_LABEL, TagInput, TagShape, TagTone,
 } from '../../services/storefront-admin';
 import { SkuAdminApi, TaxonomyDivision } from '../../services/sku-admin';
 import { STOREFRONT_ICONS, STOREFRONT_ICON_NAMES, StorefrontIcon } from '../../shared/storefront-icons';
 import { isoToTaipeiInput, taipeiInputToIso, taipeiText } from '../../services/promotions-admin';
+import { DragOrder, moved } from '../drag-order';
 
-type Tab = 'tags' | 'catalog' | 'notices';
+type Tab = 'tags' | 'catalog' | 'notices' | 'pins';
 interface TagDraft extends TagInput { id: string | null; version: string | null; }
 interface BlockDraft { id: string | null; version: string | null; placement: BlockPlacement; kicker: string; title: string; body: string; linkUrl: string;
   linkLabel: string; icon: string; image: string; sectionId: string; sortOrder: number; active: boolean; starts: string; ends: string; }
@@ -394,6 +395,63 @@ export class StorefrontAdmin {
     try { await firstValueFrom(this.api.updateSection(x.id, { title: x.title, source: x.source, divisionId: x.divisionId, sortOrder: x.sortOrder, startOpen: !x.startOpen, active: x.active, expectedVersion: x.version })); }
     catch (e) { this.fail(e, '更新失敗'); }
     finally { this.busy.set(false); this.loadSections(); }
+  }
+
+  // ---------- 商品排序: 置頂商品 (060). Every change saves the whole list; the last one wins. ----------
+  readonly maxPins = 60;
+  pins = signal<PinRow[]>([]);
+  pinsReady = signal(true);
+  pinsLoaded = signal(false);
+  pinState = signal<'' | 'saving' | 'saved' | 'failed'>('');
+  pinQuery = '';
+  pinResults = signal<ProductTagRow[]>([]);
+  pinSearching = signal(false);
+  readonly pinDrag = new DragOrder((from, to) => this.setPins(moved(this.pins(), from, to)));
+  private pinSaving = false;
+  private pinQueued: PinRow[] | null = null;
+  openPins() {
+    this.tab.set('pins');
+    if (this.pinsLoaded()) return;
+    this.api.pins().subscribe({
+      next: (r) => { this.pinsReady.set(r.ready); this.pins.set(r.items); this.pinsLoaded.set(true); },
+      error: (e) => this.fail(e, '置頂商品載入失敗'),
+    });
+    this.searchPins();
+  }
+  searchPins() {
+    this.pinSearching.set(true);
+    this.api.productTags(this.pinQuery.trim(), 1).subscribe({
+      next: (r) => { this.pinResults.set(r.items); this.pinSearching.set(false); },
+      error: (e) => { this.pinSearching.set(false); this.fail(e, '商品載入失敗'); },
+    });
+  }
+  pinned(familyId: string) { return this.pins().some((p) => p.familyId === familyId); }
+  pin(r: ProductTagRow) {
+    if (this.pinned(r.familyId) || this.pins().length >= this.maxPins) return;
+    this.setPins([...this.pins(), { familyId: r.familyId, name: r.name, status: r.status }]);
+  }
+  unpin(p: PinRow) { this.setPins(this.pins().filter((x) => x.familyId !== p.familyId)); }
+  movePin(i: number, step: -1 | 1) { if (i + step >= 0 && i + step < this.pins().length) this.setPins(moved(this.pins(), i, i + step)); }
+  retryPins() { this.setPins(this.pins()); }
+  /** Shows the new list at once and saves it; changes made while a save runs are sent next, as one. */
+  private setPins(list: PinRow[]) {
+    this.pins.set(list);
+    this.pinState.set('saving');
+    if (this.pinSaving) { this.pinQueued = list; return; }
+    void this.sendPins(list);
+  }
+  private async sendPins(list: PinRow[]) {
+    this.pinSaving = true;
+    try {
+      const r = await firstValueFrom(this.api.savePins(list.map((p) => p.familyId)));
+      if (this.pinQueued) { const next = this.pinQueued; this.pinQueued = null; return void (await this.sendPins(next)); }
+      this.pins.set(r.items);
+      this.pinState.set('saved');
+    } catch (e) {
+      this.pinQueued = null;
+      this.pinState.set('failed');
+      this.fail(e, '置頂商品儲存失敗');
+    } finally { this.pinSaving = false; }
   }
 
   /** Shown now? (active and inside its optional time window). */

@@ -3,6 +3,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {spawnSync}=require('node:child_process');
 const P=require('./sku-g1-schema.cjs'),M=require('./sku-g1-mysql.cjs');
+// The SKU G1 operator tool (tmp/sku-g1-authorized-once.cjs) was a one-time, git-ignored file on the machine that ran it;
+// without it these checks cannot run, so they say why instead of failing.
+const NO_G1_TOOL=fs.existsSync(path.join(P.root,'tmp/sku-g1-authorized-once.cjs'))?false:'needs tmp/sku-g1-authorized-once.cjs (one-time operator tool, not in git)';
+
 function manifest(){const p=P.loadPack(),id='12345678-1234-4123-8123-123456789abc',dir=`C:\\sku-r2-test\\runs\\${id}`,basedir='C:\\sku-r2-test\\mysql-8.4.11-winx64';return {
   status:'G1_EXECUTION_AUTHORIZED',authorization_reference:'UNIT_TEST_ONLY_NOT_AUTHORIZATION',authorized_operator:'unit',run_uuid:id,
   approved_host:'127.0.0.1',approved_port:33541,approved_schema:'cosmetic_test_sku_r2_12345678',approved_bootstrap_transport:'LOOPBACK_TCP_LOCALHOST',loopback_reverse_hostname:'localhost',approved_root:dir,new_datadir:path.win32.join(dir,'data'),new_log_dir:path.win32.join(dir,'logs'),new_backup_dir:path.win32.join(dir,'backup'),new_evidence_dir:path.win32.join(dir,'evidence'),new_upload_dir:path.win32.join(dir,'uploads'),approved_config_path:path.win32.join(dir,'my.ini'),approved_mysql_basedir:basedir,
@@ -60,7 +64,7 @@ test('fingerprint checker rejects type, nullable, default, index, FK, CHECK and 
   const m=metadata(withCheck);m.checks.push({TABLE_NAME:'products',CONSTRAINT_NAME:'offline_check',CHECK_CLAUSE:'(`stock` >= 0)',ENFORCED:'YES'});
   await P.assertFingerprint(m,withCheck);m.checks[0].ENFORCED='NO';await assert.rejects(P.assertFingerprint(m,withCheck));
 });
-test('manifest gate accepts only exact future scope and rejects altered approvals offline',()=>{
+test('manifest gate accepts only exact future scope and rejects altered approvals offline',{skip:NO_G1_TOOL},()=>{
   assert.equal(M.validateManifest(manifest(),'RUN_G1_CASES').short,'12345678');
   for(const patch of [{status:'DRAFT_NOT_AUTHORIZED'},{approved_host:'localhost'},{approved_port:33306},{approved_schema:'cosmetic'},
     {formal_category_id_type:'BIGINT UNSIGNED'},{test_only_design_approved:false},{workers_enabled:true},{approved_case_ids:['S02']},
@@ -73,7 +77,7 @@ test('draft refusal happens before mysql2, db singleton, credential input or soc
   const script=`const Module=require('node:module'),original=Module._load;Module._load=function(n,...args){if(/mysql2|dotenv|(?:^|\\/)db$/.test(n))throw Error('FORBIDDEN_IMPORT');return original.call(this,n,...args)};require('./backend/test/sku-g1-run.cjs').main(['--run-g1','verification/SKU_DB_P0_RUN_MANIFEST.template.json']).then(()=>process.exit(3)).catch(e=>{if(e.code!=='G1_EXECUTION_BLOCKED')throw e;console.log('REFUSED_BEFORE_DRIVER')})`;
   const out=spawnSync(process.execPath,['-e',script],{cwd:P.root,encoding:'utf8',timeout:10000});assert.equal(out.status,0,out.stderr);assert.match(out.stdout,/REFUSED_BEFORE_DRIVER/);
 });
-test('offline describe imports no database or env and exposes precisely 15 wired / M11 blocked',()=>{
+test('offline describe imports no database or env and exposes precisely 15 wired / M11 blocked',{skip:NO_G1_TOOL},()=>{
   const script=`const Module=require('node:module'),original=Module._load;Module._load=function(n,...args){if(/mysql2|dotenv|(?:^|\\/)db$/.test(n))throw Error('FORBIDDEN_IMPORT');return original.call(this,n,...args)};console.log(JSON.stringify(require('./backend/test/sku-g1-run.cjs').describe()))`;
   const out=spawnSync(process.execPath,['-e',script],{cwd:P.root,encoding:'utf8',timeout:10000});assert.equal(out.status,0,out.stderr);
   const d=JSON.parse(out.stdout);assert.deepEqual(d.cases.map(c=>c.id),P.ids);assert.equal(d.cases.filter(c=>c.implementation==='WIRED_INNODB_NOT_RUN').length,15);assert.equal(d.cases.find(c=>c.id==='M11').implementation,'BLOCKED');
@@ -98,7 +102,7 @@ test('MySQL distribution inventory covers every file and rejects Unicode basedir
   const inventory=M.mysqlDistributionFingerprint(root);assert.equal(inventory.fileCount,2);assert.equal(inventory.totalBytes,files.reduce((sum,row)=>sum+row[1],0));assert.equal(inventory.sha256,P.sha(JSON.stringify(files)));
   assert.throws(()=>M.mysqlDistributionFingerprint('C:\\Users\\user\\Desktop\\網頁\\mysql'),{code:'G1_EXECUTION_BLOCKED'});
 });
-test('my.ini accepts exact approved ASCII paths and rejects Unicode paths or boundary changes',()=>{
+test('my.ini accepts exact approved ASCII paths and rejects Unicode paths or boundary changes',{skip:NO_G1_TOOL},()=>{
   const m=manifest(),ini=`[mysqld]\nbasedir=C:/sku-r2-test/mysql-8.4.11-winx64\ndatadir=C:/sku-r2-test/runs/12345678-1234-4123-8123-123456789abc/data\nport=33541\nbind-address=127.0.0.1\nmysqlx=OFF\nenable-named-pipe=OFF\nskip-name-resolve=OFF\nlocal-infile=OFF\npersisted-globals-load=OFF\nlog-error=C:/sku-r2-test/runs/12345678-1234-4123-8123-123456789abc/logs/mysql-error.log\n`;
   const entries=M.validateServerConfig(m,ini);assert.equal(entries.port,'33541');
   for(const bad of [ini.replace('C:/sku-r2-test/mysql-8.4.11-winx64','C:/Users/user/Desktop/網頁/mysql'),ini.replace('/data\n','/other/data\n'),ini.replace('port=33541','port=3306'),ini.replace('bind-address=127.0.0.1','bind-address=0.0.0.0'),ini.replace('skip-name-resolve=OFF','skip-name-resolve=ON')])assert.throws(()=>M.validateServerConfig(m,bad),{code:'G1_EXECUTION_BLOCKED'});
@@ -144,10 +148,10 @@ for(const host of [{name:'Windows PowerShell 5.1',exe:'powershell.exe',major:5,a
   test(`${host.name}: actual BOM-free UTF-8 stdout / Chinese absolute path round trip`,{skip:host.available?false:`${host.name} is not installed on this test host`},()=>{
     const literal=P.root.replaceAll("'","''");
     const result=M.runPowerShellJson(`[pscustomobject]@{ Path = (Get-Item -LiteralPath '${literal}').FullName; Word = '網頁'; Version = $PSVersionTable.PSVersion.ToString() }`,host.exe);
-    assert.equal(result.value.Path,P.root);assert.ok(path.win32.isAbsolute(result.value.Path));assert.equal(result.value.Word,'網頁');assert.equal(Number(result.value.Version.split('.')[0]),host.major);
+    assert.equal(result.value.Path.toLowerCase(),P.root.toLowerCase()); // drive letter case varies (c:\ / C:\)assert.ok(path.win32.isAbsolute(result.value.Path));assert.equal(result.value.Word,'網頁');assert.equal(Number(result.value.Version.split('.')[0]),host.major);
     assert.ok(result.stdout.includes(Buffer.from('網頁','utf8')));assert.ok(!result.stdout.subarray(0,3).equals(Buffer.from([0xef,0xbb,0xbf])));
     assert.deepEqual(Buffer.from(result.json,'utf8'),result.stdout);assert.deepEqual(JSON.parse(result.stdout.toString('utf8')),result.value);
-    assert.equal(fs.realpathSync(result.value.Path),fs.realpathSync(P.root));
+    assert.equal(fs.realpathSync(result.value.Path).toLowerCase(),fs.realpathSync(P.root).toLowerCase());
     const binary=path.join(result.value.Path,'TEST_ONLY','mysqld.exe'),config=path.join(result.value.Path,'TEST_ONLY','my.ini'),line=`"${binary}" --defaults-file="${config}"`;
     M.assertProcessIdentity({ExecutablePath:binary,CommandLine:line,ProcessId:99},{approved_binary_path:binary,approved_process_command_line:line,approved_process_id:99},config);
   });

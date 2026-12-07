@@ -27,13 +27,19 @@
       <button type="button" [class.on]="view() === 'quick'" [attr.aria-pressed]="view() === 'quick'" (click)="view.set('quick')">快速設定</button>
     </div>
     @if (view() === 'quick') {
-      <p class="quick-hint">排序、啟用與前台選單改了就自動儲存；名稱與其他內容請回「分類樹」點選編輯。</p>
+      <p class="quick-hint">拖曳 ⠿ 或用 ↑↓ 在同一層內調整順序；排序、啟用與前台選單改了就自動儲存。名稱與其他內容請回「分類樹」點選編輯。</p>
       <div class="quick-wrap">
         <table class="quick-table">
-          <thead><tr><th>名稱</th><th>層級</th><th>排序</th><th>啟用</th><th>顯示在前台選單</th><th>儲存狀態</th></tr></thead>
+          <thead><tr><th>順序</th><th>名稱</th><th>層級</th><th>排序</th><th>啟用</th><th>顯示在前台選單</th><th>儲存狀態</th></tr></thead>
           <tbody>
-            @for (r of quickRows(); track r.key) {
-              <tr [class]="'lv-' + r.level">
+            @for (r of quickRows(); track r.key; let i = $index) {
+              <tr [class]="'lv-' + r.level" [class.dragging]="quickDrag.dragging(i)" [class.drop-above]="quickDrag.above(i)" [class.drop-below]="quickDrag.below(i)"
+                draggable="true" (dragstart)="quickDrag.start(i, $event)" (dragover)="quickDrag.enter(i, $event)" (drop)="quickDrag.drop(i, $event)" (dragend)="quickDrag.end()">
+                <td class="order">
+                  <span class="grip" aria-hidden="true" title="拖曳排序（同一層內）">⠿</span>
+                  <button type="button" class="move" (click)="moveQuick(r, -1)" [disabled]="!canMove(r, -1)" [attr.aria-label]="'上移 ' + r.name">↑</button>
+                  <button type="button" class="move" (click)="moveQuick(r, 1)" [disabled]="!canMove(r, 1)" [attr.aria-label]="'下移 ' + r.name">↓</button>
+                </td>
                 <td class="name"><span>{{ r.name }}</span></td>
                 <td>{{ levelLabel[r.level] }}</td>
                 <td><input type="number" min="0" step="1" class="sort" [value]="r.row.sort_order" [attr.aria-label]="r.name + ' 排序'"

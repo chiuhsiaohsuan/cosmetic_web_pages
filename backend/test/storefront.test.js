@@ -171,3 +171,25 @@ test('059: unused 小卡片 pictures older than a day are swept; used, newer and
     assert.deepEqual(await S.sweepImages(noDb, { dir: path.join(dir, 'none'), now, remove: async () => assert.fail() }), []);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('060 置頂商品: the whole list is saved at once, in order; bad input and products that are not general goods are refused', async () => {
+  await assert.rejects(S.setPins(noDb, { familyIds: ['1', '1'] }), /不可重複/);
+  await assert.rejects(S.setPins(noDb, { familyIds: ['x'] }), { code: 'STOREFRONT_INVALID' });
+  await assert.rejects(S.setPins(noDb, { familyIds: Array.from({ length: S.MAX_PINS + 1 }, (_, i) => String(i + 1)) }), { code: 'STOREFRONT_INVALID' });
+  await assert.rejects(S.setPins(noDb, { familyIds: [], extra: 1 }));
+  const sql = [];
+  const db = { query: async (q, args) => {
+    sql.push([q, args]);
+    if (q.startsWith('SELECT CAST(id AS CHAR) AS id FROM product_families')) return [args[0].filter((id) => id !== '404').map((id) => ({ id }))];
+    if (q.includes('FROM product_family_pins p')) return [[{ family_id: '7', name: 'B', status: 'active' }, { family_id: '3', name: 'A', status: 'active' }]];
+    return [{ affectedRows: 1 }];
+  } };
+  const r = await S.setPins(db, { familyIds: ['7', '3'] });
+  assert.deepEqual(r.items.map((x) => x.familyId), ['7', '3']);
+  assert.deepEqual(sql.find(([q]) => q.startsWith('INSERT'))[1], [[['7', 10], ['3', 20]]]);
+  await assert.rejects(S.setPins(db, { familyIds: ['7', '404'] }), { code: 'STOREFRONT_NOT_FOUND' });
+  // Before 060: listing says so, saving explains what is missing.
+  const old = { query: async () => { throw Object.assign(Error("Table 'cosmetic_v2.product_family_pins' doesn't exist"), { code: 'ER_NO_SUCH_TABLE' }); } };
+  assert.deepEqual(await S.listPins(old), { ready: false, items: [] });
+  await assert.rejects(S.setPins(old, { familyIds: [] }), { code: 'STOREFRONT_SCHEMA_PENDING', status: 503 });
+});

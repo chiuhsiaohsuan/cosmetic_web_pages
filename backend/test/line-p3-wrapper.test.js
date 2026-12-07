@@ -1,6 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawn}=require('node:child_process');
-for(const hang of [false,true])test(`PowerShell 5.1 wrapper synthetic pipe, isolation, preflight ordering, ${hang?'timeout uncertain':'accepted'}, replay, transcript redaction`,async t=>{
+// The wrapper drives backend/test/line-p3-send-child-mock.cjs, which was never committed; without it the test says why.
+const NO_CHILD_MOCK=fs.existsSync(path.join(__dirname,'line-p3-send-child-mock.cjs'))?false:'needs backend/test/line-p3-send-child-mock.cjs (not in git)';
+for(const hang of [false,true])test(`PowerShell 5.1 wrapper synthetic pipe, isolation, preflight ordering, ${hang?'timeout uncertain':'accepted'}, replay, transcript redaction`,{skip:NO_CHILD_MOCK},async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'p3-ps-mock-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   let hits=0;const server=http.createServer((req,res)=>{hits++;assert.equal(req.headers.authorization,'Bearer P3_WRAPPER_SYNTHETIC_ONLY');if(!hang){res.writeHead(200);res.end('{}');}});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
