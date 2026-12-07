@@ -95,6 +95,7 @@ export const routes: Routes = [
       { path: 'product-categories', loadComponent: () => import('./admin/products/sku-taxonomy-admin').then((m) => m.SkuTaxonomyAdmin) },
       { path: 'shipping-methods', loadComponent: () => import('./admin/shipping-methods/shipping-methods').then((m) => m.ShippingMethods) },
       { path: 'promotions', loadComponent: () => import('./admin/promotions/promotions').then((m) => m.Promotions) },
+      { path: 'storefront', loadComponent: () => import('./admin/storefront/storefront-admin').then((m) => m.StorefrontAdmin) },
       { path: 'orders/add', loadComponent: () => import('./admin/orders/admin-order-add/admin-order-add').then((m) => m.AdminOrderAdd) },
       { path: 'orders', loadComponent: () => import('./admin/orders/admin-orders').then((m) => m.AdminOrders) },
       // Payments, refunds, treatments and notifications each have their own page (was one combined commerce page).

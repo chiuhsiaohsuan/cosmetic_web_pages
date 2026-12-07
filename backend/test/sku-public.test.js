@@ -57,7 +57,7 @@ test('family list aggregates before LIMIT, batches SKU reads, keeps BIGINT strin
   assert.equal(p.items[0].priceSummary.member.min, '1080.00');
   assert.equal(p.items[0].priceSummary.kind, 'from');
   assert.deepEqual(p.items[0].mediaUrls, ['/api/v2/catalog/assets/102']);
-  assert.equal(f.calls.length, 6); // + one read of the promotions running now
+  assert.equal(f.calls.length, 7); // + the promotions running now and the products' 商品標籤
   assert.match(f.calls[1].sql, /GROUP BY f.id\) a.*ORDER BY.*LIMIT/s);
   assert.ok(!f.calls.some((x) => x.sql.includes('OFFSET')));
 });
@@ -388,4 +388,28 @@ test('行銷活動: no promotions table yet (054 not applied) means no promotion
   };
   const item = (await R.list({ query }, {}, settings)).items[0];
   assert.deepEqual(item.skus[0].promotion, { all: null, members: null });
+});
+
+test('前台展示: a product carries its shown 商品標籤, and the list can be filtered by tag', async () => {
+  const f = fixture();
+  const fam = f.state.families[0].id;
+  f.state.tags.push({ id: '1', name: '開幕首選', tone: 'gold', is_active: 1 }, { id: '2', name: '聖誕送禮', tone: 'green', is_active: 1 }, { id: '3', name: '停用標籤', tone: 'neutral', is_active: 0 });
+  f.state.tagItems.push({ tag_id: '1', family_id: fam }, { tag_id: '2', family_id: fam }, { tag_id: '3', family_id: fam });
+  f.state.displayTags.push({ family_id: fam, tag_id: '2' });
+  const item = (await R.list({ query: f.query }, {}, settings)).items[0];
+  assert.deepEqual(item.tag, { id: '2', name: '聖誕送禮', tone: 'green' });
+  assert.deepEqual(item.tagIds, ['1', '2']); // a switched-off tag is left out
+  assert.equal((await R.list({ query: f.query }, { tag: '1' }, settings)).total, '1');
+  assert.equal((await R.list({ query: f.query }, { tag: '3' }, settings)).total, '0');
+  await assert.rejects(R.list({ query: f.query }, { tag: 'x' }, settings));
+});
+
+test('前台展示: before 056 products simply have no tags', async () => {
+  const f = fixture();
+  const query = async (sql, args) => {
+    if (sql.includes('product_tag')) throw Object.assign(Error('missing'), { code: 'ER_NO_SUCH_TABLE' });
+    return f.query(sql, args);
+  };
+  const item = (await R.list({ query }, {}, settings)).items[0];
+  assert.deepEqual([item.tag, item.tagIds], [null, []]);
 });

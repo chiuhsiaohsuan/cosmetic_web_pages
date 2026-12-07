@@ -1,0 +1,209 @@
+<section class="sf-admin">
+  <header class="page-header">
+    <div>
+      <h1>前台展示</h1>
+      <p class="lead">商品標籤、快速選購目錄、公告列與側邊小卡片。只影響前台的呈現，不會改變價格或訂單。</p>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="前台展示項目">
+    <button type="button" [class.secondary]="tab() !== 'tags'" [attr.aria-pressed]="tab() === 'tags'" (click)="tab.set('tags')">商品標籤</button>
+    <button type="button" [class.secondary]="tab() !== 'catalog'" [attr.aria-pressed]="tab() === 'catalog'" (click)="tab.set('catalog')">快速選購目錄</button>
+    <button type="button" [class.secondary]="tab() !== 'notices'" [attr.aria-pressed]="tab() === 'notices'" (click)="tab.set('notices')">公告列與小卡片</button>
+  </nav>
+
+  @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" class="secondary" (click)="error.set('')">知道了</button></p> }
+  @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+
+  @switch (tab()) {
+    @case ('tags') {
+      <section class="admin-list-card">
+        <header class="admin-list-header">
+          <h2>標籤</h2>
+          <button type="button" class="admin-action-create" (click)="newTag()" [disabled]="busy()">＋ 新增標籤</button>
+        </header>
+        @if (tagDraft; as d) {
+          <form class="editor" (ngSubmit)="saveTag()">
+            <div class="grid">
+              <label><span class="field-label">標籤名稱（20 字內）<span class="req" aria-hidden="true">*</span></span>
+                <input name="tagName" [(ngModel)]="d.name" maxlength="20" placeholder="例如：開幕首選、聖誕送禮" required />
+              </label>
+              <fieldset class="tones">
+                <legend>顏色</legend>
+                @for (t of tones; track t) {
+                  <label class="radio"><input type="radio" name="tone" [value]="t" [(ngModel)]="d.tone" /> <span class="tag-chip" [attr.data-tone]="t">{{ d.name || '標籤' }}</span> {{ toneLabel[t] }}</label>
+                }
+              </fieldset>
+              <label><span class="field-label">排序（小的在前）</span><input name="tagSort" type="number" min="0" max="9999" [(ngModel)]="d.sortOrder" /></label>
+            </div>
+            <label class="check"><input type="checkbox" name="showInNav" [(ngModel)]="d.showInNav" /> 列入前台「快速選購」目錄</label>
+            <label class="check"><input type="checkbox" name="tagActive" [(ngModel)]="d.active" /> 啟用（停用後前台不顯示這個標籤）</label>
+            @if (tagError()) { <p class="notice error" role="alert">{{ tagError() }}</p> }
+            <div class="actions">
+              <button type="button" class="secondary" (click)="tagDraft = null" [disabled]="busy()">取消</button>
+              <button type="submit" [disabled]="busy()">{{ busy() ? '儲存中…' : '儲存標籤' }}</button>
+            </div>
+          </form>
+        }
+        <div class="admin-table-scroll">
+          <table>
+            <thead><tr><th>標籤</th><th>顏色</th><th>快速選購</th><th>商品數</th><th>狀態</th><th></th></tr></thead>
+            <tbody>
+              @for (t of tags(); track t.id) {
+                <tr [class.inactive]="!t.active">
+                  <td><span class="tag-chip" [attr.data-tone]="t.tone">{{ t.name }}</span></td>
+                  <td>{{ toneLabel[t.tone] }}</td>
+                  <td>{{ t.showInNav ? '列入' : '—' }}</td>
+                  <td>{{ t.productCount }}</td>
+                  <td><span class="admin-status" [attr.data-state]="t.active ? 'active' : 'inactive'">{{ t.active ? '啟用' : '停用' }}</span></td>
+                  <td class="ops"><button type="button" class="icon-text" (click)="editTag(t)" [disabled]="busy()">編輯</button></td>
+                </tr>
+              } @empty { <tr><td colspan="6" class="muted">尚未建立標籤。先新增「開幕首選」「聖誕送禮」等標籤，再到下方為商品勾選。</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-list-card">
+        <header class="admin-list-header">
+          <h2>商品的標籤</h2>
+          <span>勾選商品所屬的標籤，再選一個顯示在卡片右上角（也可以不顯示）· 共 {{ total() }} 項商品</span>
+        </header>
+        <label class="search"><span class="field-label">搜尋商品</span>
+          <input type="search" name="productSearch" [(ngModel)]="search" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱" autocomplete="off" />
+        </label>
+        @if (!activeTags().length) { <p class="hint">請先在上方建立並啟用標籤。</p> }
+        @if (rowsLoading()) { <p role="status">正在載入…</p> }
+        <div class="admin-table-scroll">
+          <table class="product-tags">
+            <thead><tr><th>商品</th><th>標籤</th><th>卡片顯示</th><th></th></tr></thead>
+            <tbody>
+              @for (r of rows(); track r.familyId) {
+                <tr [class.dirty]="r.dirty">
+                  <td>{{ r.name }}@if (r.status !== 'active') {<small>{{ r.status === 'draft' ? '草稿' : '未上架' }}</small>}</td>
+                  <td><div class="tag-checks">
+                    @for (t of activeTags(); track t.id) {
+                      <label class="check"><input type="checkbox" [checked]="hasTag(r, t.id)" (change)="toggleRowTag(r, t.id)" [attr.aria-label]="r.name + ' ' + t.name" /> {{ t.name }}</label>
+                    }
+                  </div></td>
+                  <td>
+                    <select [ngModel]="r.displayTagId ?? ''" (ngModelChange)="setDisplay(r, $event)" [name]="'display-' + r.familyId" [attr.aria-label]="r.name + ' 卡片顯示的標籤'">
+                      <option value="">不顯示</option>
+                      @for (id of r.tagIds; track id) { <option [value]="id">{{ tagName(id) }}</option> }
+                    </select>
+                  </td>
+                  <td class="ops"><button type="button" (click)="saveRow(r)" [disabled]="!r.dirty || r.saving">{{ r.saving ? '儲存中…' : r.dirty ? '儲存' : '已儲存' }}</button></td>
+                </tr>
+              } @empty { @if (!rowsLoading()) { <tr><td colspan="4" class="muted">沒有符合的商品。</td></tr> } }
+            </tbody>
+          </table>
+        </div>
+        @if (pages() > 1) {
+          <nav class="pager" aria-label="商品分頁">
+            <button type="button" class="secondary" (click)="goPage(page() - 1)" [disabled]="page() === 1">上一頁</button>
+            <span>{{ page() }} / {{ pages() }}</span>
+            <button type="button" class="secondary" (click)="goPage(page() + 1)" [disabled]="page() === pages()">下一頁</button>
+          </nav>
+        }
+      </section>
+    }
+
+    @case ('catalog') {
+      <section class="admin-list-card">
+        <header class="admin-list-header"><h2>目錄內容</h2></header>
+        <ol class="catalog-order">
+          <li><strong>商品標籤</strong>：在「商品標籤」分頁勾選「列入快速選購」且有上架商品的標籤 · 目前 {{ tags().filter(t => t.active && t.showInNav).length }} 個</li>
+          <li><strong>商品分類</strong>：依 <a routerLink="/admin/product-categories">商品分類</a> 頁的「顯示於導覽」設定</li>
+          <li><strong>自訂連結</strong>：下方設定（例如 Blog、肌膚檢測、療程預約）</li>
+        </ol>
+        <p class="hint">寬螢幕顯示為商品列表左側的「選購指南」（跟著捲動）；較窄的螢幕在商品上方顯示一排文字連結。</p>
+      </section>
+      <section class="admin-list-card">
+        <header class="admin-list-header">
+          <h2>自訂連結</h2>
+          <button type="button" class="admin-action-create" (click)="newBlock('quick_link')" [disabled]="busy()">＋ 新增連結</button>
+        </header>
+        @if (blockDraft?.placement === 'quick_link') { <ng-container *ngTemplateOutlet="blockForm" /> }
+        <ng-container *ngTemplateOutlet="blockTable; context: { $implicit: 'quick_link' }" />
+      </section>
+    }
+
+    @case ('notices') {
+      <section class="admin-list-card">
+        <header class="admin-list-header">
+          <h2>公告列</h2>
+          <button type="button" class="admin-action-create" (click)="newBlock('banner')" [disabled]="busy()">＋ 新增公告</button>
+        </header>
+        <p class="hint">顯示在每一頁導覽列下方的淡綠細條；多則會每 6 秒淡入切換。進行中的行銷活動若有設定公告文字，也會一起輪播。</p>
+        @if (blockDraft?.placement === 'banner') { <ng-container *ngTemplateOutlet="blockForm" /> }
+        <ng-container *ngTemplateOutlet="blockTable; context: { $implicit: 'banner' }" />
+      </section>
+      <section class="admin-list-card">
+        <header class="admin-list-header">
+          <h2>側邊小卡片</h2>
+          <button type="button" class="admin-action-create" (click)="newBlock('side_card')" [disabled]="busy()">＋ 新增小卡片</button>
+        </header>
+        <p class="hint">收在畫面右側邊緣的「活動・服務」書籤裡，訪客點開才會滑出，不會遮住頁面。例如：LINE 客服、配送說明、滿額免運。</p>
+        @if (blockDraft?.placement === 'side_card') { <ng-container *ngTemplateOutlet="blockForm" /> }
+        <ng-container *ngTemplateOutlet="blockTable; context: { $implicit: 'side_card' }" />
+      </section>
+    }
+  }
+</section>
+
+<ng-template #blockTable let-placement>
+  <div class="admin-table-scroll">
+    <table>
+      <thead><tr><th>內容</th>@if (placement !== 'banner') {<th>連結</th>}<th>期間（台北）</th><th>狀態</th><th></th></tr></thead>
+      <tbody>
+        @for (b of blocksOf(placement); track b.id) {
+          <tr [class.inactive]="!live(b)">
+            <td>@if (b.kicker) {<span class="kicker">{{ b.kicker }}</span>}<strong>{{ b.title }}</strong>@if (b.body) {<small>{{ b.body }}</small>}</td>
+            @if (placement !== 'banner') { <td class="url">{{ b.linkUrl || '—' }}@if (b.linkLabel) {<small>按鈕：{{ b.linkLabel }}</small>}</td> }
+            <td class="when">{{ b.startsAt ? when(b.startsAt) : '即日起' }}<br />～ {{ b.endsAt ? when(b.endsAt) : '不設結束' }}</td>
+            <td><span class="admin-status" [attr.data-state]="live(b) ? 'active' : 'inactive'">{{ live(b) ? '顯示中' : b.active ? '不在期間內' : '停用' }}</span></td>
+            <td class="ops">
+              <button type="button" class="icon-text" (click)="editBlock(b)" [disabled]="busy()">編輯</button>
+              <button type="button" class="icon-text danger" (click)="removeBlock(b)" [disabled]="busy()">刪除</button>
+            </td>
+          </tr>
+        } @empty { <tr><td [attr.colspan]="placement === 'banner' ? 4 : 5" class="muted">尚未建立。</td></tr> }
+      </tbody>
+    </table>
+  </div>
+</ng-template>
+
+<ng-template #blockForm>
+  @if (blockDraft; as d) {
+    <form class="editor" (ngSubmit)="saveBlock()">
+      <div class="grid">
+        @if (d.placement === 'side_card') {
+          <label><span class="field-label">小標（12 字內）</span><input name="kicker" [(ngModel)]="d.kicker" maxlength="12" placeholder="例如：專人協助、小型花禮" /></label>
+        }
+        <label class="wide"><span class="field-label">{{ d.placement === 'banner' ? '公告文字' : d.placement === 'quick_link' ? '連結名稱' : '標題' }}（40 字內）<span class="req" aria-hidden="true">*</span></span>
+          <input name="title" [(ngModel)]="d.title" maxlength="40" required />
+        </label>
+        @if (d.placement === 'side_card') {
+          <label class="wide"><span class="field-label">內文（80 字內）</span><input name="body" [(ngModel)]="d.body" maxlength="80" placeholder="例如：今天配送或明日急單，聯繫客服立即處理" /></label>
+        }
+        @if (d.placement !== 'banner') {
+          <label><span class="field-label">連結{{ d.placement === 'quick_link' ? '' : '（選填）' }}@if (d.placement === 'quick_link') {<span class="req" aria-hidden="true">*</span>}</span>
+            <input name="linkUrl" [(ngModel)]="d.linkUrl" maxlength="255" placeholder="站內例如 /blog，站外須 https://" />
+          </label>
+        }
+        @if (d.placement === 'side_card') {
+          <label><span class="field-label">按鈕文字（20 字內）</span><input name="linkLabel" [(ngModel)]="d.linkLabel" maxlength="20" placeholder="例如：LINE 客服" /></label>
+        }
+        <label><span class="field-label">排序（小的在前）</span><input name="blockSort" type="number" min="0" max="9999" [(ngModel)]="d.sortOrder" /></label>
+        <label><span class="field-label">開始（選填，台北時間）</span><input name="starts" type="datetime-local" [(ngModel)]="d.starts" /></label>
+        <label><span class="field-label">結束（選填，台北時間）</span><input name="ends" type="datetime-local" [(ngModel)]="d.ends" /></label>
+      </div>
+      <label class="check"><input type="checkbox" name="blockActive" [(ngModel)]="d.active" /> 啟用</label>
+      @if (blockError()) { <p class="notice error" role="alert">{{ blockError() }}</p> }
+      <div class="actions">
+        <button type="button" class="secondary" (click)="blockDraft = null" [disabled]="busy()">取消</button>
+        <button type="submit" [disabled]="busy()">{{ busy() ? '儲存中…' : '儲存' }}</button>
+      </div>
+    </form>
+  }
+</ng-template>

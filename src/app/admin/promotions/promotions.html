@@ -41,7 +41,7 @@
           <tbody>
             @for (p of shown(); track p.id) {
               <tr [class.inactive]="p.status === 'disabled' || p.status === 'ended'">
-                <td><strong>{{ p.name }}</strong><small>{{ kindLabel[p.kind] }}@if (p.badgeText) { · 標籤「{{ p.badgeText }}」}</small></td>
+                <td><strong>{{ p.name }}</strong><small>{{ kindLabel[p.kind] }}</small></td>
                 <td>{{ summary(p) }}</td>
                 <td class="when">{{ when(p.startsAt) }}<br />～ {{ when(p.endsAt) }}</td>
                 <td><span class="admin-status" [attr.data-state]="p.status === 'active' ? 'active' : p.status === 'scheduled' ? 'draft' : 'inactive'">{{ statusLabel[p.status] }}</span></td>
@@ -232,11 +232,6 @@
         <section class="block">
           <h3>前台顯示（選填）</h3>
           <div class="grid">
-            @if (draft.kind === 'percent_off' || draft.kind === 'sale_price') {
-              <label><span class="field-label">商品標籤（20 字內）</span>
-                <input name="badgeText" [(ngModel)]="draft.badgeText" maxlength="20" placeholder="例如：開幕首選" />
-              </label>
-            }
             <label class="wide"><span class="field-label">頁面上方公告列（80 字內）</span>
               <input name="bannerText" [(ngModel)]="draft.bannerText" maxlength="80" placeholder="例如：開幕慶 全館 9 折，滿 3,000 免運" />
             </label>
@@ -248,7 +243,7 @@
             </label>
           </div>
           @if (draft.kind === 'percent_off' || draft.kind === 'sale_price') {
-            <p class="hint">商品卡片與商品頁會自動顯示「xx%OFF」與活動價；商品標籤會另外顯示在卡片右上角。</p>
+            <p class="hint">商品卡片與商品頁會自動顯示「xx%OFF」與活動價。卡片右上角的商品標籤（開幕首選、聖誕送禮…）請到「前台展示」設定。</p>
           }
         </section>
 

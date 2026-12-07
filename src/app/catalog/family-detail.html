@@ -22,7 +22,7 @@
         <div class="sf-main">
           <figure class="sf-media">
             <img [src]="api.image(s.imageUrl || f.imageUrl)" [alt]="f.name + ' ' + s.label" (error)="failed($event)" />
-            @if (viewer()?.offer?.badgeText) { <span class="sf-media-tag">{{ viewer()!.offer!.badgeText }}</span> }
+            @if (f.tag; as t) { <span class="tag-ribbon large" [attr.data-tone]="t.tone">{{ t.name }}</span> }
           </figure>
           <div class="sf-info">
             <p class="sf-eyebrow">{{ f.group.name }}・{{ f.category.name }}</p>

@@ -162,7 +162,7 @@ describe('admin information architecture and navigation', () => {
     expect(links.map(a => a.getAttribute('href'))).toEqual([
       '/admin/products', '/admin/orders', '/admin/payments', '/admin/refunds', '/admin/service-schedule',
       '/admin/members', '/admin/points', '/admin/points-mall', '/admin/promotions',
-      '/admin/home-banners', '/admin/articles', '/admin/news',
+      '/admin/home-banners', '/admin/articles', '/admin/news', '/admin/storefront',
       '/admin/product-categories', '/admin/shipping-methods', '/admin/notifications',
     ]);
     expect(f.nativeElement.querySelector('.admin-home-link').getAttribute('href')).toBe('/admin/overview');

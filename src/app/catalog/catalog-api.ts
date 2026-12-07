@@ -7,6 +7,7 @@ import { environment } from '../../enviroments/enviroment';
 import { BUSINESS_DEMO } from '../shared/business-divisions';
 import { CatalogPrice } from '../shared/catalog-price';
 import { PromotionOffer, SkuPromotion } from '../shared/promotion-price';
+import { ProductTag, validTag } from '../shared/storefront-content';
 
 export interface PublicSku {
   skuId: string;
@@ -48,6 +49,9 @@ export interface PublicFamily {
   variantCount: number;
   labels: string[];
   priceSummary: PriceSummary;
+  /** 前台展示: the 商品標籤 shown on the card (null = none), and every tag the product carries. Absent before 056. */
+  tag?: ProductTag | null;
+  tagIds?: string[];
   availability: 'available' | 'sold_out';
   checkoutAllowed: false;
   skus: PublicSku[];
@@ -99,6 +103,8 @@ export function validateFamily(f: PublicFamily): PublicFamily {
   )
     invalid();
   if (new Set(f.skus.map((s) => s.skuId)).size !== f.skus.length) invalid();
+  if (f.tag !== undefined && f.tag !== null && !validTag(f.tag)) invalid();
+  if (f.tagIds !== undefined && (!Array.isArray(f.tagIds) || f.tagIds.some((x) => typeof x !== 'string' || !/^[1-9]\d{0,18}$/.test(x)))) invalid();
   for (const s of f.skus) {
     if (
       !validId(s.skuId, true) ||

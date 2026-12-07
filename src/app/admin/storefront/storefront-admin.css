@@ -1,0 +1,32 @@
+.sf-admin { display: grid; gap: 16px; }
+.lead { margin: 4px 0 0; color: #5f6b5c; font-size: 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs button { min-height: 38px; padding: 6px 16px; border-radius: 999px; }
+.hint { margin: 0 0 8px; color: #6f7a6b; font-size: 13px; line-height: 1.6; }
+.muted { color: #8a948a; text-align: center; }
+.editor { display: grid; gap: 12px; margin: 0 0 16px; padding: 16px; border: 1px solid #e2e6dc; border-radius: 12px; background: #fafbf7; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
+.grid label { display: grid; gap: 6px; }
+.grid .wide { grid-column: 1 / -1; }
+.tones { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; border: 0; }
+.tones legend { margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.radio, .check, .editor > label.check { display: inline-flex; align-items: center; justify-self: start; gap: 8px; cursor: pointer; }
+.actions { display: flex; justify-content: flex-end; gap: 10px; }
+.tag-chip { display: inline-block; padding: 3px 10px; border: 1px solid transparent; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.tag-chip[data-tone='green'] { background: var(--color-brand, #405e48); color: #fff; }
+.tag-chip[data-tone='gold'] { background: var(--promo-gold-soft, #f4ecdd); color: var(--promo-gold-ink, #6f5526); border-color: #e4d5b8; }
+.tag-chip[data-tone='neutral'] { background: #fff; color: var(--color-ink, #2f3b33); border-color: var(--color-line, #dce2d8); }
+td small { display: block; margin-top: 2px; color: #6f7a6b; font-size: 12px; }
+td .kicker { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; background: #e9eee5; color: #304b3b; font-size: 11px; }
+tr.inactive td { color: #8a948a; }
+tr.dirty { background: #fffaf0; }
+.ops { white-space: nowrap; text-align: right; }
+.ops button + button { margin-left: 6px; }
+.ops .danger { color: #9e2f26; }
+.when { white-space: nowrap; font-size: 13px; }
+.url { max-width: 240px; overflow-wrap: anywhere; font-size: 13px; }
+.search { display: grid; gap: 6px; max-width: 360px; margin-bottom: 10px; }
+.tag-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.product-tags select { min-width: 120px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
+.catalog-order { margin: 0; padding-left: 20px; line-height: 2; }
