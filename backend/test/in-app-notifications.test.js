@@ -268,3 +268,13 @@ test('real member repository security audit and notification roll back together 
   assert.deepEqual(stored,[]);assert.deepEqual(pending,[]);
  }finally{if(old===undefined)delete process.env.IN_APP_NOTIFICATIONS_ENABLED;else process.env.IN_APP_NOTIFICATIONS_ENABLED=old;}
 });
+
+test('通知 headings are short and never repeat the sentence below them', () => {
+  const N = require('../services/commerce-notifications');
+  for (const kind of Object.keys(N.TEMPLATES)) {
+    const title = N.notificationTitle(kind);
+    assert.ok(N.TITLES[kind], kind);
+    assert.notEqual(title, N.notificationText(kind), kind);
+    assert.ok(title.length <= 20, kind);
+  }
+});

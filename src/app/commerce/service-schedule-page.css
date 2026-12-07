@@ -48,7 +48,7 @@ input:not([type=checkbox]), select, textarea { box-sizing: border-box; width: 10
 .tags .empty-tag { background: none; color: #8a958d; padding-left: 0; }
 .table-scroll { overflow-x: auto; }
 .matrix { width: 100%; border-collapse: collapse; font-size: 14px; }
-.matrix th, .matrix td { padding: 10px 12px; border-top: 1px solid #e3e8e4; text-align: left; white-space: nowrap; }
+.matrix th, .matrix td { padding: 10px 12px; border-top: 1px solid #e3e8e4; text-align: center; white-space: nowrap; }
 .matrix th { color: #59655d; font-weight: 500; border-top: 0; }
 .matrix td.check, .matrix th:nth-child(n+3) { text-align: center; }
 .matrix input[type=checkbox] { width: 18px; height: 18px; }

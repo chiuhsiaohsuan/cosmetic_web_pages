@@ -89,6 +89,12 @@
       - **驗證：** 900 為 tables 97、fk 190、checks 118。
       - **回退：** 舊版後端不讀這四張表，不需要回退。若一定要移除（會刪掉標籤與小卡片）：`DROP TABLE cosmetic_v2.product_family_display_tags, cosmetic_v2.product_tag_items, cosmetic_v2.product_tags, cosmetic_v2.storefront_blocks;`。
       - **演練站已驗證（2026-12-06）：** 套用後 tables 97、fk 190、checks 118；拒絕沒有網址的目錄連結、javascript: 與 // 開頭的連結、顯示未勾選的標籤。
+- [ ] **057 標籤顏色與樣式（2026-12-07 新增，baseline-13，增量升級）：** `product_tags.tone` 由 3 種顏色擴充為 10 種（綠、金、白底、墨黑、淺綠、玫瑰、粉霧、赭紅、霧藍、藕紫），並新增 `shape` 欄位（直式書籤 ribbon、橫式標牌 label、圓角標籤 pill、線框標籤 outline，預設 ribbon）。既有標籤保留原本顏色、樣式為直式書籤，前台外觀不變。不新增資料表、外鍵、CHECK 或權限。
+      - **時機：** 056 之後、在主機部署含「標籤樣式」的後端**之前**執行。後端若先上也不會壞：前台暫不顯示標籤（商品照常），後台「前台展示」頁顯示「資料庫尚未套用 057」。
+      - **指令（root，socket）：** `echo "20a5805cee83e1d10700cee347e848287f69ca18510d5b6c91eeb6dd92626ace  backend/schema/cosmetic_v2/057-tag-styles.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/057-tag-styles.sql`。
+      - **驗證：** 900 仍為 tables 97、fk 190、checks 118；`sudo mysql -N -e "SELECT COLUMN_TYPE FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='product_tags' AND column_name='shape'"` 應顯示 `enum('ribbon','label','pill','outline')`。
+      - **回退：** 舊版後端不讀 shape，不需要回退。若一定要回退，須先把新顏色改回 green / gold / neutral，再 `ALTER TABLE cosmetic_v2.product_tags DROP COLUMN shape, MODIFY tone enum('green','gold','neutral') NOT NULL DEFAULT 'green';`。
+      - **演練站已驗證（2026-12-07）：** 套用後 tables 97、checks 118，既有兩個標籤保留原顏色並為直式書籤；四種樣式在商品列表（電腦、手機）與商品頁皆正確顯示；批次加上 / 移除標籤正常。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

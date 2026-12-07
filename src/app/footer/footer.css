@@ -77,3 +77,10 @@ hr{
     text-decoration: underline;
     text-underline-offset: 3px;
 }
+
+.footer-mail {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+}

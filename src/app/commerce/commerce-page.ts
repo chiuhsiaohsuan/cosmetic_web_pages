@@ -131,11 +131,21 @@ export class CommercePage {
     const el = this.orderDialog()?.nativeElement;
     if (el && this.selected() && !this.admin() && !el.open) { if (typeof el.showModal === 'function') el.showModal(); else el.setAttribute('open', ''); }
   });
+  /** 申請退款 opens in its own window over the order detail. */
+  readonly refundOpen = signal(false);
+  private refundDialog = viewChild<ElementRef<HTMLDialogElement>>('refundDialog');
+  private showRefund = effect(() => {
+    const el = this.refundDialog()?.nativeElement;
+    if (el && this.refundOpen() && !el.open) { if (typeof el.showModal === 'function') el.showModal(); else el.setAttribute('open', ''); }
+  });
+  openRefund() { this.error.set(''); this.refundOpen.set(true); }
+  closeRefund() { this.refundDialog()?.nativeElement.close?.(); this.refundOpen.set(false); this.error.set(''); }
+  refundBackdrop(e: MouseEvent) { if (e.target === e.currentTarget) this.closeRefund(); }
   dialogClosed() { if (this.selected() && !this.admin()) this.closeDetail(); }
   backdropClick(e: MouseEvent) { if (e.target === e.currentTarget && !this.admin()) this.closeDetail(); }
   /** 查看 / 收合訂單明細. */
   toggleDetail(id: string) { if (String(this.selected()?.order?.order_id) === String(id)) this.closeDetail(); else void this.detail(id); }
-  closeDetail() { const id = this.selected()?.order?.order_id; this.selected.set(null); this.shipping.set(null);
+  closeDetail() { const id = this.selected()?.order?.order_id; this.refundOpen.set(false); this.selected.set(null); this.shipping.set(null);
     if (id) setTimeout(() => this.document.querySelector<HTMLButtonElement>('#order-card-' + id + ' .order-footer button')?.focus({ preventScroll: false }), 0); }
   /** 滿額優惠 recorded with the order (in every line's snapshot); its discount is already in 商品金額. */
   orderPromotion(d: any): { name: string; discount: string; freeShipping: boolean } | null {

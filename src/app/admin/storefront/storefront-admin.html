@@ -19,46 +19,70 @@
     @case ('tags') {
       <section class="admin-list-card">
         <header class="admin-list-header">
-          <h2>標籤</h2>
+          <div class="head-text">
+            <h2>標籤</h2>
+            <span>建立「開幕首選」「聖誕送禮」等標籤，自選顏色與樣式；標籤也可列入前台的選購指南。</span>
+          </div>
           <button type="button" class="admin-action-create" (click)="newTag()" [disabled]="busy()">＋ 新增標籤</button>
         </header>
         @if (tagDraft; as d) {
-          <form class="editor" (ngSubmit)="saveTag()">
-            <div class="grid">
-              <label><span class="field-label">標籤名稱（20 字內）<span class="req" aria-hidden="true">*</span></span>
-                <input name="tagName" [(ngModel)]="d.name" maxlength="20" placeholder="例如：開幕首選、聖誕送禮" required />
-              </label>
-              <fieldset class="tones">
-                <legend>顏色</legend>
-                @for (t of tones; track t) {
-                  <label class="radio"><input type="radio" name="tone" [value]="t" [(ngModel)]="d.tone" /> <span class="tag-chip" [attr.data-tone]="t">{{ d.name || '標籤' }}</span> {{ toneLabel[t] }}</label>
+          <form class="tag-editor" (ngSubmit)="saveTag()">
+            <div class="tag-fields">
+              <div class="row">
+                <label class="name"><span class="field-label">標籤名稱（20 字內）<span class="req" aria-hidden="true">*</span></span>
+                  <input name="tagName" [(ngModel)]="d.name" maxlength="20" placeholder="例如：開幕首選、聖誕送禮" required />
+                </label>
+                <label class="sort"><span class="field-label">排序（小的在前）</span><input name="tagSort" type="number" min="0" max="9999" [(ngModel)]="d.sortOrder" /></label>
+              </div>
+              <fieldset class="shape-options">
+                <legend class="field-label">樣式</legend>
+                @for (s of shapes; track s) {
+                  <label class="shape-option" [class.on]="d.shape === s">
+                    <input type="radio" name="shape" [value]="s" [(ngModel)]="d.shape" />
+                    <span class="mini-stage" aria-hidden="true"><span class="tag-ribbon" [attr.data-tone]="d.tone" [attr.data-shape]="s">{{ d.name || '標籤' }}</span></span>
+                    <span>{{ shapeLabel[s] }}</span>
+                  </label>
                 }
               </fieldset>
-              <label><span class="field-label">排序（小的在前）</span><input name="tagSort" type="number" min="0" max="9999" [(ngModel)]="d.sortOrder" /></label>
+              <fieldset class="swatches">
+                <legend class="field-label">顏色</legend>
+                @for (t of tones; track t) {
+                  <label class="swatch" [class.on]="d.tone === t" [attr.data-tone]="t">
+                    <input type="radio" name="tone" [value]="t" [(ngModel)]="d.tone" />
+                    <span class="dot" aria-hidden="true"></span>{{ toneLabel[t] }}
+                  </label>
+                }
+              </fieldset>
+              <div class="checks">
+                <label class="check"><input type="checkbox" name="showInNav" [(ngModel)]="d.showInNav" /> 列入前台「選購指南」</label>
+                <label class="check"><input type="checkbox" name="tagActive" [(ngModel)]="d.active" /> 啟用（停用後前台不顯示這個標籤）</label>
+              </div>
+              @if (tagError()) { <p class="notice error" role="alert">{{ tagError() }}</p> }
+              <div class="actions">
+                <button type="button" class="secondary" (click)="tagDraft = null" [disabled]="busy()">取消</button>
+                <button type="submit" [disabled]="busy()">{{ busy() ? '儲存中…' : '儲存標籤' }}</button>
+              </div>
             </div>
-            <label class="check"><input type="checkbox" name="showInNav" [(ngModel)]="d.showInNav" /> 列入前台「快速選購」目錄</label>
-            <label class="check"><input type="checkbox" name="tagActive" [(ngModel)]="d.active" /> 啟用（停用後前台不顯示這個標籤）</label>
-            @if (tagError()) { <p class="notice error" role="alert">{{ tagError() }}</p> }
-            <div class="actions">
-              <button type="button" class="secondary" (click)="tagDraft = null" [disabled]="busy()">取消</button>
-              <button type="submit" [disabled]="busy()">{{ busy() ? '儲存中…' : '儲存標籤' }}</button>
-            </div>
+            <figure class="tag-preview" aria-label="前台預覽">
+              <div class="stage"><span class="disc"></span><span class="tag-ribbon" [attr.data-tone]="d.tone" [attr.data-shape]="d.shape">{{ d.name || '標籤' }}</span></div>
+              <figcaption><strong>商品卡片預覽</strong><small>{{ shapeLabel[d.shape] }} · {{ toneLabel[d.tone] }}</small></figcaption>
+            </figure>
           </form>
         }
         <div class="admin-table-scroll">
-          <table>
-            <thead><tr><th>標籤</th><th>顏色</th><th>快速選購</th><th>商品數</th><th>狀態</th><th></th></tr></thead>
+          <table class="tag-table">
+            <thead><tr><th>標籤</th><th>樣式 / 顏色</th><th>選購指南</th><th>商品數</th><th>狀態</th><th></th></tr></thead>
             <tbody>
               @for (t of tags(); track t.id) {
                 <tr [class.inactive]="!t.active">
-                  <td><span class="tag-chip" [attr.data-tone]="t.tone">{{ t.name }}</span></td>
-                  <td>{{ toneLabel[t.tone] }}</td>
+                  <td><span class="tag-chip" [attr.data-tone]="t.tone" [attr.data-shape]="t.shape">{{ t.name }}</span></td>
+                  <td>{{ shapeLabel[t.shape] || shapeLabel.ribbon }} · {{ toneLabel[t.tone] || t.tone }}</td>
                   <td>{{ t.showInNav ? '列入' : '—' }}</td>
                   <td>{{ t.productCount }}</td>
                   <td><span class="admin-status" [attr.data-state]="t.active ? 'active' : 'inactive'">{{ t.active ? '啟用' : '停用' }}</span></td>
                   <td class="ops"><button type="button" class="icon-text" (click)="editTag(t)" [disabled]="busy()">編輯</button></td>
                 </tr>
-              } @empty { <tr><td colspan="6" class="muted">尚未建立標籤。先新增「開幕首選」「聖誕送禮」等標籤，再到下方為商品勾選。</td></tr> }
+              } @empty { <tr><td colspan="6" class="muted">尚未建立標籤。按「新增標籤」建立「開幕首選」等標籤，再到下方為商品勾選。</td></tr> }
             </tbody>
           </table>
         </div>
@@ -66,35 +90,55 @@
 
       <section class="admin-list-card">
         <header class="admin-list-header">
-          <h2>商品的標籤</h2>
-          <span>勾選商品所屬的標籤，再選一個顯示在卡片右上角（也可以不顯示）· 共 {{ total() }} 項商品</span>
+          <div class="head-text">
+            <h2>商品的標籤</h2>
+            <span>點選標籤加到商品上，「卡片顯示」決定商品圖右上角顯示哪一個（第一個加上的標籤會自動顯示）· 共 {{ total() }} 項商品</span>
+          </div>
         </header>
-        <label class="search"><span class="field-label">搜尋商品</span>
-          <input type="search" name="productSearch" [(ngModel)]="search" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱" autocomplete="off" />
-        </label>
-        @if (!activeTags().length) { <p class="hint">請先在上方建立並啟用標籤。</p> }
-        @if (rowsLoading()) { <p role="status">正在載入…</p> }
+        <div class="product-toolbar">
+          <label class="search"><span class="field-label">搜尋商品</span>
+            <input type="search" name="productSearch" [(ngModel)]="search" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱" autocomplete="off" />
+          </label>
+          @if (activeTags().length) {
+            <div class="bulk" role="group" aria-label="批次套用標籤">
+              <span class="bulk-count">已選 <strong>{{ selected().size }}</strong> 項</span>
+              <select name="bulkTag" [(ngModel)]="bulkTagId" aria-label="要批次套用的標籤">
+                @for (t of activeTags(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+              </select>
+              <button type="button" (click)="bulkApply('add')" [disabled]="busy() || !selected().size || !bulkTagId">加上標籤</button>
+              <button type="button" class="secondary" (click)="bulkApply('remove')" [disabled]="busy() || !selected().size || !bulkTagId">移除標籤</button>
+            </div>
+          }
+        </div>
+        @if (!activeTags().length) { <p class="hint padded">請先在上方建立並啟用標籤。</p> }
+        @if (rowsLoading()) { <p class="hint padded" role="status">正在載入…</p> }
         <div class="admin-table-scroll">
           <table class="product-tags">
-            <thead><tr><th>商品</th><th>標籤</th><th>卡片顯示</th><th></th></tr></thead>
+            <thead><tr>
+              <th class="pick"><input type="checkbox" [checked]="allSelected()" (change)="selectAll($any($event.target).checked)" [disabled]="!rows().length" aria-label="全選本頁商品" /></th>
+              <th>商品</th><th>標籤（點選加上 / 取消）</th><th>卡片顯示</th><th></th>
+            </tr></thead>
             <tbody>
               @for (r of rows(); track r.familyId) {
-                <tr [class.dirty]="r.dirty">
-                  <td>{{ r.name }}@if (r.status !== 'active') {<small>{{ r.status === 'draft' ? '草稿' : '未上架' }}</small>}</td>
-                  <td><div class="tag-checks">
+                <tr [class.dirty]="r.dirty" [class.picked]="selected().has(r.familyId)">
+                  <td class="pick"><input type="checkbox" [checked]="selected().has(r.familyId)" (change)="toggleSelect(r)" [attr.aria-label]="'選取 ' + r.name" /></td>
+                  <td class="name">{{ r.name }}@if (r.status !== 'active') {<small>{{ r.status === 'draft' ? '草稿' : '未上架' }}</small>}</td>
+                  <td><div class="tag-toggles">
                     @for (t of activeTags(); track t.id) {
-                      <label class="check"><input type="checkbox" [checked]="hasTag(r, t.id)" (change)="toggleRowTag(r, t.id)" [attr.aria-label]="r.name + ' ' + t.name" /> {{ t.name }}</label>
-                    }
+                      <label class="tag-toggle" [class.on]="hasTag(r, t.id)" [attr.data-tone]="t.tone">
+                        <input type="checkbox" [checked]="hasTag(r, t.id)" (change)="toggleRowTag(r, t.id)" [attr.aria-label]="r.name + ' ' + t.name" />{{ t.name }}
+                      </label>
+                    } @empty { <span class="muted">—</span> }
                   </div></td>
                   <td>
-                    <select [ngModel]="r.displayTagId ?? ''" (ngModelChange)="setDisplay(r, $event)" [name]="'display-' + r.familyId" [attr.aria-label]="r.name + ' 卡片顯示的標籤'">
+                    <select [ngModel]="r.displayTagId ?? ''" (ngModelChange)="setDisplay(r, $event)" [name]="'display-' + r.familyId" [attr.aria-label]="r.name + ' 卡片顯示的標籤'" [disabled]="!r.tagIds.length">
                       <option value="">不顯示</option>
                       @for (id of r.tagIds; track id) { <option [value]="id">{{ tagName(id) }}</option> }
                     </select>
                   </td>
                   <td class="ops"><button type="button" (click)="saveRow(r)" [disabled]="!r.dirty || r.saving">{{ r.saving ? '儲存中…' : r.dirty ? '儲存' : '已儲存' }}</button></td>
                 </tr>
-              } @empty { @if (!rowsLoading()) { <tr><td colspan="4" class="muted">沒有符合的商品。</td></tr> } }
+              } @empty { @if (!rowsLoading()) { <tr><td colspan="5" class="muted">沒有符合的商品。</td></tr> } }
             </tbody>
           </table>
         </div>
@@ -112,7 +156,7 @@
       <section class="admin-list-card">
         <header class="admin-list-header"><h2>目錄內容</h2></header>
         <ol class="catalog-order">
-          <li><strong>商品標籤</strong>：在「商品標籤」分頁勾選「列入快速選購」且有上架商品的標籤 · 目前 {{ tags().filter(t => t.active && t.showInNav).length }} 個</li>
+          <li><strong>商品標籤</strong>：在「商品標籤」分頁勾選「列入前台選購指南」且有上架商品的標籤 · 目前 {{ tags().filter(t => t.active && t.showInNav).length }} 個</li>
           <li><strong>商品分類</strong>：依 <a routerLink="/admin/product-categories">商品分類</a> 頁的「顯示於導覽」設定</li>
           <li><strong>自訂連結</strong>：下方設定（例如 Blog、肌膚檢測、療程預約）</li>
         </ol>

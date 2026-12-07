@@ -68,6 +68,8 @@ export class MemberBookingPage {
   }
   private base = environment.apiUrl + '/commerce/booking-requests';
   private liffId = '';
+  /** 「LINE 預約」 shortcut: only when the server has LINE booking switched on with a LIFF app (it used to be a fixed test link). */
+  readonly lineBookingUrl = signal('');
   enabled = signal(false);
   liffEnabled = signal(false);
   lineReady = signal(false);
@@ -178,6 +180,7 @@ export class MemberBookingPage {
       this.enabled.set(cap.enabled === true);
       this.liffEnabled.set(cap.liffEnabled === true);
       this.liffId = cap.liffId || '';
+      this.lineBookingUrl.set(cap.liffEnabled === true && typeof cap.liffId === 'string' && /^\d{6,20}-[A-Za-z0-9]{4,20}$/.test(cap.liffId) ? 'https://liff.line.me/' + cap.liffId : '');
       if (this.enabled() && (!this.liffMode || this.lineReady())) {
         await this.refresh();
         this.refreshRequired.set(false);

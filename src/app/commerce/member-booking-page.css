@@ -643,7 +643,7 @@ fieldset:disabled input {
 :host .focused-view .treatment-hub .request-top h3 { margin: 4px 0 0; font-size: 18px; line-height: 1.6; }
 :host .focused-view .treatment-hub .request-card > p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.8; }
 :host .focused-view .treatment-hub .request-card > button { min-height: 44px; margin-top: 6px; }
-:host .focused-view .treatment-shortcuts { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin: 24px 0 0; }
+:host .focused-view .treatment-shortcuts { grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 14px; margin: 24px 0 0; }
 :host .focused-view .treatment-shortcuts > * {
   display: flex;
   flex-direction: column;

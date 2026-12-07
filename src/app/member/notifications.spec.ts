@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../services/auth';
 import {
   NotificationStore,
+  withHeading,
   NotificationBell,
   NotificationList,
   MemberNotification,
@@ -157,5 +158,14 @@ describe('persistent notification UI and account isolation', () => {
     expect(f.nativeElement.textContent).toContain('重要');
     expect(f.nativeElement.querySelector('script')).toBeNull();
     expect(f.nativeElement.textContent).toContain('<script>');
+  });
+});
+
+describe('通知 headings', () => {
+  it('older notifications that repeat their sentence get a short heading', () => {
+    const n = { id: '1', kind: 'order_cancelled', category: 'order', title: '訂單已取消，取消不代表已完成退款。', summary: '訂單已取消，取消不代表已完成退款。', createdAt: '', readAt: null, orderId: '1' };
+    expect(withHeading(n).title).toBe('訂單已取消');
+    const own = { ...n, title: '自訂標題', summary: '不同的說明' };
+    expect(withHeading(own)).toBe(own);
   });
 });

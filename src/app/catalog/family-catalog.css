@@ -289,9 +289,23 @@ input:focus-visible {
 .product-grid .card .promo-off ~ .sold-out,
 .product-grid .card .sold-out ~ .promo-off { top: 48px; }
 
-/* 選購指南 beside the products on wide screens (only when there is something to list). */
+/* 選購指南 beside the products on wide screens (only when there is something to list). The page grows by the guide's
+   width, so the product grid keeps the room it has without the guide instead of being squeezed in the middle. */
 .catalog-body { display: block; }
 .catalog-main { min-width: 0; }
 @media (min-width: 1200px) {
-  .catalog-body:has(app-quick-catalog.has-content) { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 48px; align-items: start; }
+  .products:has(app-quick-catalog.has-content) { max-width: 1700px; }
+  .catalog-body:has(app-quick-catalog.has-content) { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 56px; align-items: start; }
 }
+
+/* 標籤 filter line above the toolbar: a quiet caption with an underlined way back. */
+.tag-filter {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px;
+  margin: 0 0 18px; color: var(--catalog-muted); font-size: 13px; letter-spacing: .08em;
+}
+.tag-filter strong { color: var(--catalog-ink); font-family: var(--font-heading, serif); font-size: 18px; font-weight: 500; letter-spacing: .12em; }
+.tag-filter button {
+  padding: 2px 0; border: 0; border-bottom: 1px solid currentColor; border-radius: 0; background: none;
+  color: var(--catalog-muted); font: inherit; font-size: 13px; cursor: pointer;
+}
+.tag-filter button:hover { color: var(--catalog-ink); }

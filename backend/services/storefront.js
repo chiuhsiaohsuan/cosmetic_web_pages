@@ -2,13 +2,16 @@
 // 前台展示 (schema 056): 商品標籤, which products carry them and which one a card shows, and display blocks
 // (公告列 / 側邊小卡片 / 快速選購 links). Display only: nothing here changes prices, stock or orders.
 const ID = /^[1-9]\d{0,18}$/;
-const TONES = ['green', 'gold', 'neutral'];
+const TONES = ['green', 'gold', 'neutral', 'ink', 'sage', 'rose', 'blush', 'terracotta', 'blue', 'plum']; // 057
+const SHAPES = ['ribbon', 'label', 'pill', 'outline']; // 057
 const PLACEMENTS = ['banner', 'side_card', 'quick_link'];
 const MAX_TAGS_PER_PRODUCT = 10;
 
 function fail(code, message, status = 400) { throw Object.assign(Error(message), { code, status }); }
 const invalid = (message) => fail('STOREFRONT_INVALID', message);
-const missing = (e) => e && e.code === 'ER_NO_SUCH_TABLE';
+// Before 056 the tables are missing; before 057 the shape column is. The storefront then shows no tags.
+const missing = (e) => e && (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_FIELD_ERROR');
+const MAX_BULK = 200;
 const sqlTime = (d) => d.toISOString().replace('T', ' ').replace('Z', '');
 const iso = (v) => (v ? new Date(String(v).replace(' ', 'T') + (String(v).endsWith('Z') ? '' : 'Z')).toISOString() : null);
 
@@ -35,24 +38,26 @@ async function transaction(pool, work) {
 }
 
 // ---------- 商品標籤 ----------
-const toTag = (r) => ({ id: String(r.id), name: r.name, tone: r.tone, sortOrder: Number(r.sort_order), showInNav: Number(r.show_in_nav) === 1,
+const toTag = (r) => ({ id: String(r.id), name: r.name, tone: r.tone, shape: r.shape, sortOrder: Number(r.sort_order), showInNav: Number(r.show_in_nav) === 1,
   active: Number(r.is_active) === 1, version: String(r.version), productCount: Number(r.product_count ?? 0) });
 async function listTags(c) {
-  const [rows] = await c.query(`SELECT t.id,t.name,t.tone,t.sort_order,t.show_in_nav,t.is_active,CAST(t.version AS CHAR) AS version,
+  const [rows] = await c.query(`SELECT t.id,t.name,t.tone,t.shape,t.sort_order,t.show_in_nav,t.is_active,CAST(t.version AS CHAR) AS version,
 (SELECT COUNT(*) FROM product_tag_items i WHERE i.tag_id=t.id) AS product_count FROM product_tags t ORDER BY t.sort_order,t.id`);
   return rows.map(toTag);
 }
 function tagInput(body, update) {
-  fields(body, ['name', 'tone', 'sortOrder', 'showInNav', 'active', ...(update ? ['expectedVersion'] : [])]);
+  fields(body, ['name', 'tone', 'shape', 'sortOrder', 'showInNav', 'active', ...(update ? ['expectedVersion'] : [])]);
   if (!TONES.includes(body.tone)) invalid('請選擇標籤顏色');
-  return { name: text(body.name, 20, '標籤名稱', { required: true }), tone: body.tone, sortOrder: sort(body.sortOrder),
+  const shape = body.shape === undefined ? 'ribbon' : body.shape;
+  if (!SHAPES.includes(shape)) invalid('請選擇標籤樣式');
+  return { name: text(body.name, 20, '標籤名稱', { required: true }), tone: body.tone, shape, sortOrder: sort(body.sortOrder),
     showInNav: bool(body.showInNav, '快速選購目錄'), active: bool(body.active, '啟用狀態') };
 }
 async function createTag(c, body) {
   const t = tagInput(body, false);
   try {
-    const [r] = await c.query('INSERT INTO product_tags(name,tone,sort_order,show_in_nav,is_active,version,created_at,updated_at) VALUES(?,?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
-      [t.name, t.tone, t.sortOrder, t.showInNav, t.active]);
+    const [r] = await c.query('INSERT INTO product_tags(name,tone,shape,sort_order,show_in_nav,is_active,version,created_at,updated_at) VALUES(?,?,?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))',
+      [t.name, t.tone, t.shape, t.sortOrder, t.showInNav, t.active]);
     return (await listTags(c)).find((x) => x.id === String(r.insertId));
   } catch (e) { if (e.code === 'ER_DUP_ENTRY') fail('STOREFRONT_TAG_TAKEN', '已有同名的標籤', 409); throw e; }
 }
@@ -61,8 +66,8 @@ async function updateTag(c, id, body) {
   const t = tagInput(body, true);
   let r;
   try {
-    [r] = await c.query('UPDATE product_tags SET name=?,tone=?,sort_order=?,show_in_nav=?,is_active=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=?',
-      [t.name, t.tone, t.sortOrder, t.showInNav, t.active, id, version(body.expectedVersion)]);
+    [r] = await c.query('UPDATE product_tags SET name=?,tone=?,shape=?,sort_order=?,show_in_nav=?,is_active=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=?',
+      [t.name, t.tone, t.shape, t.sortOrder, t.showInNav, t.active, id, version(body.expectedVersion)]);
   } catch (e) { if (e.code === 'ER_DUP_ENTRY') fail('STOREFRONT_TAG_TAKEN', '已有同名的標籤', 409); throw e; }
   if (r.affectedRows !== 1) {
     const [[exists]] = await c.query('SELECT 1 AS ok FROM product_tags WHERE id=?', [id]);
@@ -107,6 +112,45 @@ async function setProductTags(pool, familyId, body) {
     if (tagIds.length) await c.query('INSERT INTO product_tag_items(tag_id,family_id) VALUES ?', [tagIds.map((t) => [t, familyId])]);
     if (display) await c.query('INSERT INTO product_family_display_tags(family_id,tag_id) VALUES(?,?)', [familyId, display]);
     return { familyId, tagIds: tagIds.sort((a, b) => Number(a) - Number(b)), displayTagId: display };
+  });
+}
+
+/**
+ * 批次套用: add one tag to many products, or take it off them. A product that gets the tag and shows no tag yet shows
+ * this one on its card; taking a tag off also stops showing it. Products keep their other tags.
+ */
+async function bulkProductTag(pool, tagId, body) {
+  if (typeof tagId !== 'string' || !ID.test(tagId)) fail('STOREFRONT_NOT_FOUND', '找不到標籤', 404);
+  fields(body, ['action', 'familyIds']);
+  if (body.action !== 'add' && body.action !== 'remove') invalid('請選擇加上或移除標籤');
+  if (!Array.isArray(body.familyIds) || !body.familyIds.length || body.familyIds.length > MAX_BULK || body.familyIds.some((x) => typeof x !== 'string' || !ID.test(x)))
+    invalid(`請選擇 1～${MAX_BULK} 項商品`);
+  const ids = [...new Set(body.familyIds)];
+  return transaction(pool, async (c) => {
+    const [[tag]] = await c.query('SELECT id FROM product_tags WHERE id=? FOR UPDATE', [tagId]);
+    if (!tag) fail('STOREFRONT_NOT_FOUND', '找不到標籤', 404);
+    const [families] = await c.query("SELECT CAST(id AS CHAR) AS id FROM product_families WHERE id IN (?) AND product_kind='fixed_physical' FOR UPDATE", [ids]);
+    if (families.length !== ids.length) invalid('有商品不存在或是療程，請重新整理後再試');
+    if (body.action === 'remove') {
+      await c.query('DELETE FROM product_family_display_tags WHERE tag_id=? AND family_id IN (?)', [tagId, ids]);
+      const [r] = await c.query('DELETE FROM product_tag_items WHERE tag_id=? AND family_id IN (?)', [tagId, ids]);
+      // A product that showed this tag now shows its first remaining tag (if it has one).
+      const [next] = await c.query(`SELECT CAST(i.family_id AS CHAR) AS family_id,CAST(MIN(t.id) AS CHAR) AS tag_id FROM product_tag_items i JOIN product_tags t ON t.id=i.tag_id
+WHERE i.family_id IN (?) AND NOT EXISTS (SELECT 1 FROM product_family_display_tags d WHERE d.family_id=i.family_id)
+AND t.sort_order=(SELECT MIN(t2.sort_order) FROM product_tag_items i2 JOIN product_tags t2 ON t2.id=i2.tag_id WHERE i2.family_id=i.family_id)
+GROUP BY i.family_id`, [ids]);
+      if (next.length) await c.query('INSERT INTO product_family_display_tags(family_id,tag_id) VALUES ?', [next.map((x) => [x.family_id, x.tag_id])]);
+      return { changed: r.affectedRows, shown: next.length };
+    }
+    const [counts] = await c.query(`SELECT CAST(family_id AS CHAR) AS id,COUNT(*) AS n,SUM(tag_id=?) AS has FROM product_tag_items WHERE family_id IN (?) GROUP BY family_id`, [tagId, ids]);
+    const full = counts.filter((x) => Number(x.has) === 0 && Number(x.n) >= MAX_TAGS_PER_PRODUCT);
+    if (full.length) invalid(`有 ${full.length} 項商品已有 ${MAX_TAGS_PER_PRODUCT} 個標籤，請先移除其他標籤`);
+    const adding = ids.filter((id) => !counts.some((x) => x.id === id && Number(x.has) > 0));
+    if (adding.length) await c.query('INSERT INTO product_tag_items(tag_id,family_id) VALUES ?', [adding.map((f) => [tagId, f])]);
+    const [shown] = await c.query('SELECT CAST(family_id AS CHAR) AS id FROM product_family_display_tags WHERE family_id IN (?)', [ids]);
+    const show = ids.filter((id) => !shown.some((x) => x.id === id));
+    if (show.length) await c.query('INSERT INTO product_family_display_tags(family_id,tag_id) VALUES ?', [show.map((f) => [f, tagId])]);
+    return { changed: adding.length, shown: show.length };
   });
 }
 
@@ -171,12 +215,12 @@ async function deleteBlock(c, id, body) {
 async function publicContent(c, now = new Date()) {
   const at = sqlTime(now);
   try {
-    const [tags] = await c.query(`SELECT CAST(t.id AS CHAR) AS id,t.name,t.tone FROM product_tags t WHERE t.is_active=1 AND t.show_in_nav=1
+    const [tags] = await c.query(`SELECT CAST(t.id AS CHAR) AS id,t.name,t.tone,t.shape FROM product_tags t WHERE t.is_active=1 AND t.show_in_nav=1
 AND EXISTS (SELECT 1 FROM product_tag_items i JOIN product_families f ON f.id=i.family_id WHERE i.tag_id=t.id AND f.status='active') ORDER BY t.sort_order,t.id`);
     const [blocks] = await c.query(`SELECT ${BLOCK_COLUMNS} FROM storefront_blocks WHERE is_active=1 AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?)
 ORDER BY sort_order,id`, [at, at]);
     const shown = blocks.map(toBlock).map(({ version: _v, active: _a, startsAt: _s, ...b }) => b);
-    return { tags: tags.map((t) => ({ id: t.id, name: t.name, tone: t.tone })), links: shown.filter((b) => b.placement === 'quick_link'),
+    return { tags: tags.map((t) => ({ id: t.id, name: t.name, tone: t.tone, shape: t.shape })), links: shown.filter((b) => b.placement === 'quick_link'),
       banners: shown.filter((b) => b.placement === 'banner'), sideCards: shown.filter((b) => b.placement === 'side_card') };
   } catch (e) {
     if (missing(e)) return { tags: [], links: [], banners: [], sideCards: [] };
@@ -188,17 +232,17 @@ async function tagsForFamilies(c, familyIds) {
   const result = new Map();
   if (!familyIds.length) return result;
   try {
-    const [rows] = await c.query(`SELECT CAST(i.family_id AS CHAR) AS family_id,CAST(t.id AS CHAR) AS id,t.name,t.tone,(d.tag_id IS NOT NULL) AS shown
+    const [rows] = await c.query(`SELECT CAST(i.family_id AS CHAR) AS family_id,CAST(t.id AS CHAR) AS id,t.name,t.tone,t.shape,(d.tag_id IS NOT NULL) AS shown
 FROM product_tag_items i JOIN product_tags t ON t.id=i.tag_id AND t.is_active=1
 LEFT JOIN product_family_display_tags d ON d.family_id=i.family_id AND d.tag_id=i.tag_id WHERE i.family_id IN (?) ORDER BY t.sort_order,t.id`, [familyIds]);
     for (const r of rows) {
       const e = result.get(r.family_id) || { shown: null, ids: [] };
       e.ids.push(r.id);
-      if (Number(r.shown) === 1) e.shown = { id: r.id, name: r.name, tone: r.tone };
+      if (Number(r.shown) === 1) e.shown = { id: r.id, name: r.name, tone: r.tone, shape: r.shape };
       result.set(r.family_id, e);
     }
   } catch (e) { if (!missing(e)) throw e; }
   return result;
 }
 
-module.exports = { listTags, createTag, updateTag, listProductTags, setProductTags, listBlocks, createBlock, updateBlock, deleteBlock, publicContent, tagsForFamilies, TONES, PLACEMENTS };
+module.exports = { listTags, createTag, updateTag, listProductTags, setProductTags, bulkProductTag, listBlocks, createBlock, updateBlock, deleteBlock, publicContent, tagsForFamilies, TONES, SHAPES, PLACEMENTS };

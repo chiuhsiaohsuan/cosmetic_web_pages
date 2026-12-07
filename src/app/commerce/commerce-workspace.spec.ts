@@ -96,7 +96,10 @@ describe('commerce task sections', () => {
       payments:[],refunds:[],
     });
     f.detectChanges();
-    const quantity=f.nativeElement.querySelector('input[type="number"]') as HTMLInputElement;
+    expect(f.nativeElement.querySelector('.refund-dialog')).toBeNull(); // the form opens in its own window
+    c.openRefund();
+    f.detectChanges();
+    const quantity=f.nativeElement.querySelector('.refund-dialog input[type="number"]') as HTMLInputElement;
     expect(quantity.max).toBe('1');
     expect(f.nativeElement.textContent).toContain('共 2 件，已退 1 件');
     expect(f.nativeElement.textContent).toContain('依下單時的實付金額（含會員折扣）計算');

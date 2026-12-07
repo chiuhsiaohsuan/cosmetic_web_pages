@@ -2,9 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../enviroments/enviroment';
 
-export type TagTone = 'green' | 'gold' | 'neutral';
-export interface AdminTag { id: string; name: string; tone: TagTone; sortOrder: number; showInNav: boolean; active: boolean; version: string; productCount: number; }
-export interface TagInput { name: string; tone: TagTone; sortOrder: number; showInNav: boolean; active: boolean; }
+export type TagTone = 'green' | 'gold' | 'neutral' | 'ink' | 'sage' | 'rose' | 'blush' | 'terracotta' | 'blue' | 'plum';
+export type TagShape = 'ribbon' | 'label' | 'pill' | 'outline';
+export interface AdminTag { id: string; name: string; tone: TagTone; shape: TagShape; sortOrder: number; showInNav: boolean; active: boolean; version: string; productCount: number; }
+export interface TagInput { name: string; tone: TagTone; shape: TagShape; sortOrder: number; showInNav: boolean; active: boolean; }
 export interface ProductTagRow { familyId: string; name: string; status: string; tagIds: string[]; displayTagId: string | null; }
 export type BlockPlacement = 'banner' | 'side_card' | 'quick_link';
 export interface AdminBlock {
@@ -16,7 +17,11 @@ export interface BlockInput {
   sortOrder: number; active: boolean; startsAt: string | null; endsAt: string | null;
 }
 
-export const TONE_LABEL: Record<TagTone, string> = { green: '綠色', gold: '金色', neutral: '白底' };
+/** Colours in the order the admin sees them (schema 057). */
+export const TONE_LABEL: Record<TagTone, string> = {
+  green: '品牌綠', sage: '淺綠', gold: '金色', neutral: '米白', ink: '墨黑', rose: '玫瑰', blush: '粉霧', terracotta: '赭紅', blue: '霧藍', plum: '藕紫',
+};
+export const SHAPE_LABEL: Record<TagShape, string> = { ribbon: '直式書籤', label: '橫式標牌', pill: '圓角標籤', outline: '線框標籤' };
 export const PLACEMENT_LABEL: Record<BlockPlacement, string> = { banner: '公告列', side_card: '側邊小卡片', quick_link: '快速選購連結' };
 
 /** 後台 › 前台展示 API. */
@@ -32,6 +37,10 @@ export class StorefrontAdminApi {
   }
   setProductTags(familyId: string, tagIds: string[], displayTagId: string | null) {
     return this.http.put<{ item: { familyId: string; tagIds: string[]; displayTagId: string | null } }>(`${this.base}/product-tags/${encodeURIComponent(familyId)}`, { tagIds, displayTagId });
+  }
+  /** 批次套用: add one tag to many products (it is shown on cards that show none yet), or take it off them. */
+  bulkProductTag(tagId: string, action: 'add' | 'remove', familyIds: string[]) {
+    return this.http.post<{ changed: number; shown?: number }>(`${this.base}/tags/${encodeURIComponent(tagId)}/products`, { action, familyIds });
   }
   blocks() { return this.http.get<{ items: AdminBlock[] }>(`${this.base}/blocks`); }
   createBlock(body: BlockInput) { return this.http.post<{ item: AdminBlock }>(`${this.base}/blocks`, body); }
