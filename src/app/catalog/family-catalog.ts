@@ -16,9 +16,10 @@ import { ProductPrice } from '../shared/product-price';
 import { QuickCatalog } from '../shared/quick-catalog';
 import { EMPTY_STOREFRONT, StorefrontContentApi } from '../shared/storefront-content';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { CardPromotion, cardPromotion } from '../shared/promotion-price';
+import { CardPromotion, cardPromotion, viewerPrice } from '../shared/promotion-price';
 import { CartService } from '../services/cart';
 import { divisionFor } from '../shared/business-divisions';
+import { PromotionCombosApi, comboBadge, familyCombos } from '../shared/promotion-combos';
 @Component({
   selector: 'app-family-catalog',
   imports: [RouterLink, ProductPrice, QuickCatalog],
@@ -30,6 +31,15 @@ export class FamilyCatalog {
   private member = inject(CartService).isMember;
   /** 行銷活動 on a card: %OFF badge, the custom tag and the promotion price, for this viewer (member or not). */
   promo(f: { skus: Parameters<typeof cardPromotion>[0] }): CardPromotion | null { return cardPromotion(f.skus, this.member()); }
+  /** 優惠組合 the product is part of (組合價 / ranged 搭配優惠): the first one's wording, and how many more. */
+  private readonly combos = toSignal(inject(PromotionCombosApi).all$, { initialValue: [] });
+  comboNote(f: { familyId: string; skus: Parameters<typeof cardPromotion>[0] & { availability?: string }[] }): { text: string; more: number } | null {
+    // Options priced by 打折 / 特價 never join a combo (as at checkout): no note when every option on sale is one of them.
+    const onSale = (f.skus ?? []).filter((x) => x.availability !== 'sold_out');
+    if (!onSale.some((x) => viewerPrice(x, this.member()).source !== 'promotion')) return null;
+    const list = familyCombos(this.combos(), f.familyId);
+    return list.length ? { text: comboBadge(list[0]), more: list.length - 1 } : null;
+  }
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroy = inject(DestroyRef);

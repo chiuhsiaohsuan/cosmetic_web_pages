@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const S = require('../services/storefront');
+const files = require('../services/uploads');
 
 // 後台 › 前台展示 (admin only; CSRF is applied app-wide) and what the storefront reads (public, short cache).
 function createStorefrontRouters({ pool, verifyToken, verifyAdmin }) {
@@ -8,6 +9,9 @@ function createStorefrontRouters({ pool, verifyToken, verifyAdmin }) {
     try { res.json(await fn(req)); }
     catch (e) {
       if (e.status) return res.status(e.status).json({ code: e.code, message: e.message });
+      // 059: 小卡片 icons / pictures and 選購指南 sections.
+      if (/storefront_catalog_sections|icon|image_path|section_id/.test(e.message || '') && ['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(e.code))
+        return res.status(503).json({ code: 'STOREFRONT_SCHEMA_MISSING', message: '資料庫尚未套用 059（選購指南與小卡片圖片）' });
       if (e.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ code: 'STOREFRONT_SCHEMA_MISSING', message: '資料庫尚未套用 056（前台展示）' });
       if (e.code === 'ER_BAD_FIELD_ERROR') return res.status(503).json({ code: 'STOREFRONT_SCHEMA_MISSING', message: '資料庫尚未套用 057（標籤顏色與樣式）' });
       console.error('storefront failed:', e.code || e.message);
@@ -24,8 +28,34 @@ function createStorefrontRouters({ pool, verifyToken, verifyAdmin }) {
   admin.put('/product-tags/:familyId', run(async (req) => ({ item: await S.setProductTags(pool, req.params.familyId, req.body) })));
   admin.get('/blocks', run(async () => ({ items: await S.listBlocks(pool) })));
   admin.post('/blocks', run(async (req) => ({ item: await S.createBlock(pool, req.body) })));
-  admin.put('/blocks/:id', run(async (req) => ({ item: await S.updateBlock(pool, req.params.id, req.body) })));
-  admin.delete('/blocks/:id', run((req) => S.deleteBlock(pool, req.params.id, req.body || {})));
+  // A picture replaced or taken off is deleted once the change is saved (a failed delete only leaves a stray file).
+  const dropImages = (images) => files.remove(images || []).catch((e) => console.error('storefront image cleanup failed:', e.code || e.message));
+  admin.put('/blocks/:id', run(async (req) => { const r = await S.updateBlock(pool, req.params.id, req.body); dropImages(r.oldImages); return { item: r.item }; }));
+  admin.delete('/blocks/:id', run(async (req) => { const r = await S.deleteBlock(pool, req.params.id, req.body || {}); dropImages(r.oldImages); return { deleted: true }; }));
+  // 小卡片 picture (059): stored first, referenced when the card is saved.
+  admin.post('/images', files.uploader('storefront', 'image'), (req, res) => {
+    if (!req.newImages?.length) return res.status(400).json({ code: 'STOREFRONT_INVALID', message: '請選擇圖片' });
+    req.uploadsCommitted = true;
+    res.json({ image: '/uploads/' + req.newImages[0] });
+    sweep();
+  });
+  // After an upload (at most once an hour): pictures no card uses, older than a day, are deleted.
+  let lastSweep = 0;
+  const sweep = () => {
+    if (Date.now() - lastSweep < 3600 * 1000) return;
+    lastSweep = Date.now();
+    S.sweepImages(pool, { dir: require('node:path').join(files.root, 'storefront'), remove: files.remove })
+      .then((gone) => { if (gone.length) console.log(JSON.stringify({ event: 'storefront_images_swept', count: gone.length })); })
+      .catch((e) => console.error('storefront image sweep failed:', e.code || e.message));
+  };
+  // 選購指南 sections (059).
+  admin.get('/catalog-sections', run(async () => ({ items: await S.listSections(pool) })));
+  admin.put('/catalog-sections/order', run((req) => S.orderSections(pool, req.body)));
+  admin.post('/catalog-sections', run(async (req) => ({ item: await S.createSection(pool, req.body) })));
+  admin.put('/catalog-sections/:id', run(async (req) => ({ item: await S.updateSection(pool, req.params.id, req.body) })));
+  admin.delete('/catalog-sections/:id', run((req) => S.deleteSection(pool, req.params.id, req.body || {})));
+  admin.post('/catalog/customize', run(() => S.customizeCatalog(pool)));
+  admin.post('/catalog/reset', run(() => S.resetCatalog(pool)));
 
   const publicRouter = express.Router();
   publicRouter.get('/content', async (_req, res) => {
@@ -35,7 +65,7 @@ function createStorefrontRouters({ pool, verifyToken, verifyAdmin }) {
     } catch (e) {
       console.error('storefront content failed:', e.code || e.message);
       res.set('Cache-Control', 'no-store');
-      res.json({ tags: [], links: [], banners: [], sideCards: [] }); // decoration: never break a page over it
+      res.json({ tags: [], links: [], banners: [], sideCards: [], catalog: null }); // decoration: never break a page over it
     }
   });
   return { admin, publicRouter };

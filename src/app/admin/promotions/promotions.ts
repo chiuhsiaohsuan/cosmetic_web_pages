@@ -1,5 +1,7 @@
+import { fadingNotice } from '../admin-notice';
 import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { dialogs } from '../../shared/dialog';
@@ -9,9 +11,14 @@ import {
   KIND_LABEL, Promotion, PromotionInput, PromotionKind, PromotionPreview, PromotionStatus, PromotionTarget, PromotionsAdminApi, STATUS_LABEL,
   bpsFromZhe, isoToTaipeiInput, summary, taipeiInputToIso, taipeiText, zheFromBps,
 } from '../../services/promotions-admin';
+import { AdminSku } from '../../services/sku-admin';
+import { AdminTag, StorefrontAdminApi } from '../../services/storefront-admin';
 
 /** A sale-price line in the editor: one product option with its prices. */
 interface PriceLine { skuId: string; familyName: string; label: string; regularPrice: number; memberPrice: number | null; price: number | null; }
+/** A 組合價 line: one option of the set and how many of it. */
+interface BundleLine { skuId: string; familyName: string; label: string; regularPrice: number; memberPrice: number | null; quantity: number | null; }
+type MixReward = 'percent' | 'amount' | 'set';
 interface Draft {
   id: string | null; version: string | null; name: string; kind: PromotionKind; enabled: boolean; audience: 'all' | 'members';
   starts: string; ends: string;
@@ -19,6 +26,7 @@ interface Draft {
   prices: PriceLine[];
   minAmount: number | null; discountAmount: number | null; freeShipping: boolean;
   bonusMode: 'points' | 'times'; bonusPoints: number | null; pointsMultiplier: number | null;
+  minQuantity: number | null; mixReward: MixReward; setPrice: number | null; items: BundleLine[];
   badgeText: string; bannerText: string; sideTitle: string; sideText: string;
 }
 type Filter = 'all' | PromotionStatus;
@@ -30,7 +38,7 @@ function blank(kind: PromotionKind = 'percent_off'): Draft {
   return {
     id: null, version: null, name: '', kind, enabled: true, audience: 'all', starts: `${today}T00:00`, ends: `${inAWeek}T23:59`,
     zhe: 90, scope: 'all', targets: [], prices: [], minAmount: null, discountAmount: null, freeShipping: false,
-    bonusMode: 'times', bonusPoints: null, pointsMultiplier: 2, badgeText: '', bannerText: '', sideTitle: '', sideText: '',
+    bonusMode: 'times', bonusPoints: null, pointsMultiplier: 2, minQuantity: 2, mixReward: 'percent', setPrice: null, items: [], badgeText: '', bannerText: '', sideTitle: '', sideText: '',
   };
 }
 
@@ -40,13 +48,22 @@ function blank(kind: PromotionKind = 'percent_off'): Draft {
  */
 @Component({
   selector: 'app-admin-promotions',
-  imports: [FormsModule, MoneyPipe],
+  imports: [FormsModule, MoneyPipe, NgTemplateOutlet],
   templateUrl: './promotions.html',
   styleUrl: './promotions.css',
 })
 export class Promotions {
   private readonly api = inject(PromotionsAdminApi);
   private readonly catalog = inject(SkuAdminApi);
+  private readonly storefront = inject(StorefrontAdminApi);
+  /** 商品標籤 for a 搭配優惠 range (059); loaded when first needed. */
+  tags = signal<AdminTag[] | null>(null);
+  ensureTags() {
+    if (this.tags()) return;
+    this.tags.set([]);
+    this.storefront.tags().subscribe({ next: (r) => this.tags.set(r.items), error: () => this.tags.set([]) });
+  }
+  tagName = (id: string) => this.tags()?.find((t) => t.id === id)?.name ?? `標籤 #${id}`;
   private readonly box = viewChild<ElementRef<HTMLDialogElement>>('editor');
   private readonly cd = inject(ChangeDetectorRef);
   readonly kindLabel = KIND_LABEL;
@@ -62,7 +79,7 @@ export class Promotions {
   loading = signal(false);
   saving = signal(false);
   error = signal('');
-  message = signal('');
+  message = fadingNotice();
   formError = signal('');
   filter = signal<Filter>('all');
   shown = computed(() => this.filter() === 'all' ? this.rows() : this.rows().filter((p) => p.status === this.filter()));
@@ -110,6 +127,9 @@ export class Promotions {
       minAmount: p.minAmount, discountAmount: p.discountAmount, freeShipping: p.freeShipping,
       bonusMode: p.bonusPoints ? 'points' : 'times', bonusPoints: p.bonusPoints, pointsMultiplier: p.pointsMultiplier ?? 2,
       badgeText: p.badgeText, bannerText: p.bannerText, sideTitle: p.sideTitle, sideText: p.sideText,
+      minQuantity: p.minQuantity ?? 2, setPrice: p.setPrice ?? null,
+      mixReward: p.kind === 'mix_match' ? (p.percentOffBps ? 'percent' : p.discountAmount ? 'amount' : 'set') : 'percent',
+      items: (p.items ?? []).map((x) => ({ skuId: x.skuId, familyName: x.familyName || `規格 #${x.skuId}`, label: x.label, regularPrice: x.regularPrice ?? 0, memberPrice: x.memberPrice, quantity: x.quantity })),
       prices: p.prices.map((x) => ({ skuId: x.skuId, familyName: '', label: '', regularPrice: 0, memberPrice: null, price: x.price })),
     };
     this.openEditor(d);
@@ -118,6 +138,7 @@ export class Promotions {
   }
   private openEditor(d: Draft) {
     this.draft = d;
+    this.ensureTags();
     this.formError.set('');
     this.message.set('');
     this.preview.set(null);
@@ -201,6 +222,34 @@ export class Promotions {
   }
   removePrice(skuId: string) { this.draft.prices = this.draft.prices.filter((x) => x.skuId !== skuId); this.preview.set(null); }
 
+  // 組合價: pick options one by one (a product may have several 規格).
+  addBundleItem(f: AdminFamily, s: AdminSku) {
+    const have = this.draft.items.find((x) => x.skuId === s.skuId);
+    if (have) { have.quantity = (have.quantity ?? 0) + 1; this.draft.items = [...this.draft.items]; return; }
+    this.draft.items = [...this.draft.items, { skuId: s.skuId, familyName: f.name, label: s.label, regularPrice: Number(s.regularPrice),
+      memberPrice: s.memberPrice === null ? null : Number(s.memberPrice), quantity: 1 }];
+  }
+  removeBundleItem(skuId: string) { this.draft.items = this.draft.items.filter((x) => x.skuId !== skuId); }
+  inBundle(skuId: string) { return this.draft.items.some((x) => x.skuId === skuId); }
+  saleSkus(f: AdminFamily) { return f.skus.filter((s) => !s.pointsOnly); }
+  /** Regular and member totals of one set, and what the set price saves against each. */
+  bundleTotals() {
+    const q = (x: BundleLine) => x.quantity ?? 0;
+    const regular = this.draft.items.reduce((n, x) => n + x.regularPrice * q(x), 0);
+    const member = this.draft.items.reduce((n, x) => n + (x.memberPrice ?? x.regularPrice) * q(x), 0);
+    const set = this.draft.setPrice ?? 0;
+    return { regular, member, saveRegular: regular - set, saveMember: member - set };
+  }
+  /** 搭配優惠 example: what a set of the cheapest NT$ 1,000 items costs with this reward. */
+  mixExample() {
+    const d = this.draft, n = d.minQuantity ?? 0;
+    if (!n || n < 2) return '';
+    const value = 1000 * n;
+    if (d.mixReward === 'percent') return d.zhe && d.zhe >= 5 && d.zhe <= 99 ? `例：任選 ${n} 件、每件 NT$ 1,000 → NT$ ${Math.ceil((value * d.zhe) / 100).toLocaleString('en-US')}` : '';
+    if (d.mixReward === 'amount') return d.discountAmount ? `例：任選 ${n} 件、每件 NT$ 1,000 → NT$ ${Math.max(0, value - d.discountAmount).toLocaleString('en-US')}` : '';
+    return d.setPrice ? `例：任選 ${n} 件、每件 NT$ 1,000（合計 NT$ ${value.toLocaleString('en-US')}）→ NT$ ${Math.min(value, d.setPrice).toLocaleString('en-US')}` : '';
+  }
+
   // ---------- validation + payload ----------
   private problem(d: Draft): string {
     if (!d.name.trim()) return '請填寫活動名稱。';
@@ -210,7 +259,7 @@ export class Promotions {
     switch (d.kind) {
       case 'percent_off':
         if (!whole(d.zhe, 5, 99)) return '折數請填 5～99 的整數（85 折填 85，9 折填 90）。';
-        if (d.scope === 'targets' && !d.targets.length) return '請選擇至少一個適用的事業部、分類或商品。';
+        if (d.scope === 'targets' && !d.targets.length) return '請選擇至少一個適用的事業部、分類、商品或標籤。';
         return '';
       case 'sale_price':
         if (!d.prices.length) return '請加入至少一個特價商品。';
@@ -225,6 +274,21 @@ export class Promotions {
         if (!d.discountAmount && !d.freeShipping) return '請設定折抵金額或勾選免運。';
         if (d.discountAmount && d.discountAmount >= d.minAmount!) return '折抵金額須小於滿額門檻。';
         return '';
+      case 'mix_match':
+        if (!whole(d.minQuantity, 2, 20)) return '件數請填 2～20 的整數。';
+        if (d.mixReward === 'percent' && !whole(d.zhe, 5, 99)) return '折數請填 5～99 的整數（85 折填 85，9 折填 90）。';
+        if (d.mixReward === 'amount' && !whole(d.discountAmount, 1, 1000000)) return '請填寫每組折抵金額（整數）。';
+        if (d.mixReward === 'set' && !whole(d.setPrice, 1, 10000000)) return '請填寫每組價格（整數）。';
+        if (d.scope === 'targets' && !d.targets.length) return '請選擇至少一個適用的事業部、分類、商品或標籤。';
+        return '';
+      case 'bundle': {
+        if (!d.items.length) return '請加入組合內容。';
+        for (const x of d.items) if (!whole(x.quantity, 1, 20)) return `「${x.familyName} ${x.label}」的數量請填 1～20。`;
+        if (d.items.reduce((n, x) => n + (x.quantity ?? 0), 0) < 2) return '組合至少要有 2 件商品。';
+        if (!whole(d.setPrice, 1, 10000000)) return '請填寫組合價（整數）。';
+        if (d.setPrice! >= this.bundleTotals().regular) return '組合價須低於組合內容的原價合計。';
+        return '';
+      }
       case 'bonus_points':
         if (d.minAmount !== null && !whole(d.minAmount, 0, 10000000)) return '滿額門檻須為整數（不限金額請留空）。';
         if (d.bonusMode === 'points' ? !whole(d.bonusPoints, 1, 100000) : !whole(d.pointsMultiplier, 2, 10))
@@ -244,6 +308,11 @@ export class Promotions {
         return { ...base, badgeText: d.badgeText.trim(), prices: d.prices.map((x) => ({ skuId: x.skuId, price: x.price! })) };
       case 'threshold':
         return { ...base, minAmount: d.minAmount, discountAmount: d.discountAmount || null, freeShipping: d.freeShipping };
+      case 'mix_match':
+        return { ...base, badgeText: d.badgeText.trim(), scope: d.scope, targets: d.scope === 'targets' ? d.targets : [], minQuantity: d.minQuantity,
+          ...(d.mixReward === 'percent' ? { percentOffBps: bpsFromZhe(d.zhe!) } : d.mixReward === 'amount' ? { discountAmount: d.discountAmount } : { setPrice: d.setPrice }) };
+      case 'bundle':
+        return { ...base, badgeText: d.badgeText.trim(), setPrice: d.setPrice, items: d.items.map((x) => ({ skuId: x.skuId, quantity: x.quantity! })) };
       case 'bonus_points':
         return { ...base, minAmount: d.minAmount ?? 0, ...(d.bonusMode === 'points' ? { bonusPoints: d.bonusPoints } : { pointsMultiplier: d.pointsMultiplier }) };
     }

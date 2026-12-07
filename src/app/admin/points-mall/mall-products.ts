@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, ElementRef, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
@@ -28,7 +29,7 @@ export class AdminMallProducts implements OnDestroy {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  readonly notice = fadingNotice();
   readonly adding = signal(false);
   readonly preview = signal('');
   readonly editing = signal<string | null>(null);

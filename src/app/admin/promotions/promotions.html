@@ -2,13 +2,13 @@
   <header class="page-header">
     <div>
       <h1>行銷活動</h1>
-      <p class="lead">打折、特價、滿額優惠與點數贈點。活動停用後保留紀錄，不會刪除。</p>
+      <p class="lead">打折、特價、滿額優惠、點數贈點與優惠組合。活動停用後保留紀錄，不會刪除。</p>
     </div>
     <button class="admin-action-create" type="button" (click)="startCreate()" [disabled]="saving()">＋ 新增活動</button>
   </header>
 
   <p class="phase-note" role="note">
-    四種活動都已套用到前台與結帳：打折與特價改變商品價格、滿額優惠在結帳折抵或免運、點數贈點記在訂單上並於訂單完成後發放。同類型活動同時進行時，系統會自動選對顧客最有利的一個，不會疊加。
+    所有活動都已套用到前台與結帳：打折與特價改變商品價格；搭配優惠與組合價在結帳時從符合的商品折抵；滿額優惠在結帳折抵或免運；點數贈點記在訂單上並於訂單完成後發放。同一件商品只享一種價格優惠（特價商品不再計入優惠組合）；滿額優惠可與其他活動同時享有。
   </p>
 
   @if (error()) {
@@ -64,6 +64,62 @@
 @if (editing()) {
   <dialog #editor class="promo-dialog" (cancel)="$event.preventDefault(); requestClose()" aria-labelledby="promo-editor-title">
     <form (ngSubmit)="save()">
+      <ng-template #rangePicker>
+        <h3>適用範圍</h3>
+        <div class="inline">
+          <label class="radio"><input type="radio" name="scope" value="all" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 全館一般商品</label>
+          <label class="radio"><input type="radio" name="scope" value="targets" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 指定事業部、分類、商品或標籤</label>
+        </div>
+        @if (draft.scope === 'targets') {
+          @if (draft.kind === 'mix_match' || draft.kind === 'percent_off') {
+            <div class="tag-targets">
+              <span class="field-label">商品標籤（帶有這些標籤的商品）</span>
+              <div class="cats">
+                @for (t of tags() ?? []; track t.id) {
+                  <label class="check"><input type="checkbox" [checked]="hasTarget('tag', t.id)" (change)="toggleTarget('tag', t.id)" /> {{ t.name }}<small>{{ t.productCount }} 項{{ t.active ? '' : '・停用' }}</small></label>
+                } @empty { <span class="hint">尚未建立商品標籤（後台 › 前台展示）。</span> }
+              </div>
+              <p class="hint">例如建立「優惠組合」標籤並批次加到參加的商品，這裡勾選它：參加商品可隨時在標籤頁增減，不必改活動。</p>
+            </div>
+          }
+          @if (!taxonomy()) { <p role="status">正在載入分類…</p> }
+          <div class="targets">
+            @for (d of divisions(); track d.id) {
+              <div class="division">
+                <label class="check strong"><input type="checkbox" [checked]="hasTarget('division', d.id)" (change)="toggleTarget('division', d.id)" /> {{ d.name }}（整個事業部）</label>
+                @if (!hasTarget('division', d.id)) {
+                  <div class="cats">
+                    @for (c of categoriesOf(d.id); track c.id) {
+                      <label class="check"><input type="checkbox" [checked]="hasTarget('category', c.id)" (change)="toggleTarget('category', c.id)" /> {{ c.name }}</label>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+          <div class="picker">
+            <label><span class="field-label">指定商品（選填）</span>
+              <input type="search" name="familySearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱搜尋" autocomplete="off" />
+            </label>
+            @if (searching()) { <p class="hint" role="status">搜尋中…</p> }
+            @if (searchResults().length) {
+              <ul class="results">
+                @for (f of searchResults(); track f.familyId) {
+                  <li><span>{{ f.name }}</span><button type="button" class="secondary small" (click)="addFamilyTarget(f)" [disabled]="hasTarget('family', f.familyId)">{{ hasTarget('family', f.familyId) ? '已加入' : '加入' }}</button></li>
+                }
+              </ul>
+            }
+            @if (familyTargets().length) {
+              <div class="chips">
+                @for (t of familyTargets(); track t.id) {
+                  <span class="chip">{{ familyName(t.id) }}<button type="button" (click)="toggleTarget('family', t.id)" [attr.aria-label]="'移除 ' + familyName(t.id)">✕</button></span>
+                }
+              </div>
+            }
+          </div>
+          <p class="hint">療程與點數商城商品不參加活動。未上架的商品上架後也會套用。</p>
+        }
+      </ng-template>
       <header class="dialog-head">
         <h2 id="promo-editor-title">{{ draft.id ? '編輯活動' : '新增活動' }}</h2>
         <button type="button" class="icon close" (click)="requestClose()" aria-label="關閉">✕</button>
@@ -82,6 +138,8 @@
                   @case ('sale_price') { 逐一設定商品規格的特價 }
                   @case ('threshold') { 滿額折抵金額或免運 }
                   @case ('bonus_points') { 滿額加贈點數或點數加倍 }
+                  @case ('mix_match') { 指定範圍任選 N 件享折扣或組合價 }
+                  @case ('bundle') { 指定商品配成一組，以組合價販售 }
                 }
               </small>
             </label>
@@ -115,49 +173,7 @@
                 <label class="zhe">打 <input name="zhe" type="number" min="5" max="99" step="1" [(ngModel)]="draft.zhe" (ngModelChange)="preview.set(null)" /> 折</label>
                 @if (example(); as ex) { <span class="hint">例：原價 NT$ 1,000 → NT$ {{ ex | money }}（85 折填 85，9 折填 90；零頭進位到元）</span> }
               </div>
-              <h3>適用範圍</h3>
-              <div class="inline">
-                <label class="radio"><input type="radio" name="scope" value="all" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 全館一般商品</label>
-                <label class="radio"><input type="radio" name="scope" value="targets" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 指定事業部、分類或商品</label>
-              </div>
-              @if (draft.scope === 'targets') {
-                @if (!taxonomy()) { <p role="status">正在載入分類…</p> }
-                <div class="targets">
-                  @for (d of divisions(); track d.id) {
-                    <div class="division">
-                      <label class="check strong"><input type="checkbox" [checked]="hasTarget('division', d.id)" (change)="toggleTarget('division', d.id)" /> {{ d.name }}（整個事業部）</label>
-                      @if (!hasTarget('division', d.id)) {
-                        <div class="cats">
-                          @for (c of categoriesOf(d.id); track c.id) {
-                            <label class="check"><input type="checkbox" [checked]="hasTarget('category', c.id)" (change)="toggleTarget('category', c.id)" /> {{ c.name }}</label>
-                          }
-                        </div>
-                      }
-                    </div>
-                  }
-                </div>
-                <div class="picker">
-                  <label><span class="field-label">指定商品（選填）</span>
-                    <input type="search" name="familySearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱搜尋" autocomplete="off" />
-                  </label>
-                  @if (searching()) { <p class="hint" role="status">搜尋中…</p> }
-                  @if (searchResults().length) {
-                    <ul class="results">
-                      @for (f of searchResults(); track f.familyId) {
-                        <li><span>{{ f.name }}</span><button type="button" class="secondary small" (click)="addFamilyTarget(f)" [disabled]="hasTarget('family', f.familyId)">{{ hasTarget('family', f.familyId) ? '已加入' : '加入' }}</button></li>
-                      }
-                    </ul>
-                  }
-                  @if (familyTargets().length) {
-                    <div class="chips">
-                      @for (t of familyTargets(); track t.id) {
-                        <span class="chip">{{ familyName(t.id) }}<button type="button" (click)="toggleTarget('family', t.id)" [attr.aria-label]="'移除 ' + familyName(t.id)">✕</button></span>
-                      }
-                    </div>
-                  }
-                </div>
-                <p class="hint">療程與點數商城商品不參加活動。未上架的商品上架後也會套用。</p>
-              }
+              <ng-container [ngTemplateOutlet]="rangePicker" />
             </section>
           }
           @case ('sale_price') {
@@ -192,6 +208,83 @@
                   </table>
                 </div>
               }
+            </section>
+          }
+          @case ('mix_match') {
+            <section class="block">
+              <h3>任選條件</h3>
+              <div class="inline">
+                <label class="zhe">任選 <input name="minQuantity" type="number" min="2" max="20" step="1" [(ngModel)]="draft.minQuantity" /> 件為一組</label>
+              </div>
+              <div class="inline">
+                <label class="radio"><input type="radio" name="mixReward" value="percent" [(ngModel)]="draft.mixReward" /> 打折</label>
+                <label class="radio"><input type="radio" name="mixReward" value="amount" [(ngModel)]="draft.mixReward" /> 每組折抵金額</label>
+                <label class="radio"><input type="radio" name="mixReward" value="set" [(ngModel)]="draft.mixReward" /> 每組固定價格</label>
+              </div>
+              <div class="inline">
+                @switch (draft.mixReward) {
+                  @case ('percent') { <label class="zhe">打 <input name="mixZhe" type="number" min="5" max="99" step="1" [(ngModel)]="draft.zhe" /> 折</label> }
+                  @case ('amount') { <label class="zhe">每組折 NT$ <input name="mixAmount" type="number" min="1" step="1" [(ngModel)]="draft.discountAmount" /></label> }
+                  @case ('set') { <label class="zhe">每組 NT$ <input name="mixSetPrice" type="number" min="1" step="1" [(ngModel)]="draft.setPrice" /></label> }
+                }
+                @if (mixExample(); as ex) { <span class="hint">{{ ex }}</span> }
+              </div>
+              <ng-container [ngTemplateOutlet]="rangePicker" />
+              <p class="hint">購物車中符合範圍的商品，由單價高的開始每 N 件算一組，可重複成組；不足一組的不折扣。特價或打折中的商品不計入。</p>
+            </section>
+          }
+          @case ('bundle') {
+            <section class="block">
+              <h3>組合內容</h3>
+              <label><span class="field-label">加入商品</span>
+                <input type="search" name="bundleSearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱搜尋，選擇要放進組合的規格" autocomplete="off" />
+              </label>
+              @if (searching()) { <p class="hint" role="status">搜尋中…</p> }
+              @if (searchResults().length) {
+                <ul class="results">
+                  @for (f of searchResults(); track f.familyId) {
+                    <li class="bundle-result">
+                      <span>{{ f.name }}</span>
+                      <span class="sku-picks">
+                        @for (s of saleSkus(f); track s.skuId) {
+                          <button type="button" class="secondary small" (click)="addBundleItem(f, s)">{{ inBundle(s.skuId) ? '再加 1 件' : '加入' }}{{ s.label ? '「' + s.label + '」' : '' }}</button>
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+              @if (draft.items.length) {
+                <div class="admin-table-scroll">
+                  <table class="price-table">
+                    <thead><tr><th>商品 / 規格</th><th class="num">原價</th><th class="num">會員價</th><th class="num">數量</th><th></th></tr></thead>
+                    <tbody>
+                      @for (x of draft.items; track x.skuId) {
+                        <tr>
+                          <td>{{ x.familyName }}<small>{{ x.label }}</small></td>
+                          <td class="num">{{ x.regularPrice ? 'NT$ ' + (x.regularPrice | money) : '—' }}</td>
+                          <td class="num">{{ x.memberPrice !== null ? 'NT$ ' + (x.memberPrice | money) : '—' }}</td>
+                          <td class="num"><input type="number" min="1" max="20" step="1" [name]="'qty-' + x.skuId" [(ngModel)]="x.quantity" [attr.aria-label]="x.familyName + ' ' + x.label + ' 數量'" /></td>
+                          <td><button type="button" class="icon" (click)="removeBundleItem(x.skuId)" [attr.aria-label]="'移除 ' + x.familyName + ' ' + x.label">✕</button></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              <div class="inline">
+                <label class="zhe">組合價 NT$ <input name="bundlePrice" type="number" min="1" step="1" [(ngModel)]="draft.setPrice" /></label>
+              </div>
+              @if (draft.items.length) {
+                @let t = bundleTotals();
+                <p class="hint bundle-totals">
+                  原價合計 NT$ {{ t.regular | money }}・會員價合計 NT$ {{ t.member | money }}
+                  @if (draft.setPrice) {
+                    → 一般顧客省 NT$ {{ t.saveRegular | money }}・會員{{ t.saveMember > 0 ? '省 NT$ ' + (t.saveMember | money) : '以會員價購買較划算，不套用組合價' }}
+                  }
+                </p>
+              }
+              <p class="hint">顧客在商品頁或「優惠組合」頁按「整組加入購物車」，或自行把整組商品放進購物車，結帳時就會以組合價計算；可重複成組。各商品照常扣庫存、照常出貨與退款（退款以折後實付金額計算）。</p>
             </section>
           }
           @case ('threshold') {
@@ -242,6 +335,9 @@
               <input name="sideText" [(ngModel)]="draft.sideText" maxlength="60" placeholder="例如：全台宅配、超商皆適用" />
             </label>
           </div>
+          @if (draft.kind === 'mix_match' || draft.kind === 'bundle') {
+            <p class="hint">進行中的優惠組合會自動列在「優惠組合」頁與相關商品頁，公告列可用來宣傳。</p>
+          }
           @if (draft.kind === 'percent_off' || draft.kind === 'sale_price') {
             <p class="hint">商品卡片與商品頁會自動顯示「xx%OFF」與活動價。卡片右上角的商品標籤（開幕首選、聖誕送禮…）請到「前台展示」設定。</p>
           }

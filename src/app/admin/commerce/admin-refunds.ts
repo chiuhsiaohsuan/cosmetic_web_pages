@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, computed, inject, signal } from '@angular/core';
 import { dialogs } from '../../shared/dialog';
 import { FormsModule } from '@angular/forms';
@@ -20,7 +21,7 @@ export class AdminRefunds {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  readonly notice = fadingNotice();
   readonly showDone = signal(false);
   readonly openId = signal<string | null>(null);
   reference = '';

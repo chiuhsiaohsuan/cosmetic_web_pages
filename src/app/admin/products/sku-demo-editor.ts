@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, inject, signal, input, OnDestroy } from '@angular/core';
 import { dialogs } from '../../shared/dialog';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -14,7 +15,7 @@ export class SkuDemoEditor implements OnDestroy {
   private readonly dialog = dialogs;
  port=inject(SKU_DEMO_PORT);api=inject(ProductService);private route=inject(ActivatedRoute);draft:FamilyDraft|null=null;
  embedded=input(false);createMode=input(false);initialDivision=input('beauty');divisions=BUSINESS_DIVISIONS;private savedId=0;
- error=signal('');message=signal('');private destroyed=false;
+ error=signal('');message=fadingNotice();private destroyed=false;
  private baseline='';
  async canLeave(){return !this.draft||JSON.stringify(this.draft)===this.baseline||this.dialog.confirm('尚有未套用的規格變更，確定離開？',{okText:'離開',cancelText:'留在此頁'});}
  ngOnInit(){this.read();}ngOnDestroy(){this.destroyed=true;}

@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../enviroments/enviroment';
 import { EMPTY_STOREFRONT, StorefrontContentApi } from './storefront-content';
+import { StorefrontIcon } from './storefront-icons';
 
 /** Storefront texts of a running promotion (後台 › 行銷活動 › 前台顯示). */
 export interface PromotionAnnouncement {
@@ -69,7 +70,7 @@ export class PromotionBar {
  */
 @Component({
   selector: 'app-promotion-side',
-  imports: [RouterLink],
+  imports: [RouterLink, StorefrontIcon],
   host: { '(document:keydown.escape)': 'open.set(false)' },
   template: `
     @if (cards().length) {
@@ -81,14 +82,18 @@ export class PromotionBar {
           <header><p class="eyebrow">NOTES</p><h2>活動・服務</h2>
             <button type="button" class="close" (click)="open.set(false)" aria-label="收起活動與服務">✕</button></header>
           @for (c of cards(); track c.key) {
-            <section class="note">
-              @if (c.kicker) { <p class="kicker">{{ c.kicker }}</p> }
-              @if (c.title) { <h3>{{ c.title }}</h3> }
-              @if (c.body) { <p class="body">{{ c.body }}</p> }
-              @if (c.linkUrl) {
-                @if (c.linkUrl.startsWith('/')) { <a [routerLink]="c.linkUrl" (click)="open.set(false)">{{ c.linkLabel || '查看' }}<span aria-hidden="true">→</span></a> }
-                @else { <a [href]="c.linkUrl" target="_blank" rel="noopener noreferrer">{{ c.linkLabel || '查看' }}<span aria-hidden="true">↗</span></a> }
-              }
+            <section class="note" [class.with-icon]="!!c.icon && !c.image">
+              @if (c.image) { <img class="pic" [src]="c.image" alt="" loading="lazy" decoding="async" /> }
+              @else if (c.icon) { <span class="icon"><app-sf-icon [name]="c.icon" /></span> }
+              <div class="text">
+                @if (c.kicker) { <p class="kicker">{{ c.kicker }}</p> }
+                @if (c.title) { <h3>{{ c.title }}</h3> }
+                @if (c.body) { <p class="body">{{ c.body }}</p> }
+                @if (c.linkUrl) {
+                  @if (c.linkUrl.startsWith('/')) { <a [routerLink]="c.linkUrl" (click)="open.set(false)">{{ c.linkLabel || '查看' }}<span aria-hidden="true">→</span></a> }
+                  @else { <a [href]="c.linkUrl" target="_blank" rel="noopener noreferrer">{{ c.linkLabel || '查看' }}<span aria-hidden="true">↗</span></a> }
+                }
+              </div>
             </section>
           }
         </aside>
@@ -114,6 +119,10 @@ export class PromotionBar {
       background: #fff; color: var(--color-muted, #66736a); font-size: 12px; cursor: pointer; }
     .note { padding: 16px 0; border-bottom: 1px solid #ebeee7; }
     .note:last-child { border-bottom: 0; padding-bottom: 0; }
+    .note.with-icon { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; }
+    .icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #eef2ea; color: var(--color-brand-strong, #304b3b); }
+    .icon app-sf-icon { width: 21px; height: 21px; }
+    .pic { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 12px; border-radius: 10px; object-fit: cover; background: #eef2ea; }
     .kicker { margin: 0 0 4px; color: var(--promo-gold-ink, #6f5526); font-size: 11px; letter-spacing: .2em; }
     h3 { margin: 0; color: var(--color-ink, #2f3b33); font-family: var(--font-heading, serif); font-size: 16px; font-weight: 500; letter-spacing: .06em; line-height: 1.5; }
     .body { margin: 4px 0 0; color: var(--color-muted, #66736a); font-size: 13px; line-height: 1.7; }
@@ -131,7 +140,9 @@ export class PromotionSide {
   readonly open = signal(false);
   /** 前台展示 小卡片 (with an optional link), then the running promotions' cards. */
   readonly cards = computed(() => [
-    ...this.content().sideCards.map((b) => ({ key: 'block:' + b.id, kicker: b.kicker, title: b.title, body: b.body, linkUrl: b.linkUrl, linkLabel: b.linkLabel })),
-    ...this.items().filter((x) => x.sideTitle || x.sideText).map((x) => ({ key: 'promo:' + x.id, kicker: x.membersOnly ? '會員限定' : '限時活動', title: x.sideTitle, body: x.sideText, linkUrl: '', linkLabel: '' })),
+    ...this.content().sideCards.map((b) => ({ key: 'block:' + b.id, kicker: b.kicker, title: b.title, body: b.body, linkUrl: b.linkUrl, linkLabel: b.linkLabel,
+      icon: b.icon ?? '', image: b.image ?? '' })),
+    ...this.items().filter((x) => x.sideTitle || x.sideText).map((x) => ({ key: 'promo:' + x.id, kicker: x.membersOnly ? '會員限定' : '限時活動', title: x.sideTitle, body: x.sideText,
+      linkUrl: '', linkLabel: '', icon: 'tag', image: '' })),
   ].slice(0, 6));
 }

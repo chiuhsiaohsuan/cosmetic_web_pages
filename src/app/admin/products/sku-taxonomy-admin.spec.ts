@@ -114,4 +114,55 @@ describe('product categories (division → parent → category)', () => {
     expect(c.dialogError()).toContain('網址代稱');
     h.expectNone((r) => r.method === 'POST');
   });
+
+  it('快速設定: 排序、啟用、前台選單 save as soon as they change, one save at a time per row', async () => {
+    vi.useFakeTimers();
+    try {
+      const category = { id: '21', division_id: '1', group_id: '11', name: '精華液', slug: 'beauty-serum', sort_order: 0, is_active: true, show_in_nav: true, version: '3' };
+      const f = await page({ divisions: [division], groups: [group], categories: [category] }), c = f.componentInstance;
+      c.view.set('quick'); f.detectChanges();
+      const rows = f.nativeElement.querySelectorAll('table.quick-table tbody tr');
+      expect([...rows].map((r: Element) => r.querySelector('td.name')!.textContent!.trim())).toEqual(['美妝・保養・美容', '保養系列', '精華液']);
+      const nav = rows[2].querySelectorAll('input[type=checkbox]')[1] as HTMLInputElement;
+      nav.checked = false; nav.dispatchEvent(new Event('change')); f.detectChanges();
+      expect(f.nativeElement.querySelector('td.save-cell')).toBeTruthy();
+      expect(rows[2].textContent).toContain('儲存中');
+      await vi.advanceTimersByTimeAsync(0);
+      const first = h.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/categories/21'));
+      expect(first.request.body).toEqual({ expectedVersion: '3', name: '精華液', sortOrder: 0, isActive: true, showInNav: false });
+      // A typed 排序 waits for more keys, then waits for the save before it with the version that save returned.
+      const sort = rows[2].querySelector('input.sort') as HTMLInputElement;
+      sort.value = '5'; sort.dispatchEvent(new Event('change'));
+      await vi.advanceTimersByTimeAsync(500);
+      h.expectNone((r) => r.method === 'PATCH' && (r.body as { sortOrder?: number })?.sortOrder === 5);
+      first.flush({ id: '21', version: '4' });
+      await vi.advanceTimersByTimeAsync(0);
+      const second = h.expectOne((r) => r.method === 'PATCH');
+      expect(second.request.body).toEqual(expect.objectContaining({ expectedVersion: '4', sortOrder: 5, showInNav: false }));
+      second.flush({ id: '21', version: '5' });
+      await vi.advanceTimersByTimeAsync(0); f.detectChanges();
+      expect(f.nativeElement.querySelector('table.quick-table')!.textContent).toContain('已儲存');
+      // A failed save says so and offers 重試.
+      const active = f.nativeElement.querySelectorAll('table.quick-table tbody tr')[1].querySelector('input[type=checkbox]') as HTMLInputElement;
+      active.checked = false; active.dispatchEvent(new Event('change'));
+      await vi.advanceTimersByTimeAsync(0);
+      h.expectOne((r) => r.url.endsWith('/groups/11')).flush({ message: '分類資料讀寫失敗' }, { status: 500, statusText: 'x' });
+      await vi.advanceTimersByTimeAsync(0); f.detectChanges();
+      expect(c.rowState()['group:11']).toBe('failed');
+      expect(f.nativeElement.textContent).toContain('重試');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('the success note fades after a few seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      const f = await page({ divisions: [division], groups: [group], categories: [] }), c = f.componentInstance;
+      c.notice.set('已儲存分類「精華液」。'); f.detectChanges();
+      expect(f.nativeElement.querySelector('.notice.success')).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(4000); f.detectChanges();
+      expect(f.nativeElement.querySelector('.notice.success')).toBeNull();
+      c.notice.set('正在儲存…'); await vi.advanceTimersByTimeAsync(10000);
+      expect(c.notice()).toBe('正在儲存…');
+    } finally { vi.useRealTimers(); }
+  });
 });

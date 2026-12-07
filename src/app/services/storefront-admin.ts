@@ -10,12 +10,20 @@ export interface ProductTagRow { familyId: string; name: string; status: string;
 export type BlockPlacement = 'banner' | 'side_card' | 'quick_link';
 export interface AdminBlock {
   id: string; placement: BlockPlacement; kicker: string; title: string; body: string; linkUrl: string; linkLabel: string;
+  /** 059: a 小卡片's icon or picture ('' = none) and a link's 選購指南 section (null = 「更多」); absent before 059. */
+  icon?: string; image?: string; sectionId?: string | null;
   sortOrder: number; active: boolean; startsAt: string | null; endsAt: string | null; version: string;
 }
 export interface BlockInput {
   placement: BlockPlacement; kicker: string; title: string; body: string; linkUrl: string; linkLabel: string;
+  icon: string; image: string; sectionId: string | null;
   sortOrder: number; active: boolean; startsAt: string | null; endsAt: string | null;
 }
+/** 選購指南 section (059). */
+export type SectionSource = 'tags' | 'division' | 'links';
+export interface CatalogSectionRow { id: string; title: string; source: SectionSource; divisionId: string | null; sortOrder: number; startOpen: boolean; active: boolean; version: string; }
+export interface SectionInput { title: string; source: SectionSource; divisionId: string | null; sortOrder: number; startOpen: boolean; active: boolean; }
+export const SOURCE_LABEL: Record<SectionSource, string> = { tags: '精選商品標籤', division: '事業部的商品分類', links: '自訂連結' };
 
 /** Colours in the order the admin sees them (schema 057). */
 export const TONE_LABEL: Record<TagTone, string> = {
@@ -45,5 +53,24 @@ export class StorefrontAdminApi {
   blocks() { return this.http.get<{ items: AdminBlock[] }>(`${this.base}/blocks`); }
   createBlock(body: BlockInput) { return this.http.post<{ item: AdminBlock }>(`${this.base}/blocks`, body); }
   updateBlock(id: string, body: BlockInput & { expectedVersion: string }) { return this.http.put<{ item: AdminBlock }>(`${this.base}/blocks/${encodeURIComponent(id)}`, body); }
+  /** 小卡片 picture: stored at once, referenced when the card is saved. */
+  uploadImage(file: File) {
+    const form = new FormData();
+    form.append('image', file);
+    return this.http.post<{ image: string }>(`${this.base}/images`, form);
+  }
+  sections() { return this.http.get<{ items: CatalogSectionRow[] }>(`${this.base}/catalog-sections`); }
+  createSection(body: SectionInput) { return this.http.post<{ item: CatalogSectionRow }>(`${this.base}/catalog-sections`, body); }
+  updateSection(id: string, body: SectionInput & { expectedVersion: string }) {
+    return this.http.put<{ item: CatalogSectionRow }>(`${this.base}/catalog-sections/${encodeURIComponent(id)}`, body);
+  }
+  deleteSection(id: string, expectedVersion: string) {
+    return this.http.delete<{ deleted: true }>(`${this.base}/catalog-sections/${encodeURIComponent(id)}`, { body: { expectedVersion } });
+  }
+  /** 拖曳排序: every section id in the new order, saved at once. */
+  orderSections(ids: string[]) { return this.http.put<{ items: CatalogSectionRow[] }>(`${this.base}/catalog-sections/order`, { ids }); }
+  /** 改為自訂目錄 (writes the automatic guide as sections) / 恢復自動目錄 (removes every section). */
+  customizeCatalog() { return this.http.post<{ items: CatalogSectionRow[] }>(`${this.base}/catalog/customize`, {}); }
+  resetCatalog() { return this.http.post<{ items: CatalogSectionRow[] }>(`${this.base}/catalog/reset`, {}); }
   deleteBlock(id: string, expectedVersion: string) { return this.http.delete<{ deleted: true }>(`${this.base}/blocks/${encodeURIComponent(id)}`, { body: { expectedVersion } }); }
 }

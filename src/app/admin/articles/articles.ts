@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { AdminState, adminReadError, adminWriteUncertain } from '../admin-state';
 import { Component, OnInit, inject, signal, computed, ViewChild, ElementRef } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -96,7 +97,7 @@ export class AdminArticlesComponent implements OnInit {
   pendingDelete = signal<Article | null>(null);
   deleting = signal(false);
   deleteError = signal('');
-  message = signal('');
+  message = fadingNotice();
   @ViewChild('deleteDialog', { static: true }) private deleteDialog!: ElementRef<HTMLDialogElement>;
   @ViewChild('listHeading', { static: true }) private listHeading!: ElementRef<HTMLElement>;
   deleteArticle(id: number) {

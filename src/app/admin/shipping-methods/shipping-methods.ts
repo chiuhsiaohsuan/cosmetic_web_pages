@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -44,7 +45,7 @@ export class ShippingMethods {
   loading = signal(false);
   saving = signal(false);
   error = signal('');
-  message = signal('');
+  message = fadingNotice();
   formError = signal('');
   editing = signal<ShippingMethod | null>(null);
   formOpen = signal(false);

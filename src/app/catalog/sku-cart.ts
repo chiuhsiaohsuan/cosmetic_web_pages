@@ -55,7 +55,10 @@ export interface SkuCartDto {
   stockReserved: false;
 }
 export interface SkuQuote {
-  pricing?: { version: string; discountBps: number; itemsSubtotal: string; subtotal: string; shippingFee: string; total: string; discountAmount: string; roundingAdjustment: string; exactDiscountedCentsNumerator: string; exactDiscountedCentsDenominator: string; promotionDiscount?: string };
+  pricing?: { version: string; discountBps: number; itemsSubtotal: string; subtotal: string; shippingFee: string; total: string; discountAmount: string; roundingAdjustment: string; exactDiscountedCentsNumerator: string; exactDiscountedCentsDenominator: string; comboDiscount?: string; promotionDiscount?: string };
+  /** 優惠組合 (組合價 / 搭配優惠) applied to this order, and each line's share (same order as lines). */
+  combos?: { promotionId: string; name: string; kind: 'bundle' | 'mix_match'; sets: number; discount: string }[];
+  comboLines?: string[];
   /** 滿額優惠 applied to this order (行銷活動). */
   threshold?: { promotionId: string; name: string; membersOnly: boolean; minAmount: string; discount: string; freeShipping: boolean; waivedShippingFee: string };
   /** 點數贈點 preview (members): points this order would earn with the bonus. Display only. */
@@ -103,14 +106,18 @@ export function validateReleasePricing(q: SkuQuote): void {
   const p=q.pricing;if(!p)return;
   // v2 = same single-ceiling math under the 8-day completion policy; v1 kept for quotes issued before it.
   if(!['integer-ceiling-v1','integer-ceiling-v2'].includes(p.version)||!Number.isSafeInteger(p.discountBps)||p.discountBps<0||p.discountBps>10000||p.exactDiscountedCentsDenominator!=='10000')throw Error('報價政策無法驗證');
-  const fields=[p.itemsSubtotal,p.subtotal,p.shippingFee,p.total,p.discountAmount,p.roundingAdjustment,...(p.promotionDiscount!==undefined?[p.promotionDiscount]:[])];
+  const fields=[p.itemsSubtotal,p.subtotal,p.shippingFee,p.total,p.discountAmount,p.roundingAdjustment,...(p.promotionDiscount!==undefined?[p.promotionDiscount]:[]),...(p.comboDiscount!==undefined?[p.comboDiscount]:[])];
   if(!fields.every(isCanonicalMoney))throw Error('報價金額無法驗證');
   // 滿額優惠: whole NT$, taken off after the ceiling; the quote names it, and only then.
   const promo=p.promotionDiscount===undefined?0n:parseMoneyToCents(p.promotionDiscount);
   const expectedPromo=q.threshold?parseMoneyToCents(q.threshold.discount):0n;
   if(promo<0n||promo%100n!==0n||promo!==expectedPromo)throw Error('滿額優惠無法驗證');
+  // 優惠組合: whole NT$; the combos, the line shares and the pricing all name the same amount.
+  const combo=p.comboDiscount===undefined?0n:parseMoneyToCents(p.comboDiscount);
+  const named=(q.combos??[]).reduce((n,c)=>n+(isCanonicalMoney(c.discount)?parseMoneyToCents(c.discount):-1n),0n),shares=(q.comboLines??[]).reduce((n,x)=>n+(isCanonicalMoney(x)?parseMoneyToCents(x):-1n),0n);
+  if(combo<0n||combo%100n!==0n||named!==combo||shares!==combo)throw Error('組合優惠無法驗證');
   const original=q.lines.reduce((sum,line)=>sum+parseMoneyToCents(line.subtotal??'0.00'),0n),numerator=original*BigInt(10000-p.discountBps),rounded=((numerator+999999n)/1000000n)*100n;
-  if(q.lines.some(line=>[line.regularPrice,line.memberPrice,line.unitPrice].some(price=>price!==null&&parseMoneyToCents(price)%100n!==0n))||parseMoneyToCents(p.shippingFee)%100n!==0n||parseMoneyToCents(p.itemsSubtotal)!==original||p.exactDiscountedCentsNumerator!==String(numerator)||parseMoneyToCents(p.subtotal)!==rounded-promo||parseMoneyToCents(p.total)!==rounded-promo+parseMoneyToCents(p.shippingFee)||parseMoneyToCents(p.discountAmount)!==original-numerator/10000n||parseMoneyToCents(p.roundingAdjustment)!==rounded-numerator/10000n||q.subtotal!==p.subtotal||q.total!==p.total||q.shippingFee!==p.shippingFee)throw Error('報價進位結果無法驗證');
+  if(q.lines.some(line=>[line.regularPrice,line.memberPrice,line.unitPrice].some(price=>price!==null&&parseMoneyToCents(price)%100n!==0n))||parseMoneyToCents(p.shippingFee)%100n!==0n||parseMoneyToCents(p.itemsSubtotal)!==original||p.exactDiscountedCentsNumerator!==String(numerator)||parseMoneyToCents(p.subtotal)!==rounded-combo-promo||parseMoneyToCents(p.total)!==rounded-combo-promo+parseMoneyToCents(p.shippingFee)||parseMoneyToCents(p.discountAmount)!==original-numerator/10000n||parseMoneyToCents(p.roundingAdjustment)!==rounded-numerator/10000n||q.subtotal!==p.subtotal||q.total!==p.total||q.shippingFee!==p.shippingFee)throw Error('報價進位結果無法驗證');
 }
 export function validateCart(r: SkuCartDto, owner: string): SkuCartDto {
   if (
@@ -336,6 +343,34 @@ export class SkuCartStore {
       return;
     }
     this.set(s.skuId, (this.lines().find((x) => x.skuId === s.skuId)?.quantity || 0) + q);
+  }
+  /**
+   * 組合價 「整組加入購物車」: every option of the set in one step (members: one cart request, so the set is all or nothing).
+   * Returns false when nothing was added (the reason is in error()).
+   */
+  addSet(parts: { family: PublicFamily; sku: PublicSku; quantity: number }[]): boolean {
+    if (this.orderPending() || !this.enabled() || this.busy() || this.loading() || !parts.length) return false;
+    if (parts.some((p) => p.family.productKind !== 'fixed_physical' || p.sku.availability !== 'available' || !p.family.skus.some((x) => x.skuId === p.sku.skuId))) {
+      this.error.set('組合中有商品目前無法購買');
+      return false;
+    }
+    const have = (skuId: string) => (this.owner ? this.lines() : this.guests).find((x) => x.skuId === skuId)?.quantity || 0;
+    if (parts.some((p) => !Number.isInteger(p.quantity) || p.quantity < 1 || have(p.sku.skuId) + p.quantity > p.sku.maxQuantity)) {
+      this.error.set('組合中有商品數量超出目前可供應量');
+      return false;
+    }
+    this.error.set('');
+    if (!this.owner) {
+      for (const p of parts) this.add(p.family, p.sku, p.quantity);
+      this.message.set('已將整組加入購物車');
+      return true;
+    }
+    if (!this.revision() || this.pendingMerge()) {
+      this.error.set('請先讀取購物車並處理訪客合併');
+      return false;
+    }
+    this.write('/cart/merge', { items: parts.map((p) => ({ skuId: p.sku.skuId, quantity: have(p.sku.skuId) + p.quantity })), expectedRevision: this.revision() });
+    return true;
   }
   set(skuId: string, quantity: number) {
     if (this.orderPending()) return;

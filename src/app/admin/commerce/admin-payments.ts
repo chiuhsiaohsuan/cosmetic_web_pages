@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, Injector, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -36,7 +37,7 @@ export class AdminPayments {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  readonly notice = fadingNotice();
   readonly filter = signal<Filter>('reported');
   readonly openId = signal<string | null>(null);
   readonly detail = signal<CommerceOrderDetail | null>(null);

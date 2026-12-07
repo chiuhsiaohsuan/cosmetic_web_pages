@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 ﻿import { Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
 import { DecimalPipe, JsonPipe } from '@angular/common';
 import { ViewChild } from '@angular/core';
@@ -61,7 +62,7 @@ export class AdminPoints implements OnInit {
   ruleUnknown = signal(false);
   ruleIdentityChanged = signal(false);
   selectedRule = signal<string | null>(null);
-  ruleNotice = signal('');
+  ruleNotice = fadingNotice();
   pendingRule: PendingRule | null = null;
   draftName = '';
   itemError = signal('');

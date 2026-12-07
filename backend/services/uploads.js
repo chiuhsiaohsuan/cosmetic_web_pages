@@ -15,7 +15,7 @@ function invalid(message, status = 400) {
 function resolveStored(image, storageRoot = root) {
   if (typeof image !== 'string') return null;
   const relative = image.replace(/^\/?uploads\//, '');
-  if (!/^(products|articles|product-detail-images|home-banners)\/[a-zA-Z0-9_.-]+$/.test(relative))
+  if (!/^(products|articles|product-detail-images|home-banners|storefront)\/[a-zA-Z0-9_.-]+$/.test(relative))
     return null;
   const target = path.resolve(storageRoot, relative);
   return target.startsWith(storageRoot + path.sep) ? target : null;

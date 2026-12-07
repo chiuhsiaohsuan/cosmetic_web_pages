@@ -191,6 +191,13 @@
         @else if (h.reached) { 已達「{{ h.reached.name }}」（{{ h.reached.text }}），結帳時自動折抵。 }
       </p>
     }
+    @if (!checkout() && comboHint(); as h) {
+      <p class="threshold-hint combo-hint" role="status">
+        @if (h.reached.length) { 已符合{{ h.reached.join('、') }}，結帳時自動折抵。 }
+        @if (h.next) { {{ h.next }}。 }
+        <a routerLink="/offers">看所有優惠組合 →</a>
+      </p>
+    }
     @if (!store.logged()) {
       @if (store.lines().length) {
         <aside class="cart-total guest-total">
@@ -332,8 +339,14 @@
               </div>
               <div>
                 <dt>{{ q.pricing ? '會員與活動優惠' : '會員折扣' }}</dt>
-                <dd>− NT$ {{ quoteDiscount(q.regularSubtotal, q.subtotal, q.pricing?.promotionDiscount) | number: '1.0-0' }}</dd>
+                <dd>− NT$ {{ quoteDiscount(q.regularSubtotal, q.subtotal, q.pricing?.promotionDiscount, q.pricing?.comboDiscount) | number: '1.0-0' }}</dd>
               </div>
+              @for (c of q.combos ?? []; track c.promotionId) {
+                <div class="combo-line">
+                  <dt>{{ c.kind === 'bundle' ? '組合價' : '搭配優惠' }}（{{ c.name }}{{ c.sets > 1 ? ' × ' + c.sets + ' 組' : '' }}）</dt>
+                  <dd>− NT$ {{ c.discount | number: '1.0-0' }}</dd>
+                </div>
+              }
               @if (q.threshold; as t) {
                 @if (+t.discount > 0) {
                   <div class="threshold-line">

@@ -83,6 +83,7 @@
             @if(productOpen()){
                 <div id="product-navigation" class="submenu product-links business-links mobile-open">
                     @for(division of divisions();track division.slug){<a [routerLink]="['/products',division.slug]" (click)="closeMenu()"><strong>{{division.name}}</strong><small>{{division.description}}</small></a>}
+                    @if(hasCombos()){<a routerLink="/offers" (click)="closeMenu()"><strong>優惠組合</strong><small>組合價與任選優惠</small></a>}
                 </div>
             }
         </div>

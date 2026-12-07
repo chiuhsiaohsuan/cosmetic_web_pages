@@ -65,3 +65,19 @@ a:focus-visible {
 .sf-price-tag.promo { background: var(--promo-gold-soft); color: var(--promo-gold-ink); }
 .sf-price-off { margin-left: 10px; padding: 2px 8px 1px; border: 1px solid #cdb98f; border-radius: 2px; color: var(--promo-gold-ink); font-family: var(--font-heading, serif); font-size: 12px; font-weight: 600; letter-spacing: .12em; vertical-align: middle; }
 .sf-price-sub.member-offer { color: var(--promo-gold-ink); }
+
+/* 優惠組合 on the product page */
+.sf-combos { margin: 40px 0 8px; }
+.sf-combos-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e6e1d4; }
+.sf-combos-head h2 { margin: 0; font-size: 20px; }
+.sf-combos-head a { color: var(--color-brand-strong); font-size: 14px; }
+.sf-combos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+@media (max-width: 600px) { .sf-combos-grid { grid-template-columns: 1fr; } }
+
+/* 優惠組合 on the product page */
+.sf-combos { margin: 40px 0 8px; }
+.sf-combos-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e6e1d4; }
+.sf-combos-head h2 { margin: 0; font-size: 20px; }
+.sf-combos-head a { color: var(--color-brand-strong); font-size: 14px; }
+.sf-combos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+@media (max-width: 600px) { .sf-combos-grid { grid-template-columns: 1fr; } }

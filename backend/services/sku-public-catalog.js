@@ -55,7 +55,7 @@ function amount(value) {
 }
 const assetUrl = (id) => (id ? '/api/v2/catalog/assets/' + V.id(String(id), 'asset') : null);
 function options(query) {
-  V.fields(query, ['division', 'groupId', 'categoryId', 'q', 'sort', 'cursor', 'limit', 'featured', 'skinType', 'tag']);
+  V.fields(query, ['division', 'groupId', 'categoryId', 'q', 'sort', 'cursor', 'limit', 'featured', 'skinType', 'tag', 'combo']);
   const result = {
     division: query.division || '',
     groupId: query.groupId ? V.id(query.groupId) : '',
@@ -68,6 +68,8 @@ function options(query) {
     ...(query.skinType ? { skinType: query.skinType } : {}),
     // 前台展示: products carrying a 商品標籤 (快速選購 catalog).
     ...(query.tag ? { tag: V.id(query.tag) } : {}),
+    // 行銷活動 搭配優惠 (058/059): the products a running 任選 promotion covers (its 選購 page).
+    ...(query.combo ? { combo: V.id(query.combo) } : {}),
   };
   if ((result.featured && result.featured !== '1') || (result.skinType && !V.SKIN_TYPES.includes(result.skinType)))
     V.fail('SKU_QUERY_INVALID', '商品查詢條件不正確', 400);
@@ -168,6 +170,15 @@ function filters(o) {
     sql += ' AND EXISTS(SELECT 1 FROM product_tag_items ti JOIN product_tags tt ON tt.id=ti.tag_id AND tt.is_active=1 WHERE ti.family_id=f.id AND ti.tag_id=CAST(? AS UNSIGNED))';
     args.push(o.tag);
   }
+  if (o.combo) {
+    // Same range rule as checkout (promotion-rules.covers): the whole site, or a 事業部 / 分類 / 商品 / 商品標籤 target.
+    sql += ` AND EXISTS(SELECT 1 FROM promotions pm WHERE pm.id=CAST(? AS UNSIGNED) AND pm.kind='mix_match' AND pm.is_enabled=1
+AND pm.starts_at<=UTC_TIMESTAMP(3) AND pm.ends_at>UTC_TIMESTAMP(3) AND (pm.scope='all' OR EXISTS(SELECT 1 FROM promotion_targets pt WHERE pt.promotion_id=pm.id
+AND ((pt.target_type='family' AND pt.target_id=f.id) OR (pt.target_type='category' AND pt.target_id=f.category_id)
+OR (pt.target_type='division' AND pt.target_id=f.division_id)
+OR (pt.target_type='tag' AND EXISTS(SELECT 1 FROM product_tag_items cti WHERE cti.family_id=f.id AND cti.tag_id=pt.target_id))))))`;
+    args.push(o.combo);
+  }
   if (o.skinType) {
     sql += " AND JSON_CONTAINS(f.content_layout,JSON_QUOTE(?),'$.skinTypes')";
     args.push(o.skinType);
@@ -237,6 +248,12 @@ async function hydrate(c, rows, quantityPreviewLimit) {
   // 行銷活動: the promotions running now, read once for the whole page; 前台展示: the products' 商品標籤.
   const promotions = await E.activePricePromotions(c);
   const tags = await require('./storefront').tagsForFamilies(c, rows.map((r) => String(r.family_id)));
+  // 打折 by 商品標籤 (059) counts every tag a product carries, shown or not; read only when such a promotion runs.
+  const tagIdsOf = new Map();
+  if (promotions.some((p) => [...p.targets].some((t) => t.startsWith('tag:')))) {
+    const [items] = await c.query('SELECT CAST(family_id AS CHAR) AS family_id,CAST(tag_id AS CHAR) AS tag_id FROM product_tag_items WHERE family_id IN (?)', [rows.map((r) => String(r.family_id))]);
+    for (const i of items) tagIdsOf.set(i.family_id, [...(tagIdsOf.get(i.family_id) ?? []), i.tag_id]);
+  }
   const ids = rows.map((r) => V.id(String(r.family_id))),
     marks = ids.map(() => 'CAST(? AS UNSIGNED)').join(',');
   const [families] = await c.query(
@@ -260,7 +277,7 @@ async function hydrate(c, rows, quantityPreviewLimit) {
       .filter((s) => String(s.family_id) === String(row.family_id))
       .map((s) => skuDto(s, quantityPreviewLimit))
       .map((sku) => ({ ...sku, promotion: general && promotions.length
-        ? E.bestOffers(promotions, { skuId: sku.skuId, familyId: String(row.family_id), categoryId: String(f.category_id), divisionId: String(f.division_id), regularCents: M.parseMoneyToCents(sku.regularPrice) })
+        ? E.bestOffers(promotions, { skuId: sku.skuId, familyId: String(row.family_id), categoryId: String(f.category_id), divisionId: String(f.division_id), tagIds: tagIdsOf.get(String(row.family_id)) ?? [], regularCents: M.parseMoneyToCents(sku.regularPrice) })
         : { all: null, members: null } }));
     if (String(items.length) !== count(row.variant_count))
       V.fail('SKU_CATALOG_DATA_INVALID', '商品規格查詢結果不一致', 503);

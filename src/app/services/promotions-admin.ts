@@ -2,10 +2,15 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../enviroments/enviroment';
 
-export type PromotionKind = 'percent_off' | 'sale_price' | 'threshold' | 'bonus_points';
+export type PromotionKind = 'percent_off' | 'sale_price' | 'threshold' | 'bonus_points' | 'mix_match' | 'bundle';
 export type PromotionStatus = 'scheduled' | 'active' | 'ended' | 'disabled';
-export interface PromotionTarget { type: 'division' | 'category' | 'family'; id: string; }
+/** tag: 商品標籤 (搭配優惠 only, schema 059). */
+export interface PromotionTarget { type: 'division' | 'category' | 'family' | 'tag'; id: string; }
 export interface PromotionPrice { skuId: string; price: number; }
+/** 組合價: one option of the set and how many of it. */
+export interface BundleItem { skuId: string; quantity: number; }
+/** As the admin API returns it: with the option's name and current prices. */
+export interface BundleItemView extends BundleItem { familyName: string; label: string; regularPrice: number | null; memberPrice: number | null; }
 /** What the admin edits (and the API stores). Money is in whole NT$; times are ISO strings. */
 export interface PromotionInput {
   name: string;
@@ -19,6 +24,10 @@ export interface PromotionInput {
   freeShipping?: boolean;
   bonusPoints?: number | null;
   pointsMultiplier?: number | null;
+  /** 搭配優惠: items per set. */
+  minQuantity?: number | null;
+  /** 搭配優惠 (per set) or 組合價: the price of one set. */
+  setPrice?: number | null;
   badgeText?: string;
   bannerText?: string;
   sideTitle?: string;
@@ -28,14 +37,16 @@ export interface PromotionInput {
   enabled: boolean;
   targets?: PromotionTarget[];
   prices?: PromotionPrice[];
+  items?: BundleItem[];
 }
-export interface Promotion extends Required<Omit<PromotionInput, 'targets' | 'prices'>> {
+export interface Promotion extends Required<Omit<PromotionInput, 'targets' | 'prices' | 'items'>> {
   id: string;
   status: PromotionStatus;
   version: string;
   updatedAt: string;
   targets: PromotionTarget[];
   prices: PromotionPrice[];
+  items: BundleItemView[];
 }
 export interface PreviewRow {
   familyId: string; familyName: string; skuId: string; code: string; label: string;
@@ -71,6 +82,8 @@ export const KIND_LABEL: Record<PromotionKind, string> = {
   sale_price: '指定商品特價',
   threshold: '滿額優惠',
   bonus_points: '點數贈點',
+  mix_match: '搭配優惠',
+  bundle: '組合價',
 };
 export const STATUS_LABEL: Record<PromotionStatus, string> = { scheduled: '排程中', active: '進行中', ended: '已結束', disabled: '已停用' };
 
@@ -91,5 +104,15 @@ function body(p: Promotion): string {
       return `滿 ${money(p.minAmount ?? 0)} ` + [p.discountAmount ? `折 ${money(p.discountAmount)}` : '', p.freeShipping ? '免運' : ''].filter(Boolean).join('・');
     case 'bonus_points':
       return `${p.minAmount ? `滿 ${money(p.minAmount)} ` : ''}${p.bonusPoints ? `加贈 ${p.bonusPoints.toLocaleString('en-US')} 點` : `點數 ${p.pointsMultiplier} 倍`}`;
+    case 'mix_match':
+      return `${p.scope === 'all' ? '全館' : `指定 ${p.targets.length} 個範圍`}任選 ${p.minQuantity} 件` + mixReward(p);
+    case 'bundle':
+      return `${p.items.reduce((n, x) => n + x.quantity, 0)} 件組合價 ${money(p.setPrice ?? 0)}`;
   }
+}
+/** 搭配優惠 reward text: 「 9 折」「折 NT$ 200」「 NT$ 1,000」. */
+export function mixReward(p: { percentOffBps?: number | null; discountAmount?: number | null; setPrice?: number | null }): string {
+  if (p.percentOffBps) { const zhe = zheFromBps(p.percentOffBps); return ` ${zhe % 10 === 0 ? zhe / 10 : zhe} 折`; }
+  if (p.discountAmount) return `折 ${money(p.discountAmount)}`;
+  return ` ${money(p.setPrice ?? 0)}`;
 }

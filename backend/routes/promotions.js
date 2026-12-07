@@ -9,6 +9,12 @@ function createPromotionAdminRouter({ pool, verifyToken, verifyAdmin }) {
     catch (e) {
       if (e.status) return res.status(e.status).json({ code: e.code, message: e.message });
       // Before schema 054 is applied the tables do not exist: say so instead of a generic failure.
+      // 058 (優惠組合) adds two columns and promotion_bundle_items.
+      if (e.code === 'ER_BAD_FIELD_ERROR' || (e.code === 'ER_NO_SUCH_TABLE' && /promotion_bundle_items/.test(e.message || '')))
+        return res.status(503).json({ code: 'PROMOTION_SCHEMA_MISSING', message: '資料庫尚未套用 058（優惠組合）' });
+      // 059 adds the 'tag' target type (搭配優惠 by 商品標籤); before it the value is refused as truncated.
+      if (e.code === 'WARN_DATA_TRUNCATED' && /target_type/.test(e.message || ''))
+        return res.status(503).json({ code: 'PROMOTION_SCHEMA_MISSING', message: '資料庫尚未套用 059（商品標籤範圍）' });
       if (e.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ code: 'PROMOTION_SCHEMA_MISSING', message: '資料庫尚未套用 054（行銷活動）' });
       console.error('promotions failed:', e.code || e.message);
       res.status(503).json({ code: 'PROMOTIONS_UNAVAILABLE', message: '行銷活動暫時無法使用，請稍後再試' });
@@ -36,6 +42,18 @@ function createPromotionPublicRouter({ pool }) {
       console.error('promotion announcements failed:', e.code || e.message);
       res.set('Cache-Control', 'no-store');
       res.json({ items: [] }); // announcements are decoration: never break a page over them
+    }
+  });
+  /** 優惠組合 running now (組合價 with their options, 搭配優惠 with their range); ?familyId= narrows to one product. */
+  router.get('/combos', async (req, res) => {
+    try {
+      const familyId = typeof req.query.familyId === 'string' && /^[1-9]\d{0,18}$/.test(req.query.familyId) ? req.query.familyId : null;
+      res.set('Cache-Control', 'public, max-age=60');
+      res.json({ items: await require('../services/promotion-engine').publicCombos(pool, { familyId }) });
+    } catch (e) {
+      console.error('promotion combos failed:', e.code || e.message);
+      res.set('Cache-Control', 'no-store');
+      res.json({ items: [] }); // decoration: checkout decides on the server
     }
   });
   return router;

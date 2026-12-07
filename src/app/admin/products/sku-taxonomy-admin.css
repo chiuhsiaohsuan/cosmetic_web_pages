@@ -139,3 +139,24 @@ button.link {
 @media (max-width: 720px) {
   .group-block { grid-template-columns: 1fr; }
 }
+
+/* 快速設定: 排序 / 啟用 / 前台選單 save when changed */
+.view-switch { display: inline-flex; justify-self: start; width: max-content; margin: 4px 0 14px; border: 1px solid #cdd8cf; border-radius: 999px; overflow: hidden; }
+:host .view-switch button { min-height: 34px; padding: 4px 18px; border: 0 !important; border-radius: 0 !important; background: #fff !important; color: #2f5a3c !important; font-size: 14px; cursor: pointer; }
+:host .view-switch button.on { background: #2f5a3c !important; color: #fff !important; }
+.quick-hint { margin: 0 0 10px; color: #5f6b5c; font-size: 14px; }
+.quick-wrap { overflow-x: auto; }
+.quick-table { width: 100%; border-collapse: collapse; background: #fff; font-size: 14px; }
+.quick-table th, .quick-table td { padding: 8px 10px; border-bottom: 1px solid #e6ebe6; text-align: center; vertical-align: middle; }
+.quick-table th { background: #f4f7f3; color: #3c4a40; font-weight: 600; white-space: nowrap; }
+.quick-table tr.lv-division td { background: #f9fbf8; }
+.quick-table tr.lv-division td.name { font-weight: 700; }
+.quick-table tr.lv-group td.name span { font-weight: 600; }
+.quick-table tr.lv-category td.name span::before { content: '└ '; color: #9aa69c; }
+.quick-table input.sort { width: 72px; padding: 4px 6px; border: 1px solid #cdd8cf; border-radius: 6px; text-align: center; }
+.quick-table input[type=checkbox] { width: 18px; height: 18px; accent-color: #2f5a3c; }
+.save-cell { min-width: 110px; white-space: nowrap; }
+.save-cell .saving { color: #7a6a2c; }
+.save-cell .saved { color: #2f6b43; }
+.save-cell .failed { color: #a23b2f; }
+:host .save-cell .retry { margin-left: 6px; padding: 2px 10px; min-height: 0; border: 1px solid #c9a9a4 !important; border-radius: 999px !important; background: #fff !important; color: #a23b2f !important; font-size: 13px; cursor: pointer; }

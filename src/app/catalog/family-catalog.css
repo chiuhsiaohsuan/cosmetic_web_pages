@@ -309,3 +309,17 @@ input:focus-visible {
   color: var(--catalog-muted); font: inherit; font-size: 13px; cursor: pointer;
 }
 .tag-filter button:hover { color: var(--catalog-ink); }
+
+/* 商品類型 / 商品分類 band: lined up with the product column. With the 選購指南 beside the products it starts where the
+   products start (guide 196px + gap 56px); without the guide the products use the full width, and so does the band. */
+@media (min-width: 1200px) {
+  .products:has(app-quick-catalog.has-content) .catalog-navigation { margin-left: 252px; }
+}
+
+/* 優惠組合 the product belongs to: a quiet gold line under the price (the card's corners already hold %OFF and the tag). */
+.combo-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0 0; color: var(--promo-gold-ink, #6b5213);
+  font-size: 13px; letter-spacing: .04em; line-height: 1.5;
+}
+.combo-kicker { padding: 1px 8px; border: 1px solid var(--promo-gold-line, #e4d3a6); border-radius: 999px; background: var(--promo-gold-soft, #f8efd9); font-size: 11px; letter-spacing: .1em; }
+.combo-more { color: #8a7a52; font-size: 12px; }

@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, inject, signal, ViewChild, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AdminState, adminReadError } from '../admin-state';
@@ -20,7 +21,7 @@ export class AdminNews {
   saving = signal(false);
   editorOpen = signal(false);
   formError = signal('');
-  message = signal('');
+  message = fadingNotice();
   needsReview = signal(false);
   readonly uncertainMessage = '操作結果不明，請關閉視窗並重新讀取列表核對，不要重複提交。';
   private writeError(error: any, fallback: string): string {

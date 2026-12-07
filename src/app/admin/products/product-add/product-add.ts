@@ -1,3 +1,4 @@
+import { fadingNotice } from '../../admin-notice';
 import { Component, ElementRef, inject, signal, OnDestroy, HostListener } from '@angular/core';
 import { dialogs } from '../../../shared/dialog';
 import { focusFirstInvalid } from '../../../shared/form-guard';
@@ -130,7 +131,7 @@ export class ProductAdd implements OnDestroy {
   createdProductId = signal<number | null>(null);
   demoProductId = signal<number | null>(null);
   dirty = signal(false);
-  message = signal('');
+  message = fadingNotice();
   attempted = signal(false);
   rowImages = new Map<FormGroup, { file: File; url: string; data: string }>();
   private imageSerial = new Map<object, number>();

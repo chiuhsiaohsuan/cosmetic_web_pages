@@ -2,6 +2,7 @@ import { contactOf } from '../shared/member-contact';
 import { sumMoney, multiplyMoney, subtractMoney } from '../shared/money';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { PromotionAnnouncement, PromotionAnnouncementsApi } from '../shared/promotion-announcements';
+import { ComboOffer, PromotionCombosApi, comboHints } from '../shared/promotion-combos';
 import { CartService } from '../services/cart';
 import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { focusFirstInvalid } from '../shared/form-guard';
@@ -155,10 +156,20 @@ export class SkuCartPage {
       next: next ? { name: next.name, text: text(next), missing: next.minAmount - goods } : null,
     };
   });
+  private combos = toSignal(inject(PromotionCombosApi).all$, { initialValue: [] as ComboOffer[] });
+  /** 優惠組合 hint under the cart (display only; the order summary shows what checkout applies). */
+  readonly comboHint = computed(() => {
+    const lines = this.store.lines();
+    if (!lines.length || !this.combos().length) return null;
+    const h = comboHints(this.combos(), lines.map((l) => ({ skuId: l.skuId, familyId: l.familyId ?? '', quantity: l.quantity, name: l.name, onPromotion: !!l.promotion })), this.viewerIsMember());
+    return h.reached.length || h.next ? h : null;
+  });
   regularSubtotal() { return sumMoney(this.store.lines().map(line => multiplyMoney(line.regularPrice ?? '0.00', line.quantity))); }
   discount() { return subtractMoney(this.regularSubtotal(), this.subtotal()); }
-  /** Member and price-promotion savings; the 滿額 discount (shown on its own line) is added back. */
-  quoteDiscount(regular: string, subtotal: string, promotionDiscount?: string) { return subtractMoney(regular, promotionDiscount ? sumMoney([subtotal, promotionDiscount]) : subtotal); }
+  /** Member and price-promotion savings: everything off the regular prices except 優惠組合 and 滿額 (shown on their own lines). */
+  quoteDiscount(regular: string, subtotal: string, promotionDiscount?: string, comboDiscount?: string) {
+    return subtractMoney(regular, sumMoney([subtotal, promotionDiscount ?? '0.00', comboDiscount ?? '0.00']));
+  }
   recipient(): QuoteRecipient {
     if (this.isStorePickup()) {
       const s = this.storePickup;

@@ -22,6 +22,7 @@ const STATIC_PAGES = [
   ['/products/beauty', '0.8', 'weekly'],
   ['/products/food', '0.8', 'weekly'],
   ['/products/agriculture', '0.8', 'weekly'],
+  ['/offers', '0.8', 'daily'],
   ['/services', '0.9', 'weekly'],
   ['/blog', '0.8', 'weekly'],
   ['/analysis', '0.7', 'monthly'],

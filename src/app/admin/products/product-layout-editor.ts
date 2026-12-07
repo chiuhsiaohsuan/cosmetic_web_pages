@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, input, output, signal, inject, OnInit } from '@angular/core';
 import { dialogs } from '../../shared/dialog';
 import { FormsModule } from '@angular/forms';
@@ -40,7 +41,7 @@ export class ProductLayoutEditor implements OnInit {
     return true;
   }
   selection = '';
-  message = signal('');
+  message = fadingNotice();
   error = signal('');
   working = signal(false);
   savingTemplate = signal(false);

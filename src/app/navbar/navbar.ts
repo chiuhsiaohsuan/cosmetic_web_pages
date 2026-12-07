@@ -8,7 +8,9 @@ import {
   DestroyRef,
 } from '@angular/core';
 import { RouterLink, Router, NavigationEnd } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
+import { PromotionCombosApi } from '../shared/promotion-combos';
 import { BUSINESS_DIVISIONS } from '../shared/business-divisions';
 import { AuthService } from '../services/auth';
 import { CartService } from '../services/cart';
@@ -28,6 +30,8 @@ export class Navbar implements OnInit {
   releaseUI=inject(COMMERCE_RELEASE_UI);
   /** Only divisions the back office has switched on (啟用 + 顯示在前台選單); none are listed until the API answers. */
   divisions=signal<{ slug: string; name: string; description: string }[]>([]);
+  /** 優惠組合 link under 商品與服務, only while a combo is running. */
+  readonly hasCombos = toSignal(inject(PromotionCombosApi).all$.pipe(map((x) => x.length > 0)), { initialValue: false });
   private catalog=inject(CatalogApi);
   private suppressProductHover=false;
   openProducts(){if(!this.suppressProductHover&&window.innerWidth>1024&&window.matchMedia('(hover:hover)').matches)this.productOpen.set(true);}

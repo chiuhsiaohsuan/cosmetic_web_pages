@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -72,7 +73,7 @@ export class SkuFamilyEditor implements OnDestroy {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  readonly notice = fadingNotice();
   readonly isEdit = signal(false);
   /** Product page content (basic-info rows and tabbed blocks). */
   readonly layout = signal<ContentLayout>(layoutFromTemplate('beauty'));

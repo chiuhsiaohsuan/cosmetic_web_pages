@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 ﻿import {
   Component,
   DestroyRef,
@@ -59,7 +60,7 @@ export class AdminPointsMall {
   loading = signal(false);
   saving = signal(false);
   error = signal('');
-  message = signal('');
+  message = fadingNotice();
   editor = signal(false);
   uncertain = signal(false);
   original: MallSetting | null = null;

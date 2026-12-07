@@ -413,3 +413,10 @@ test('前台展示: before 056 products simply have no tags', async () => {
   const item = (await R.list({ query }, {}, settings)).items[0];
   assert.deepEqual([item.tag, item.tagIds], [null, []]);
 });
+
+test('搭配優惠 選購頁: the list takes a promotion id (combo) and checks it like other ids', () => {
+  const C = require('../services/sku-public-catalog');
+  assert.equal(C.options({ combo: '12' }).combo, '12');
+  assert.throws(() => C.options({ combo: '1 OR 1=1' }));
+  assert.throws(() => C.options({ combo: '0' }));
+});

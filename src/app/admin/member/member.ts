@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Subscription, take, timeout, throwIfEmpty } from 'rxjs';
 import { AdminState, adminReadError } from '../admin-state';
 import { Component, signal, computed, ViewChild, ElementRef, DestroyRef, inject } from '@angular/core';
@@ -132,7 +133,7 @@ export class AdminMemberComponent {
   actionPending = signal<{ user: any; kind: 'status' | 'delete' } | null>(null);
   saving = signal(false);
   actionError = signal('');
-  message = signal('');
+  message = fadingNotice();
   @ViewChild('memberActionDialog', { static: true }) private actionDialog!: ElementRef<HTMLDialogElement>;
   @ViewChild('memberListTitle', { static: true }) private listTitle!: ElementRef<HTMLElement>;
   changeStatus(user: any) { this.beginAction(user, 'status'); }

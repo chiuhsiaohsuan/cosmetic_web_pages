@@ -95,6 +95,19 @@
       - **驗證：** 900 仍為 tables 97、fk 190、checks 118；`sudo mysql -N -e "SELECT COLUMN_TYPE FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='product_tags' AND column_name='shape'"` 應顯示 `enum('ribbon','label','pill','outline')`。
       - **回退：** 舊版後端不讀 shape，不需要回退。若一定要回退，須先把新顏色改回 green / gold / neutral，再 `ALTER TABLE cosmetic_v2.product_tags DROP COLUMN shape, MODIFY tone enum('green','gold','neutral') NOT NULL DEFAULT 'green';`。
       - **演練站已驗證（2026-12-07）：** 套用後 tables 97、checks 118，既有兩個標籤保留原顏色並為直式書籤；四種樣式在商品列表（電腦、手機）與商品頁皆正確顯示；批次加上 / 移除標籤正常。
+- [ ] **058 優惠組合（2026-12-07 新增，baseline-14，增量升級）：** 行銷活動新增兩種類型：「搭配優惠」`mix_match`（指定範圍任選 N 件，每組打折、折抵金額或固定價格擇一）與「組合價」`bundle`（指定規格與數量配成一組，以組合價販售）。`promotions` 新增 `min_quantity`、`set_price` 兩欄，`chk_promotions_kind_values` 以同名重建（原四種類型的規則一字未改，只附加新規則）；新增 `promotion_bundle_items`（+1 表、+2 FK、+1 CHECK），站台帳號 SELECT／INSERT／DELETE。訂單仍是一個規格一列、各自扣庫存；組合折扣分攤進各列的 `goods_paid_snapshot`，退款以折後實付計算。
+      - **時機：** 057 之後、在主機部署含「優惠組合」的後端**之前**執行。後端若先上也不會壞：結帳與前台視為沒有優惠組合，其餘活動照常；只有後台「行銷活動」頁會顯示「資料庫尚未套用 058」，所以請先套用 058 再重啟。
+      - **指令（root，socket）：** `echo "5c4d5440804c7d9aa3b0f25c0a5f93d86ade3b6da1be5f0140dee984c3489357  backend/schema/cosmetic_v2/058-combo-promotions.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/058-combo-promotions.sql`。
+      - **驗證：** 900 為 tables 98、fk 192、checks 119；`sudo mysql -N -e "SELECT COLUMN_TYPE FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='promotions' AND column_name='kind'"` 應包含 `'mix_match','bundle'`。
+      - **回退：** 舊版後端不讀新類型與新欄位，不需要回退。若一定要回退，須先確認沒有 mix_match／bundle 活動（有的話不能刪，因訂單快照會引用），再刪除 `promotion_bundle_items`、以 054 的原條件重建 `chk_promotions_kind_values`、移除兩欄並把 `kind` 改回四種。
+      - **演練站已驗證（2026-12-07）：** 套用後 tables 98、fk 192、checks 119，站台權限 99 表／67 可寫；CHECK 擋下「搭配優惠同時設兩種獎勵」「組合價設指定範圍」「打折活動帶組合價」三種錯誤資料。後台建立「玫瑰精華雙入組」（30ml＋50ml 組合價 1,900）與「精華任選 2 件 NT$ 1,500」；會員在商品頁按「整組加入購物車」，再加 2 件 30ml，購物車提示兩個優惠都已符合；報價為會員優惠 −270、組合價 −170、搭配優惠 −80、滿額 −100、免運，應付 3,300；成立訂單 #20，兩列實付 2,160／1,140（合計 3,300），各規格分別扣庫存。
+- [ ] **059 選購指南自訂、小卡片圖示／圖片、搭配優惠依商品標籤（2026-12-07 新增，baseline-15，增量升級）：** `promotion_targets.target_type` 增加 `tag`（搭配優惠可指定「帶有某商品標籤的商品」）；新增 `storefront_catalog_sections`（選購指南自訂區塊：精選標籤／某事業部的分類／自訂連結，可設預設展開或收合；+1 表、+1 FK、+1 CHECK）；`storefront_blocks` 新增 `icon`、`image_path`、`section_id`（+1 FK、+1 CHECK：圖示與圖片擇一、只有小卡片可帶、只有連結可指定區塊）。站台帳號對新表 SELECT／INSERT／UPDATE／DELETE。不涉及價格、庫存、訂單資料。
+      - **時機：** 058 之後、重啟含本次功能的後端之前執行（可與 058 同一次維護）。後端若先上也不會壞：前台照常顯示公告、小卡片與自動目錄；只有後台「快速選購目錄」與小卡片圖示／圖片、搭配優惠選標籤範圍時會提示「資料庫尚未套用 059」。
+      - **指令（root，socket）：** `echo "e8221a3540b071ba40b286fca8311e578cde9aa40d7693d808b362c279b99beb  backend/schema/cosmetic_v2/059-storefront-guide.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/059-storefront-guide.sql`。
+      - **上傳目錄：** 小卡片圖片存在 `UPLOAD_ROOT/storefront/`（第一次上傳時自動建立，權限同其他上傳目錄），不需另外設定。
+      - **驗證：** 900 為 tables 99、fk 194、checks 121；站台權限 100 表／68 可寫。
+      - **回退：** 舊版後端不讀新欄位與新表，不需要回退。若一定要回退：先刪除 `target_type='tag'` 的範圍列、把 `storefront_blocks` 的三欄清空後移除（連同 FK／CHECK），再刪除 `storefront_catalog_sections`，最後把 `target_type` 改回三種。
+      - **演練站已驗證（2026-12-07）：** 套用後 tables 99、fk 194、checks 121，站台權限 100 表／68 可寫。後台建立「優惠組合」標籤並點選加到兩項商品（自動儲存，列上顯示「✓ 已儲存」，頁首提示 4 秒後消失）；「改為自訂目錄」建立精選／三個事業部／更多，調整排序、把事業部設為預設收合、新增「優惠組合」連結；小卡片設定「客服對話」圖示，另新增一張上傳圖片的卡片；以「優惠組合」標籤建立搭配優惠。前台選購指南依自訂順序顯示且可收合、小卡片顯示圖示與圖片、優惠組合頁的「去選購」連到該標籤商品；會員購物車 2 件 30ml 提示「已符合」，報價：原價 1,760、會員 −180、搭配優惠（標籤）−380、滿額 −100、免運，應付 1,100（測試時暫停演練站 #5、#6、#12 並調低組合價，測完已恢復）。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 
@@ -159,7 +172,7 @@
 - [ ] 療程：時長規則、資源資格、排班。
 - [ ] 文章、新聞、Banner、網站設定與圖片：空庫不會自動帶回，逐類決定由誰重建。
 - [ ] 商城功能的開啟方式（已決定，2026-11-26）：新版前端（`main.release.ts`）只有在 `COMMERCE_RELEASE_ENABLED=true` 時才會顯示網站，而它要求 10 個 `SKU_PROD_*` 全部開啟，並且郵件、匯款說明、LINE 預約連結都已就緒。因此**不對外逐步開放**，改為在 H 節的維護窗口內一次全開，由公司 IP 完成資料建立與驗收後才對外開放。
-- [ ] `public/sitemap.xml`：開發 repo 已提交僅含 14 個靜態頁面的版本（`npm run sitemap:static`），同步後取代正式 repo 中 28 個舊測試商品網址。商品、療程、文章上架後，本機執行 `SITEMAP_API_BASE_URL=https://api.chengyi-group.com.tw/api npm run sitemap`，確認內容不含測試資料後 commit（GitHub Actions 建置不會連 API，只沿用已提交的檔案）。
+- [ ] `public/sitemap.xml`：開發 repo 已提交僅含 15 個靜態頁面（含 /offers 優惠組合頁）的版本（`npm run sitemap:static`），同步後取代正式 repo 中 28 個舊測試商品網址。商品、療程、文章上架後，本機執行 `SITEMAP_API_BASE_URL=https://api.chengyi-group.com.tw/api npm run sitemap`，確認內容不含測試資料後 commit（GitHub Actions 建置不會連 API，只沿用已提交的檔案）。
 
 ## G. 主機、程序與代理
 

@@ -138,6 +138,9 @@
               <a [routerLink]="['/products/family', f.familyId]">{{ f.name }}</a>
             </h3>
             <app-product-price class="sf-card-price" [summary]="price(f)" [promotion]="promo(f)" [compact]="true" [catalogMode]="true" />
+            @if (comboNote(f); as cn) {
+              <p class="combo-note"><span class="combo-kicker">優惠組合</span>{{ cn.text }}@if (cn.more) {<span class="combo-more">＋{{ cn.more }}</span>}</p>
+            }
           </div>
         </article>
       }

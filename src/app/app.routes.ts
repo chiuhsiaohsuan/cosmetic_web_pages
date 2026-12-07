@@ -45,6 +45,8 @@ export const routes: Routes = [
       // 訪客結帳: the link in a guest order e-mail signs the browser in as that guest buyer and opens the orders page.
       { path: 'guest-order', loadComponent: () => import('./catalog/guest-order-access').then((m) => m.GuestOrderAccess) },
       { path: 'cart', loadComponent: () => import('./catalog/sku-cart-page').then((m) => m.SkuCartEntry) },
+      { path: 'offers', loadComponent: () => import('./catalog/offers-page').then((m) => m.OffersPage) },
+      { path: 'offers/:id', loadComponent: () => import('./catalog/mix-match-page').then((m) => m.MixMatchPage) },
       { path: '', loadComponent: () => import('./member/member-layout').then(m => m.MemberLayout), children: [
         { path: 'member/profile', canActivate: [memberGuard], canDeactivate: [memberChangesGuard], loadComponent: () => import('./member/member').then((m) => m.Member) },
         { path: 'member/commerce', pathMatch: 'full', redirectTo: '/orders' },
