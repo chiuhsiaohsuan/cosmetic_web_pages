@@ -96,6 +96,14 @@
 .sf-detail .sf-note a { margin-left: 6px; color: inherit; font-weight: 600; }
 .sf-detail .sf-hint { align-self: flex-start; margin-top: 14px; color: #4d6a52; font-size: 13px; text-underline-offset: 3px; }
 .sf-detail .sf-hint-text { margin: 12px 0 0; color: var(--sf-muted); font-size: 13px; line-height: 1.7; }
+/* 療程: 已購買的會員從這張淡綠小卡前往預約時段 (kept apart from the buy buttons). */
+.sf-detail .sf-booking-card { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; margin-top: 22px; padding: 16px 20px; border: 1px solid #d9e3d5; border-radius: 12px; background: #f1f5ee; color: #2f4a37; text-decoration: none; transition: border-color .2s, background .2s; }
+.sf-detail .sf-booking-card:hover { border-color: #9fb59a; background: #eaf0e6; }
+.sf-detail .sf-booking-card:focus-visible { outline: 2px solid #31533c; outline-offset: 2px; }
+.sf-detail .sf-booking-card .text { display: grid; gap: 3px; min-width: 0; }
+.sf-detail .sf-booking-card strong { font-size: 15px; font-weight: 600; }
+.sf-detail .sf-booking-card small { color: #5f6f61; font-size: 13px; line-height: 1.6; }
+.sf-detail .sf-booking-card .go { flex: 0 0 auto; padding-bottom: 2px; border-bottom: 1px solid currentColor; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .sf-detail button:focus-visible, .sf-detail a:focus-visible { outline: 2px solid #31533c; outline-offset: 3px; }
 
 /* Below the fold */

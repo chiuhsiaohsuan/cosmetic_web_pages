@@ -342,6 +342,14 @@ export class AdminOrders implements OnDestroy {
     logistics_status: '待交寄',
   };
   logisticsStatuses = ['待交寄', '運送中', '配送中', '已送達', '配送異常', '退回'];
+  /** What each status means (shown under the picker). */
+  readonly logisticsHint: Record<string, string> = {
+    運送中: '運送中：已交給物流，包裹在轉運途中（確認出貨後的預設狀態）。',
+    配送中: '配送中：包裹已到最後一站，司機正在送往收件地址，或已到店等待取貨。',
+    已送達: '已送達：顧客已收到或已取貨，系統會記錄送達時間。',
+    配送異常: '配送異常：地址錯誤、聯絡不到收件人等問題，請聯繫顧客或物流。',
+    退回: '退回：包裹被退回公司。',
+  };
   saveDelivery(dispatch = false) {
     if (dispatch) { this.openDispatchConfirmation(); return; }
     const order = this.selectedOrder();

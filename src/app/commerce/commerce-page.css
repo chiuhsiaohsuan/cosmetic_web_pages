@@ -1,4 +1,4 @@
-.commerce-page{max-width:1200px;margin:2rem auto;padding:1rem;color:#263c2e}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}section,article{padding:1rem;margin:1rem 0;border:1px solid #dce1d9;border-radius:8px}label{display:block;margin:.7rem 0}input,textarea{display:block;width:100%;max-width:30rem;padding:.6rem;box-sizing:border-box}button{padding:.65rem 1rem;margin:.3rem;border:1px solid #415c46;border-radius:5px;background:#415c46;color:white}button:disabled{opacity:.5;cursor:not-allowed}.error{color:#a62121}.table-scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:.75rem;text-align:left;border-bottom:1px solid #ddd}p{overflow-wrap:anywhere}a{color:#28553a}
+.commerce-page{max-width:1200px;margin:2rem auto;padding:1rem;color:#263c2e}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}section,article{padding:1rem;margin:1rem 0;border:1px solid #dce1d9;border-radius:8px}label{display:block;margin:.7rem 0}input,textarea{display:block;width:100%;max-width:30rem;padding:.6rem;box-sizing:border-box}button{padding:.65rem 1rem;margin:.3rem;border:1px solid #415c46;border-radius:5px;background:#415c46;color:white}button:disabled{opacity:.5;cursor:not-allowed}.error{color:#a62121}.table-scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:.75rem;text-align:center;vertical-align:middle;border-bottom:1px solid #ddd}p{overflow-wrap:anywhere}a{color:#28553a}
 
 /* 合併匯款 (one transfer for the orders of one checkout) */
 .group-box{margin:12px 0;padding:14px 18px;border:1px solid #ead9b0;border-radius:12px;background:#fffaf0;color:#5f4a16;line-height:1.8}.group-box p{margin:6px 0 0}.group-hint{color:#7a5a14!important}
@@ -30,9 +30,18 @@
 .order-dialog{box-sizing:border-box;width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:0;border-radius:18px;background:var(--member-card,#fffefa);color:inherit;box-shadow:0 24px 60px rgba(31,45,35,.22);overflow:auto;overscroll-behavior:contain}
 .order-dialog::backdrop{background:rgba(28,36,30,.45)}
 .order-dialog>.order-detail{margin:0;border:0;border-radius:0;padding:28px 30px 30px}
-.order-dialog .detail-head{position:sticky;top:-28px;z-index:1;margin:-28px -30px 12px;padding:22px 30px 14px;background:inherit;border-bottom:1px solid #e4e8df}
+.order-dialog .detail-head{position:sticky;top:0;z-index:1;margin:-28px -30px 12px;padding:22px 30px 14px;background:inherit;border-bottom:1px solid #e4e8df}
 .dialog-notice{margin:0;padding:14px 30px;background:#eef3ea;color:#2f5a3c;font-size:14px}
 .order-dialog.inline{position:static;width:auto;max-height:none;margin:0;border-radius:0;box-shadow:none;overflow:visible;background:transparent}
 .order-dialog.inline>.order-detail{padding:revert-layer}
 .order-dialog.inline .detail-head{position:static;margin:0 0 8px;padding:0;border:0}
-@media(max-width:600px){.detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.order-dialog{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0}.order-dialog>.order-detail{padding:20px 18px 28px}.order-dialog .detail-head{top:-20px;margin:-20px -18px 12px;padding:16px 18px 12px}}
+@media(max-width:600px){.detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.order-dialog{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0}.order-dialog>.order-detail{padding:20px 18px 28px}.order-dialog .detail-head{top:0;margin:-20px -18px 12px;padding:16px 18px 12px}}
+
+/* 申請退款: an entry row in the order detail, and the form in its own window. */
+.refund-entry{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-top:22px;padding:16px 18px;border:1px solid #e4e8df;border-radius:12px;background:#fafbf7}
+.refund-entry .detail-title{margin:0 0 4px}.refund-entry .hint{margin:0}
+.refund-dialog{width:min(560px,calc(100vw - 32px))}
+.refund-dialog .refund-request-form{display:grid;gap:4px}
+.refund-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+@media(max-width:600px){.refund-dialog{width:100vw}.refund-actions{flex-direction:column-reverse}.refund-actions button{width:100%;margin:0}}
+.order-dialog button.ghost{background:#fff;color:#2f4a37;border:1px solid #cfd8ca}.order-dialog button.ghost:hover:not(:disabled){background:#f3f6f0}

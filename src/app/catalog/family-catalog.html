@@ -45,7 +45,7 @@
   <app-quick-catalog [activeTag]="tag()" />
   <div class="catalog-main">
   @if (tag()) {
-    <p class="tag-filter" role="status">標籤：<strong>{{ tagName() || '指定標籤' }}</strong><button type="button" class="secondary" (click)="clear()">查看全部商品</button></p>
+    <p class="tag-filter" role="status"><span>精選標籤</span><strong>{{ tagName() || '指定標籤' }}</strong><button type="button" (click)="clear()">查看全部商品</button></p>
   }
   <div class="product-toolbar">
     <div class="search-control">
@@ -130,7 +130,7 @@
             @if (promo(f); as pr) {
               <span class="promo-off promo-stamp">{{ pr.membersOnly ? '會員 ' : '' }}{{ pr.percentOff }}%OFF</span>
             }
-            @if (f.tag; as t) { <span class="tag-ribbon" [attr.data-tone]="t.tone">{{ t.name }}</span> }
+            @if (f.tag; as t) { <span class="tag-ribbon" [attr.data-tone]="t.tone" [attr.data-shape]="t.shape || 'ribbon'">{{ t.name }}</span> }
             <span class="card-cta" aria-hidden="true">查看商品</span>
           </div>
           <div class="product-info sf-card-body">

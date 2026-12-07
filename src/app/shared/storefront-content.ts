@@ -4,7 +4,7 @@ import { catchError, map, of, shareReplay } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 
 /** A 商品標籤 as the storefront shows it (後台 › 前台展示). */
-export interface ProductTag { id: string; name: string; tone: 'green' | 'gold' | 'neutral'; }
+export interface ProductTag { id: string; name: string; tone: string; shape?: string; }
 /** 公告列 line, 側邊小卡片 or 快速選購 link. */
 export interface StorefrontBlock {
   id: string; placement: 'banner' | 'side_card' | 'quick_link';
@@ -15,7 +15,9 @@ export interface StorefrontContent { tags: ProductTag[]; links: StorefrontBlock[
 export const EMPTY_STOREFRONT: StorefrontContent = { tags: [], links: [], banners: [], sideCards: [] };
 export function validTag(t: unknown): t is ProductTag {
   const x = t as ProductTag;
-  return !!x && typeof x === 'object' && /^[1-9]\d{0,18}$/.test(x.id) && typeof x.name === 'string' && x.name.length <= 20 && ['green', 'gold', 'neutral'].includes(x.tone);
+  return !!x && typeof x === 'object' && /^[1-9]\d{0,18}$/.test(x.id) && typeof x.name === 'string' && x.name.length <= 20
+    // Colour and style names only pick CSS rules; an unknown one falls back to the default look (schema 057 added more).
+    && typeof x.tone === 'string' && /^[a-z]{1,12}$/.test(x.tone) && (x.shape === undefined || (typeof x.shape === 'string' && /^[a-z]{1,12}$/.test(x.shape)));
 }
 /** Only site paths and https links are followed (the server refuses anything else; this is a second check). */
 export function safeLink(url: string): string | null {

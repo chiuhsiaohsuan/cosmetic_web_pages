@@ -1,5 +1,5 @@
 {
-  "version": "cosmetic_v2-baseline-12",
+  "version": "cosmetic_v2-baseline-13",
   "schema": "cosmetic_v2",
   "host": "localhost",
   "appHost": "127.0.0.1",
@@ -47,6 +47,7 @@
     "054-promotions.sql",
     "055-promotion-price-basis.sql",
     "056-storefront-display.sql",
+    "057-tag-styles.sql",
     "900-verify-readonly.sql",
     "901-site-account-readonly.sql"
   ],
@@ -70,7 +71,8 @@
     "baseline-9 (2026-12-04): 053-division-copy.sql adds two optional columns to business_divisions (eyebrow varchar(60), intro varchar(200)) so the 事業部 page copy is edited in 後台 › 商品分類, and fills them for existing beauty/food/agriculture rows with the copy shown so far. No table, FK, CHECK or grant change: 900 output stays tables 90, fk 184, checks 110. 010-052 and 900/901 are unchanged.",
     "baseline-10 (2026-12-06): 054-promotions.sql adds 行銷活動: promotions (+1 table, +3 CHECK; audience all / members for 會員限定 promotions), promotion_targets (+1 table, +1 FK) and promotion_sku_prices (+1 table, +2 FK, +1 CHECK). Rows of promotions are never deleted (is_enabled switches a promotion off); an edit replaces the target / price lists. Grants: site SELECT/INSERT/UPDATE on promotions, SELECT/INSERT/DELETE on the two lists; mall none. Phase 1 only stores promotions (admin page); checkout does not read them yet. 900 output must show tables 93, fk 187, checks 114. 010-053 and 900/901 are unchanged.",
     "baseline-11 (2026-12-06): 055-promotion-price-basis.sql replaces order_items.chk_sku_order_snapshot (same name) so an order line may use price_basis 'promotion' (price > 0 and below the regular price snapshot); every other rule of the CHECK is unchanged. Needed before checkout applies 打折 / 特價 (行銷活動 phase 2): without it such an order is refused by the database. No table, FK, CHECK count or grant change: 900 output stays tables 93, fk 187, checks 114. 010-054 and 900/901 are unchanged.",
-    "baseline-12 (2026-12-06): 056-storefront-display.sql adds 前台展示: product_tags (+2 CHECK), product_tag_items (+2 FK), product_family_display_tags (+1 composite FK: the shown tag must be one of the product's tags) and storefront_blocks (公告列 / 側邊小卡片 / 快速選購 links, +2 CHECK; links are site paths or https only). Grants: site SELECT/INSERT/UPDATE on product_tags, SELECT/INSERT/DELETE on the two tag lists, SELECT/INSERT/UPDATE/DELETE on storefront_blocks; mall none. No price, stock or order data. 900 output must show tables 97, fk 190, checks 118. 010-055 and 900/901 are unchanged."
+    "baseline-12 (2026-12-06): 056-storefront-display.sql adds 前台展示: product_tags (+2 CHECK), product_tag_items (+2 FK), product_family_display_tags (+1 composite FK: the shown tag must be one of the product's tags) and storefront_blocks (公告列 / 側邊小卡片 / 快速選購 links, +2 CHECK; links are site paths or https only). Grants: site SELECT/INSERT/UPDATE on product_tags, SELECT/INSERT/DELETE on the two tag lists, SELECT/INSERT/UPDATE/DELETE on storefront_blocks; mall none. No price, stock or order data. 900 output must show tables 97, fk 190, checks 118. 010-055 and 900/901 are unchanged.",
+    "baseline-13 (2026-12-07): 057-tag-styles.sql widens product_tags.tone to ten colours (green, gold, neutral, ink, sage, rose, blush, terracotta, blue, plum) and adds product_tags.shape (ribbon / label / pill / outline, default ribbon) for 後台 › 前台展示. Existing tags keep their colour and the ribbon style. No table, FK, CHECK or grant change: 900 output stays tables 97, fk 190, checks 118. 010-056 and 900/901 are unchanged."
   ],
   "files": {
     "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
@@ -86,6 +88,7 @@
     "053-division-copy.sql": "5280434e136d3a443b61465a07d5733c45f42e60941a2dcbf2aca9860a4f0491",
     "054-promotions.sql": "94e200a815a7e32b188f6085568223eb90c0ff2ee1aa524243b62caa548d3bb3",
     "055-promotion-price-basis.sql": "fb7c7f145b495ad3b34fdf05f0b43ce34a7afd8480000ea231b501fc4ef3f5e5",
-    "056-storefront-display.sql": "56989bc330d699460ffe5917da6320d8d4137cc6669c3b3e13ae2a56974a6e70"
+    "056-storefront-display.sql": "56989bc330d699460ffe5917da6320d8d4137cc6669c3b3e13ae2a56974a6e70",
+    "057-tag-styles.sql": "20a5805cee83e1d10700cee347e848287f69ca18510d5b6c91eeb6dd92626ace"
   }
 }

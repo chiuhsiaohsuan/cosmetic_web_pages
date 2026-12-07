@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { dialogs } from '../../shared/dialog';
 import {
-  AdminBlock, AdminTag, BlockInput, BlockPlacement, PLACEMENT_LABEL, ProductTagRow, StorefrontAdminApi, TONE_LABEL, TagInput, TagTone,
+  AdminBlock, AdminTag, BlockInput, BlockPlacement, PLACEMENT_LABEL, ProductTagRow, SHAPE_LABEL, StorefrontAdminApi, TONE_LABEL, TagInput, TagShape, TagTone,
 } from '../../services/storefront-admin';
 import { isoToTaipeiInput, taipeiInputToIso, taipeiText } from '../../services/promotions-admin';
 
@@ -33,6 +33,8 @@ export class StorefrontAdmin {
   private readonly api = inject(StorefrontAdminApi);
   readonly toneLabel = TONE_LABEL;
   readonly tones = Object.keys(TONE_LABEL) as TagTone[];
+  readonly shapeLabel = SHAPE_LABEL;
+  readonly shapes = Object.keys(SHAPE_LABEL) as TagShape[];
   readonly placementLabel = PLACEMENT_LABEL;
   readonly when = taipeiText;
 
@@ -47,6 +49,7 @@ export class StorefrontAdmin {
   tagDraft: TagDraft | null = null;
   tagError = signal('');
   tagName = (id: string | null) => this.tags().find((t) => t.id === id)?.name ?? '';
+  tagOf = (id: string) => this.tags().find((t) => t.id === id);
 
   // 商品貼標籤
   search = '';
@@ -56,6 +59,10 @@ export class StorefrontAdmin {
   rowsLoading = signal(false);
   pages = computed(() => Math.max(1, Math.ceil(this.total() / 30)));
   private searchTimer?: ReturnType<typeof setTimeout>;
+  // 批次套用
+  selected = signal<ReadonlySet<string>>(new Set());
+  allSelected = computed(() => this.rows().length > 0 && this.rows().every((r) => this.selected().has(r.familyId)));
+  bulkTagId = '';
 
   // 公告列 / 小卡片 / 快速選購連結
   blocks = signal<AdminBlock[]>([]);
@@ -68,18 +75,21 @@ export class StorefrontAdmin {
 
   // ---------- tags ----------
   loadTags() {
-    this.api.tags().subscribe({ next: (r) => this.tags.set(r.items), error: (e) => this.fail(e, '商品標籤載入失敗') });
+    this.api.tags().subscribe({ next: (r) => {
+      this.tags.set(r.items);
+      if (!this.activeTags().some((t) => t.id === this.bulkTagId)) this.bulkTagId = this.activeTags()[0]?.id ?? '';
+    }, error: (e) => this.fail(e, '商品標籤載入失敗') });
   }
   newTag() {
-    this.tagDraft = { id: null, version: null, name: '', tone: 'green', sortOrder: (this.tags().at(-1)?.sortOrder ?? 0) + 1, showInNav: true, active: true };
+    this.tagDraft = { id: null, version: null, name: '', tone: 'green', shape: 'ribbon', sortOrder: (this.tags().at(-1)?.sortOrder ?? 0) + 1, showInNav: true, active: true };
     this.tagError.set('');
   }
-  editTag(t: AdminTag) { this.tagDraft = { ...t }; this.tagError.set(''); }
+  editTag(t: AdminTag) { this.tagDraft = { ...t, shape: t.shape ?? 'ribbon' }; this.tagError.set(''); }
   async saveTag() {
     const d = this.tagDraft;
     if (!d) return;
     if (!d.name.trim() || d.name.trim().length > 20) { this.tagError.set('請填寫 1～20 字的標籤名稱。'); return; }
-    const body: TagInput = { name: d.name.trim(), tone: d.tone, sortOrder: Number(d.sortOrder) || 0, showInNav: d.showInNav, active: d.active };
+    const body: TagInput = { name: d.name.trim(), tone: d.tone, shape: d.shape, sortOrder: Number(d.sortOrder) || 0, showInNav: d.showInNav, active: d.active };
     this.busy.set(true);
     try {
       const r = await firstValueFrom(d.id ? this.api.updateTag(d.id, { ...body, expectedVersion: d.version! }) : this.api.createTag(body));
@@ -98,15 +108,20 @@ export class StorefrontAdmin {
   loadRows() {
     this.rowsLoading.set(true);
     this.api.productTags(this.search.trim(), this.page()).subscribe({
-      next: (r) => { this.total.set(r.total); this.rows.set(r.items.map((x) => ({ ...x, dirty: false, saving: false }))); this.rowsLoading.set(false); },
+      next: (r) => { this.total.set(r.total); this.selected.set(new Set()); this.rows.set(r.items.map((x) => ({ ...x, dirty: false, saving: false }))); this.rowsLoading.set(false); },
       error: (e) => { this.rowsLoading.set(false); this.fail(e, '商品載入失敗'); },
     });
   }
   hasTag(row: RowDraft, id: string) { return row.tagIds.includes(id); }
   toggleRowTag(row: RowDraft, id: string) {
-    const tagIds = this.hasTag(row, id) ? row.tagIds.filter((x) => x !== id) : [...row.tagIds, id];
-    // The shown tag must stay one of the product's tags.
-    this.patchRow(row, { tagIds, displayTagId: row.displayTagId && tagIds.includes(row.displayTagId) ? row.displayTagId : null });
+    const adding = !this.hasTag(row, id);
+    const tagIds = adding ? [...row.tagIds, id] : row.tagIds.filter((x) => x !== id);
+    // The shown tag must stay one of the product's tags. The first tag a product gets is shown on its card; taking off
+    // the shown tag shows the first remaining one (in the tag list's order), as 批次套用 does.
+    const first = this.tags().find((t) => tagIds.includes(t.id))?.id ?? null;
+    const displayTagId = row.displayTagId && tagIds.includes(row.displayTagId) ? row.displayTagId
+      : adding ? (row.displayTagId ? null : id) : row.displayTagId === id ? first : null;
+    this.patchRow(row, { tagIds, displayTagId });
   }
   setDisplay(row: RowDraft, id: string) { this.patchRow(row, { displayTagId: id || null }); }
   private patchRow(row: RowDraft, patch: Partial<RowDraft>) {
@@ -123,6 +138,33 @@ export class StorefrontAdmin {
       this.rows.update((rows) => rows.map((x) => (x.familyId === row.familyId ? { ...x, saving: false } : x)));
       this.fail(e, '標籤更新失敗');
     }
+  }
+
+  toggleSelect(row: RowDraft) {
+    const next = new Set(this.selected());
+    if (next.has(row.familyId)) next.delete(row.familyId); else next.add(row.familyId);
+    this.selected.set(next);
+  }
+  selectAll(on: boolean) { this.selected.set(new Set(on ? this.rows().map((r) => r.familyId) : [])); }
+  /** 批次套用 the chosen tag to (or take it off) every selected product on this page. */
+  async bulkApply(action: 'add' | 'remove') {
+    const ids = [...this.selected()];
+    const tag = this.tagOf(this.bulkTagId);
+    if (!ids.length || !tag) return;
+    const unsaved = this.rows().filter((r) => r.dirty).length;
+    const question = (action === 'add' ? `為 ${ids.length} 項商品加上「${tag.name}」？` : `從 ${ids.length} 項商品移除「${tag.name}」？`)
+      + (unsaved ? `（有 ${unsaved} 項商品的標籤修改尚未儲存，套用後會重新載入，未儲存的修改將不保留。）` : '');
+    if (!(await dialogs.confirm(question, { okText: action === 'add' ? '加上標籤' : '移除標籤', danger: action === 'remove' }))) return;
+    this.busy.set(true);
+    try {
+      const r = await firstValueFrom(this.api.bulkProductTag(tag.id, action, ids));
+      this.message.set(action === 'add'
+        ? `已為 ${ids.length} 項商品加上「${tag.name}」${r.shown ? `，其中 ${r.shown} 項原本沒有顯示標籤，卡片改為顯示「${tag.name}」` : ''}。`
+        : `已從 ${ids.length} 項商品移除「${tag.name}」${r.shown ? `，其中 ${r.shown} 項改為顯示商品的其他標籤` : ''}。`);
+      this.loadRows();
+      this.loadTags();
+    } catch (e) { this.fail(e, '批次套用失敗'); }
+    finally { this.busy.set(false); }
   }
 
   // ---------- blocks ----------

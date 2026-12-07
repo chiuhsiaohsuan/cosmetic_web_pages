@@ -8,7 +8,7 @@ import { dialogs } from '../../shared/dialog';
 import { QuickCatalog } from '../../shared/quick-catalog';
 import { safeLink } from '../../shared/storefront-content';
 
-const tag = (over: object = {}) => ({ id: '1', name: '開幕首選', tone: 'gold', sortOrder: 1, showInNav: true, active: true, version: '1', productCount: 0, ...over });
+const tag = (over: object = {}) => ({ id: '1', name: '開幕首選', tone: 'gold', shape: 'ribbon', sortOrder: 1, showInNav: true, active: true, version: '1', productCount: 0, ...over });
 
 describe('後台 › 前台展示', () => {
   let http: HttpTestingController;
@@ -32,13 +32,58 @@ describe('後台 › 前台展示', () => {
     const row = c.rows()[0];
     c.toggleRowTag(row, '2');
     c.setDisplay(c.rows()[0], '2');
-    c.toggleRowTag(c.rows()[0], '2'); // removing the shown tag clears the choice
-    expect(c.rows()[0]).toEqual(expect.objectContaining({ tagIds: ['1'], displayTagId: null, dirty: true }));
+    c.toggleRowTag(c.rows()[0], '2'); // removing the shown tag shows the first remaining one
+    expect(c.rows()[0]).toEqual(expect.objectContaining({ tagIds: ['1'], displayTagId: '1', dirty: true }));
+    c.toggleRowTag(c.rows()[0], '2');
+    c.setDisplay(c.rows()[0], '');
+    c.toggleRowTag(c.rows()[0], '2'); // 不顯示 stays 不顯示
+    expect(c.rows()[0].displayTagId).toBeNull();
     c.toggleRowTag(c.rows()[0], '2');
     c.setDisplay(c.rows()[0], '2');
     void c.saveRow(c.rows()[0]);
     const req = http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/product-tags/7'));
     expect(req.request.body).toEqual({ tagIds: ['1', '2'], displayTagId: '2' });
+  });
+
+  it('the first tag a product gets is shown on its card', () => {
+    const c = open().componentInstance;
+    c.rows.update((rows) => [...rows, { familyId: '8', name: 'E 精華', status: 'active', tagIds: [], displayTagId: null, dirty: false, saving: false }]);
+    c.toggleRowTag(c.rows()[1], '2');
+    expect(c.rows()[1]).toEqual(expect.objectContaining({ tagIds: ['2'], displayTagId: '2', dirty: true }));
+    c.toggleRowTag(c.rows()[1], '1');
+    expect(c.rows()[1].displayTagId).toBe('2');
+  });
+
+  it('批次套用 sends the selected products with the chosen tag, after asking', async () => {
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const c = open().componentInstance;
+    expect(c.bulkTagId).toBe('1');
+    c.rows.update((rows) => [...rows, { familyId: '8', name: 'E 精華', status: 'active', tagIds: [], displayTagId: null, dirty: false, saving: false }]);
+    c.selectAll(true);
+    expect(c.allSelected()).toBe(true);
+    c.toggleSelect(c.rows()[0]);
+    c.bulkTagId = '2';
+    const done = c.bulkApply('add');
+    await Promise.resolve();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/storefront/tags/2/products'));
+    expect(req.request.body).toEqual({ action: 'add', familyIds: ['8'] });
+    req.flush({ changed: 1, shown: 1 });
+    await done;
+    expect(c.message()).toContain('卡片改為顯示「聖誕送禮」');
+  });
+
+  it('a tag is drawn in its chosen style and colour in the preview', () => {
+    const f = open();
+    const c = f.componentInstance;
+    f.nativeElement.querySelector('.admin-action-create').click(); // a click marks the view for checking (zoneless)
+    c.tagDraft!.name = '聖誕送禮';
+    c.tagDraft!.tone = 'plum';
+    c.tagDraft!.shape = 'pill';
+    f.detectChanges();
+    const preview = f.nativeElement.querySelector('.tag-preview .tag-ribbon');
+    expect([preview.dataset.tone, preview.dataset.shape, preview.textContent]).toEqual(['plum', 'pill', '聖誕送禮']);
+    expect(f.nativeElement.querySelectorAll('.shape-option').length).toBe(4);
+    expect(f.nativeElement.querySelectorAll('.swatch').length).toBe(10);
   });
 
   it('checks a tag name and a block link before sending', async () => {

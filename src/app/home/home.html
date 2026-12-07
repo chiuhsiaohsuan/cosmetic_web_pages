@@ -90,7 +90,7 @@
                     @if (promo(family); as pr) {
                         <span class="promo-off promo-stamp">{{ pr.membersOnly ? '會員 ' : '' }}{{ pr.percentOff }}%OFF</span>
                     }
-                    @if (family.tag; as t) { <span class="tag-ribbon" [attr.data-tone]="t.tone">{{ t.name }}</span> }
+                    @if (family.tag; as t) { <span class="tag-ribbon" [attr.data-tone]="t.tone" [attr.data-shape]="t.shape || 'ribbon'">{{ t.name }}</span> }
 
                     <span class="product-view">
                         查看商品

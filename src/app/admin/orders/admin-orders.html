@@ -522,6 +522,7 @@
                               (click)="setLogisticsStatus(status)">{{ status }}</button>
                           }
                         </div>
+                        <p class="muted status-note">{{ logisticsHint[shipmentForm.logistics_status] || '' }}</p>
                       </div>
                     } @else {
                       <p class="muted status-note">物流狀態：<strong>待交寄</strong>。確認出貨後才能更新配送進度。</p>

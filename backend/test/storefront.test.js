@@ -41,3 +41,53 @@ test('the storefront shows nothing (and never fails) before 056 is applied', asy
   assert.deepEqual(await S.publicContent(missing), { tags: [], links: [], banners: [], sideCards: [] });
   assert.deepEqual([...(await S.tagsForFamilies(missing, ['1']))], []);
 });
+
+test('057: ten colours and four styles; an old client without a style keeps the ribbon', async () => {
+  assert.equal(S.TONES.length, 10);
+  assert.deepEqual(S.SHAPES, ['ribbon', 'label', 'pill', 'outline']);
+  await assert.rejects(S.createTag(noDb, { name: '開幕首選', tone: 'rose', shape: 'circle', sortOrder: 0, showInNav: true, active: true }), /樣式/);
+  const sql = [];
+  const db = { query: async (q, args) => { sql.push([q, args]); return q.startsWith('INSERT') ? [{ insertId: 5 }] : [[{ id: 5, name: '開幕首選', tone: 'rose', shape: 'ribbon', sort_order: 1, show_in_nav: 1, is_active: 1, version: '1' }]]; } };
+  const t = await S.createTag(db, { name: '開幕首選', tone: 'rose', sortOrder: 1, showInNav: true, active: true });
+  assert.equal(sql[0][1][2], 'ribbon');
+  assert.equal(t.shape, 'ribbon');
+});
+
+test('批次套用: checks input first, adds the tag, and shows it only where no tag is shown yet', async () => {
+  await assert.rejects(S.bulkProductTag(noDb, '1', { action: 'swap', familyIds: ['7'] }), /加上或移除/);
+  await assert.rejects(S.bulkProductTag(noDb, '1', { action: 'add', familyIds: [] }), /1～200/);
+  await assert.rejects(S.bulkProductTag(noDb, '1', { action: 'add', familyIds: ['x'] }), /1～200/);
+  const sql = [];
+  const db = { query: async (q, args) => {
+    sql.push([q.replace(/\s+/g, ' '), args]);
+    if (q.startsWith('SELECT id FROM product_tags')) return [[{ id: 1 }]];
+    if (q.includes('FROM product_families')) return [[{ id: '7' }, { id: '8' }, { id: '9' }]];
+    if (q.includes('GROUP BY family_id')) return [[{ id: '7', n: 1, has: 1 }, { id: '8', n: 2, has: 0 }]];
+    if (q.includes('FROM product_family_display_tags')) return [[{ id: '8' }]];
+    return [{ affectedRows: 1 }];
+  } };
+  assert.deepEqual(await S.bulkProductTag(db, '1', { action: 'add', familyIds: ['7', '8', '9', '9'] }), { changed: 2, shown: 2 });
+  const inserts = sql.filter(([q]) => q.startsWith('INSERT'));
+  assert.deepEqual(inserts[0][1][0], [['1', '8'], ['1', '9']]); // 7 already had it
+  assert.deepEqual(inserts[1][1][0], [['7', '1'], ['9', '1']]); // 8 keeps the tag it shows
+  const full = { query: async (q) => (q.includes('GROUP BY') ? [[{ id: '7', n: 10, has: 0 }]] : q.includes('product_families') ? [[{ id: '7' }]] : [[{ id: 1 }]]) };
+  await assert.rejects(S.bulkProductTag(full, '1', { action: 'add', familyIds: ['7'] }), /已有 10 個標籤/);
+});
+
+test('the storefront shows no tags (and never fails) before 057 is applied', async () => {
+  const old = { query: async () => { throw Object.assign(Error('Unknown column shape'), { code: 'ER_BAD_FIELD_ERROR' }); } };
+  assert.deepEqual([...(await S.tagsForFamilies(old, ['1']))], []);
+});
+
+test('批次移除: products that showed the tag show their first remaining tag', async () => {
+  const sql = [];
+  const db = { query: async (q, args) => {
+    sql.push([q.replace(/\s+/g, ' '), args]);
+    if (q.startsWith('SELECT id FROM product_tags')) return [[{ id: 2 }]];
+    if (q.includes('FROM product_families')) return [[{ id: '7' }, { id: '8' }]];
+    if (q.includes('FROM product_tag_items i JOIN product_tags t')) return [[{ family_id: '7', tag_id: '1' }]];
+    return [{ affectedRows: 2 }];
+  } };
+  assert.deepEqual(await S.bulkProductTag(db, '2', { action: 'remove', familyIds: ['7', '8'] }), { changed: 2, shown: 1 });
+  assert.deepEqual(sql.at(-1)[1][0], [['7', '1']]);
+});

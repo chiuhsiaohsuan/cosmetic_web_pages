@@ -364,7 +364,7 @@ function fixture() {
     if (sql.includes('FROM product_tag_items i JOIN product_tags t')) {
       return [state.tagItems.filter((i) => args[0].includes(String(i.family_id))).flatMap((i) => {
         const t = state.tags.find((x) => x.id === i.tag_id && x.is_active);
-        return t ? [{ family_id: String(i.family_id), id: t.id, name: t.name, tone: t.tone, shown: state.displayTags.some((d) => String(d.family_id) === String(i.family_id) && d.tag_id === t.id) ? 1 : 0 }] : [];
+        return t ? [{ family_id: String(i.family_id), id: t.id, name: t.name, tone: t.tone, shape: t.shape || 'ribbon', shown: state.displayTags.some((d) => String(d.family_id) === String(i.family_id) && d.tag_id === t.id) ? 1 : 0 }] : [];
       })];
     }
     if (sql.includes('FROM promotions') && sql.includes("kind='bonus_points'")) {
