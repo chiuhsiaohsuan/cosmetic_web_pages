@@ -44,7 +44,7 @@ import { CardPromotion } from './promotion-price';
       :host(.is-detail) .retail {font-size:16px;}
       :host(.is-detail) strong {font-size:22px;line-height:1.5;}
       .was s { color:#8a8f86; }
-      strong.promo { color:#9b3d2e; }
+      strong.promo { color:var(--color-brand-strong,#304b3b); }
       .member-line { color:#31533c; font-size:13px; }
     `,
   ],

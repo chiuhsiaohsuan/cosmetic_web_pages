@@ -55,7 +55,7 @@ function amount(value) {
 }
 const assetUrl = (id) => (id ? '/api/v2/catalog/assets/' + V.id(String(id), 'asset') : null);
 function options(query) {
-  V.fields(query, ['division', 'groupId', 'categoryId', 'q', 'sort', 'cursor', 'limit', 'featured', 'skinType']);
+  V.fields(query, ['division', 'groupId', 'categoryId', 'q', 'sort', 'cursor', 'limit', 'featured', 'skinType', 'tag']);
   const result = {
     division: query.division || '',
     groupId: query.groupId ? V.id(query.groupId) : '',
@@ -66,6 +66,8 @@ function options(query) {
     // Optional: products marked "熱門" (home page) or suited to a skin type (skin test results).
     ...(query.featured ? { featured: query.featured } : {}),
     ...(query.skinType ? { skinType: query.skinType } : {}),
+    // 前台展示: products carrying a 商品標籤 (快速選購 catalog).
+    ...(query.tag ? { tag: V.id(query.tag) } : {}),
   };
   if ((result.featured && result.featured !== '1') || (result.skinType && !V.SKIN_TYPES.includes(result.skinType)))
     V.fail('SKU_QUERY_INVALID', '商品查詢條件不正確', 400);
@@ -162,6 +164,10 @@ function filters(o) {
     }
   }
   if (o.featured) sql += " AND JSON_EXTRACT(f.content_layout,'$.featured')=CAST('true' AS JSON)";
+  if (o.tag) {
+    sql += ' AND EXISTS(SELECT 1 FROM product_tag_items ti JOIN product_tags tt ON tt.id=ti.tag_id AND tt.is_active=1 WHERE ti.family_id=f.id AND ti.tag_id=CAST(? AS UNSIGNED))';
+    args.push(o.tag);
+  }
   if (o.skinType) {
     sql += " AND JSON_CONTAINS(f.content_layout,JSON_QUOTE(?),'$.skinTypes')";
     args.push(o.skinType);
@@ -228,8 +234,9 @@ function summary(row, skus) {
 }
 async function hydrate(c, rows, quantityPreviewLimit) {
   if (!rows.length) return [];
-  // 行銷活動: the promotions running now, read once for the whole page.
+  // 行銷活動: the promotions running now, read once for the whole page; 前台展示: the products' 商品標籤.
   const promotions = await E.activePricePromotions(c);
+  const tags = await require('./storefront').tagsForFamilies(c, rows.map((r) => String(r.family_id)));
   const ids = rows.map((r) => V.id(String(r.family_id))),
     marks = ids.map(() => 'CAST(? AS UNSIGNED)').join(',');
   const [families] = await c.query(
@@ -276,6 +283,9 @@ async function hydrate(c, rows, quantityPreviewLimit) {
       variantCount: items.length,
       labels: items.map((s) => s.label),
       priceSummary: summary(row, items),
+      // The 商品標籤 shown on the card (or null), and every tag the product carries.
+      tag: tags.get(String(row.family_id))?.shown ?? null,
+      tagIds: tags.get(String(row.family_id))?.ids ?? [],
       availability: count(row.available_count) === '0' ? 'sold_out' : 'available',
       checkoutAllowed: false,
       skus: items,

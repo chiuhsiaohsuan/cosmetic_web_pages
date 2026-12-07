@@ -62,7 +62,6 @@ a:focus-visible {
 
 /* 行銷活動 on the product page */
 .sf-media { position: relative; }
-.sf-media-tag { position: absolute; top: 16px; right: 16px; z-index: 1; padding: 5px 12px; border-radius: 6px; background: rgba(121, 92, 68, 0.9); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; }
-.sf-price-tag.promo { background: #f6e4df; color: #9b3d2e; }
-.sf-price-off { margin-left: 10px; padding: 2px 8px; border-radius: 6px; background: #9b3d2e; color: #fff; font-size: 13px; font-weight: 600; vertical-align: middle; }
-.sf-price-sub.member-offer { color: #9b3d2e; }
+.sf-price-tag.promo { background: var(--promo-gold-soft); color: var(--promo-gold-ink); }
+.sf-price-off { margin-left: 10px; padding: 2px 8px 1px; border: 1px solid #cdb98f; border-radius: 2px; color: var(--promo-gold-ink); font-family: var(--font-heading, serif); font-size: 12px; font-weight: 600; letter-spacing: .12em; vertical-align: middle; }
+.sf-price-sub.member-offer { color: var(--promo-gold-ink); }

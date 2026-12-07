@@ -25,6 +25,10 @@
     --color-card: #fffefa;
     --color-error: #8b3d35;
     --color-focus: #b9975b;
+    /* 行銷活動 / 前台展示: brand green + gold (white text on --promo-gold is 4.9:1). */
+    --promo-gold: #8c6d32;
+    --promo-gold-soft: #f4ecdd;
+    --promo-gold-ink: #6f5526;
 
     --radius-control: 8px;
     --radius-card: 14px;
@@ -126,4 +130,31 @@ input[type="month"] {
 }
 input::-webkit-date-and-time-value {
     text-align: left;
+}
+
+/* 前台展示 / 行銷活動 marks on product images, in the site's quiet editorial style:
+   a 書籤 ribbon hanging from the top edge for the 商品標籤 (vertical text, notched end), and a hairline gold stamp for %OFF. */
+[data-tone='green'] { --tag-bg: var(--color-brand); --tag-fg: #fff; }
+[data-tone='gold'] { --tag-bg: var(--promo-gold); --tag-fg: #fff; }
+[data-tone='neutral'] { --tag-bg: #e6e2d6; --tag-fg: var(--color-ink); }
+.tag-ribbon {
+    position: absolute; top: 0; right: 18px; z-index: 2;
+    max-height: 64%; overflow: hidden;
+    padding: 12px 5px 17px;
+    background: var(--tag-bg, var(--color-brand)); color: var(--tag-fg, #fff);
+    font-family: var(--font-heading, serif); font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .3em;
+    writing-mode: vertical-rl;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%);
+}
+.tag-ribbon.large { right: 26px; padding: 16px 7px 22px; font-size: 14px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%); }
+.promo-stamp {
+    position: absolute; top: 14px; left: 14px; z-index: 2;
+    padding: 4px 8px 3px;
+    border: 1px solid #cdb98f; border-radius: 2px;
+    background: rgba(255, 254, 250, .92); color: var(--promo-gold-ink);
+    font-family: var(--font-heading, serif); font-size: 11px; font-weight: 600; line-height: 1.3; letter-spacing: .14em;
+}
+@media (max-width: 600px) {
+    .tag-ribbon { right: 10px; padding: 9px 4px 13px; font-size: 11px; }
+    .promo-stamp { top: 10px; left: 10px; padding: 3px 6px 2px; font-size: 10px; }
 }

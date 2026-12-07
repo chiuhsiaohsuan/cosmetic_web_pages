@@ -88,9 +88,9 @@
                         loading="lazy">
 
                     @if (promo(family); as pr) {
-                        <span class="promo-off">{{ pr.membersOnly ? '會員 ' : '' }}{{ pr.percentOff }}%OFF</span>
-                        @if (pr.badgeText) { <span class="promo-tag">{{ pr.badgeText }}</span> }
+                        <span class="promo-off promo-stamp">{{ pr.membersOnly ? '會員 ' : '' }}{{ pr.percentOff }}%OFF</span>
                     }
+                    @if (family.tag; as t) { <span class="tag-ribbon" [attr.data-tone]="t.tone">{{ t.name }}</span> }
 
                     <span class="product-view">
                         查看商品

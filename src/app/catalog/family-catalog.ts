@@ -13,12 +13,15 @@ import {
 } from 'rxjs';
 import { CatalogApi, CatalogPage, PublicDivision, displayPrice } from './catalog-api';
 import { ProductPrice } from '../shared/product-price';
+import { QuickCatalog } from '../shared/quick-catalog';
+import { EMPTY_STOREFRONT, StorefrontContentApi } from '../shared/storefront-content';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CardPromotion, cardPromotion } from '../shared/promotion-price';
 import { CartService } from '../services/cart';
 import { divisionFor } from '../shared/business-divisions';
 @Component({
   selector: 'app-family-catalog',
-  imports: [RouterLink, ProductPrice],
+  imports: [RouterLink, ProductPrice, QuickCatalog],
   templateUrl: './family-catalog.html',
   styleUrls: ['../product/product.css', './family-catalog.css'],
 })
@@ -42,6 +45,10 @@ export class FamilyCatalog {
   sort = signal('default');
   groupId = signal('');
   categoryId = signal('');
+  /** 前台展示: list filtered by a 商品標籤 (快速選購). */
+  tag = signal('');
+  private storefront = toSignal(inject(StorefrontContentApi).content$, { initialValue: EMPTY_STOREFRONT });
+  tagName = computed(() => this.storefront().tags.find((t) => t.id === this.tag())?.name ?? '');
   currentPage = signal(1);
   readonly pageSize = 8;
   divisionSlug = this.route.snapshot.data['division'] || '';
@@ -97,6 +104,7 @@ export class FamilyCatalog {
           this.sort.set(query.get('sort') || 'default');
           this.groupId.set(query.get('groupId') || '');
           this.categoryId.set(query.get('categoryId') || '');
+          this.tag.set(/^[1-9]\d{0,18}$/.test(query.get('tag') || '') ? query.get('tag')! : '');
           const pageNo = Number(query.get('page') || 1);
           this.currentPage.set(Number.isSafeInteger(pageNo) && pageNo >= 1 && pageNo <= 10000 ? pageNo : 1);
           const filter: Record<string, string> = { sort: this.sort(), limit: String(this.pageSize) };
@@ -105,6 +113,7 @@ export class FamilyCatalog {
             q: this.search(),
             groupId: this.groupId(),
             categoryId: this.categoryId(),
+            tag: this.tag(),
             page: this.currentPage() > 1 ? String(this.currentPage()) : '',
           }))
             if (v) filter[k] = v;

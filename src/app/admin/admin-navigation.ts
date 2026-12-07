@@ -92,6 +92,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         description: '撰寫文章與維護專欄內容',
       },
       { label: '最新消息', path: '/admin/news', icon: 'news', description: '管理公告與最新資訊' },
+      {
+        label: '前台展示',
+        path: '/admin/storefront',
+        icon: 'banners',
+        description: '商品標籤、快速選購目錄、公告列與小卡片',
+      },
     ],
   },
   {

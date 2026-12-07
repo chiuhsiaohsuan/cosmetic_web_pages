@@ -2,7 +2,9 @@ import { Component, DestroyRef, Injectable, computed, inject, signal } from '@an
 import { HttpClient } from '@angular/common/http';
 import { catchError, map, of, shareReplay } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { environment } from '../../enviroments/enviroment';
+import { EMPTY_STOREFRONT, StorefrontContentApi } from './storefront-content';
 
 /** Storefront texts of a running promotion (後台 › 行銷活動 › 前台顯示). */
 export interface PromotionAnnouncement {
@@ -23,37 +25,36 @@ export class PromotionAnnouncementsApi {
   );
 }
 
-const DISMISSED = 'cosmetic.promotion-side-dismissed';
-function readDismissed(): string[] {
-  try { return JSON.parse(sessionStorage.getItem(DISMISSED) || '[]'); } catch { return []; }
-}
 
-/** 公告列: one line under the header; several promotions take turns every 6 s (paused on hover / focus). */
+/** 公告列: a quiet line under the header; several lines fade in turn every 6 s (paused on hover / focus). */
 @Component({
   selector: 'app-promotion-bar',
   template: `
     @if (texts().length; as n) {
-      <div class="promo-bar" role="region" aria-label="活動公告" (mouseenter)="paused.set(true)" (mouseleave)="paused.set(false)"
+      <div class="promo-bar" role="region" aria-label="公告" (mouseenter)="paused.set(true)" (mouseleave)="paused.set(false)"
         (focusin)="paused.set(true)" (focusout)="paused.set(false)">
-        <p>{{ texts()[index() % n] }}</p>
+        @for (t of [texts()[index() % n]]; track index()) { <p>{{ t }}</p> }
         @if (n > 1) {
-          <span class="dots" aria-hidden="true">@for (t of texts(); track $index) { <i [class.on]="$index === index() % n"></i> }</span>
+          <span class="count" aria-hidden="true">{{ (index() % n) + 1 }} / {{ n }}</span>
         }
       </div>
     }
   `,
   styles: [`
-    .promo-bar { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 40px; padding: 8px 16px; background: #a9867a; color: #fff; text-align: center; }
-    .promo-bar p { margin: 0; font-size: 14px; letter-spacing: .06em; line-height: 1.5; }
-    .dots { display: inline-flex; gap: 5px; }
-    .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.45); }
-    .dots i.on { background: #fff; }
-    @media (max-width: 600px) { .promo-bar p { font-size: 13px; } }
+    .promo-bar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 8px 64px;
+      border-bottom: 1px solid var(--color-line, #dce2d8); background: var(--color-brand-soft, #e9eee5); color: var(--color-brand-strong, #304b3b); text-align: center; }
+    .promo-bar p { margin: 0; font-size: 13px; letter-spacing: .14em; line-height: 1.5; animation: fade-in 600ms ease both; }
+    .count { position: absolute; right: 20px; color: var(--color-muted, #66736a); font-family: var(--font-heading, serif); font-size: 11px; letter-spacing: .1em; }
+    @keyframes fade-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+    @media (max-width: 600px) { .promo-bar { padding: 8px 44px 8px 16px; } .promo-bar p { font-size: 12px; letter-spacing: .08em; } .count { right: 12px; } }
+    @media (prefers-reduced-motion: reduce) { .promo-bar p { animation: none; } }
   `],
 })
 export class PromotionBar {
   private readonly items = toSignal(inject(PromotionAnnouncementsApi).items$, { initialValue: [] as PromotionAnnouncement[] });
-  readonly texts = computed(() => this.items().map((x) => x.bannerText).filter(Boolean));
+  private readonly content = toSignal(inject(StorefrontContentApi).content$, { initialValue: EMPTY_STOREFRONT });
+  /** 前台展示 公告列 lines, then the running promotions' lines. */
+  readonly texts = computed(() => [...this.content().banners.map((b) => b.title), ...this.items().map((x) => x.bannerText)].filter(Boolean));
   readonly index = signal(0);
   readonly paused = signal(false);
   constructor() {
@@ -62,42 +63,75 @@ export class PromotionBar {
   }
 }
 
-/** 側邊提示卡: wide screens only (≥ 1,680 px, in the empty side margin), closable (stays closed for this browsing session). */
+/**
+ * 活動・服務: the 側邊小卡片 (前台展示) and the running promotions' cards behind one 書籤 tab on the right edge.
+ * Nothing covers the page until the visitor opens it; Escape or the close button puts it away.
+ */
 @Component({
   selector: 'app-promotion-side',
+  imports: [RouterLink],
+  host: { '(document:keydown.escape)': 'open.set(false)' },
   template: `
     @if (cards().length) {
-      <aside class="promo-side" aria-label="活動提示">
-        @for (c of cards(); track c.id) {
-          <section class="card">
-            <button type="button" class="close" (click)="dismiss(c.id)" [attr.aria-label]="'關閉「' + (c.sideTitle || c.name) + '」提示'">✕</button>
-            <span class="kicker">{{ c.membersOnly ? '會員限定' : '限時活動' }}</span>
-            @if (c.sideTitle) { <strong>{{ c.sideTitle }}</strong> }
-            @if (c.sideText) { <p>{{ c.sideText }}</p> }
-          </section>
-        }
-      </aside>
+      <button type="button" class="tab" [class.hidden]="open()" (click)="open.set(true)" aria-controls="promo-panel" [attr.aria-expanded]="open()">
+        <span class="label">活動・服務</span><span class="n">{{ cards().length }}</span>
+      </button>
+      @if (open()) {
+        <aside id="promo-panel" class="panel" aria-label="活動與服務">
+          <header><p class="eyebrow">NOTES</p><h2>活動・服務</h2>
+            <button type="button" class="close" (click)="open.set(false)" aria-label="收起活動與服務">✕</button></header>
+          @for (c of cards(); track c.key) {
+            <section class="note">
+              @if (c.kicker) { <p class="kicker">{{ c.kicker }}</p> }
+              @if (c.title) { <h3>{{ c.title }}</h3> }
+              @if (c.body) { <p class="body">{{ c.body }}</p> }
+              @if (c.linkUrl) {
+                @if (c.linkUrl.startsWith('/')) { <a [routerLink]="c.linkUrl" (click)="open.set(false)">{{ c.linkLabel || '查看' }}<span aria-hidden="true">→</span></a> }
+                @else { <a [href]="c.linkUrl" target="_blank" rel="noopener noreferrer">{{ c.linkLabel || '查看' }}<span aria-hidden="true">↗</span></a> }
+              }
+            </section>
+          }
+        </aside>
+      }
     }
   `,
   styles: [`
-    .promo-side { position: fixed; right: 20px; top: 120px; z-index: 40; display: grid; gap: 14px; width: 190px; }
-    .card { position: relative; padding: 16px 16px 18px; border: 1px solid #eadcd4; border-radius: 16px; background: #fffaf6; box-shadow: 0 10px 28px rgba(80, 50, 40, .12); }
-    .kicker { display: inline-block; margin-bottom: 8px; padding: 2px 10px; border-radius: 999px; background: #a9867a; color: #fff; font-size: 11px; letter-spacing: .08em; }
-    strong { display: block; color: #6e4a3e; font-size: 16px; line-height: 1.5; }
-    p { margin: 6px 0 0; color: #7d6a62; font-size: 12px; line-height: 1.6; }
-    .close { position: absolute; top: -10px; left: -10px; width: 26px; height: 26px; padding: 0; border: 1px solid #e4d6cd; border-radius: 50%; background: #fff; color: #7d6a62; font-size: 12px; cursor: pointer; }
-    .close:focus-visible { outline: 2px solid #6e4a3e; outline-offset: 2px; }
-    /* Only where the side margin is wide enough (content is 1,300 px wide): never over prices or buttons. */
-    @media (max-width: 1679px) { .promo-side { display: none; } }
+    .tab { position: fixed; right: 0; top: 42%; z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 30px; padding: 14px 0 12px;
+      border: 1px solid var(--color-brand, #405e48); border-right: 0; border-radius: 10px 0 0 10px; background: var(--color-brand, #405e48); color: #fff;
+      font-family: var(--font-heading, serif); font-size: 12px; letter-spacing: .28em; cursor: pointer;
+      box-shadow: -4px 6px 18px rgba(40, 60, 45, .16); transition: transform 220ms ease, opacity 220ms ease; }
+    .tab:hover { background: var(--color-brand-strong, #304b3b); }
+    .tab.hidden { transform: translateX(100%); opacity: 0; pointer-events: none; }
+    .label { writing-mode: vertical-rl; line-height: 1; }
+    .n { min-width: 18px; height: 18px; border-radius: 50%; background: var(--promo-gold, #8c6d32); font-family: inherit; font-size: 10px; line-height: 18px; letter-spacing: 0; text-align: center; }
+    .panel { position: fixed; right: 0; top: 50%; z-index: 46; width: min(320px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 140px)); overflow: auto;
+      padding: 22px 22px 24px; border: 1px solid var(--color-line, #dce2d8); border-right: 0; border-radius: 14px 0 0 14px; background: var(--color-card, #fffefa);
+      box-shadow: -10px 14px 36px rgba(40, 60, 45, .14); transform: translateY(-50%); animation: slide-in 260ms ease both; }
+    header { position: relative; padding-bottom: 12px; border-bottom: 1px solid var(--color-line, #dce2d8); }
+    .eyebrow { margin: 0; color: var(--color-muted, #66736a); font-size: 11px; letter-spacing: .22em; }
+    h2 { margin: 2px 0 0; color: var(--color-ink, #2f3b33); font-family: var(--font-heading, serif); font-size: 19px; font-weight: 500; letter-spacing: .12em; }
+    .close { position: absolute; top: 0; right: 0; width: 30px; height: 30px; padding: 0; border: 1px solid var(--color-line, #dce2d8); border-radius: 50%;
+      background: #fff; color: var(--color-muted, #66736a); font-size: 12px; cursor: pointer; }
+    .note { padding: 16px 0; border-bottom: 1px solid #ebeee7; }
+    .note:last-child { border-bottom: 0; padding-bottom: 0; }
+    .kicker { margin: 0 0 4px; color: var(--promo-gold-ink, #6f5526); font-size: 11px; letter-spacing: .2em; }
+    h3 { margin: 0; color: var(--color-ink, #2f3b33); font-family: var(--font-heading, serif); font-size: 16px; font-weight: 500; letter-spacing: .06em; line-height: 1.5; }
+    .body { margin: 4px 0 0; color: var(--color-muted, #66736a); font-size: 13px; line-height: 1.7; }
+    .note a { display: inline-flex; gap: 6px; margin-top: 10px; padding-bottom: 2px; border-bottom: 1px solid var(--color-brand, #405e48);
+      color: var(--color-brand-strong, #304b3b); font-size: 13px; letter-spacing: .08em; text-decoration: none; }
+    .tab:focus-visible, .close:focus-visible, .note a:focus-visible { outline: 2px solid var(--color-focus, #b9975b); outline-offset: 2px; }
+    @keyframes slide-in { from { opacity: 0; transform: translate(24px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+    @media (max-width: 600px) { .tab { top: auto; bottom: 96px; width: 28px; padding: 12px 0 10px; font-size: 11px; } .panel { top: auto; bottom: 24px; transform: none; animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .tab, .panel { transition: none; animation: none; } }
   `],
 })
 export class PromotionSide {
   private readonly items = toSignal(inject(PromotionAnnouncementsApi).items$, { initialValue: [] as PromotionAnnouncement[] });
-  private readonly dismissed = signal(readDismissed());
-  readonly cards = computed(() => this.items().filter((x) => (x.sideTitle || x.sideText) && !this.dismissed().includes(x.id)).slice(0, 2));
-  dismiss(id: string) {
-    const next = [...this.dismissed(), id];
-    this.dismissed.set(next);
-    try { sessionStorage.setItem(DISMISSED, JSON.stringify(next)); } catch { /* storage blocked: closed for this page only */ }
-  }
+  private readonly content = toSignal(inject(StorefrontContentApi).content$, { initialValue: EMPTY_STOREFRONT });
+  readonly open = signal(false);
+  /** 前台展示 小卡片 (with an optional link), then the running promotions' cards. */
+  readonly cards = computed(() => [
+    ...this.content().sideCards.map((b) => ({ key: 'block:' + b.id, kicker: b.kicker, title: b.title, body: b.body, linkUrl: b.linkUrl, linkLabel: b.linkLabel })),
+    ...this.items().filter((x) => x.sideTitle || x.sideText).map((x) => ({ key: 'promo:' + x.id, kicker: x.membersOnly ? '會員限定' : '限時活動', title: x.sideTitle, body: x.sideText, linkUrl: '', linkLabel: '' })),
+  ].slice(0, 6));
 }

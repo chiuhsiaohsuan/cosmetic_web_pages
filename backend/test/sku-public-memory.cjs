@@ -67,6 +67,10 @@ function fixture() {
     media: [],
     // 行銷活動 (schema 054): none unless a test adds some.
     promotions: [],
+    // 前台展示 (schema 056): tags { id, name, tone, is_active }, tagItems { tag_id, family_id }, displayTags { family_id, tag_id }.
+    tags: [],
+    tagItems: [],
+    displayTags: [],
     missingSchema: false,
   };
   const calls = [];
@@ -122,6 +126,10 @@ function fixture() {
           r.f.name.toLowerCase().includes(q) ||
           (code !== null && rows.some((x) => x.f.id === r.f.id && x.p.product_code.toLowerCase() === code)),
       );
+    }
+    if (sql.includes('FROM product_tag_items ti JOIN product_tags tt')) {
+      const tag = String(args[at++]);
+      rows = rows.filter((r) => state.tagItems.some((i) => i.tag_id === tag && String(i.family_id) === String(r.f.id)) && state.tags.some((t) => t.id === tag && t.is_active));
     }
     if (sql.includes(' AND f.id=? GROUP BY')) {
       const familyId = args[at++];
@@ -353,6 +361,12 @@ function fixture() {
       return [state.categories.filter((c) => c.is_active)];
     // points-hold-compatibility: active mall reservations block legacy point writers.
     if (sql.startsWith('SELECT order_id FROM points_mall_point_holds WHERE user_id=?')) return [(state.mallHolds || []).filter(h => String(h.userId) === String(args[0])).map(h => ({ order_id: h.orderId }))];
+    if (sql.includes('FROM product_tag_items i JOIN product_tags t')) {
+      return [state.tagItems.filter((i) => args[0].includes(String(i.family_id))).flatMap((i) => {
+        const t = state.tags.find((x) => x.id === i.tag_id && x.is_active);
+        return t ? [{ family_id: String(i.family_id), id: t.id, name: t.name, tone: t.tone, shown: state.displayTags.some((d) => String(d.family_id) === String(i.family_id) && d.tag_id === t.id) ? 1 : 0 }] : [];
+      })];
+    }
     if (sql.includes('FROM promotions') && sql.includes("kind='bonus_points'")) {
       const at = args[0];
       return [state.promotions.filter((p) => p.is_enabled && p.kind === 'bonus_points' && p.starts_at <= at && p.ends_at > at)

@@ -41,6 +41,12 @@
       </div>
     }
   </section>
+  <div class="catalog-body">
+  <app-quick-catalog [activeTag]="tag()" />
+  <div class="catalog-main">
+  @if (tag()) {
+    <p class="tag-filter" role="status">標籤：<strong>{{ tagName() || '指定標籤' }}</strong><button type="button" class="secondary" (click)="clear()">查看全部商品</button></p>
+  }
   <div class="product-toolbar">
     <div class="search-control">
       <input
@@ -86,13 +92,13 @@
       <p>{{ error() }}</p>
       <div class="state-actions">
         <button (click)="retry()">重新載入</button>
-        @if (search() || groupId() || categoryId()) { <button class="secondary" (click)="clear()">清除條件</button> }
+        @if (search() || groupId() || categoryId() || tag()) { <button class="secondary" (click)="clear()">清除條件</button> }
       </div>
     </div>
   } @else if (!page()?.items?.length) {
     <div class="catalog-state" role="status">
-      <h2>{{ search() || groupId() || categoryId() ? '沒有符合條件的商品' : '目前尚無商品' }}</h2>
-      @if (search() || groupId() || categoryId()) {
+      <h2>{{ search() || groupId() || categoryId() || tag() ? '沒有符合條件的商品' : '目前尚無商品' }}</h2>
+      @if (search() || groupId() || categoryId() || tag()) {
         <p>試試其他關鍵字或分類。</p>
         <button (click)="clear()">清除篩選條件</button>
       } @else {
@@ -122,9 +128,9 @@
               <span class="sold-out">售完</span>
             }
             @if (promo(f); as pr) {
-              <span class="promo-off">{{ pr.membersOnly ? '會員 ' : '' }}{{ pr.percentOff }}%OFF</span>
-              @if (pr.badgeText) { <span class="promo-tag">{{ pr.badgeText }}</span> }
+              <span class="promo-off promo-stamp">{{ pr.membersOnly ? '會員 ' : '' }}{{ pr.percentOff }}%OFF</span>
             }
+            @if (f.tag; as t) { <span class="tag-ribbon" [attr.data-tone]="t.tone">{{ t.name }}</span> }
             <span class="card-cta" aria-hidden="true">查看商品</span>
           </div>
           <div class="product-info sf-card-body">
@@ -174,4 +180,6 @@
       </nav>
     }
   }
+  </div>
+  </div>
 </section>
