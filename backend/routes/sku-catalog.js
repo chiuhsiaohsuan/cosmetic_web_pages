@@ -122,6 +122,11 @@ function createSkuAdminRouter({
     gate('write'),
     write((c, req, ctx) => R.patchFamily(c, req.params.familyId, req.body, ctx)),
   );
+  router.put(
+    '/families/:familyId/category',
+    gate('write'),
+    write((c, req, ctx) => R.moveCategory(c, req.params.familyId, req.body, ctx)),
+  );
   router.patch(
     '/families/:familyId/status',
     gate('write'),

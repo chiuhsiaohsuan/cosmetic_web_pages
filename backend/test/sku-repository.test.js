@@ -406,3 +406,35 @@ test('product page layout keeps 首頁熱門 and 適合膚質 flags in a fixed o
     { version: 2, attributes: [], sections: [], skinTypes: 'dry' },
   ]) assert.throws(() => V.contentLayout(bad), { code: 'SKU_CONTENT_INVALID' });
 });
+test('moving a product to another category updates the family and every SKU row together', async () => {
+  const f = fixture(),
+    r = await create(f, 'sku-synthetic-create-move-01');
+  const move = (b, key = 'sku-synthetic-move-0000001') => run(f, (c) => R.moveCategory(c, r.familyId, b, context(key)));
+  const moved = await move({ expectedVersion: '1', divisionId: '2', categoryId: '2' });
+  assert.deepEqual([moved.divisionId, moved.categoryId, moved.version], ['2', '2', '2']);
+  assert.ok(f.state.products.every((p) => p.category_id === '2' && p.category === '食品分類' && p.sku_version === '2'));
+  assert.equal(f.state.audits.at(-1)[1], 'family_category');
+  // The same request replays instead of moving twice; a stale version is refused.
+  assert.equal((await move({ expectedVersion: '1', divisionId: '2', categoryId: '2' })).replayed, true);
+  assert.equal(f.state.families[0].version, '2');
+  await assert.rejects(move({ expectedVersion: '1', divisionId: '1', categoryId: '1' }, 'sku-synthetic-move-0000002'), { code: 'SKU_VERSION_CONFLICT' });
+  // Same category, treatment category, inactive category and mismatched division are refused without changes.
+  await assert.rejects(move({ expectedVersion: '2', divisionId: '2', categoryId: '2' }, 'sku-synthetic-move-0000003'), { code: 'SKU_INPUT_INVALID' });
+  await assert.rejects(move({ expectedVersion: '2', divisionId: '3', categoryId: '3' }, 'sku-synthetic-move-0000004'), { code: 'SKU_CATEGORY_KIND_MISMATCH', message: '一般商品不能移到療程分類' });
+  await assert.rejects(move({ expectedVersion: '2', divisionId: '1', categoryId: '4' }, 'sku-synthetic-move-0000005'), { code: 'SKU_CATEGORY_CHANGED' });
+  await assert.rejects(move({ expectedVersion: '2', divisionId: '1', categoryId: '2' }, 'sku-synthetic-move-0000006'), { code: 'SKU_CATEGORY_CHANGED' });
+  await assert.rejects(move({ expectedVersion: '2', divisionId: '1', categoryId: '1', name: 'x' }, 'sku-synthetic-move-0000007'));
+  assert.deepEqual([f.state.families[0].category_id, f.state.families[0].version], ['2', '2']);
+  assert.ok(f.state.products.every((p) => p.category_id === '2' && p.sku_version === '2'));
+});
+test('treatments move only among treatment categories', async () => {
+  const f = fixture(),
+    r = await create(f, 'sku-synthetic-create-move-02');
+  Object.assign(f.state.families[0], { product_kind: 'service', division_id: '3', category_id: '3' });
+  f.state.categories[5] = { group_id: '3', division_id: '3', is_active: 1, name: '療程分類二' };
+  const move = (b, key) => run(f, (c) => R.moveCategory(c, r.familyId, b, context(key)));
+  await assert.rejects(move({ expectedVersion: '1', divisionId: '1', categoryId: '1' }, 'sku-synthetic-move-0000011'), { code: 'SKU_CATEGORY_KIND_MISMATCH', message: '療程只能移到療程的分類' });
+  const moved = await move({ expectedVersion: '1', divisionId: '3', categoryId: '5' }, 'sku-synthetic-move-0000012');
+  assert.deepEqual([moved.divisionId, moved.categoryId], ['3', '5']);
+  assert.ok(f.state.products.every((p) => p.category_id === '5' && p.category === '療程分類二'));
+});

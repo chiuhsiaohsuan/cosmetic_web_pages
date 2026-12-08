@@ -338,3 +338,13 @@ test('real upload pipeline keeps unknown staged images private, authorizes previ
   );
   assert.equal((await names()).length, 1);
 });
+
+test('PUT /families/:id/category moves a product and explains a refused move', async (t) => {
+  const { request } = await app(t);
+  const id = (await request('POST', '/families', body())).body.familyId;
+  const moved = await request('PUT', '/families/' + id + '/category', { expectedVersion: '1', divisionId: '2', categoryId: '2' }, { key: 'sku-http-move-0000001' });
+  assert.equal(moved.status, 200);
+  assert.deepEqual([moved.body.divisionId, moved.body.categoryId, moved.body.version], ['2', '2', '2']);
+  const refused = await request('PUT', '/families/' + id + '/category', { expectedVersion: '2', divisionId: '3', categoryId: '3' }, { key: 'sku-http-move-0000002' });
+  assert.deepEqual([refused.status, refused.body.code, refused.body.message], [409, 'SKU_CATEGORY_KIND_MISMATCH', '一般商品不能移到療程分類']);
+});

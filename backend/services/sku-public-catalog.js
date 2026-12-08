@@ -470,6 +470,15 @@ const serviceAsset = `SELECT 1 FROM product_families f JOIN products p ON p.fami
  JOIN business_divisions d ON d.id=c.division_id
  WHERE f.product_kind='service' AND f.status='active' AND p.status='active' AND c.is_active=1 AND g.is_active=1 AND d.is_active=1 AND d.show_in_nav=1
  AND (f.main_asset_id=a.id OR EXISTS(SELECT 1 FROM product_family_media fm WHERE fm.family_id=f.id AND fm.asset_id=a.id))`;
+/** Name, description and main picture of a product on sale, for share previews; null when it is not public. */
+async function shareCard(c, id) {
+  if (!/^[1-9]\d{0,18}$/.test(String(id))) return null;
+  const [[f]] = await c.query(
+    `SELECT CAST(f.id AS CHAR) AS id,f.name,f.description,CAST(f.main_asset_id AS CHAR) AS main_asset_id ${joins} WHERE ${publicWhere} AND f.id=CAST(? AS UNSIGNED) LIMIT 1`,
+    [String(id)],
+  );
+  return f || null;
+}
 async function publicAsset(c, id) {
   id = V.id(id, 'asset');
   const [[a]] = await c.query(
@@ -480,6 +489,7 @@ async function publicAsset(c, id) {
   return a.stored_path;
 }
 module.exports = {
+  shareCard,
   publicLayout,
   list,
   family,

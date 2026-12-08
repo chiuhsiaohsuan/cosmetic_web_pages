@@ -9,6 +9,7 @@ import { viewerPrice } from '../shared/promotion-price';
 import { CatalogApi, PublicFamily, PublicSku } from './catalog-api';
 import { SkuCartStore } from './sku-cart';
 import { pageMeta } from '../shared/page-meta';
+import { ShareButtons } from '../shared/share-buttons';
 
 const PAGE = 24;
 const nt = (n: number) => 'NT$ ' + n.toLocaleString('en-US');
@@ -21,7 +22,7 @@ interface Pick { family: PublicFamily; sku: PublicSku; quantity: number; }
  */
 @Component({
   selector: 'app-mix-match-page',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, ShareButtons],
   template: `
     <section class="mix">
       <a class="back" routerLink="/offers">← 所有優惠組合</a>
@@ -37,6 +38,7 @@ interface Pick { family: PublicFamily; sku: PublicSku; quantity: number; }
           <p class="headline">{{ headline() }}</p>
           <p class="meta">適用：{{ range() }}・活動至 {{ c.endsAt | date: 'yyyy/M/d HH:mm' : '+0800' }}</p>
           @if (c.membersOnly && !isMember()) { <p class="warn">會員限定優惠，<a routerLink="/login">登入</a>後結帳才會折抵。</p> }
+          <app-share-buttons [path]="'offers/' + c.id" />
         </header>
 
         @if (error()) { <p class="state" role="alert">{{ error() }} <button type="button" class="link" (click)="load(1)">重新讀取</button></p> }

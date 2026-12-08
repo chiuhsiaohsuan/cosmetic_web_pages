@@ -11,6 +11,9 @@ class MetaHost {
 describe('pageMeta', () => {
   it('sets title, description, canonical and share tags, and puts the old ones back when the page closes', () => {
     const title = TestBed.inject(Title), meta = TestBed.inject(Meta);
+    // Other specs in the same run may leave tags behind; start from a page without them.
+    document.querySelectorAll('link[rel="canonical"]').forEach((link) => link.remove());
+    meta.removeTag('property="og:image"');
     title.setTitle('承檍生技｜美妝・保養・美容');
     meta.updateTag({ name: 'description', content: '網站描述' });
     const f = TestBed.createComponent(MetaHost);

@@ -135,6 +135,9 @@ app.use('/api/admin/shipping-methods', shippingMethodRouters.admin);
 // 行銷活動 (schema 054/055): admin maintenance, and storefront announcements of the promotions checkout applies.
 app.use('/api/admin/promotions', require('./routes/promotions').createPromotionAdminRouter({ pool: db.promise(), verifyToken, verifyAdmin }));
 app.use('/api/promotions', require('./routes/promotions').createPromotionPublicRouter({ pool: db.promise() }));
+// 分享頁: LINE / Facebook previews for products and 優惠組合 (the static storefront cannot give them).
+app.use('/api/share', require('./routes/share').createShareRouter({ pool: db.promise(), env: process.env,
+  readEnabled: () => (skuProduction ? skuProduction.on.publicRead : skuCatalogReadApproved) && (skuProduction?.publicEnv || skuAdminEnv).SKU_CATALOG_READ_ENABLED === 'true' }));
 // 前台展示 (schema 056): 商品標籤, 快速選購, 公告列 and 側邊小卡片.
 const storefrontRouters = require('./routes/storefront').createStorefrontRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/admin/storefront', storefrontRouters.admin);

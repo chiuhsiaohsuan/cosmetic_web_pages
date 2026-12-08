@@ -353,6 +353,62 @@ async function patchFamily(c, id, body, { actor, key, now = new Date() }) {
   });
   return finish(c, r, await get(c, id));
 }
+/**
+ * Move a product (family and every SKU row) to another category. General goods stay within the
+ * beauty / food / agriculture divisions; treatments stay within the treatment division.
+ * Orders keep their own snapshots, so past orders are not affected.
+ */
+async function moveCategory(c, id, body, { actor, key, now = new Date() }) {
+  id = V.id(id);
+  V.fields(body, ['expectedVersion', 'divisionId', 'categoryId']);
+  const input = {
+      expectedVersion: V.version(body.expectedVersion),
+      divisionId: V.id(body.divisionId),
+      categoryId: V.id(body.categoryId),
+    },
+    r = await beginRequest(c, actor, key, 'family-category:' + id, input);
+  if (r.result) return { ...r.result, replayed: true };
+  // Same lock order as addSku: taxonomy first, then the family row.
+  const hint = await family(c, id),
+    cat = await taxonomy(c, input.divisionId, input.categoryId),
+    f = await family(c, id, true);
+  checkedVersion(f.version, input.expectedVersion);
+  if (f.division_id !== hint.division_id || f.category_id !== hint.category_id)
+    V.fail('SKU_CATEGORY_CHANGED', '商品分類已變更，請重新載入', 409);
+  if (f.category_id === input.categoryId && f.division_id === input.divisionId)
+    V.fail('SKU_INPUT_INVALID', '新分類與目前分類相同');
+  const [[d]] = await c.query('SELECT code FROM business_divisions WHERE id=?', [input.divisionId]);
+  const allowed = f.product_kind === 'service' ? ['treatment'] : f.product_kind === 'fixed_physical' ? ['beauty', 'food', 'agriculture'] : [];
+  if (!allowed.includes(d?.code))
+    V.fail(
+      'SKU_CATEGORY_KIND_MISMATCH',
+      f.product_kind === 'service' ? '療程只能移到療程的分類' : '一般商品不能移到療程分類',
+      409,
+    );
+  const skus = await familySkus(c, id, true);
+  for (const s of skus) V.increment(s.sku_version);
+  const [changed] = await c.query(
+    'UPDATE product_families SET division_id=?,category_id=?,version=version+1,updated_by=?,updated_at=? WHERE id=? AND version=?',
+    [input.divisionId, input.categoryId, actor, nowSql(now), id, input.expectedVersion],
+  );
+  if (changed.affectedRows !== 1) V.fail('SKU_VERSION_CONFLICT', '主檔版本衝突', 409);
+  await c.query(
+    'UPDATE products SET category=?,category_id=?,sku_version=sku_version+1,sku_updated_at=? WHERE family_id=?',
+    [cat.name, input.categoryId, nowSql(now), id],
+  );
+  await audit(c, {
+    actor,
+    familyId: id,
+    key: r.key,
+    action: 'family_category',
+    beforeData: { divisionId: f.division_id, categoryId: f.category_id },
+    afterData: { divisionId: input.divisionId, categoryId: input.categoryId },
+    before: f.version,
+    after: V.increment(f.version),
+    now,
+  });
+  return finish(c, r, await get(c, id));
+}
 async function addSku(c, id, body, { actor, key, now = new Date() }) {
   V.fields(body, ['expectedFamilyVersion', 'sku']);
   id = V.id(id);
@@ -725,6 +781,7 @@ module.exports = {
   list,
   create,
   patchFamily,
+  moveCategory,
   addSku,
   patchSku,
   setFamilyStatus,

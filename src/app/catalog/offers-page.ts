@@ -7,17 +7,19 @@ import { ComboCard } from '../shared/combo-card';
 import { PromotionCombosApi } from '../shared/promotion-combos';
 import { SkuCartStore } from './sku-cart';
 import { pageMeta } from '../shared/page-meta';
+import { ShareButtons } from '../shared/share-buttons';
 
 /** 優惠組合: every running 組合價 and 搭配優惠 (行銷活動 phase 5). */
 @Component({
   selector: 'app-offers-page',
-  imports: [ComboCard, RouterLink],
+  imports: [ComboCard, RouterLink, ShareButtons],
   template: `
     <section class="offers">
       <header>
         <p class="eyebrow">SPECIAL SETS</p>
         <h1>優惠組合</h1>
         <p class="lead">精選組合與任選優惠。商品放進購物車後，結帳時自動以優惠價計算，可與滿額優惠同時享有。</p>
+        <app-share-buttons class="center" path="offers" />
       </header>
       @if (combos() === null) {
         <p class="state" role="status">正在載入優惠…</p>

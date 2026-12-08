@@ -5,6 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { SkuFamilyEditor } from './sku-family-editor';
 import { COMMERCE_RELEASE_UI } from '../../commerce/commerce-features';
 import { AdminFamily } from '../../services/sku-admin';
+import { dialogs } from '../../shared/dialog';
 
 const taxonomy = {
   divisions: [{ id: '1', code: 'beauty', name: '美妝', sort_order: 0, is_active: true, show_in_nav: true, version: '1' }],
@@ -162,5 +163,86 @@ describe('product editor', () => {
     h.expectOne((r) => r.method === 'GET' && r.url.endsWith('/families/9')).flush(family({ productKind: 'service', status: 'active', version: '2', skus: [sku({ status: 'active', regularPrice: '2000.00', skuVersion: '5' })] }));
     expect(await saving).toBe(true);
     expect(c.servicePrice()).toBe('2000');
+  });
+  describe('moving a product to another category', () => {
+    const moveTaxonomy = {
+      divisions: [...taxonomy.divisions,
+        { id: '2', code: 'food', name: '食品', sort_order: 1, is_active: true, show_in_nav: true, version: '1' },
+        { id: '3', code: 'treatment', name: '療程', sort_order: 3, is_active: true, show_in_nav: true, version: '1' }],
+      groups: [...taxonomy.groups,
+        { id: '12', division_id: '2', name: '沖泡', slug: 'food-drink', sort_order: 0, is_active: true, show_in_nav: true, version: '1' },
+        { id: '13', division_id: '3', name: '臉部', slug: 'treatment-face', sort_order: 0, is_active: true, show_in_nav: true, version: '1' }],
+      categories: [...taxonomy.categories,
+        { id: '31', division_id: '2', group_id: '12', name: '花草茶', slug: 'food-tea', sort_order: 0, is_active: true, show_in_nav: true, version: '1' },
+        { id: '41', division_id: '3', group_id: '13', name: '6堂', slug: 'treatment-6', sort_order: 0, is_active: true, show_in_nav: true, version: '1' },
+        { id: '42', division_id: '3', group_id: '13', name: '單堂', slug: 'treatment-1', sort_order: 1, is_active: true, show_in_nav: true, version: '1' }],
+    };
+    async function open(saved: AdminFamily) {
+      const f = setup('9'), c = f.componentInstance;
+      f.detectChanges();
+      h.expectOne((r) => r.url.endsWith('/taxonomy')).flush(moveTaxonomy);
+      await flushAll();
+      h.expectOne((r) => r.url.endsWith('/families/9')).flush(saved);
+      await f.whenStable(); f.detectChanges();
+      return { f, c };
+    }
+    afterEach(() => vi.restoreAllMocks());
+
+    it('asks first, then moves the product before saving the other changes', async () => {
+      const { f, c } = await open(family());
+      expect(c.divisions().map((d) => d.code)).toEqual(['beauty', 'food']);
+      expect(f.nativeElement.querySelector('select[name=division]').disabled).toBe(false);
+      c.divisionId.set('2'); c.categoryId.set('31'); f.detectChanges();
+      expect(f.nativeElement.textContent).toContain('儲存時會從「美妝 / 精華液」移到「食品 / 花草茶」');
+
+      const confirm = vi.spyOn(dialogs, 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      expect(await c.save()).toBe(false);
+      expect(confirm.mock.calls[0][0]).toContain('原分類：美妝 / 精華液\n新分類：食品 / 花草茶');
+
+      const saving = c.save();
+      await flushAll();
+      const move = h.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/families/9/category'));
+      expect(move.request.body).toEqual({ expectedVersion: '1', divisionId: '2', categoryId: '31' });
+      move.flush(family({ version: '2', divisionId: '2', categoryId: '31' }));
+      await flushAll();
+      const patch = h.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/families/9'));
+      expect(patch.request.body.expectedVersion).toBe('2');
+      patch.flush(family({ version: '3', divisionId: '2', categoryId: '31' }));
+      await flushAll();
+      h.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/skus/501')).flush(family({ version: '4', divisionId: '2', categoryId: '31' }));
+      expect(await saving).toBe(true);
+      expect(c.categoryMoved()).toBe(false);
+    });
+
+    it('lists only active categories, plus the product\'s own category if it was turned off later', async () => {
+      const off = { ...moveTaxonomy, categories: [...moveTaxonomy.categories,
+        { id: '32', division_id: '2', group_id: '12', name: '已停用茶', slug: 'food-off', sort_order: 1, is_active: false, show_in_nav: false, version: '1' }] };
+      const f = setup('9'), c = f.componentInstance;
+      f.detectChanges();
+      h.expectOne((r) => r.url.endsWith('/taxonomy')).flush(off);
+      await flushAll();
+      h.expectOne((r) => r.url.endsWith('/families/9')).flush(family({ divisionId: '2', categoryId: '32' }));
+      await f.whenStable(); f.detectChanges();
+      expect(c.availableCategories().map((x) => x.name)).toEqual(['花草茶', '已停用茶']);
+      expect(f.nativeElement.querySelector('select[name=category]').textContent).toContain('已停用茶（未啟用）');
+      c.divisionId.set('1');
+      expect(c.availableCategories().map((x) => x.name)).toEqual(['精華液']);
+      c.divisionId.set('2');
+      c.family.set(family({ divisionId: '1', categoryId: '21' }));
+      expect(c.availableCategories().map((x) => x.name)).toEqual(['花草茶']);
+    });
+
+    it('treatments only offer treatment categories, and an unchanged category saves without asking', async () => {
+      const svc = family({ productKind: 'service', divisionId: '3', categoryId: '41', status: 'active', skus: [sku({ status: 'active', regularPrice: '1800.00' })] });
+      const { c } = await open(svc);
+      expect(c.divisions().map((d) => d.code)).toEqual(['treatment']);
+      expect(c.availableCategories().map((x) => x.name)).toEqual(['6堂', '單堂']);
+      const confirm = vi.spyOn(dialogs, 'confirm');
+      const saving = c.save();
+      await flushAll();
+      h.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/families/9')).flush({ ...svc, version: '2' });
+      expect(await saving).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+    });
   });
 });

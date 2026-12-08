@@ -97,6 +97,7 @@
               </div>
               @if (skuCart.message()) { <p class="sf-note ok" role="status">{{ skuCart.message() }}</p> }
               @if (skuCart.error()) { <p class="sf-note" role="alert">{{ skuCart.error() }}</p> }
+              @if (f.productKind === 'fixed_physical') { <app-share-buttons [path]="'products/' + f.familyId" /> }
             </div>
           </div>
         </div>

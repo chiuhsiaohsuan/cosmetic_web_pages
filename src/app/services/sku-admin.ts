@@ -117,6 +117,10 @@ export class SkuAdminApi {
   patchFamily(id: string, body: { expectedVersion: string; name?: string; description?: string; mainAssetId?: string; contentLayout?: ContentLayout | null }) {
     return this.http.patch<AdminFamily>(`${this.base}/families/${encodeURIComponent(id)}`, body, { withCredentials: true, headers: this.headers() });
   }
+  /** Move a product (and all its options) to another category; see the editor for the allowed moves. */
+  moveCategory(id: string, body: { expectedVersion: string; divisionId: string; categoryId: string }) {
+    return this.http.put<AdminFamily>(`${this.base}/families/${encodeURIComponent(id)}/category`, body, { withCredentials: true, headers: this.headers() });
+  }
   setFamilyStatus(id: string, body: { expectedVersion: string; status: 'active' | 'inactive' }) {
     return this.http.patch<AdminFamily>(`${this.base}/families/${encodeURIComponent(id)}/status`, body, { withCredentials: true, headers: this.headers() });
   }

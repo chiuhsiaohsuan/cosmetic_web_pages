@@ -8,6 +8,7 @@ import { environment } from '../../../enviroments/enviroment';
 import { dialogs } from '../../shared/dialog';
 import { downloadText, inventoryCsv, inventoryFileName } from './inventory-export';
 import { StocktakeImport } from './stocktake-import';
+import { fadingNotice } from '../admin-notice';
 
 const PAGE_SIZE = 20;
 const EXPORT_PAGE = 40; // the largest page the admin list API serves
@@ -57,7 +58,7 @@ export class SkuProductList {
   }
   async choose(tab: Tab) {
     if (tab === this.tab()) return;
-    this.tab.set(tab); this.categoryId = ''; if (tab === 'service') this.status = ''; this.page.set(1);
+    this.tab.set(tab); this.categoryId = ''; if (tab === 'service') this.status = ''; this.page.set(1); this.clearSelection();
     void this.router.navigate([], { relativeTo: this.route, queryParams: { tab }, replaceUrl: true });
     await this.load();
   }
@@ -94,6 +95,8 @@ export class SkuProductList {
       }));
       if (seq !== this.loadSeq) return; // a newer search is on its way
       this.items.set(result.items);
+      // Selection is per page: keep only products still shown.
+      this.selected.set(new Set(result.items.map((f) => f.familyId).filter((id) => this.selected().has(id))));
       this.total.set(Number(result.total));
     } catch (error) {
       if (seq !== this.loadSeq) return;
@@ -124,6 +127,67 @@ export class SkuProductList {
     } catch {
       await dialogs.alert('盤點表匯出失敗，請稍後再試。');
     } finally { this.exporting.set(false); }
+  }
+
+  // ---------- 批次變更分類 ----------
+  readonly notice = fadingNotice();
+  readonly selected = signal<ReadonlySet<string>>(new Set());
+  readonly moveTarget = signal('');
+  readonly moving = signal(false);
+  readonly selectedFamilies = computed(() => this.items().filter((f) => this.selected().has(f.familyId)));
+  readonly allSelected = computed(() => this.items().length > 0 && this.items().every((f) => this.selected().has(f.familyId)));
+  isSelected(f: AdminFamily) { return this.selected().has(f.familyId); }
+  toggle(f: AdminFamily, on: boolean) {
+    const next = new Set(this.selected());
+    if (on) next.add(f.familyId); else next.delete(f.familyId);
+    this.selected.set(next);
+  }
+  toggleAll(on: boolean) { this.selected.set(new Set(on ? this.items().map((f) => f.familyId) : [])); }
+  clearSelection() { this.selected.set(new Set()); this.moveTarget.set(''); }
+  /**
+   * Categories products of this tab can move to: general goods among the active beauty / food / agriculture
+   * categories, treatments among the treatment ones. Grouped by 「事業部 / 母分類」.
+   */
+  readonly moveTargets = computed(() => {
+    const t = this.taxonomy();
+    const divisions = t.divisions.filter((d) => d.is_active && (this.isService() ? d.code === 'treatment' : d.code !== 'treatment'))
+      .sort((a, b) => a.sort_order - b.sort_order);
+    return divisions.flatMap((d) => t.groups.filter((g) => g.division_id === d.id && g.is_active).sort((a, b) => a.sort_order - b.sort_order)
+      .map((g) => ({ label: `${d.name} / ${g.name}`, options: t.categories.filter((c) => c.group_id === g.id && c.division_id === d.id && c.is_active)
+        .sort((a, b) => a.sort_order - b.sort_order) }))
+      .filter((g) => g.options.length));
+  });
+  /** 「事業部 / 分類」, as in the product editor. */
+  private targetPath(categoryId: string) {
+    const t = this.taxonomy(), c = t.categories.find((x) => x.id === categoryId);
+    return `${t.divisions.find((d) => d.id === c?.division_id)?.name ?? '—'} / ${c?.name ?? '—'}`;
+  }
+  async moveSelected() {
+    const target = this.taxonomy().categories.find((c) => c.id === this.moveTarget());
+    if (!target?.division_id || this.moving()) return;
+    const noun = this.isService() ? '療程' : '商品', path = this.targetPath(target.id);
+    const todo = this.selectedFamilies().filter((f) => f.categoryId !== target.id);
+    if (!todo.length) { this.notice.set(`選取的${noun}已經在「${path}」。`); return; }
+    const names = todo.slice(0, 10).map((f) => `・${f.name}`).join('\n') + (todo.length > 10 ? `\n…等共 ${todo.length} 項` : '');
+    if (!(await dialogs.confirm(`要把以下 ${todo.length} 項${noun}移到「${path}」嗎？\n\n${names}\n\n所有規格會一起移動；已成立的訂單不受影響。以分類或事業部設定的優惠活動，之後會依新分類計算。`,
+      { title: '批次變更分類', okText: '確定移動' }))) return;
+    this.moving.set(true); this.error.set(''); this.notice.set('正在移動…');
+    let moved = 0;
+    const failed: string[] = [];
+    for (const f of todo) {
+      try {
+        await firstValueFrom(this.api.moveCategory(f.familyId, { expectedVersion: f.version, divisionId: target.division_id, categoryId: target.id }));
+        moved++;
+      } catch (error) {
+        const e = error as { status?: number; error?: { code?: string; message?: string } };
+        failed.push(`${f.name}（${/VERSION/.test(e.error?.code || '') ? '資料已被更新，請重新整理後再試' : e.error?.message || '未完成'}）`);
+      }
+    }
+    this.moving.set(false);
+    this.clearSelection();
+    await this.load();
+    if (failed.length) { this.notice.set(''); this.error.set(`已移動 ${moved} 項；以下 ${failed.length} 項沒有移動：${failed.join('、')}`); }
+    else this.notice.set(`已將 ${moved} 項${noun}移到「${path}」。`);
   }
 
   image(f: AdminFamily) { return f.mainAssetId ? this.assetBase + encodeURIComponent(f.mainAssetId) : ''; }
