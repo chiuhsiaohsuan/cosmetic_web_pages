@@ -13,4 +13,7 @@ Disallow: /reset-password
 Disallow: /admin/
 Disallow: /liff/
 
+# Products, treatments and articles: built by the API on request (no file to update).
+Sitemap: https://api.chengyi-group.com.tw/api/sitemap.xml
+# Fixed pages only.
 Sitemap: https://chengyi-group.com.tw/sitemap.xml

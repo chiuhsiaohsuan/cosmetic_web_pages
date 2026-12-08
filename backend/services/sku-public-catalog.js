@@ -479,6 +479,11 @@ async function shareCard(c, id) {
   );
   return f || null;
 }
+/** IDs of every product on sale, newest first (for the sitemap). */
+async function publicFamilyIds(c, limit = 5000) {
+  const [rows] = await c.query(`SELECT DISTINCT CAST(f.id AS CHAR) AS id,f.id AS n ${joins} WHERE ${publicWhere} ORDER BY n DESC LIMIT ?`, [limit]);
+  return rows.map((r) => r.id);
+}
 async function publicAsset(c, id) {
   id = V.id(id, 'asset');
   const [[a]] = await c.query(
@@ -490,6 +495,7 @@ async function publicAsset(c, id) {
 }
 module.exports = {
   shareCard,
+  publicFamilyIds,
   publicLayout,
   list,
   family,

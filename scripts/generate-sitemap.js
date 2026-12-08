@@ -10,24 +10,8 @@ const OUTPUT = path.join(process.cwd(), 'public', 'sitemap.xml');
 const API_BASE_URL = process.env.SITEMAP_API_BASE_URL;
 const STATIC_ONLY = process.argv.includes('--static');
 
-// Public, indexable pages only. Member, cart, checkout, admin, login and LIFF pages are excluded.
-const STATIC_PAGES = [
-  ['/', '1.0', 'weekly'],
-  ['/about', '0.8', 'monthly'],
-  ['/about/team', '0.6', 'monthly'],
-  ['/about/vision', '0.7', 'monthly'],
-  ['/about/location', '0.6', 'monthly'],
-  ['/news', '0.8', 'weekly'],
-  ['/products', '0.9', 'weekly'],
-  ['/products/beauty', '0.8', 'weekly'],
-  ['/products/food', '0.8', 'weekly'],
-  ['/products/agriculture', '0.8', 'weekly'],
-  ['/offers', '0.8', 'daily'],
-  ['/services', '0.9', 'weekly'],
-  ['/blog', '0.8', 'weekly'],
-  ['/analysis', '0.7', 'monthly'],
-  ['/privacy-policy', '0.3', 'yearly'],
-];
+// Public, indexable pages (shared with the API sitemap, backend/routes/sitemap.js).
+const STATIC_PAGES = require('../shared/sitemap-pages.json').pages.map((p) => [p.path, p.priority, p.changefreq]);
 
 function escapeXml(value) {
   return String(value)
