@@ -10,7 +10,7 @@ const promo = (over: Partial<Promotion>): Promotion => ({
   id: '1', name: '開幕慶', kind: 'percent_off', scope: 'all', audience: 'all', percentOffBps: 1500, minAmount: null, discountAmount: null, freeShipping: false,
   bonusPoints: null, pointsMultiplier: null, badgeText: '', bannerText: '', sideTitle: '', sideText: '',
   startsAt: '2026-12-09T16:00:00.000Z', endsAt: '2026-12-31T15:59:00.000Z', enabled: true, status: 'scheduled', version: '3', updatedAt: '2026-12-06T00:00:00.000Z',
-  targets: [], prices: [], ...over,
+  minQuantity: null, setPrice: null, targets: [], prices: [], items: [], ...over,
 });
 
 describe('行銷活動 helpers', () => {
@@ -33,6 +33,12 @@ describe('行銷活動 helpers', () => {
     expect(summary(promo({ kind: 'bonus_points', minAmount: 2000, bonusPoints: 200 }))).toBe('滿 NT$ 2,000 加贈 200 點');
     expect(summary(promo({ audience: 'members', percentOffBps: 1000 }))).toBe('會員限定・全館 9 折');
     expect(summary(promo({ kind: 'bonus_points', audience: 'members', minAmount: 0, pointsMultiplier: 2 }))).toBe('點數 2 倍'); // always members: no label
+    expect(summary(promo({ kind: 'mix_match', minQuantity: 3, percentOffBps: null, setPrice: 1000 }))).toBe('全館任選 3 件 NT$ 1,000');
+    expect(summary(promo({ kind: 'mix_match', minQuantity: 2, percentOffBps: 1000 }))).toBe('全館任選 2 件 9 折');
+    expect(summary(promo({ kind: 'mix_match', scope: 'targets', targets: [{ type: 'category', id: '3' }], minQuantity: 2, percentOffBps: null, discountAmount: 200 }))).toBe('指定 1 個範圍任選 2 件折 NT$ 200');
+    expect(summary(promo({ kind: 'bundle', percentOffBps: null, setPrice: 1980, items: [
+      { skuId: '7', quantity: 1, familyName: '精華', label: '', regularPrice: 1200, memberPrice: null },
+      { skuId: '8', quantity: 2, familyName: '乳霜', label: '', regularPrice: 600, memberPrice: null }] }))).toBe('3 件組合價 NT$ 1,980');
   });
 });
 
@@ -54,7 +60,7 @@ describe('後台 › 行銷活動', () => {
   it('lists promotions with status filters and says which kinds checkout applies so far', () => {
     const f = open([promo({}), promo({ id: '2', name: '停用活動', enabled: false, status: 'disabled' })]);
     const text = f.nativeElement.textContent;
-    expect(text).toContain('四種活動都已套用');
+    expect(text).toContain('所有活動都已套用');
     expect(text).toContain('全館 85 折');
     f.componentInstance.filter.set('disabled'); f.detectChanges();
     expect(f.nativeElement.querySelectorAll('.promo-table tbody tr').length).toBe(1);
@@ -139,5 +145,75 @@ describe('後台 › 行銷活動', () => {
     c.startEdit(promo({ badgeText: '開幕首選' }), true);
     http.match((r) => r.url.includes('/taxonomy')).forEach((r) => r.flush({ divisions: [], groups: [], categories: [] }));
     expect(c.draft).toEqual(expect.objectContaining({ id: null, version: null, enabled: false, name: '開幕慶（複製）', badgeText: '開幕首選', zhe: 85 }));
+  });
+
+  it('搭配優惠: items per set and exactly one reward are sent; the range is required when not the whole site', () => {
+    const c = open().componentInstance;
+    c.startCreate('mix_match');
+    http.match((r) => r.url.includes('/taxonomy')).forEach((r) => r.flush({ divisions: [], groups: [], categories: [] }));
+    c.draft.name = '任選 3 件';
+    c.draft.minQuantity = 1;
+    c.save();
+    expect(c.formError()).toContain('2～20');
+    c.draft.minQuantity = 3; c.draft.mixReward = 'set'; c.draft.setPrice = null;
+    c.save();
+    expect(c.formError()).toContain('每組價格');
+    c.draft.setPrice = 1000;
+    expect(c.mixExample()).toContain('NT$ 1,000');
+    c.save();
+    const req = http.expectOne((r) => r.method === 'POST');
+    expect(req.request.body).toEqual(expect.objectContaining({ kind: 'mix_match', scope: 'all', minQuantity: 3, setPrice: 1000 }));
+    expect(req.request.body.percentOffBps).toBeUndefined();
+  });
+
+  it('搭配優惠 and 打折 may cover the products of a 商品標籤', () => {
+    const f = open();
+    const c = f.componentInstance;
+    c.startCreate('mix_match');
+    http.match((r) => r.url.includes('/taxonomy')).forEach((r) => r.flush({ divisions: [], groups: [], categories: [] }));
+    http.expectOne((r) => r.url.endsWith('/admin/storefront/tags')).flush({ items: [
+      { id: '5', name: '優惠組合', tone: 'gold', shape: 'outline', sortOrder: 1, showInNav: true, active: true, version: '1', productCount: 4 }] });
+    c.draft.name = '標籤任選 2 件'; c.draft.minQuantity = 2; c.draft.mixReward = 'set'; c.draft.setPrice = 1500; c.draft.scope = 'targets';
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.tag-targets')?.textContent).toContain('優惠組合');
+    c.save();
+    expect(c.formError()).toContain('標籤');
+    c.toggleTarget('tag', '5');
+    expect(c.tagName('5')).toBe('優惠組合');
+    c.save();
+    const req = http.expectOne((r) => r.method === 'POST');
+    expect(req.request.body).toEqual(expect.objectContaining({ kind: 'mix_match', scope: 'targets', targets: [{ type: 'tag', id: '5' }] }));
+    req.flush({ item: {} });
+    // The same range on 打折 is sent as is.
+    c.startCreate('percent_off');
+    c.draft.name = '標籤 9 折'; c.draft.zhe = 90; c.draft.scope = 'targets'; c.draft.targets = [{ type: 'tag', id: '5' }];
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.tag-targets')).toBeTruthy();
+    c.save();
+    const off = http.expectOne((r) => r.method === 'POST');
+    expect(off.request.body).toEqual(expect.objectContaining({ kind: 'percent_off', scope: 'targets', targets: [{ type: 'tag', id: '5' }] }));
+  });
+
+  it('組合價: options with quantities and a set price below their regular total', () => {
+    const c = open().componentInstance;
+    c.startCreate('bundle');
+    http.match((r) => r.url.includes('/taxonomy')).forEach((r) => r.flush({ divisions: [], groups: [], categories: [] }));
+    c.draft.name = '精華組合';
+    c.save();
+    expect(c.formError()).toContain('組合內容');
+    const fam = { familyId: '3', name: '水嫩精華', skus: [{ skuId: '7', label: '30mL', regularPrice: '1200.00', memberPrice: '1080.00' }, { skuId: '8', label: '50mL', regularPrice: '1800.00', memberPrice: null }] } as any;
+    c.addBundleItem(fam, fam.skus[0]);
+    c.addBundleItem(fam, fam.skus[0]); // the same option again: quantity 2
+    c.addBundleItem(fam, fam.skus[1]);
+    expect(c.draft.items.map((x) => [x.skuId, x.quantity])).toEqual([['7', 2], ['8', 1]]);
+    c.draft.setPrice = 4200;
+    c.save();
+    expect(c.formError()).toContain('低於組合內容的原價合計');
+    c.draft.setPrice = 3600;
+    expect(c.bundleTotals()).toEqual({ regular: 4200, member: 3960, saveRegular: 600, saveMember: 360 });
+    c.save();
+    expect(http.expectOne((r) => r.method === 'POST').request.body).toEqual(expect.objectContaining({
+      kind: 'bundle', setPrice: 3600, items: [{ skuId: '7', quantity: 2 }, { skuId: '8', quantity: 1 }],
+    }));
   });
 });

@@ -97,9 +97,21 @@
               </div>
               @if (skuCart.message()) { <p class="sf-note ok" role="status">{{ skuCart.message() }}</p> }
               @if (skuCart.error()) { <p class="sf-note" role="alert">{{ skuCart.error() }}</p> }
+              @if (f.productKind === 'fixed_physical') { <app-share-buttons [path]="'products/' + f.familyId" /> }
             </div>
           </div>
         </div>
+        @if (combos().length) {
+          <section class="sf-combos" aria-labelledby="combo-title">
+            <div class="sf-combos-head">
+              <h2 id="combo-title">優惠組合</h2>
+              <a routerLink="/offers">全部優惠組合 →</a>
+            </div>
+            <div class="sf-combos-grid">
+              @for (c of combos(); track c.id) { <app-combo-card [combo]="c" [isMember]="memberPricing()" /> }
+            </div>
+          </section>
+        }
         <app-product-content class="sf-content" [layout]="f.contentLayout" [images]="galleryUrls()" [description]="f.description" [name]="f.name" [showAttributes]="false" />
       }
     }

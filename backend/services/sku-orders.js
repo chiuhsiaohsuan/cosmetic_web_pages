@@ -224,11 +224,19 @@ async function create(
     });
   }
   const M = require('./money');
+  // 優惠組合 of the order, and what this line's share of them was (already in its paid amount).
+  if (q.result.combos) snapshots.forEach(({ snapshot }, i) => {
+    snapshot.orderCombos = q.result.combos;
+    if (M.parseMoneyToCents(q.result.comboLines[i]) > 0n) snapshot.comboDiscount = q.result.comboLines[i];
+  });
   let expectedTotal = M.sumMoney([
     ...snapshots.map(({ line }) => M.multiplyMoney(line.unitPrice, line.quantity)), q.result.shippingFee,
   ]);
   let pricingSnapshot=q.result.pricing;
-  if(policy.releaseVersion){const pricing=require('./commerce-policy').pricing(snapshots.map(({line})=>M.multiplyMoney(line.unitPrice,line.quantity)),q.result.shippingFee,policy.discountBps||0,q.result.threshold?M.parseMoneyToCents(q.result.threshold.discount):0n);if(V.digest(q.result.threshold||null)!==V.digest(original.threshold||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','滿額優惠已變更，請重新確認金額',409);if(V.digest(pricing)!==V.digest(q.result.pricing)||V.digest(pricing)!==V.digest(original.pricing))V.fail('SKU_ORDER_TOTAL_MISMATCH','折扣或進位快照不符',503);pricingSnapshot=pricing;expectedTotal=pricing.total;}
+  // 優惠組合: the same combos as the confirmed quote, or the buyer confirms again.
+  if(V.digest(q.result.combos||null)!==V.digest(original.combos||null)||V.digest(q.result.comboLines||null)!==V.digest(original.comboLines||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','組合優惠已變更，請重新確認金額',409);
+  if(q.result.comboLines&&q.result.comboLines.length!==snapshots.length)V.fail('SKU_ORDER_TOTAL_MISMATCH','組合優惠快照不完整',503);
+  if(policy.releaseVersion){const pricing=require('./commerce-policy').pricing(snapshots.map(({line})=>M.multiplyMoney(line.unitPrice,line.quantity)),q.result.shippingFee,policy.discountBps||0,q.result.threshold?M.parseMoneyToCents(q.result.threshold.discount):0n,q.result.comboLines?q.result.comboLines.map(x=>M.parseMoneyToCents(x)):null);if(V.digest(q.result.threshold||null)!==V.digest(original.threshold||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','滿額優惠已變更，請重新確認金額',409);if(V.digest(pricing)!==V.digest(q.result.pricing)||V.digest(pricing)!==V.digest(original.pricing))V.fail('SKU_ORDER_TOTAL_MISMATCH','折扣或進位快照不符',503);pricingSnapshot=pricing;expectedTotal=pricing.total;}
   if(policy.releaseVersion&&(!Array.isArray(pricingSnapshot.itemPaidAmounts)||pricingSnapshot.itemPaidAmounts.length!==snapshots.length))V.fail('SKU_ORDER_TOTAL_MISMATCH','商品折後金額快照不完整',503);
   if (expectedTotal !== Cart.money(q.result.total))
     V.fail('SKU_ORDER_TOTAL_MISMATCH', 'Order lines and shipping do not match the server quote', 503);

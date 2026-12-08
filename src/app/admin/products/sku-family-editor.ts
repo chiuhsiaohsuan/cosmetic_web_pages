@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -10,6 +11,7 @@ import { ContentLayoutEditor } from './content-layout-editor';
 import { SortGroup, SortItem, moveItem } from '../../shared/sortable';
 import { ContentLayout, SKIN_TYPES, SkinTypeCode, cleanLayout, layoutFromTemplate, templateFor } from '../../shared/product-content-v2';
 import { CommerceAdminApi, CommerceService, commerceMessage } from '../commerce/commerce-admin-api';
+import { dialogs } from '../../shared/dialog';
 
 /** One sellable option (規格) of a product, as edited on screen. */
 export interface SkuRow {
@@ -72,7 +74,7 @@ export class SkuFamilyEditor implements OnDestroy {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  readonly notice = fadingNotice();
   readonly isEdit = signal(false);
   /** Product page content (basic-info rows and tabbed blocks). */
   readonly layout = signal<ContentLayout>(layoutFromTemplate('beauty'));
@@ -93,12 +95,20 @@ export class SkuFamilyEditor implements OnDestroy {
   private readonly assetBase = `${environment.apiUrl}/v2/admin/catalog/assets/`;
 
   private readonly commerce = inject(CommerceAdminApi);
-  /** Treatments have their own division (療程) and are added from the treatments form. */
-  readonly divisions = computed(() => this.taxonomy().divisions.filter((d) => (d.is_active && d.code !== 'treatment') || d.id === this.divisionId()));
+  /** Treatments have their own division (療程) and are added from the treatments form; they move only among treatment categories. */
+  readonly divisions = computed(() => this.taxonomy().divisions.filter((d) => d.id === this.divisionId() || d.id === this.family()?.divisionId ||
+    (d.is_active && (this.isService() ? d.code === 'treatment' : d.code !== 'treatment'))));
+  /** Editing: the division or category was changed on screen (moved when saved, after a confirmation). */
+  readonly categoryMoved = computed(() => { const f = this.family(); return !!f && (this.divisionId() !== f.divisionId || this.categoryId() !== f.categoryId); });
   /** Treatment on sale (its single SKU is active). */
   readonly serviceSelling = computed(() => this.family()?.skus[0]?.status === 'active');
-  readonly availableGroups = () => this.taxonomy().groups.filter((g) => g.division_id === this.divisionId());
-  readonly availableCategories = () => this.taxonomy().categories.filter((c) => c.division_id === this.divisionId() && c.group_id && this.availableGroups().some((g) => g.id === c.group_id));
+  /** Categories a product can be saved in: active ones under an active 母分類, plus the product's current one (so it still shows if turned off later). */
+  readonly availableCategories = () => {
+    const groups = this.taxonomy().groups.filter((g) => g.division_id === this.divisionId());
+    return this.taxonomy().categories.filter((c) => c.division_id === this.divisionId() && c.group_id && (c.id === this.family()?.categoryId ||
+      (c.is_active && groups.some((g) => g.id === c.group_id && g.is_active))) && groups.some((g) => g.id === c.group_id));
+  };
+  readonly availableGroups = () => { const cats = this.availableCategories(); return this.taxonomy().groups.filter((g) => g.division_id === this.divisionId() && cats.some((c) => c.group_id === g.id)); };
   readonly noCategories = computed(() => !this.loading() && !!this.divisionId() && !this.availableCategories().length);
 
   /** Publishing checklist shown on saved products. */
@@ -143,6 +153,19 @@ export class SkuFamilyEditor implements OnDestroy {
     if (IMAGE_TYPES.includes(file.type) && file.size > 0 && file.size <= MAX_IMAGE) return true;
     this.error.set('圖片限 PNG、JPEG 或 WebP，每張最多 40 MB（過大的圖片會自動縮小）。');
     return false;
+  }
+  /** 「事業部 / 分類」 for the move confirmation. */
+  categoryPath(divisionId: string, categoryId: string) {
+    const t = this.taxonomy();
+    return `${t.divisions.find((d) => d.id === divisionId)?.name ?? '—'} / ${t.categories.find((c) => c.id === categoryId)?.name ?? '—'}`;
+  }
+  private async confirmMove(f: AdminFamily) {
+    return dialogs.confirm(`要把「${f.name}」移到新的分類嗎？
+
+原分類：${this.categoryPath(f.divisionId, f.categoryId)}
+新分類：${this.categoryPath(this.divisionId(), this.categoryId())}
+
+所有規格會一起移動；已成立的訂單不受影響。以分類或事業部設定的優惠活動，之後會依新分類計算。`, { title: '變更商品分類', okText: '確定移動' });
   }
   private divisionCode(id = this.divisionId()) { return this.taxonomy().divisions.find((d) => d.id === id)?.code; }
   /** New products start from the template of their business division (until content is typed in). */
@@ -284,6 +307,7 @@ export class SkuFamilyEditor implements OnDestroy {
     this.error.set(''); this.notice.set('');
     const problem = this.isService() ? this.servicePriceProblem() : this.validate();
     if (problem) { this.error.set(problem); return false; }
+    if (this.categoryMoved() && !(await this.confirmMove(this.family()!))) return false;
     this.fillCodes();
     this.saving.set(true);
     const creating = !this.family();
@@ -296,6 +320,8 @@ export class SkuFamilyEditor implements OnDestroy {
         current = await firstValueFrom(this.api.createFamily({ name: this.name().trim(), description: this.description(), divisionId: this.divisionId(), categoryId: this.categoryId(), mainAssetId, status: 'draft', productKind: 'fixed_physical', skus }));
         current = await this.afterCreate(current);
       } else {
+        if (this.divisionId() !== current.divisionId || this.categoryId() !== current.categoryId)
+          current = await firstValueFrom(this.api.moveCategory(current.familyId, { expectedVersion: current.version, divisionId: this.divisionId(), categoryId: this.categoryId() }));
         current = await firstValueFrom(this.api.patchFamily(current.familyId, { expectedVersion: current.version, name: this.name().trim(), description: this.description(), ...(this.layoutChanged(current) ? { contentLayout: this.savedLayout() } : {}), ...(mainAssetId !== current.mainAssetId ? { mainAssetId } : {}) }));
         const sku = current.skus[0];
         if (this.isService() && sku && this.servicePriceChanged(sku)) {

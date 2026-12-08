@@ -71,6 +71,8 @@ function fixture() {
     tags: [],
     tagItems: [],
     displayTags: [],
+    // 置頂商品 (schema 060): family ids in order; null = the table does not exist yet.
+    pins: null,
     missingSchema: false,
   };
   const calls = [];
@@ -175,6 +177,10 @@ function fixture() {
     if (/^(UPDATE|INSERT|DELETE|ALTER|CREATE|DROP)\b/i.test(sql))
       throw Error('D2-B write forbidden');
     if (sql.startsWith('SET TRANSACTION')) return [{}];
+    if (sql.includes('FROM product_family_pins')) {
+      if (state.pins === null) throw Object.assign(Error('no table'), { code: 'ER_NO_SUCH_TABLE' });
+      return [state.pins.map((id) => ({ family_id: String(id) }))];
+    }
     if (sql.includes('INFORMATION_SCHEMA.COLUMNS'))
       return [
         state.missingSchema
@@ -262,7 +268,9 @@ function fixture() {
               idSort(a.family_id, b.family_id)
           : -idSort(a.family_id, b.family_id),
       );
-      if (sql.includes(' WHERE a.family_id<'))
+      if (sql.includes(' WHERE a.family_id IN (?)')) all = all.filter((r) => args[at].includes(String(r.family_id)));
+      else if (sql.includes(' WHERE a.family_id NOT IN (?)')) all = all.filter((r) => !args[at].includes(String(r.family_id)));
+      else if (sql.includes(' WHERE a.family_id<'))
         all = all.filter((r) => idSort(r.family_id, args[at]) < 0);
       else if (sql.includes(' WHERE a.regular_min IS NULL AND'))
         all = all.filter((r) => r.regular_min === null && idSort(r.family_id, args[at]) > 0);
@@ -377,6 +385,17 @@ function fixture() {
       return [state.promotions.filter((p) => p.is_enabled && p.kind === 'threshold' && p.starts_at <= at && p.ends_at > at)
         .map((p) => ({ id: p.id, name: p.name, audience: p.audience, min_amount: p.min_amount, discount_amount: p.discount_amount ?? null, free_shipping: p.free_shipping ? 1 : 0 }))];
     }
+    // 優惠組合 (058): mix_match / bundle rows, their targets and bundle items.
+    if (sql.includes('FROM promotions') && sql.includes("kind IN ('mix_match','bundle')")) {
+      const at = args[0];
+      return [state.promotions.filter((p) => p.is_enabled && ['mix_match', 'bundle'].includes(p.kind) && p.starts_at <= at && p.ends_at > at)
+        .map((p) => ({ id: p.id, name: p.name, kind: p.kind, scope: p.scope || 'all', audience: p.audience || 'all', min_quantity: p.min_quantity ?? null, percent_off_bps: p.percent_off_bps ?? null,
+          discount_amount: p.discount_amount ?? null, set_price: p.set_price ?? null, badge_text: null, ends_at: new Date(p.ends_at.replace(' ', 'T') + 'Z').toISOString() }))];
+    }
+    if (sql.startsWith('SELECT CAST(id AS CHAR) AS id,CAST(category_id AS CHAR) AS category_id,CAST(division_id AS CHAR) AS division_id FROM product_families WHERE id IN'))
+      return [state.families.filter((f) => args[0].includes(String(f.id))).map((f) => ({ id: String(f.id), category_id: String(f.category_id), division_id: String(f.division_id) }))];
+    if (sql.includes('FROM promotion_bundle_items WHERE promotion_id IN'))
+      return [state.promotions.filter((p) => args[0].includes(p.id)).flatMap((p) => (p.items || []).map((x) => ({ promotion_id: p.id, sku_id: String(x.sku_id), quantity: x.quantity })))];
     if (sql.includes('FROM promotions') && sql.includes('WHERE is_enabled=1')) {
       const at = args[0];
       return [state.promotions.filter((p) => p.is_enabled && ['percent_off', 'sale_price'].includes(p.kind) && p.starts_at <= at && p.ends_at > at)

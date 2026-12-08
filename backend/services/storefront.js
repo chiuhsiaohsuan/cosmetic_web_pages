@@ -6,6 +6,14 @@ const TONES = ['green', 'gold', 'neutral', 'ink', 'sage', 'rose', 'blush', 'terr
 const SHAPES = ['ribbon', 'label', 'pill', 'outline']; // 057
 const PLACEMENTS = ['banner', 'side_card', 'quick_link'];
 const MAX_TAGS_PER_PRODUCT = 10;
+// 059: built-in icons a 側邊小卡片 may show (the storefront draws them), uploaded pictures, and 選購指南 sections.
+const ICONS = ['chat', 'truck', 'gift', 'leaf', 'flower', 'sparkle', 'drop', 'clock', 'calendar', 'phone', 'mail', 'pin', 'store', 'tag', 'percent',
+  'heart', 'star', 'shield', 'box', 'cup'];
+const IMAGE = /^storefront\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
+const SOURCES = ['tags', 'division', 'links'];
+const MAX_SECTIONS = 30;
+const fsp = require('node:fs/promises');
+const uploads = require('./uploads');
 
 function fail(code, message, status = 400) { throw Object.assign(Error(message), { code, status }); }
 const invalid = (message) => fail('STOREFRONT_INVALID', message);
@@ -156,12 +164,19 @@ GROUP BY i.family_id`, [ids]);
 
 // ---------- 公告列 / 側邊小卡片 / 快速選購連結 ----------
 const toBlock = (r) => ({ id: String(r.id), placement: r.placement, kicker: r.kicker || '', title: r.title, body: r.body || '', linkUrl: r.link_url || '',
-  linkLabel: r.link_label || '', sortOrder: Number(r.sort_order), active: Number(r.is_active) === 1, startsAt: iso(r.starts_at), endsAt: iso(r.ends_at), version: String(r.version) });
+  linkLabel: r.link_label || '', icon: r.icon || '', image: r.image_path ? '/uploads/' + r.image_path : '', sectionId: r.section_id ? String(r.section_id) : null,
+  sortOrder: Number(r.sort_order), active: Number(r.is_active) === 1, startsAt: iso(r.starts_at), endsAt: iso(r.ends_at), version: String(r.version) });
 const BLOCK_COLUMNS = `CAST(id AS CHAR) AS id,placement,kicker,title,body,link_url,link_label,sort_order,is_active,CAST(version AS CHAR) AS version,
 DATE_FORMAT(starts_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS starts_at,DATE_FORMAT(ends_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS ends_at`;
+const MEDIA_COLUMNS = ',icon,image_path,CAST(section_id AS CHAR) AS section_id'; // 059
+/** Blocks with their icon, picture and section; before 059 without them (the storefront keeps working). */
+async function selectBlocks(c, tail, args = []) {
+  try { return (await c.query(`SELECT ${BLOCK_COLUMNS}${MEDIA_COLUMNS} FROM storefront_blocks ${tail}`, args))[0]; }
+  catch (e) { if (e.code !== 'ER_BAD_FIELD_ERROR') throw e; }
+  return (await c.query(`SELECT ${BLOCK_COLUMNS} FROM storefront_blocks ${tail}`, args))[0];
+}
 async function listBlocks(c) {
-  const [rows] = await c.query(`SELECT ${BLOCK_COLUMNS} FROM storefront_blocks ORDER BY placement,sort_order,id`);
-  return rows.map(toBlock);
+  return (await selectBlocks(c, 'ORDER BY placement,sort_order,id')).map(toBlock);
 }
 function link(v) {
   if (v === undefined || v === null || v === '') return null;
@@ -173,41 +188,186 @@ function when(v, label) {
   if (typeof v !== 'string' || Number.isNaN(Date.parse(v)) || !/(Z|[+-]\d{2}:\d{2})$/.test(v)) invalid(`${label}格式不正確`);
   return new Date(v);
 }
+/** The picture of a 小卡片: an uploaded file under /uploads/storefront/ ('' = none). */
+function imagePath(v) {
+  if (v === undefined || v === null || v === '') return null;
+  const p = typeof v === 'string' ? v.replace(/^\/uploads\//, '') : '';
+  if (!IMAGE.test(p)) invalid('小卡片圖片格式不正確，請重新上傳');
+  return p;
+}
 function blockInput(body, update) {
-  fields(body, ['placement', 'kicker', 'title', 'body', 'linkUrl', 'linkLabel', 'sortOrder', 'active', 'startsAt', 'endsAt', ...(update ? ['expectedVersion'] : [])]);
+  fields(body, ['placement', 'kicker', 'title', 'body', 'linkUrl', 'linkLabel', 'icon', 'image', 'sectionId', 'sortOrder', 'active', 'startsAt', 'endsAt', ...(update ? ['expectedVersion'] : [])]);
   if (!PLACEMENTS.includes(body.placement)) invalid('請選擇顯示位置');
   const b = { placement: body.placement, kicker: text(body.kicker, 12, '小標'), title: text(body.title, 40, '標題', { required: true }), body: text(body.body, 80, '內文'),
     linkUrl: link(body.linkUrl), linkLabel: text(body.linkLabel, 20, '連結文字'), sortOrder: sort(body.sortOrder), active: bool(body.active, '啟用狀態'),
-    startsAt: when(body.startsAt, '開始時間'), endsAt: when(body.endsAt, '結束時間') };
+    startsAt: when(body.startsAt, '開始時間'), endsAt: when(body.endsAt, '結束時間'), icon: null, image: null, sectionId: null };
   if (b.placement === 'quick_link' && !b.linkUrl) invalid('快速選購的連結請填寫網址');
   if (b.startsAt && b.endsAt && b.endsAt <= b.startsAt) invalid('結束時間須晚於開始時間');
+  if (b.placement === 'side_card') {
+    if (body.icon !== undefined && body.icon !== null && body.icon !== '') {
+      if (!ICONS.includes(body.icon)) invalid('請選擇小卡片圖示');
+      b.icon = body.icon;
+    }
+    b.image = imagePath(body.image);
+    if (b.icon && b.image) invalid('小卡片請選擇圖示或圖片其中一種');
+  }
+  if (b.placement === 'quick_link' && body.sectionId !== undefined && body.sectionId !== null && body.sectionId !== '') {
+    if (typeof body.sectionId !== 'string' || !ID.test(body.sectionId)) invalid('目錄區塊格式不正確');
+    b.sectionId = body.sectionId;
+  }
   return b;
 }
 const blockArgs = (b) => [b.placement, b.kicker, b.title, b.body, b.linkUrl, b.linkLabel, b.sortOrder, b.active, b.startsAt && sqlTime(b.startsAt), b.endsAt && sqlTime(b.endsAt)];
+/** 059 columns are written only when used, so plain blocks still save before 059 is applied. */
+const uses059 = (b) => !!(b.icon || b.image || b.sectionId);
+async function checkBlockRefs(c, b) {
+  if (b.image) {
+    const file = uploads.resolveStored(b.image);
+    if (!file || !(await fsp.stat(file).then((x) => x.isFile(), () => false))) invalid('找不到小卡片圖片，請重新上傳');
+  }
+  if (b.sectionId) {
+    const [[sec]] = await c.query("SELECT 1 AS ok FROM storefront_catalog_sections WHERE id=? AND source='links'", [b.sectionId]);
+    if (!sec) invalid('請選擇「自訂連結」類型的目錄區塊');
+  }
+}
+async function columns059(c) {
+  try { await c.query('SELECT icon FROM storefront_blocks LIMIT 0'); return true; }
+  catch (e) { if (e.code === 'ER_BAD_FIELD_ERROR') return false; throw e; }
+}
 async function createBlock(c, body) {
   const b = blockInput(body, false);
-  const [r] = await c.query(`INSERT INTO storefront_blocks(placement,kicker,title,body,link_url,link_label,sort_order,is_active,starts_at,ends_at,version,created_at,updated_at)
-VALUES(?,?,?,?,?,?,?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, blockArgs(b));
+  await checkBlockRefs(c, b);
+  const media = uses059(b) || (await columns059(c));
+  const [r] = await c.query(media
+    ? `INSERT INTO storefront_blocks(placement,kicker,title,body,link_url,link_label,sort_order,is_active,starts_at,ends_at,icon,image_path,section_id,version,created_at,updated_at)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`
+    : `INSERT INTO storefront_blocks(placement,kicker,title,body,link_url,link_label,sort_order,is_active,starts_at,ends_at,version,created_at,updated_at)
+VALUES(?,?,?,?,?,?,?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, media ? [...blockArgs(b), b.icon, b.image, b.sectionId] : blockArgs(b));
   return (await listBlocks(c)).find((x) => x.id === String(r.insertId));
 }
+/** Returns { item, oldImages }: a picture replaced or taken off is deleted after the change is saved. */
 async function updateBlock(c, id, body) {
   if (typeof id !== 'string' || !ID.test(id)) fail('STOREFRONT_NOT_FOUND', '找不到這個項目', 404);
   const b = blockInput(body, true);
+  await checkBlockRefs(c, b);
+  const media = uses059(b) || (await columns059(c));
+  const before = media ? (await selectBlocks(c, 'WHERE id=?', [id]))[0] : null;
   const [r] = await c.query(`UPDATE storefront_blocks SET placement=?,kicker=?,title=?,body=?,link_url=?,link_label=?,sort_order=?,is_active=?,starts_at=?,ends_at=?,
-version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=?`, [...blockArgs(b), id, version(body.expectedVersion)]);
+${media ? 'icon=?,image_path=?,section_id=?,' : ''}version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=?`,
+  [...blockArgs(b), ...(media ? [b.icon, b.image, b.sectionId] : []), id, version(body.expectedVersion)]);
   if (r.affectedRows !== 1) {
     const [[exists]] = await c.query('SELECT 1 AS ok FROM storefront_blocks WHERE id=?', [id]);
     if (!exists) fail('STOREFRONT_NOT_FOUND', '找不到這個項目', 404);
     fail('STOREFRONT_VERSION_CONFLICT', '內容已被修改，請重新整理後再試', 409);
   }
-  return (await listBlocks(c)).find((x) => x.id === id);
+  const old = before?.image_path && before.image_path !== b.image ? [before.image_path] : [];
+  return { item: (await listBlocks(c)).find((x) => x.id === id), oldImages: old };
 }
 async function deleteBlock(c, id, body) {
   if (typeof id !== 'string' || !ID.test(id)) fail('STOREFRONT_NOT_FOUND', '找不到這個項目', 404);
   fields(body, ['expectedVersion']);
+  const [before] = await selectBlocks(c, 'WHERE id=?', [id]);
   const [r] = await c.query('DELETE FROM storefront_blocks WHERE id=? AND version=?', [id, version(body.expectedVersion)]);
   if (r.affectedRows !== 1) fail('STOREFRONT_VERSION_CONFLICT', '內容已被修改或刪除，請重新整理後再試', 409);
-  return { deleted: true };
+  return { deleted: true, oldImages: before?.image_path ? [before.image_path] : [] };
+}
+
+// ---------- 選購指南 sections (059) ----------
+const toSection = (r) => ({ id: String(r.id), title: r.title, source: r.source, divisionId: r.division_id ? String(r.division_id) : null,
+  sortOrder: Number(r.sort_order), startOpen: Number(r.start_open) === 1, active: Number(r.is_active) === 1, version: String(r.version) });
+const SECTION_COLUMNS = 'CAST(id AS CHAR) AS id,title,source,CAST(division_id AS CHAR) AS division_id,sort_order,start_open,is_active,CAST(version AS CHAR) AS version';
+async function listSections(c) {
+  const [rows] = await c.query(`SELECT ${SECTION_COLUMNS} FROM storefront_catalog_sections ORDER BY sort_order,id`);
+  return rows.map(toSection);
+}
+async function sectionInput(c, body, update) {
+  fields(body, ['title', 'source', 'divisionId', 'sortOrder', 'startOpen', 'active', ...(update ? ['expectedVersion'] : [])]);
+  if (!SOURCES.includes(body.source)) invalid('請選擇區塊內容');
+  const s = { title: text(body.title, 20, '區塊標題', { required: true }), source: body.source, divisionId: null, sortOrder: sort(body.sortOrder),
+    startOpen: bool(body.startOpen, '預設展開'), active: bool(body.active, '啟用狀態') };
+  if (s.source === 'division') {
+    if (typeof body.divisionId !== 'string' || !ID.test(body.divisionId)) invalid('請選擇事業部');
+    const [[d]] = await c.query("SELECT 1 AS ok FROM business_divisions WHERE id=? AND code<>'treatment'", [body.divisionId]);
+    if (!d) invalid('找不到這個事業部');
+    s.divisionId = body.divisionId;
+  }
+  return s;
+}
+async function createSection(c, body) {
+  const s = await sectionInput(c, body, false);
+  const [[{ n }]] = await c.query('SELECT COUNT(*) AS n FROM storefront_catalog_sections');
+  if (Number(n) >= MAX_SECTIONS) invalid(`選購指南最多 ${MAX_SECTIONS} 個區塊`);
+  const [r] = await c.query(`INSERT INTO storefront_catalog_sections(title,source,division_id,sort_order,start_open,is_active,version,created_at,updated_at)
+VALUES(?,?,?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [s.title, s.source, s.divisionId, s.sortOrder, s.startOpen, s.active]);
+  return (await listSections(c)).find((x) => x.id === String(r.insertId));
+}
+async function updateSection(pool, id, body) {
+  if (typeof id !== 'string' || !ID.test(id)) fail('STOREFRONT_NOT_FOUND', '找不到這個區塊', 404);
+  return transaction(pool, async (c) => {
+    const s = await sectionInput(c, body, true);
+    const [[cur]] = await c.query('SELECT source FROM storefront_catalog_sections WHERE id=? FOR UPDATE', [id]);
+    if (!cur) fail('STOREFRONT_NOT_FOUND', '找不到這個區塊', 404);
+    // A links section that becomes another kind hands its links to 「更多」.
+    if (cur.source === 'links' && s.source !== 'links') await c.query('UPDATE storefront_blocks SET section_id=NULL WHERE section_id=?', [id]);
+    const [r] = await c.query(`UPDATE storefront_catalog_sections SET title=?,source=?,division_id=?,sort_order=?,start_open=?,is_active=?,version=version+1,
+updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=?`, [s.title, s.source, s.divisionId, s.sortOrder, s.startOpen, s.active, id, version(body.expectedVersion)]);
+    if (r.affectedRows !== 1) fail('STOREFRONT_VERSION_CONFLICT', '區塊已被修改，請重新整理後再試', 409);
+    return (await listSections(c)).find((x) => x.id === id);
+  });
+}
+async function deleteSection(pool, id, body) {
+  if (typeof id !== 'string' || !ID.test(id)) fail('STOREFRONT_NOT_FOUND', '找不到這個區塊', 404);
+  fields(body, ['expectedVersion']);
+  return transaction(pool, async (c) => {
+    const [[cur]] = await c.query('SELECT 1 AS ok FROM storefront_catalog_sections WHERE id=? AND version=? FOR UPDATE', [id, version(body.expectedVersion)]);
+    if (!cur) fail('STOREFRONT_VERSION_CONFLICT', '區塊已被修改或刪除，請重新整理後再試', 409);
+    await c.query('UPDATE storefront_blocks SET section_id=NULL WHERE section_id=?', [id]);
+    await c.query('DELETE FROM storefront_catalog_sections WHERE id=?', [id]);
+    return { deleted: true };
+  });
+}
+/**
+ * 拖曳排序: the full list of section ids in their new order, saved at once (order numbers 10, 20, 30 …). The list must
+ * name every section exactly once, so a page that missed someone else's change is refused instead of guessing.
+ */
+async function orderSections(pool, body) {
+  fields(body, ['ids']);
+  if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > MAX_SECTIONS || body.ids.some((x) => typeof x !== 'string' || !ID.test(x))
+    || new Set(body.ids).size !== body.ids.length) invalid('區塊順序格式不正確');
+  return transaction(pool, async (c) => {
+    const [rows] = await c.query('SELECT CAST(id AS CHAR) AS id FROM storefront_catalog_sections FOR UPDATE');
+    if (rows.length !== body.ids.length || rows.some((r) => !body.ids.includes(r.id)))
+      fail('STOREFRONT_VERSION_CONFLICT', '目錄區塊已被修改，請重新整理後再排序', 409);
+    for (const [i, id] of body.ids.entries())
+      await c.query('UPDATE storefront_catalog_sections SET sort_order=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND sort_order<>?', [(i + 1) * 10, id, (i + 1) * 10]);
+    return { items: await listSections(c) };
+  });
+}
+/**
+ * 改為自訂目錄: write the guide as it is built automatically now (精選, one section per 事業部, 更多 with the existing
+ * links) so the admin edits from there. Refused once sections exist.
+ */
+async function customizeCatalog(pool) {
+  return transaction(pool, async (c) => {
+    const [[{ n }]] = await c.query('SELECT COUNT(*) AS n FROM storefront_catalog_sections FOR UPDATE');
+    if (Number(n) > 0) fail('STOREFRONT_CATALOG_CUSTOM', '選購指南已是自訂目錄，請重新整理', 409);
+    const [divisions] = await c.query("SELECT CAST(id AS CHAR) AS id,name FROM business_divisions WHERE code<>'treatment' AND is_active=1 ORDER BY sort_order,id");
+    const rows = [['精選', 'tags', null], ...divisions.map((d) => [String(d.name).slice(0, 20), 'division', d.id]), ['更多', 'links', null]];
+    for (const [i, [title, source, divisionId]] of rows.entries())
+      await c.query(`INSERT INTO storefront_catalog_sections(title,source,division_id,sort_order,start_open,is_active,version,created_at,updated_at)
+VALUES(?,?,?,?,1,1,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [title, source, divisionId, (i + 1) * 10]);
+    const [[more]] = await c.query("SELECT id FROM storefront_catalog_sections WHERE source='links' ORDER BY id DESC LIMIT 1");
+    await c.query("UPDATE storefront_blocks SET section_id=? WHERE placement='quick_link' AND section_id IS NULL", [more.id]);
+    return { items: await listSections(c) };
+  });
+}
+/** 恢復自動目錄: remove every section; links stay (under 「更多」). */
+async function resetCatalog(pool) {
+  return transaction(pool, async (c) => {
+    await c.query('UPDATE storefront_blocks SET section_id=NULL WHERE section_id IS NOT NULL');
+    await c.query('DELETE FROM storefront_catalog_sections');
+    return { items: [] };
+  });
 }
 
 // ---------- storefront (public) ----------
@@ -217,13 +377,18 @@ async function publicContent(c, now = new Date()) {
   try {
     const [tags] = await c.query(`SELECT CAST(t.id AS CHAR) AS id,t.name,t.tone,t.shape FROM product_tags t WHERE t.is_active=1 AND t.show_in_nav=1
 AND EXISTS (SELECT 1 FROM product_tag_items i JOIN product_families f ON f.id=i.family_id WHERE i.tag_id=t.id AND f.status='active') ORDER BY t.sort_order,t.id`);
-    const [blocks] = await c.query(`SELECT ${BLOCK_COLUMNS} FROM storefront_blocks WHERE is_active=1 AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?)
-ORDER BY sort_order,id`, [at, at]);
+    const blocks = await selectBlocks(c, 'WHERE is_active=1 AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?) ORDER BY sort_order,id', [at, at]);
     const shown = blocks.map(toBlock).map(({ version: _v, active: _a, startsAt: _s, ...b }) => b);
+    // 選購指南 set by hand (059): the active sections in order; null = built automatically.
+    let catalog = null;
+    try {
+      const [rows] = await c.query(`SELECT ${SECTION_COLUMNS} FROM storefront_catalog_sections ORDER BY sort_order,id`);
+      if (rows.length) catalog = rows.map(toSection).filter((x) => x.active).map(({ version: _v, active: _a, sortOrder: _o, ...x }) => x);
+    } catch (e) { if (!missing(e)) throw e; }
     return { tags: tags.map((t) => ({ id: t.id, name: t.name, tone: t.tone, shape: t.shape })), links: shown.filter((b) => b.placement === 'quick_link'),
-      banners: shown.filter((b) => b.placement === 'banner'), sideCards: shown.filter((b) => b.placement === 'side_card') };
+      banners: shown.filter((b) => b.placement === 'banner'), sideCards: shown.filter((b) => b.placement === 'side_card'), catalog };
   } catch (e) {
-    if (missing(e)) return { tags: [], links: [], banners: [], sideCards: [] };
+    if (missing(e)) return { tags: [], links: [], banners: [], sideCards: [], catalog: null };
     throw e;
   }
 }
@@ -245,4 +410,62 @@ LEFT JOIN product_family_display_tags d ON d.family_id=i.family_id AND d.tag_id=
   return result;
 }
 
-module.exports = { listTags, createTag, updateTag, listProductTags, setProductTags, bulkProductTag, listBlocks, createBlock, updateBlock, deleteBlock, publicContent, tagsForFamilies, TONES, SHAPES, PLACEMENTS };
+// ---------- 商品排序: 置頂商品 (060) ----------
+const MAX_PINS = 60;
+const NO_060 = '資料庫尚未套用 060（商品排序）';
+const missing060 = (e) => e && e.code === 'ER_NO_SUCH_TABLE' && /product_family_pins/.test(e.message || e.sqlMessage || '');
+/** The pinned products in order, with what the admin needs to recognise them. Before 060: { ready: false }. */
+async function listPins(c) {
+  try {
+    const [rows] = await c.query(`SELECT CAST(p.family_id AS CHAR) AS family_id,f.name,f.status FROM product_family_pins p
+JOIN product_families f ON f.id=p.family_id ORDER BY p.sort_order,p.family_id`);
+    return { ready: true, items: rows.map((r) => ({ familyId: r.family_id, name: r.name, status: r.status })) };
+  } catch (e) { if (missing060(e)) return { ready: false, items: [] }; throw e; }
+}
+/** Saves the whole 置頂 list at once (order = array order); general products only. */
+async function setPins(pool, body) {
+  fields(body, ['familyIds']);
+  const ids = body.familyIds;
+  if (!Array.isArray(ids) || ids.length > MAX_PINS || ids.some((x) => typeof x !== 'string' || !ID.test(x))) invalid(`置頂商品最多 ${MAX_PINS} 項`);
+  if (new Set(ids).size !== ids.length) invalid('置頂商品不可重複');
+  try {
+    return await transaction(pool, async (c) => {
+      if (ids.length) {
+        const [found] = await c.query("SELECT CAST(id AS CHAR) AS id FROM product_families WHERE id IN (?) AND product_kind='fixed_physical'", [ids]);
+        if (found.length !== ids.length) fail('STOREFRONT_NOT_FOUND', '有商品不存在或不是一般商品，請重新整理後再試', 404);
+      }
+      await c.query('DELETE FROM product_family_pins');
+      if (ids.length) await c.query('INSERT INTO product_family_pins(family_id,sort_order) VALUES ?', [ids.map((id, i) => [id, (i + 1) * 10])]);
+      return listPins(c);
+    });
+  } catch (e) { if (missing060(e)) fail('STOREFRONT_SCHEMA_PENDING', NO_060, 503); throw e; }
+}
+
+/** Unused 小卡片 pictures are kept this long: a newer one may still be in an open editor, not saved yet. */
+const SWEEP_MIN_AGE_MS = 24 * 3600 * 1000;
+/**
+ * Deletes 小卡片 pictures (059) that no card uses and that are older than a day: uploads whose card was never saved, or
+ * left behind when a delete failed. Before 059 there is nothing to sweep. Returns the stored paths it removed.
+ */
+async function sweepImages(c, { dir, remove, now = Date.now(), minAgeMs = SWEEP_MIN_AGE_MS }) {
+  let names;
+  try { names = await fsp.readdir(dir); } catch (e) { if (e.code === 'ENOENT') return []; throw e; }
+  const stored = names.map((n) => 'storefront/' + n).filter((p) => IMAGE.test(p));
+  if (!stored.length) return [];
+  let used;
+  try {
+    const [rows] = await c.query('SELECT image_path FROM storefront_blocks WHERE image_path IS NOT NULL');
+    used = new Set(rows.map((r) => r.image_path));
+  } catch (e) { if (missing(e)) return []; throw e; }
+  const old = [];
+  for (const p of stored) {
+    if (used.has(p)) continue;
+    const st = await fsp.stat(require('node:path').join(dir, p.slice('storefront/'.length))).catch(() => null);
+    if (st && now - st.mtimeMs >= minAgeMs) old.push(p);
+  }
+  if (old.length) await remove(old);
+  return old;
+}
+
+module.exports = { listPins, setPins, MAX_PINS, sweepImages, SWEEP_MIN_AGE_MS, listTags, createTag, updateTag, listProductTags, setProductTags, bulkProductTag, listBlocks, createBlock, updateBlock, deleteBlock, publicContent, tagsForFamilies,
+  listSections, createSection, updateSection, deleteSection, orderSections, customizeCatalog, resetCatalog, TONES, SHAPES, PLACEMENTS, ICONS };

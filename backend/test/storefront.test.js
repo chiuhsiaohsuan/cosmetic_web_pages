@@ -38,7 +38,7 @@ test('display blocks: links are site paths or https only; quick links need one; 
 
 test('the storefront shows nothing (and never fails) before 056 is applied', async () => {
   const missing = { query: async () => { throw Object.assign(Error('missing'), { code: 'ER_NO_SUCH_TABLE' }); } };
-  assert.deepEqual(await S.publicContent(missing), { tags: [], links: [], banners: [], sideCards: [] });
+  assert.deepEqual(await S.publicContent(missing), { tags: [], links: [], banners: [], sideCards: [], catalog: null });
   assert.deepEqual([...(await S.tagsForFamilies(missing, ['1']))], []);
 });
 
@@ -90,4 +90,106 @@ test('批次移除: products that showed the tag show their first remaining tag'
   } };
   assert.deepEqual(await S.bulkProductTag(db, '2', { action: 'remove', familyIds: ['7', '8'] }), { changed: 2, shown: 1 });
   assert.deepEqual(sql.at(-1)[1][0], [['7', '1']]);
+});
+
+test('059: 小卡片 take one built-in icon or one uploaded picture; only links belong to a 選購指南 section', async () => {
+  await assert.rejects(S.createBlock(noDb, { ...block, icon: 'skull' }), /圖示/);
+  await assert.rejects(S.createBlock(noDb, { ...block, image: '/uploads/products/x.png' }), /圖片/);
+  await assert.rejects(S.createBlock(noDb, { ...block, image: '/uploads/storefront/../../etc.png' }), /圖片/);
+  await assert.rejects(S.createBlock(noDb, { ...block, icon: 'gift', image: '/uploads/storefront/0b7d6b3e-7b8a-4d3c-9a1e-2f1c6a0d9e11.png' }), /其中一種/);
+  await assert.rejects(S.createBlock(noDb, { ...block, placement: 'quick_link', sectionId: 'x' }), /目錄區塊/);
+  // A picture that was never uploaded is refused (checked against the files before any SQL).
+  await assert.rejects(S.createBlock(noDb, { ...block, image: '/uploads/storefront/0b7d6b3e-7b8a-4d3c-9a1e-2f1c6a0d9e11.png' }), /重新上傳/);
+  // An icon is saved with the 059 columns; on a banner the icon is ignored (only 小卡片 show one).
+  const sql = [];
+  const db = { query: async (q, args) => { sql.push([q, args]); return q.startsWith('INSERT') ? [{ insertId: 9 }] : [[{ id: 9, placement: 'side_card', title: 'LINE 客服', icon: 'chat', sort_order: 1, is_active: 1, version: '1' }]]; } };
+  const b = await S.createBlock(db, { ...block, icon: 'chat' });
+  assert.match(sql[0][0], /icon,image_path,section_id/);
+  assert.deepEqual(sql[0][1].slice(-3), ['chat', null, null]);
+  assert.equal(b.icon, 'chat');
+  sql.length = 0;
+  await S.createBlock(db, { ...block, placement: 'banner', icon: 'chat' });
+  assert.ok(sql.some(([q]) => /SELECT icon FROM storefront_blocks LIMIT 0/.test(q))); // plain block: probes for 059 columns
+  assert.deepEqual(sql.find(([q]) => q.startsWith('INSERT'))[1].slice(-3), [null, null, null]);
+});
+
+test('059: plain blocks still save, and the storefront still reads them, before 059 is applied', async () => {
+  const sql = [];
+  const old = { query: async (q, args) => {
+    sql.push(q);
+    if (/icon|storefront_catalog_sections/.test(q)) throw Object.assign(Error('Unknown column icon'), { code: /sections/.test(q) ? 'ER_NO_SUCH_TABLE' : 'ER_BAD_FIELD_ERROR' });
+    if (q.startsWith('INSERT')) return [{ insertId: 3 }];
+    if (/FROM product_tags/.test(q)) return [[]];
+    return [[{ id: 3, placement: 'banner', title: '開幕慶', sort_order: 1, is_active: 1, version: '1' }]];
+  } };
+  const b = await S.createBlock(old, { ...block, placement: 'banner' });
+  assert.equal(b.title, '開幕慶');
+  assert.doesNotMatch(sql.find((q) => q.startsWith('INSERT')), /icon/);
+  const content = await S.publicContent(old);
+  assert.equal(content.banners.length, 1);
+  assert.equal(content.catalog, null);
+});
+
+test('059: 選購指南 sections need a title and a 事業部 for division sections; deleting one hands its links to 「更多」', async () => {
+  await assert.rejects(S.createSection(noDb, { title: '', source: 'tags', sortOrder: 1, startOpen: true, active: true }), /區塊標題/);
+  await assert.rejects(S.createSection(noDb, { title: '精選', source: 'popup', sortOrder: 1, startOpen: true, active: true }), /區塊內容/);
+  await assert.rejects(S.createSection(noDb, { title: '保養', source: 'division', sortOrder: 1, startOpen: true, active: true }), /事業部/);
+  const sql = [];
+  const db = { query: async (q, args) => { sql.push([q, args]); return /SELECT 1 AS ok/.test(q) ? [[{ ok: 1 }]] : [{ affectedRows: 1 }]; } };
+  assert.deepEqual(await S.deleteSection(db, '4', { expectedVersion: '2' }), { deleted: true });
+  assert.match(sql[1][0], /UPDATE storefront_blocks SET section_id=NULL WHERE section_id=\?/);
+  assert.match(sql[2][0], /DELETE FROM storefront_catalog_sections/);
+});
+
+test('拖曳排序: every section once, saved together as 10, 20, 30 …; a stale list is refused', async () => {
+  await assert.rejects(S.orderSections(noDb, { ids: [] }), /順序/);
+  await assert.rejects(S.orderSections(noDb, { ids: ['1', '1'] }), /順序/);
+  const sql = [];
+  const db = { query: async (q, args) => { sql.push([q, args]); return /FOR UPDATE/.test(q) ? [[{ id: '1' }, { id: '2' }, { id: '3' }]] : /^SELECT/.test(q) ? [[]] : [{ affectedRows: 1 }]; } };
+  await S.orderSections(db, { ids: ['3', '1', '2'] });
+  assert.deepEqual(sql.filter(([q]) => q.startsWith('UPDATE')).map(([, a]) => [a[1], a[0]]), [['3', 10], ['1', 20], ['2', 30]]);
+  await assert.rejects(S.orderSections(db, { ids: ['3', '1'] }), { code: 'STOREFRONT_VERSION_CONFLICT' });
+});
+
+test('059: unused 小卡片 pictures older than a day are swept; used, newer and foreign files stay', async () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-sweep-'));
+  try {
+    const name = (n) => `0000000${n}-0000-4000-8000-000000000000.png`;
+    for (const n of [1, 2, 3]) fs.writeFileSync(path.join(dir, name(n)), 'x');
+    fs.writeFileSync(path.join(dir, 'notes.txt'), 'x');
+    const day = 24 * 3600 * 1000, now = Date.now() + day + 1000;
+    fs.utimesSync(path.join(dir, name(3)), new Date(), new Date(Date.now() + day)); // uploaded "just now" against the clock below
+    const removed = [];
+    const db = { query: async (q) => { assert.match(q, /SELECT image_path FROM storefront_blocks/); return [[{ image_path: 'storefront/' + name(1) }]]; } };
+    const gone = await S.sweepImages(db, { dir, now, remove: async (list) => removed.push(...list) });
+    assert.deepEqual(gone, ['storefront/' + name(2)]);
+    assert.deepEqual(removed, gone);
+    // Before 059 (no image_path column) and with no folder yet, nothing happens.
+    const old = { query: async () => { throw Object.assign(Error('x'), { code: 'ER_BAD_FIELD_ERROR' }); } };
+    assert.deepEqual(await S.sweepImages(old, { dir, now, remove: async () => assert.fail('no delete before 059') }), []);
+    assert.deepEqual(await S.sweepImages(noDb, { dir: path.join(dir, 'none'), now, remove: async () => assert.fail() }), []);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('060 置頂商品: the whole list is saved at once, in order; bad input and products that are not general goods are refused', async () => {
+  await assert.rejects(S.setPins(noDb, { familyIds: ['1', '1'] }), /不可重複/);
+  await assert.rejects(S.setPins(noDb, { familyIds: ['x'] }), { code: 'STOREFRONT_INVALID' });
+  await assert.rejects(S.setPins(noDb, { familyIds: Array.from({ length: S.MAX_PINS + 1 }, (_, i) => String(i + 1)) }), { code: 'STOREFRONT_INVALID' });
+  await assert.rejects(S.setPins(noDb, { familyIds: [], extra: 1 }));
+  const sql = [];
+  const db = { query: async (q, args) => {
+    sql.push([q, args]);
+    if (q.startsWith('SELECT CAST(id AS CHAR) AS id FROM product_families')) return [args[0].filter((id) => id !== '404').map((id) => ({ id }))];
+    if (q.includes('FROM product_family_pins p')) return [[{ family_id: '7', name: 'B', status: 'active' }, { family_id: '3', name: 'A', status: 'active' }]];
+    return [{ affectedRows: 1 }];
+  } };
+  const r = await S.setPins(db, { familyIds: ['7', '3'] });
+  assert.deepEqual(r.items.map((x) => x.familyId), ['7', '3']);
+  assert.deepEqual(sql.find(([q]) => q.startsWith('INSERT'))[1], [[['7', 10], ['3', 20]]]);
+  await assert.rejects(S.setPins(db, { familyIds: ['7', '404'] }), { code: 'STOREFRONT_NOT_FOUND' });
+  // Before 060: listing says so, saving explains what is missing.
+  const old = { query: async () => { throw Object.assign(Error("Table 'cosmetic_v2.product_family_pins' doesn't exist"), { code: 'ER_NO_SUCH_TABLE' }); } };
+  assert.deepEqual(await S.listPins(old), { ready: false, items: [] });
+  await assert.rejects(S.setPins(old, { familyIds: [] }), { code: 'STOREFRONT_SCHEMA_PENDING', status: 503 });
 });

@@ -95,7 +95,6 @@
 .tag-toggle.on::before { content: '✓'; margin-right: 5px; font-size: 11px; }
 .product-tags select { min-width: 130px; }
 tr.picked { background: #f4f7f1; }
-tr.dirty { background: #fffaf0; }
 
 td small { display: block; margin-top: 2px; color: #6f7a6b; font-size: 12px; }
 td .kicker { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; background: #e9eee5; color: #304b3b; font-size: 11px; }
@@ -122,3 +121,110 @@ tr.inactive td { color: #8a948a; }
   .search { max-width: none; }
   .bulk { width: 100%; }
 }
+
+/* ---------- 自動儲存 state of a product row ---------- */
+.save-cell { min-width: 110px; white-space: nowrap; }
+.save-state { color: #6f7a6b; font-size: 13px; }
+.save-state.ok { color: #2f6a3f; }
+.save-state.err { margin-right: 8px; color: #9e2f26; }
+.save-cell button.small { min-height: 30px; padding: 3px 12px; font-size: 13px; }
+
+
+/* ---------- 選購指南 sections ---------- */
+.head-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.editor .checks { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.editor > .hint { margin: 0; }
+.section-table .order { width: 84px; white-space: nowrap; }
+.section-table .order button { min-width: 32px; }
+.link-like { padding: 2px 0; border: 0; border-bottom: 1px dashed #8fa38a; border-radius: 0; background: none; color: #304b3b; font: inherit; font-size: 13px; cursor: pointer; }
+.link-like:disabled { opacity: .5; cursor: default; }
+
+/* ---------- 常用頁面 chips ---------- */
+.presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.presets .field-label { margin-right: 4px; }
+.chip-btn { min-height: 30px; padding: 3px 12px; border: 1px solid #d6ddd1; border-radius: 999px; background: #fff; color: #4a5547; font-size: 13px; cursor: pointer; }
+.chip-btn:hover { border-color: #8fa38a; }
+.chip-btn.on { border-color: #405e48; background: #eef2ea; color: #2f4a37; font-weight: 600; }
+
+/* ---------- 小卡片 icon / picture ---------- */
+.media-picker { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.media-picker legend { margin-bottom: 8px; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.icon-opt {
+  display: grid; justify-items: center; gap: 4px; min-height: 66px; padding: 8px 4px; border: 1px solid #dfe4da; border-radius: 10px; background: #fff;
+  color: #304b3b; font-size: 12px; cursor: pointer; transition: border-color .15s, box-shadow .15s;
+}
+.icon-opt app-sf-icon { width: 24px; height: 24px; }
+.icon-opt span { color: #5f6b5c; }
+.icon-opt:hover { border-color: #b9c6b3; }
+.icon-opt.on { border-color: #405e48; box-shadow: inset 0 0 0 1px #405e48; background: #f4f7f1; }
+.icon-opt.on span { color: #2f4a37; font-weight: 600; }
+.icon-opt.none { align-content: center; color: #6f7a6b; font-size: 13px; }
+.upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.upload-row .hint { margin: 0; flex: 1 1 260px; }
+.upload-btn { position: relative; display: inline-flex; align-items: center; min-height: 38px; padding: 6px 16px; border: 1px solid #b9c6b3; border-radius: 8px; background: #fff; color: #304b3b; font-size: 14px; cursor: pointer; }
+.upload-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload-btn.disabled { opacity: .6; pointer-events: none; }
+.upload-btn:has(input:focus-visible) { outline: 2px solid #31533c; outline-offset: 2px; }
+.upload-preview { width: 128px; aspect-ratio: 16 / 9; border-radius: 8px; object-fit: cover; border: 1px solid #dfe4da; }
+.icon-dot { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #eef2ea; color: #304b3b; }
+.icon-dot app-sf-icon { width: 20px; height: 20px; }
+td.media { width: 96px; }
+td.media img { display: block; width: 80px; aspect-ratio: 16 / 9; margin: 0 auto; border-radius: 6px; object-fit: cover; }
+
+/* The card as the storefront shows it (inside 活動・服務). */
+.card-preview { display: grid; gap: 6px; justify-self: start; width: min(320px, 100%); margin: 0; }
+.card-preview figcaption { color: #6f7a6b; font-size: 12px; }
+.note-preview { padding: 16px 18px; border: 1px solid #dce2d8; border-radius: 12px; background: #fffefa; }
+.note-preview.with-icon { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; }
+.note-preview .pic { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 12px; border-radius: 10px; object-fit: cover; }
+.note-preview .kicker { margin: 0 0 4px; color: #6f5526; font-size: 11px; letter-spacing: .2em; }
+.note-preview h3 { margin: 0; color: #2f3b33; font-family: var(--font-heading, serif); font-size: 16px; font-weight: 500; letter-spacing: .06em; }
+.note-preview .body { margin: 4px 0 0; color: #66736a; font-size: 13px; line-height: 1.7; }
+.note-preview .link { display: inline-block; margin-top: 10px; padding-bottom: 2px; border-bottom: 1px solid #405e48; color: #304b3b; font-size: 13px; }
+
+/* The admin theme paints every button solid green (with !important): these pickers are tiles and chips instead. */
+.sf-admin button.chip-btn, .sf-admin button.icon-opt {
+  min-height: 0 !important; border: 1px solid #d6ddd1 !important; background: #fff !important; color: #4a5547 !important; box-shadow: none !important;
+}
+.sf-admin button.chip-btn { min-height: 30px !important; padding: 3px 12px !important; border-radius: 999px !important; font-size: 13px !important; }
+.sf-admin button.icon-opt { min-height: 66px !important; padding: 8px 4px !important; border-radius: 10px !important; color: #304b3b !important; }
+.sf-admin button.chip-btn:hover:not(:disabled), .sf-admin button.icon-opt:hover:not(:disabled) { border-color: #8fa38a !important; background: #fff !important; }
+.sf-admin button.chip-btn.on, .sf-admin button.icon-opt.on { border-color: #405e48 !important; background: #eef2ea !important; color: #2f4a37 !important; box-shadow: inset 0 0 0 1px #405e48 !important; }
+.sf-admin button.link-like { min-height: 0 !important; padding: 2px 0 !important; border: 0 !important; border-bottom: 1px dashed #8fa38a !important; border-radius: 0 !important;
+  background: none !important; color: #304b3b !important; font-size: 13px !important; }
+
+/* 拖曳排序 */
+.section-table .order { width: 120px; }
+.section-table tr[draggable='true'] { cursor: grab; }
+.section-table tr.dragging { opacity: .45; }
+.section-table tr.drop-above td { box-shadow: inset 0 2px 0 #405e48; }
+.section-table tr.drop-below td { box-shadow: inset 0 -2px 0 #405e48; }
+.grip { display: inline-block; margin-right: 6px; color: #8a948a; font-size: 18px; vertical-align: middle; cursor: grab; user-select: none; }
+
+/* 商品排序: 置頂商品 */
+.pins .admin-list-header { align-items: flex-start; }
+.pin-state { min-width: 110px; text-align: right; white-space: nowrap; font-size: 14px; }
+.pin-state .saving { color: #7a6a2c; }
+.pin-state .saved { color: #2f6b43; }
+.pin-state .failed { color: #a23b2f; }
+.sf-admin button.retry { margin-left: 6px; padding: 2px 10px !important; min-height: 0 !important; border: 1px solid #c9a9a4 !important; border-radius: 999px !important; background: #fff !important; color: #a23b2f !important; font-size: 13px; }
+.pin-table { width: 100%; border-collapse: collapse; }
+.pin-table th, .pin-table td { padding: 10px 12px; border-bottom: 1px solid #e6ebe6; text-align: center; vertical-align: middle; }
+.pin-table .order { width: 150px; white-space: nowrap; }
+.pin-table .order button { min-width: 32px; }
+.pin-table .name small { display: block; color: #8a958d; font-size: 12px; }
+.pin-table tr[draggable='true'] { cursor: grab; }
+.pin-table tr.dragging { opacity: .45; }
+.pin-table tr.drop-above td { box-shadow: inset 0 2px 0 #405e48; }
+.pin-table tr.drop-below td { box-shadow: inset 0 -2px 0 #405e48; }
+.pin-add { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e6ebe6; }
+.pin-add h3 { margin: 0 0 10px; font-size: 16px; }
+.pin-search { display: flex; gap: 8px; max-width: 460px; }
+.pin-search input { flex: 1; min-width: 0; }
+.pin-results { display: grid; gap: 0; max-width: 620px; margin: 12px 0 0; padding: 0; list-style: none; }
+.pin-results li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 4px; border-bottom: 1px dashed #e3e8e2; }
+.pin-results small { margin-left: 6px; color: #8a958d; font-size: 12px; }
+.pin-add { padding: 16px 24px 8px; }
+.sf-admin .pin-results button.icon-text { min-height: 30px !important; padding: 2px 14px !important; border: 1px solid #b3c4a7 !important; border-radius: 999px !important; background: #fff !important; color: #2f5a3c !important; font-size: 13px !important; }
+.sf-admin .pin-results button.icon-text:hover:not(:disabled) { background: #eef3ec !important; }

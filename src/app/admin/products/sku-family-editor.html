@@ -22,13 +22,13 @@
               <input name="family-name" [ngModel]="name()" (ngModelChange)="name.set($event)" required maxlength="100" placeholder="例如：玫瑰保濕精華液" />
             </label>
             <label><span>事業部<span class="req" aria-hidden="true">*</span></span>
-              <select name="division" [ngModel]="divisionId()" (ngModelChange)="divisionId.set($event); categoryId.set(''); suggestTemplate()" [disabled]="isEdit()" required>
+              <select name="division" [ngModel]="divisionId()" (ngModelChange)="divisionId.set($event); categoryId.set(''); suggestTemplate()" required>
                 <option value="">請選擇</option>
                 @for (division of divisions(); track division.id) { <option [value]="division.id">{{ division.name }}</option> }
               </select>
             </label>
             <label><span>商品分類<span class="req" aria-hidden="true">*</span></span>
-              <select name="category" [ngModel]="categoryId()" (ngModelChange)="categoryId.set($event)" [disabled]="isEdit() || noCategories()" required>
+              <select name="category" [ngModel]="categoryId()" (ngModelChange)="categoryId.set($event)" [disabled]="noCategories()" required>
                 <option value="">請選擇</option>
                 @for (group of availableGroups(); track group.id) {
                   <optgroup [label]="group.name">
@@ -40,9 +40,13 @@
               </select>
             </label>
             @if (noCategories()) {
-              <p class="hint wide">這個事業部還沒有分類，請先到 <a routerLink="/admin/product-categories">商品分類</a> 建立。</p>
+              <p class="hint wide">這個事業部還沒有啟用中的分類，請先到 <a routerLink="/admin/product-categories">商品分類</a> 建立或啟用。</p>
             }
-            @if (isEdit()) { <p class="hint wide">事業部與分類建立後無法更改。</p> }
+            @if (categoryMoved() && categoryId()) {
+              <p class="hint wide move-note">儲存時會從「{{ categoryPath(family()!.divisionId, family()!.categoryId) }}」移到「{{ categoryPath(divisionId(), categoryId()) }}」，所有規格一起移動。</p>
+            } @else if (isEdit()) {
+              <p class="hint wide">{{ isService() ? '療程只能移到其他療程分類。' : '一般商品可以在美妝、食品、農產之間移動，不能移到療程。' }}</p>
+            }
             <label class="wide"><span>商品簡介</span>
               <textarea name="description" [ngModel]="description()" (ngModelChange)="description.set($event)" maxlength="5000" rows="5" placeholder="一兩句話的商品簡介；詳細內容請填在下方「商品頁內容」。"></textarea>
             </label>

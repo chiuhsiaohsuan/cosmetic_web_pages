@@ -1,9 +1,11 @@
+import { fadingNotice } from '../admin-notice';
 import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { dialogs } from '../../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, Observable } from 'rxjs';
 import { SkuAdminApi, TaxonomyCategory, TaxonomyData, TaxonomyDivision, TaxonomyGroup } from '../../services/sku-admin';
 import { BUSINESS_DIVISIONS } from '../../shared/business-divisions';
+import { DragOrder, moved } from '../drag-order';
 /** Storefront divisions plus 療程 (treatment categories; not a storefront product area). */
 const ADMIN_DIVISIONS: { slug: string; name: string; adminName: string; eyebrow?: string; intro?: string }[] = [...BUSINESS_DIVISIONS, { slug: 'treatment', name: '療程', adminName: '療程' }];
 
@@ -24,7 +26,9 @@ interface Draft {
   isActive: boolean;
   showInNav: boolean;
 }
-const NAME_LIMIT: Record<Level, number> = { division: 100, group: 50, category: 100 };
+type QuickRow = TaxonomyDivision | TaxonomyGroup | TaxonomyCategory;
+interface QuickLine { level: Level; key: string; name: string; row: QuickRow; }
+const NAME_LIMIT:Record<Level, number> = { division: 100, group: 50, category: 100 };
 const NO_COPY = { eyebrow: '', intro: '', saved: { eyebrow: '', intro: '' } };
 const LEVEL_LABEL: Record<Level, string> = { division: '事業部', group: '母分類', category: '分類' };
 // URL names must be lowercase ASCII; Chinese names get a short generated one (editable before saving).
@@ -50,7 +54,7 @@ export class SkuTaxonomyAdmin {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
+  readonly notice = fadingNotice();
   readonly dialogError = signal('');
   draft: Draft | null = null;
   readonly levelLabel = LEVEL_LABEL;
@@ -74,6 +78,83 @@ export class SkuTaxonomyAdmin {
     if (!row.is_active) return '未啟用';
     return row.show_in_nav ? '前台顯示中' : '已啟用（不在選單）';
   }
+
+  // ---------- 快速設定: 排序 / 啟用 / 前台選單 save as soon as they change ----------
+  readonly view = signal<'tree' | 'quick'>('tree');
+  /** Save state per row ('division:1'…); a row without one has nothing pending. */
+  readonly rowState = signal<Record<string, 'saving' | 'saved' | 'failed'>>({});
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly chains = new Map<string, Promise<void>>();
+  /** Every row in tree order: each division, its parent categories, their categories. */
+  readonly quickRows = computed<QuickLine[]>(() => this.divisions().flatMap((d) => [
+    { level: 'division' as Level, key: 'division:' + d.id, name: this.divisionTitle(d), row: d as QuickRow },
+    ...this.groupsFor(d.id).flatMap((g) => [
+      { level: 'group' as Level, key: 'group:' + g.id, name: g.name, row: g as QuickRow },
+      ...this.categoriesFor(g.id).map((c) => ({ level: 'category' as Level, key: 'category:' + c.id, name: c.name, row: c as QuickRow })),
+    ]),
+  ]));
+  /** Changes one setting on the page at once and saves it (a typed 排序 waits a moment for more keys). */
+  quickSet(level: Level, id: string, field: 'sort_order' | 'is_active' | 'show_in_nav', value: number | boolean) {
+    this.patchLocal(level, id, { [field]: value });
+    this.queueQuick(level, id, field === 'sort_order' ? 500 : 0);
+  }
+  retryQuick(level: Level, id: string) { this.queueQuick(level, id, 0); }
+  /** Drag (or ↑↓) moves a row among its siblings only: divisions, the parent categories of one division, the categories of one parent. */
+  private parentKey(r: QuickLine) { return r.level + ':' + (r.level === 'group' ? (r.row as TaxonomyGroup).division_id : r.level === 'category' ? (r.row as TaxonomyCategory).group_id : ''); }
+  private siblings(r: QuickLine) { return this.quickRows().filter((x) => this.parentKey(x) === this.parentKey(r)); }
+  readonly quickDrag = new DragOrder(
+    (from, to) => { const rows = this.quickRows(), sibs = this.siblings(rows[from]); this.reorderSiblings(moved(sibs, sibs.indexOf(rows[from]), sibs.indexOf(rows[to]))); },
+    () => false,
+    (from, to) => { const rows = this.quickRows(); return !!rows[from] && !!rows[to] && this.parentKey(rows[from]) === this.parentKey(rows[to]); },
+  );
+  canMove(r: QuickLine, step: -1 | 1) { const s = this.siblings(r), i = s.indexOf(r) + step; return i >= 0 && i < s.length; }
+  moveQuick(r: QuickLine, step: -1 | 1) {
+    if (!this.canMove(r, step)) return;
+    const s = this.siblings(r), i = s.indexOf(r);
+    this.reorderSiblings(moved(s, i, i + step));
+  }
+  /** New 排序 values 0, 10, 20… in the new order; only rows whose value changes are saved. */
+  private reorderSiblings(list: QuickLine[]) {
+    list.forEach((x, i) => { if (x.row.sort_order !== i * 10) this.quickSet(x.level, x.row.id, 'sort_order', i * 10); });
+  }
+  pendingQuick() { return Object.values(this.rowState()).some((s) => s === 'saving'); }
+  private queueQuick(level: Level, id: string, delay: number) {
+    const key = level + ':' + id;
+    clearTimeout(this.timers.get(key));
+    this.setState(key, 'saving');
+    this.timers.set(key, setTimeout(() => {
+      this.timers.delete(key);
+      // One save at a time per row, so each one carries the version the last one returned.
+      const next = (this.chains.get(key) ?? Promise.resolve()).then(() => this.sendQuick(level, id));
+      this.chains.set(key, next);
+    }, delay));
+  }
+  private async sendQuick(level: Level, id: string) {
+    const key = level + ':' + id, row = this.findRow(level, id);
+    if (!row) return;
+    if (!Number.isInteger(row.sort_order) || row.sort_order < 0) { this.setState(key, 'failed'); this.error.set('排序須為 0 以上的整數。'); return; }
+    const name = level === 'division' ? this.divisionTitle(row as TaxonomyDivision) : row.name;
+    const patch = { expectedVersion: row.version, name, sortOrder: row.sort_order, isActive: !!row.is_active, showInNav: !!(row.is_active && row.show_in_nav) };
+    try {
+      const r = await firstValueFrom(level === 'division' ? this.api.patchDivision(id, patch) : level === 'group' ? this.api.patchGroup(id, patch) : this.api.patchCategory(id, patch));
+      this.patchLocal(level, id, { version: r.version });
+      if (!this.timers.has(key)) this.setState(key, 'saved');
+    } catch (error) {
+      // Someone else changed the row: show what is saved now, and say so.
+      if ((error as { status?: number }).status === 409) await this.reload();
+      this.setState(key, 'failed');
+      this.error.set(`「${name}」${this.messageFor(error)}`);
+    }
+  }
+  private findRow(level: Level, id: string): QuickRow | undefined {
+    const d = this.data();
+    return (level === 'division' ? d.divisions : level === 'group' ? d.groups : d.categories).find((r) => r.id === id);
+  }
+  private patchLocal(level: Level, id: string, change: Partial<QuickRow>) {
+    const list = level === 'division' ? 'divisions' : level === 'group' ? 'groups' : 'categories';
+    this.data.update((d) => ({ ...d, [list]: (d[list] as QuickRow[]).map((r) => (r.id === id ? { ...r, ...change } : r)) }));
+  }
+  private setState(key: string, state: 'saving' | 'saved' | 'failed') { this.rowState.update((s) => ({ ...s, [key]: state })); }
 
   async ngOnInit() { await this.reload(); }
   async reload() {

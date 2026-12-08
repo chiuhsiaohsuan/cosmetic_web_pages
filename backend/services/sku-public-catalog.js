@@ -55,7 +55,7 @@ function amount(value) {
 }
 const assetUrl = (id) => (id ? '/api/v2/catalog/assets/' + V.id(String(id), 'asset') : null);
 function options(query) {
-  V.fields(query, ['division', 'groupId', 'categoryId', 'q', 'sort', 'cursor', 'limit', 'featured', 'skinType', 'tag']);
+  V.fields(query, ['division', 'groupId', 'categoryId', 'q', 'sort', 'cursor', 'limit', 'featured', 'skinType', 'tag', 'combo']);
   const result = {
     division: query.division || '',
     groupId: query.groupId ? V.id(query.groupId) : '',
@@ -68,6 +68,8 @@ function options(query) {
     ...(query.skinType ? { skinType: query.skinType } : {}),
     // 前台展示: products carrying a 商品標籤 (快速選購 catalog).
     ...(query.tag ? { tag: V.id(query.tag) } : {}),
+    // 行銷活動 搭配優惠 (058/059): the products a running 任選 promotion covers (its 選購 page).
+    ...(query.combo ? { combo: V.id(query.combo) } : {}),
   };
   if ((result.featured && result.featured !== '1') || (result.skinType && !V.SKIN_TYPES.includes(result.skinType)))
     V.fail('SKU_QUERY_INVALID', '商品查詢條件不正確', 400);
@@ -168,6 +170,15 @@ function filters(o) {
     sql += ' AND EXISTS(SELECT 1 FROM product_tag_items ti JOIN product_tags tt ON tt.id=ti.tag_id AND tt.is_active=1 WHERE ti.family_id=f.id AND ti.tag_id=CAST(? AS UNSIGNED))';
     args.push(o.tag);
   }
+  if (o.combo) {
+    // Same range rule as checkout (promotion-rules.covers): the whole site, or a 事業部 / 分類 / 商品 / 商品標籤 target.
+    sql += ` AND EXISTS(SELECT 1 FROM promotions pm WHERE pm.id=CAST(? AS UNSIGNED) AND pm.kind='mix_match' AND pm.is_enabled=1
+AND pm.starts_at<=UTC_TIMESTAMP(3) AND pm.ends_at>UTC_TIMESTAMP(3) AND (pm.scope='all' OR EXISTS(SELECT 1 FROM promotion_targets pt WHERE pt.promotion_id=pm.id
+AND ((pt.target_type='family' AND pt.target_id=f.id) OR (pt.target_type='category' AND pt.target_id=f.category_id)
+OR (pt.target_type='division' AND pt.target_id=f.division_id)
+OR (pt.target_type='tag' AND EXISTS(SELECT 1 FROM product_tag_items cti WHERE cti.family_id=f.id AND cti.tag_id=pt.target_id))))))`;
+    args.push(o.combo);
+  }
   if (o.skinType) {
     sql += " AND JSON_CONTAINS(f.content_layout,JSON_QUOTE(?),'$.skinTypes')";
     args.push(o.skinType);
@@ -237,6 +248,12 @@ async function hydrate(c, rows, quantityPreviewLimit) {
   // 行銷活動: the promotions running now, read once for the whole page; 前台展示: the products' 商品標籤.
   const promotions = await E.activePricePromotions(c);
   const tags = await require('./storefront').tagsForFamilies(c, rows.map((r) => String(r.family_id)));
+  // 打折 by 商品標籤 (059) counts every tag a product carries, shown or not; read only when such a promotion runs.
+  const tagIdsOf = new Map();
+  if (promotions.some((p) => [...p.targets].some((t) => t.startsWith('tag:')))) {
+    const [items] = await c.query('SELECT CAST(family_id AS CHAR) AS family_id,CAST(tag_id AS CHAR) AS tag_id FROM product_tag_items WHERE family_id IN (?)', [rows.map((r) => String(r.family_id))]);
+    for (const i of items) tagIdsOf.set(i.family_id, [...(tagIdsOf.get(i.family_id) ?? []), i.tag_id]);
+  }
   const ids = rows.map((r) => V.id(String(r.family_id))),
     marks = ids.map(() => 'CAST(? AS UNSIGNED)').join(',');
   const [families] = await c.query(
@@ -260,7 +277,7 @@ async function hydrate(c, rows, quantityPreviewLimit) {
       .filter((s) => String(s.family_id) === String(row.family_id))
       .map((s) => skuDto(s, quantityPreviewLimit))
       .map((sku) => ({ ...sku, promotion: general && promotions.length
-        ? E.bestOffers(promotions, { skuId: sku.skuId, familyId: String(row.family_id), categoryId: String(f.category_id), divisionId: String(f.division_id), regularCents: M.parseMoneyToCents(sku.regularPrice) })
+        ? E.bestOffers(promotions, { skuId: sku.skuId, familyId: String(row.family_id), categoryId: String(f.category_id), divisionId: String(f.division_id), tagIds: tagIdsOf.get(String(row.family_id)) ?? [], regularCents: M.parseMoneyToCents(sku.regularPrice) })
         : { all: null, members: null } }));
     if (String(items.length) !== count(row.variant_count))
       V.fail('SKU_CATALOG_DATA_INVALID', '商品規格查詢結果不一致', 503);
@@ -292,6 +309,17 @@ async function hydrate(c, rows, quantityPreviewLimit) {
     };
   });
 }
+/** 置頂商品 in order (060); none before 060. */
+const MAX_PINS = 60;
+async function pinnedFamilies(c) {
+  try {
+    const [rows] = await c.query(`SELECT CAST(family_id AS CHAR) AS family_id FROM product_family_pins ORDER BY sort_order,family_id LIMIT ${MAX_PINS}`);
+    return rows.map((r) => String(r.family_id));
+  } catch (e) {
+    if (e && e.code === 'ER_NO_SUCH_TABLE') return [];
+    throw e;
+  }
+}
 async function list(c, query, { codec, quantityPreviewLimit = 0 }) {
   const { page: pageParam, ...rest } = query,
     o = options(rest),
@@ -309,6 +337,22 @@ async function list(c, query, { codec, quantityPreviewLimit = 0 }) {
   );
   if (count(total.invalid_count) !== '0')
     V.fail('SKU_CATALOG_DATA_INVALID', '商品價格或庫存資料需要確認', 503);
+  // 置頂商品 (060): when the storefront asks for 預設排序, the pinned products come first in the admin's order, then the
+  // rest newest first. Paging is by page number here; cursor paging (the sitemap, no sort given) keeps plain id order.
+  const pins = rest.sort === 'default' && !query.cursor ? await pinnedFamilies(c) : [];
+  if (pins.length) {
+    const start = (pageNo - 1) * o.limit;
+    const [pinnedRows] = await c.query(`SELECT ${aggregateColumns} FROM (${grouped}) a WHERE a.family_id IN (?)`, [...f.args, pins]);
+    const pinned = pins.map((id) => pinnedRows.find((r) => String(r.family_id) === id)).filter(Boolean);
+    const head = pinned.slice(start, start + o.limit), need = o.limit - head.length, offset = Math.max(0, start - pinned.length);
+    let tail = [];
+    if (need > 0)
+      [tail] = await c.query(
+        `SELECT ${aggregateColumns} FROM (${grouped}) a WHERE a.family_id NOT IN (?) ORDER BY a.family_id DESC LIMIT ?${offset ? ' OFFSET ?' : ''}`,
+        [...f.args, pins, need, ...(offset ? [offset] : [])],
+      );
+    return { items: await hydrate(c, [...head, ...tail], quantityPreviewLimit), total: count(total.total), nextCursor: null, checkoutAllowed: false };
+  }
   let condition = '',
     params = [...f.args];
   if (query.cursor) {
@@ -426,6 +470,15 @@ const serviceAsset = `SELECT 1 FROM product_families f JOIN products p ON p.fami
  JOIN business_divisions d ON d.id=c.division_id
  WHERE f.product_kind='service' AND f.status='active' AND p.status='active' AND c.is_active=1 AND g.is_active=1 AND d.is_active=1 AND d.show_in_nav=1
  AND (f.main_asset_id=a.id OR EXISTS(SELECT 1 FROM product_family_media fm WHERE fm.family_id=f.id AND fm.asset_id=a.id))`;
+/** Name, description and main picture of a product on sale, for share previews; null when it is not public. */
+async function shareCard(c, id) {
+  if (!/^[1-9]\d{0,18}$/.test(String(id))) return null;
+  const [[f]] = await c.query(
+    `SELECT CAST(f.id AS CHAR) AS id,f.name,f.description,CAST(f.main_asset_id AS CHAR) AS main_asset_id ${joins} WHERE ${publicWhere} AND f.id=CAST(? AS UNSIGNED) LIMIT 1`,
+    [String(id)],
+  );
+  return f || null;
+}
 async function publicAsset(c, id) {
   id = V.id(id, 'asset');
   const [[a]] = await c.query(
@@ -436,6 +489,7 @@ async function publicAsset(c, id) {
   return a.stored_path;
 }
 module.exports = {
+  shareCard,
   publicLayout,
   list,
   family,

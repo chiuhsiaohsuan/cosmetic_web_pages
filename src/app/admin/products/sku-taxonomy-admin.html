@@ -22,6 +22,45 @@
       </div>
     }
 
+    <div class="view-switch" role="group" aria-label="檢視方式">
+      <button type="button" [class.on]="view() === 'tree'" [attr.aria-pressed]="view() === 'tree'" (click)="view.set('tree')">分類樹</button>
+      <button type="button" [class.on]="view() === 'quick'" [attr.aria-pressed]="view() === 'quick'" (click)="view.set('quick')">快速設定</button>
+    </div>
+    @if (view() === 'quick') {
+      <p class="quick-hint">拖曳 ⠿ 或用 ↑↓ 在同一層內調整順序；排序、啟用與前台選單改了就自動儲存。名稱與其他內容請回「分類樹」點選編輯。</p>
+      <div class="quick-wrap">
+        <table class="quick-table">
+          <thead><tr><th>順序</th><th>名稱</th><th>層級</th><th>排序</th><th>啟用</th><th>顯示在前台選單</th><th>儲存狀態</th></tr></thead>
+          <tbody>
+            @for (r of quickRows(); track r.key; let i = $index) {
+              <tr [class]="'lv-' + r.level" [class.dragging]="quickDrag.dragging(i)" [class.drop-above]="quickDrag.above(i)" [class.drop-below]="quickDrag.below(i)"
+                draggable="true" (dragstart)="quickDrag.start(i, $event)" (dragover)="quickDrag.enter(i, $event)" (drop)="quickDrag.drop(i, $event)" (dragend)="quickDrag.end()">
+                <td class="order">
+                  <span class="grip" aria-hidden="true" title="拖曳排序（同一層內）">⠿</span>
+                  <button type="button" class="move" (click)="moveQuick(r, -1)" [disabled]="!canMove(r, -1)" [attr.aria-label]="'上移 ' + r.name">↑</button>
+                  <button type="button" class="move" (click)="moveQuick(r, 1)" [disabled]="!canMove(r, 1)" [attr.aria-label]="'下移 ' + r.name">↓</button>
+                </td>
+                <td class="name"><span>{{ r.name }}</span></td>
+                <td>{{ levelLabel[r.level] }}</td>
+                <td><input type="number" min="0" step="1" class="sort" [value]="r.row.sort_order" [attr.aria-label]="r.name + ' 排序'"
+                  (change)="quickSet(r.level, r.row.id, 'sort_order', $any($event.target).valueAsNumber)" /></td>
+                <td><input type="checkbox" [checked]="r.row.is_active" [attr.aria-label]="r.name + ' 啟用'"
+                  (change)="quickSet(r.level, r.row.id, 'is_active', $any($event.target).checked)" /></td>
+                <td><input type="checkbox" [checked]="r.row.is_active && r.row.show_in_nav" [disabled]="!r.row.is_active" [attr.aria-label]="r.name + ' 顯示在前台選單'"
+                  (change)="quickSet(r.level, r.row.id, 'show_in_nav', $any($event.target).checked)" /></td>
+                <td class="save-cell">
+                  @switch (rowState()[r.key]) {
+                    @case ('saving') { <span class="saving">儲存中…</span> }
+                    @case ('saved') { <span class="saved">✓ 已儲存</span> }
+                    @case ('failed') { <span class="failed">未儲存</span> <button type="button" class="retry" (click)="retryQuick(r.level, r.row.id)">重試</button> }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
     @for (division of divisions(); track division.id) {
       <article class="division-card">
         <header class="division-header">
@@ -63,6 +102,7 @@
       </article>
     } @empty {
       <p class="empty">尚未建立任何事業部，請從上方建立。</p>
+    }
     }
   }
 

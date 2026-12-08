@@ -10,6 +10,7 @@
     <button type="button" [class.secondary]="tab() !== 'tags'" [attr.aria-pressed]="tab() === 'tags'" (click)="tab.set('tags')">商品標籤</button>
     <button type="button" [class.secondary]="tab() !== 'catalog'" [attr.aria-pressed]="tab() === 'catalog'" (click)="tab.set('catalog')">快速選購目錄</button>
     <button type="button" [class.secondary]="tab() !== 'notices'" [attr.aria-pressed]="tab() === 'notices'" (click)="tab.set('notices')">公告列與小卡片</button>
+    <button type="button" [class.secondary]="tab() !== 'pins'" [attr.aria-pressed]="tab() === 'pins'" (click)="openPins()">商品排序</button>
   </nav>
 
   @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" class="secondary" (click)="error.set('')">知道了</button></p> }
@@ -92,7 +93,7 @@
         <header class="admin-list-header">
           <div class="head-text">
             <h2>商品的標籤</h2>
-            <span>點選標籤加到商品上，「卡片顯示」決定商品圖右上角顯示哪一個（第一個加上的標籤會自動顯示）· 共 {{ total() }} 項商品</span>
+            <span>點選標籤加到商品上（自動儲存），「卡片顯示」決定商品圖右上角顯示哪一個（第一個加上的標籤會自動顯示）· 共 {{ total() }} 項商品</span>
           </div>
         </header>
         <div class="product-toolbar">
@@ -116,11 +117,11 @@
           <table class="product-tags">
             <thead><tr>
               <th class="pick"><input type="checkbox" [checked]="allSelected()" (change)="selectAll($any($event.target).checked)" [disabled]="!rows().length" aria-label="全選本頁商品" /></th>
-              <th>商品</th><th>標籤（點選加上 / 取消）</th><th>卡片顯示</th><th></th>
+              <th>商品</th><th>標籤（點選加上 / 取消）</th><th>卡片顯示</th><th>儲存狀態</th>
             </tr></thead>
             <tbody>
               @for (r of rows(); track r.familyId) {
-                <tr [class.dirty]="r.dirty" [class.picked]="selected().has(r.familyId)">
+                <tr [class.picked]="selected().has(r.familyId)">
                   <td class="pick"><input type="checkbox" [checked]="selected().has(r.familyId)" (change)="toggleSelect(r)" [attr.aria-label]="'選取 ' + r.name" /></td>
                   <td class="name">{{ r.name }}@if (r.status !== 'active') {<small>{{ r.status === 'draft' ? '草稿' : '未上架' }}</small>}</td>
                   <td><div class="tag-toggles">
@@ -136,7 +137,11 @@
                       @for (id of r.tagIds; track id) { <option [value]="id">{{ tagName(id) }}</option> }
                     </select>
                   </td>
-                  <td class="ops"><button type="button" (click)="saveRow(r)" [disabled]="!r.dirty || r.saving">{{ r.saving ? '儲存中…' : r.dirty ? '儲存' : '已儲存' }}</button></td>
+                  <td class="save-cell" aria-live="polite">
+                    @if (r.failed) { <span class="save-state err">未儲存</span><button type="button" class="secondary small" (click)="retryRow(r)">重試</button> }
+                    @else if (r.saving || r.dirty) { <span class="save-state">儲存中…</span> }
+                    @else if (r.saved) { <span class="save-state ok">✓ 已儲存</span> }
+                  </td>
                 </tr>
               } @empty { @if (!rowsLoading()) { <tr><td colspan="5" class="muted">沒有符合的商品。</td></tr> } }
             </tbody>
@@ -153,15 +158,88 @@
     }
 
     @case ('catalog') {
-      <section class="admin-list-card">
-        <header class="admin-list-header"><h2>目錄內容</h2></header>
-        <ol class="catalog-order">
-          <li><strong>商品標籤</strong>：在「商品標籤」分頁勾選「列入前台選購指南」且有上架商品的標籤 · 目前 {{ tags().filter(t => t.active && t.showInNav).length }} 個</li>
-          <li><strong>商品分類</strong>：依 <a routerLink="/admin/product-categories">商品分類</a> 頁的「顯示於導覽」設定</li>
-          <li><strong>自訂連結</strong>：下方設定（例如 Blog、肌膚檢測、療程預約）</li>
-        </ol>
-        <p class="hint">寬螢幕顯示為商品列表左側的「選購指南」（跟著捲動）；較窄的螢幕在商品上方顯示一排文字連結。</p>
-      </section>
+      @if (sectionsError()) { <p class="notice error" role="alert">{{ sectionsError() }}</p> }
+      @if (sectionsReady() && !sectionsError() && !sections().length) {
+        <section class="admin-list-card">
+          <header class="admin-list-header">
+            <div class="head-text"><h2>目錄內容（自動）</h2><span>目前依下列順序自動建立；每個區塊在前台都可點標題收合。</span></div>
+            <button type="button" class="admin-action-create" (click)="customize()" [disabled]="busy()">改為自訂目錄</button>
+          </header>
+          <ol class="catalog-order">
+            <li><strong>精選</strong>：「優惠組合」（有進行中的組合時）與勾選「列入前台選購指南」且有上架商品的標籤 · 目前 {{ tags().filter(t => t.active && t.showInNav).length }} 個標籤</li>
+            <li><strong>各事業部的商品分類</strong>：依 <a routerLink="/admin/product-categories">商品分類</a> 頁的「顯示於導覽」設定</li>
+            <li><strong>更多</strong>：下方的自訂連結（例如 Blog、肌膚檢測、療程預約）</li>
+          </ol>
+          <p class="hint">改為自訂目錄後，可自由改區塊名稱、排序、預設展開或收合、刪除區塊，或新增只放連結的區塊（例如「送禮推薦」）。隨時可恢復自動目錄。</p>
+        </section>
+      }
+      @if (sections().length) {
+        <section class="admin-list-card">
+          <header class="admin-list-header">
+            <div class="head-text"><h2>目錄區塊（自訂）</h2><span>拖曳左側 ⠿ 調整順序（或用 ↑↓）；沒有內容的區塊不顯示。未指定區塊的連結放在最後的「更多」。</span></div>
+            <div class="head-actions">
+              <button type="button" class="secondary" (click)="resetToAuto()" [disabled]="busy()">恢復自動目錄</button>
+              <button type="button" class="admin-action-create" (click)="newSection()" [disabled]="busy()">＋ 新增區塊</button>
+            </div>
+          </header>
+          @if (sectionDraft; as d) {
+            <form class="editor" (ngSubmit)="saveSection()">
+              <div class="grid">
+                <label><span class="field-label">區塊標題（20 字內）<span class="req" aria-hidden="true">*</span></span><input name="sectionTitle" [(ngModel)]="d.title" maxlength="20" placeholder="例如：精選、送禮推薦" required /></label>
+                <label><span class="field-label">內容</span>
+                  <select name="sectionSource" [(ngModel)]="d.source">@for (x of sources; track x) { <option [value]="x">{{ sourceLabel[x] }}</option> }</select>
+                </label>
+                @if (d.source === 'division') {
+                  <label><span class="field-label">事業部<span class="req" aria-hidden="true">*</span></span>
+                    <select name="sectionDivision" [(ngModel)]="d.divisionId"><option [ngValue]="null" disabled>請選擇</option>@for (v of divisions(); track v.id) { <option [ngValue]="v.id">{{ v.name }}</option> }</select>
+                  </label>
+                }
+                <label><span class="field-label">排序（小的在前）</span><input name="sectionSort" type="number" min="0" max="9999" [(ngModel)]="d.sortOrder" /></label>
+              </div>
+              <p class="hint">@switch (d.source) {
+                @case ('tags') { 列出「商品標籤」分頁中勾選「列入前台選購指南」且有上架商品的標籤。 }
+                @case ('division') { 列出該事業部在「商品分類」頁設為「顯示於導覽」的分類。 }
+                @default { 存檔後，在下方「自訂連結」新增連結時選擇這個區塊。 }
+              }</p>
+              <div class="checks">
+                <label class="check"><input type="checkbox" name="startOpen" [(ngModel)]="d.startOpen" /> 預設展開（取消則前台先收合，訪客點標題展開）</label>
+                <label class="check"><input type="checkbox" name="sectionActive" [(ngModel)]="d.active" /> 啟用</label>
+              </div>
+              @if (sectionError()) { <p class="notice error" role="alert">{{ sectionError() }}</p> }
+              <div class="actions">
+                <button type="button" class="secondary" (click)="sectionDraft = null" [disabled]="busy()">取消</button>
+                <button type="submit" [disabled]="busy()">{{ busy() ? '儲存中…' : '儲存區塊' }}</button>
+              </div>
+            </form>
+          }
+          <div class="admin-table-scroll">
+            <table class="section-table">
+              <thead><tr><th>順序</th><th>區塊標題</th><th>內容</th><th>前台</th><th>狀態</th><th></th></tr></thead>
+              <tbody>
+                @for (x of sections(); track x.id; let i = $index, last = $last) {
+                  <tr [class.inactive]="!x.active" [class.dragging]="dragFrom() === i" [class.drop-above]="dragOver() === i && dragFrom() !== null && dragFrom()! > i"
+                    [class.drop-below]="dragOver() === i && dragFrom() !== null && dragFrom()! < i"
+                    [attr.draggable]="!busy()" (dragstart)="dragStart(i, $event)" (dragover)="dragEnter(i, $event)" (drop)="drop(i, $event)" (dragend)="dragEnd()">
+                    <td class="order">
+                      <span class="grip" aria-hidden="true" title="拖曳排序">⠿</span>
+                      <button type="button" class="icon-text" (click)="moveSection(x, -1)" [disabled]="busy() || i === 0" [attr.aria-label]="'上移 ' + x.title">↑</button>
+                      <button type="button" class="icon-text" (click)="moveSection(x, 1)" [disabled]="busy() || last" [attr.aria-label]="'下移 ' + x.title">↓</button>
+                    </td>
+                    <td><strong>{{ x.title }}</strong></td>
+                    <td>{{ sourceLabel[x.source] }}@if (x.source === 'division') {<small>{{ divisionName(x.divisionId) }}</small>}@if (x.source === 'links') {<small>{{ linksIn(x.id).length }} 個連結</small>}</td>
+                    <td><button type="button" class="link-like" (click)="toggleOpen(x)" [disabled]="busy()">{{ x.startOpen ? '預設展開' : '預設收合' }}</button></td>
+                    <td><span class="admin-status" [attr.data-state]="x.active ? 'active' : 'inactive'">{{ x.active ? '啟用' : '停用' }}</span></td>
+                    <td class="ops">
+                      <button type="button" class="icon-text" (click)="editSection(x)" [disabled]="busy()">編輯</button>
+                      <button type="button" class="icon-text danger" (click)="removeSection(x)" [disabled]="busy()">刪除</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
       <section class="admin-list-card">
         <header class="admin-list-header">
           <h2>自訂連結</h2>
@@ -170,6 +248,7 @@
         @if (blockDraft?.placement === 'quick_link') { <ng-container *ngTemplateOutlet="blockForm" /> }
         <ng-container *ngTemplateOutlet="blockTable; context: { $implicit: 'quick_link' }" />
       </section>
+      <p class="hint padded">寬螢幕顯示為商品列表左側的「選購指南」（跟著捲動，區塊可收合）；較窄的螢幕在商品上方顯示一排文字連結。「優惠組合」連結只在有進行中的組合時顯示。</p>
     }
 
     @case ('notices') {
@@ -187,9 +266,67 @@
           <h2>側邊小卡片</h2>
           <button type="button" class="admin-action-create" (click)="newBlock('side_card')" [disabled]="busy()">＋ 新增小卡片</button>
         </header>
-        <p class="hint">收在畫面右側邊緣的「活動・服務」書籤裡，訪客點開才會滑出，不會遮住頁面。例如：LINE 客服、配送說明、滿額免運。</p>
+        <p class="hint">收在畫面右側邊緣的「活動・服務」書籤裡，訪客點開才會滑出，不會遮住頁面。例如：LINE 客服、配送說明、滿額免運。每張卡片可選一個圖示，或上傳一張圖片。</p>
         @if (blockDraft?.placement === 'side_card') { <ng-container *ngTemplateOutlet="blockForm" /> }
         <ng-container *ngTemplateOutlet="blockTable; context: { $implicit: 'side_card' }" />
+      </section>
+    }
+    @case ('pins') {
+      <section class="admin-list-card pins">
+        <header class="admin-list-header">
+          <div class="head-text">
+            <h2>置頂商品</h2>
+            <p class="hint">商品列表選「預設排序」時，先列這些商品（依下表順序），其餘商品照舊依上架時間由新到舊。拖曳或用 ↑↓ 調整，變更自動儲存。最多 {{ maxPins }} 項。</p>
+          </div>
+          <span class="pin-state" role="status">
+            @switch (pinState()) {
+              @case ('saving') { <span class="saving">儲存中…</span> }
+              @case ('saved') { <span class="saved">✓ 已儲存</span> }
+              @case ('failed') { <span class="failed">未儲存</span> <button type="button" class="retry" (click)="retryPins()">重試</button> }
+            }
+          </span>
+        </header>
+        @if (!pinsReady()) {
+          <p class="notice warn" role="status">資料庫尚未套用 060（商品排序），套用後才能設定置頂商品；前台目前依上架時間排序。</p>
+        } @else if (!pinsLoaded()) {
+          <p role="status">正在載入…</p>
+        } @else {
+          <table class="pin-table">
+            <thead><tr><th>順序</th><th>商品</th><th></th></tr></thead>
+            <tbody>
+              @for (p of pins(); track p.familyId; let i = $index, last = $last) {
+                <tr [class.dragging]="pinDrag.dragging(i)" [class.drop-above]="pinDrag.above(i)" [class.drop-below]="pinDrag.below(i)"
+                  draggable="true" (dragstart)="pinDrag.start(i, $event)" (dragover)="pinDrag.enter(i, $event)" (drop)="pinDrag.drop(i, $event)" (dragend)="pinDrag.end()">
+                  <td class="order">
+                    <span class="grip" aria-hidden="true" title="拖曳排序">⠿</span>{{ i + 1 }}
+                    <button type="button" class="icon-text" (click)="movePin(i, -1)" [disabled]="i === 0" [attr.aria-label]="'上移 ' + p.name">↑</button>
+                    <button type="button" class="icon-text" (click)="movePin(i, 1)" [disabled]="last" [attr.aria-label]="'下移 ' + p.name">↓</button>
+                  </td>
+                  <td class="name">{{ p.name }}@if (p.status !== 'active') {<small>{{ p.status === 'draft' ? '草稿' : '未上架' }}・前台不顯示</small>}</td>
+                  <td class="ops"><button type="button" class="icon-text danger" (click)="unpin(p)" [attr.aria-label]="'取消置頂 ' + p.name">取消置頂</button></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="3" class="muted">尚未設定置頂商品，前台依上架時間由新到舊排列。</td></tr>
+              }
+            </tbody>
+          </table>
+          <div class="pin-add">
+            <h3>加入置頂</h3>
+            <form class="pin-search" (ngSubmit)="searchPins()">
+              <input name="pinQuery" [(ngModel)]="pinQuery" maxlength="50" placeholder="搜尋商品名稱" aria-label="搜尋商品名稱" />
+              <button type="submit" class="secondary" [disabled]="pinSearching()">{{ pinSearching() ? '搜尋中…' : '搜尋' }}</button>
+            </form>
+            <ul class="pin-results">
+              @for (r of pinResults(); track r.familyId) {
+                <li>
+                  <span>{{ r.name }}@if (r.status !== 'active') {<small>{{ r.status === 'draft' ? '草稿' : '未上架' }}</small>}</span>
+                  @if (pinned(r.familyId)) { <span class="muted">已置頂</span> }
+                  @else { <button type="button" class="icon-text" (click)="pin(r)" [disabled]="pins().length >= maxPins">置頂</button> }
+                </li>
+              } @empty { <li class="muted">{{ pinSearching() ? '搜尋中…' : '找不到商品' }}</li> }
+            </ul>
+          </div>
+        }
       </section>
     }
   }
@@ -198,12 +335,16 @@
 <ng-template #blockTable let-placement>
   <div class="admin-table-scroll">
     <table>
-      <thead><tr><th>內容</th>@if (placement !== 'banner') {<th>連結</th>}<th>期間（台北）</th><th>狀態</th><th></th></tr></thead>
+      <thead><tr>@if (placement === 'side_card') {<th>圖示 / 圖片</th>}<th>內容</th>@if (placement !== 'banner') {<th>連結</th>}@if (placement === 'quick_link' && sections().length) {<th>目錄區塊</th>}<th>期間（台北）</th><th>狀態</th><th></th></tr></thead>
       <tbody>
         @for (b of blocksOf(placement); track b.id) {
           <tr [class.inactive]="!live(b)">
+            @if (placement === 'side_card') {
+              <td class="media">@if (b.image) { <img [src]="b.image" alt="" /> } @else if (b.icon) { <span class="icon-dot"><app-sf-icon [name]="b.icon" /></span> } @else { <span class="muted">—</span> }</td>
+            }
             <td>@if (b.kicker) {<span class="kicker">{{ b.kicker }}</span>}<strong>{{ b.title }}</strong>@if (b.body) {<small>{{ b.body }}</small>}</td>
             @if (placement !== 'banner') { <td class="url">{{ b.linkUrl || '—' }}@if (b.linkLabel) {<small>按鈕：{{ b.linkLabel }}</small>}</td> }
+            @if (placement === 'quick_link' && sections().length) { <td>{{ sectionTitle(b.sectionId) }}</td> }
             <td class="when">{{ b.startsAt ? when(b.startsAt) : '即日起' }}<br />～ {{ b.endsAt ? when(b.endsAt) : '不設結束' }}</td>
             <td><span class="admin-status" [attr.data-state]="live(b) ? 'active' : 'inactive'">{{ live(b) ? '顯示中' : b.active ? '不在期間內' : '停用' }}</span></td>
             <td class="ops">
@@ -211,7 +352,7 @@
               <button type="button" class="icon-text danger" (click)="removeBlock(b)" [disabled]="busy()">刪除</button>
             </td>
           </tr>
-        } @empty { <tr><td [attr.colspan]="placement === 'banner' ? 4 : 5" class="muted">尚未建立。</td></tr> }
+        } @empty { <tr><td [attr.colspan]="placement === 'banner' ? 4 : placement === 'side_card' ? 6 : sections().length ? 6 : 5" class="muted">尚未建立。</td></tr> }
       </tbody>
     </table>
   </div>
@@ -230,6 +371,14 @@
         @if (d.placement === 'side_card') {
           <label class="wide"><span class="field-label">內文（80 字內）</span><input name="body" [(ngModel)]="d.body" maxlength="80" placeholder="例如：今天配送或明日急單，聯繫客服立即處理" /></label>
         }
+        @if (d.placement === 'quick_link' && sections().length) {
+          <label><span class="field-label">放在目錄區塊</span>
+            <select name="sectionId" [(ngModel)]="d.sectionId">
+              @for (x of linkSections(); track x.id) { <option [value]="x.id">{{ x.title }}</option> }
+              <option value="">更多（目錄最後）</option>
+            </select>
+          </label>
+        }
         @if (d.placement !== 'banner') {
           <label><span class="field-label">連結{{ d.placement === 'quick_link' ? '' : '（選填）' }}@if (d.placement === 'quick_link') {<span class="req" aria-hidden="true">*</span>}</span>
             <input name="linkUrl" [(ngModel)]="d.linkUrl" maxlength="255" placeholder="站內例如 /blog，站外須 https://" />
@@ -242,6 +391,46 @@
         <label><span class="field-label">開始（選填，台北時間）</span><input name="starts" type="datetime-local" [(ngModel)]="d.starts" /></label>
         <label><span class="field-label">結束（選填，台北時間）</span><input name="ends" type="datetime-local" [(ngModel)]="d.ends" /></label>
       </div>
+      @if (d.placement !== 'banner') {
+        <div class="presets" role="group" aria-label="常用站內頁面">
+          <span class="field-label">常用頁面</span>
+          @for (p of presets; track p.url) { <button type="button" class="chip-btn" [class.on]="d.linkUrl === p.url" (click)="usePreset(p)">{{ p.label }}</button> }
+        </div>
+      }
+      @if (d.placement === 'side_card') {
+        <fieldset class="media-picker">
+          <legend class="field-label">圖示或圖片（擇一，可不選）</legend>
+          <div class="icon-grid" role="radiogroup" aria-label="小卡片圖示">
+            <button type="button" class="icon-opt none" role="radio" [attr.aria-checked]="!d.icon && !d.image" [class.on]="!d.icon && !d.image" (click)="clearMedia()">無</button>
+            @for (n of iconNames; track n) {
+              <button type="button" class="icon-opt" role="radio" [attr.aria-checked]="d.icon === n && !d.image" [class.on]="d.icon === n && !d.image" (click)="pickIcon(n)" [title]="icons[n].label">
+                <app-sf-icon [name]="n" /><span>{{ icons[n].label }}</span>
+              </button>
+            }
+          </div>
+          <div class="upload-row">
+            @if (d.image) { <img class="upload-preview" [src]="d.image" alt="小卡片圖片預覽" /> }
+            <label class="upload-btn secondary" [class.disabled]="uploading()">
+              <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadImage($event)" [disabled]="uploading()" />
+              {{ uploading() ? '上傳中…' : d.image ? '更換圖片' : '上傳圖片' }}
+            </label>
+            @if (d.image) { <button type="button" class="secondary" (click)="clearMedia()">移除圖片</button> }
+            <span class="hint">PNG / JPEG / WebP，5 MB 內；上傳後自動從中間裁成橫式 16:9、縮到最大 800 × 450，顯示在卡片上方。重點請放在畫面中央。</span>
+          </div>
+        </fieldset>
+        <figure class="card-preview" aria-label="小卡片預覽">
+          <div class="note-preview" [class.with-icon]="!!d.icon && !d.image">
+            @if (d.image) { <img class="pic" [src]="d.image" alt="" /> } @else if (d.icon) { <span class="icon-dot"><app-sf-icon [name]="d.icon" /></span> }
+            <div>
+              @if (d.kicker) { <p class="kicker">{{ d.kicker }}</p> }
+              <h3>{{ d.title || '標題' }}</h3>
+              @if (d.body) { <p class="body">{{ d.body }}</p> }
+              @if (d.linkUrl) { <span class="link">{{ d.linkLabel || '查看' }} →</span> }
+            </div>
+          </div>
+          <figcaption>前台預覽</figcaption>
+        </figure>
+      }
       <label class="check"><input type="checkbox" name="blockActive" [(ngModel)]="d.active" /> 啟用</label>
       @if (blockError()) { <p class="notice error" role="alert">{{ blockError() }}</p> }
       <div class="actions">

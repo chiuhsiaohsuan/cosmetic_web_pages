@@ -200,12 +200,19 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     shipping = M.parseMoneyToCents(listedShippingFee);
   if (total + shipping > M.MAX_CENTS) V.fail('SKU_CART_TOTAL_OVERFLOW', '報價金額超出範圍', 409);
   const release = calculationVersion(p) === RELEASE_CALCULATION_VERSION;
-  // 滿額優惠 (行銷活動 phase 3, release pricing only): goods at their (promotion) prices, before shipping, decide it.
-  const deal = release ? E.bestThreshold(await E.activeThresholds(c, cart.member !== false), total, shipping) : null;
+  // 優惠組合 (phase 5, release pricing only): 組合價 / 搭配優惠 come off the lines they use, before 滿額.
+  const combo = release ? await E.combosFor(c, cart.items, { isMember: cart.member !== false }) : null;
+  const priced = cart.items.map((x, i) => [x, i]).filter(([x]) => x.subtotal);
+  const comboCents = combo ? combo.lineCents.reduce((n, x) => n + x, 0n) : 0n;
+  const comboLines = comboCents ? priced.map(([, i]) => combo.lineCents[i]) : null;
+  // 滿額優惠 (行銷活動 phase 3, release pricing only): goods at their (promotion) prices after 優惠組合, before shipping, decide it.
+  const deal = release ? E.bestThreshold(await E.activeThresholds(c, cart.member !== false), total - comboCents, shipping) : null;
   const shippingFee = deal?.freeShipping ? '0.00' : listedShippingFee;
   const threshold = deal ? { promotionId: deal.id, name: deal.name, membersOnly: deal.membersOnly, minAmount: M.formatCents(deal.minCents),
     discount: M.formatCents(deal.discountCents), freeShipping: deal.freeShipping, waivedShippingFee: deal.freeShipping ? listedShippingFee : '0.00' } : null;
-  const pricing=release?require('./commerce-policy').pricing(cart.items.filter(x=>x.subtotal).map(x=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n):null;
+  const pricing=release?require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines):null;
+  // What each combo took off, and each priced line's share (the order snapshots both; refunds read the paid amounts).
+  const combos = comboLines ? { combos: combo.applied, comboLines: comboLines.map((x) => M.formatCents(x)) } : {};
   if(pricing)for(const item of cart.items){if(item.regularPrice)require('./commerce-policy').integerMoney(item.regularPrice);if(item.memberPrice)require('./commerce-policy').integerMoney(item.memberPrice);}
   const quotedTotal=pricing?pricing.total:M.formatCents(total+shipping);
   // 點數贈點 preview for members (display only: the order pins the promotion running when it is placed).
@@ -228,6 +235,7 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...(delivery ? { delivery: deliverySnapshot(delivery) } : {}),
     total: quotedTotal,
     ...(pricing?{pricing}:{}),
+    ...combos,
     ...(threshold ? { threshold } : {}),
   };
   const changed =
@@ -248,6 +256,7 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...(delivery ? { delivery: deliverySnapshot(delivery) } : {}),
     total: quotedTotal,
     ...(pricing?{pricing}:{}),
+    ...combos,
     ...(threshold ? { threshold } : {}),
     ...(bonus ? { bonus } : {}),
     policyVersion: p.version,

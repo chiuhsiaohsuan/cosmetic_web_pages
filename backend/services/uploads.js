@@ -15,7 +15,7 @@ function invalid(message, status = 400) {
 function resolveStored(image, storageRoot = root) {
   if (typeof image !== 'string') return null;
   const relative = image.replace(/^\/?uploads\//, '');
-  if (!/^(products|articles|product-detail-images|home-banners)\/[a-zA-Z0-9_.-]+$/.test(relative))
+  if (!/^(products|articles|product-detail-images|home-banners|storefront)\/[a-zA-Z0-9_.-]+$/.test(relative))
     return null;
   const target = path.resolve(storageRoot, relative);
   return target.startsWith(storageRoot + path.sep) ? target : null;
@@ -31,7 +31,13 @@ async function remove(images, storageRoot = root) {
     }
   }
 }
-function uploader(directory, field, multiple = false, { storageRoot = root } = {}) {
+/** Compression for resized pictures (the re-encode keeps the uploaded format). */
+const RESIZED_OUTPUT = { jpeg: { quality: 82, mozjpeg: true }, webp: { quality: 80 }, png: { compressionLevel: 9 } };
+/**
+ * resize { width, height }: crop to that shape from the centre and shrink to at most that size (never enlarged), for
+ * pictures shown at one fixed shape (小卡片 16:9). Without it the picture keeps its size, as before.
+ */
+function uploader(directory, field, multiple = false, { storageRoot = root, resize = null } = {}) {
   const parser = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -80,7 +86,11 @@ function uploader(directory, field, multiple = false, { storageRoot = root } = {
             metadata = await decoder.metadata();
             if (metadata.format !== formats[file.mimetype] || (metadata.pages || 1) > 1)
               throw invalid('圖片格式與宣告不符，或為不支援的動態圖片');
-            buffer = await decoder.rotate().toFormat(metadata.format).toBuffer();
+            const oriented = decoder.rotate();
+            buffer = resize
+              ? await oriented.resize({ width: resize.width, height: resize.height, fit: 'cover', position: 'centre', withoutEnlargement: true })
+                  .toFormat(metadata.format, RESIZED_OUTPUT[metadata.format]).toBuffer()
+              : await oriented.toFormat(metadata.format).toBuffer();
           } catch {
             throw invalid('圖片內容無效，請使用靜態 PNG、JPEG 或 WebP（最多 1600 萬像素）');
           }

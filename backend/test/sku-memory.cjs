@@ -13,6 +13,15 @@ function fixture() {
     nextFamily: '9007199254740993',
     nextSku: 701,
     nextAsset: '102',
+    // 1 美妝 / 2 食品 / 3 療程 / 4 停用的美妝分類
+    divisions: { 1: { code: 'beauty', is_active: 1 }, 2: { code: 'food', is_active: 1 }, 3: { code: 'treatment', is_active: 1 } },
+    groups: { 1: { division_id: '1', is_active: 1 }, 2: { division_id: '2', is_active: 1 }, 3: { division_id: '3', is_active: 1 } },
+    categories: {
+      1: { group_id: '1', division_id: '1', is_active: 1, name: '合成分類' },
+      2: { group_id: '2', division_id: '2', is_active: 1, name: '食品分類' },
+      3: { group_id: '3', division_id: '3', is_active: 1, name: '療程分類' },
+      4: { group_id: '1', division_id: '1', is_active: 0, name: '停用分類' },
+    },
   };
   let tail = Promise.resolve();
   const f = {
@@ -113,21 +122,35 @@ function fixture() {
             if (r) r.result_json = a[0];
             return [{ affectedRows: r ? 1 : 0 }];
           }
-          if (sql.startsWith('SELECT CAST(group_id AS CHAR)')) return [[{ group_id: '1' }]];
+          if (sql.startsWith('SELECT CAST(group_id AS CHAR)')) { const cat = state.categories[a[0]]; return [cat ? [{ group_id: cat.group_id }] : []]; }
+          if (sql.startsWith('SELECT code FROM business_divisions')) { const d = state.divisions[a[0]]; return [d ? [{ code: d.code }] : []]; }
           if (sql.startsWith('SELECT CAST(asset_id AS CHAR) AS assetId')) return [state.media.filter((row) => row.family_id === a[0]).sort((x, y) => x.sort_order - y.sort_order).map((row) => ({ assetId: row.asset_id, sortOrder: row.sort_order }))];
           if (sql.startsWith('SELECT CAST(asset_id AS CHAR) FROM product_family_media')) return [state.media.filter((row) => row.family_id === a[0]).map((row) => ({ assetId: row.asset_id }))];
           if (sql.startsWith('DELETE FROM product_family_media')) { state.media = state.media.filter((row) => row.family_id !== a[0]); return [{ affectedRows: 1 }]; }
           if (sql.startsWith('INSERT INTO product_family_media')) { state.media.push({ family_id: a[0], asset_id: a[1], sort_order: a[2] }); return [{ affectedRows: 1 }]; }
-          if (sql.includes('FROM business_divisions WHERE'))
-            return [a[0] === '1' ? [{ id: '1', is_active: 1 }] : []];
-          if (sql.includes('FROM product_category_groups WHERE'))
-            return [[{ id: '1', division_id: '1', is_active: 1 }]];
-          if (sql.includes('FROM product_categories WHERE'))
-            return [
-              a[0] === '1'
-                ? [{ id: '1', group_id: '1', division_id: '1', is_active: 1, name: '合成分類' }]
-                : [],
-            ];
+          if (sql.includes('FROM business_divisions WHERE')) {
+            const d = state.divisions[a[0]];
+            return [d ? [{ id: String(a[0]), is_active: d.is_active }] : []];
+          }
+          if (sql.includes('FROM product_category_groups WHERE')) {
+            const g = state.groups[a[0]];
+            return [g ? [{ id: String(a[0]), division_id: g.division_id, is_active: g.is_active }] : []];
+          }
+          if (sql.includes('FROM product_categories WHERE')) {
+            const cat = state.categories[a[0]];
+            return [cat ? [{ id: String(a[0]), group_id: cat.group_id, division_id: cat.division_id, is_active: cat.is_active, name: cat.name }] : []];
+          }
+          if (sql.startsWith('UPDATE product_families SET division_id=')) {
+            const f = state.families.find((x) => x.id === a[4] && x.version === a[5]);
+            if (!f) return [{ affectedRows: 0 }];
+            Object.assign(f, { division_id: a[0], category_id: a[1], version: (BigInt(f.version) + 1n).toString() });
+            return [{ affectedRows: 1 }];
+          }
+          if (sql.startsWith('UPDATE products SET category=')) {
+            for (const s of state.products.filter((s) => s.family_id === a[3]))
+              Object.assign(s, { category: a[0], category_id: a[1], sku_version: (BigInt(s.sku_version) + 1n).toString() });
+            return [{ affectedRows: 1 }];
+          }
           if (sql.startsWith('SELECT CAST(id AS CHAR) AS id,stored_path'))
             return [structuredClone(state.assets.filter((x) => x.id === a[0]))];
           if (sql.startsWith('UPDATE product_media_assets')) {

@@ -1,4 +1,5 @@
 import { multiplyMoney } from '../shared/money';
+import { ShareButtons } from '../shared/share-buttons';
 import { ProductContent, ProductFacts } from '../shared/product-content-v2';
 import { Component, computed, DestroyRef, effect, Injector, inject, signal, untracked } from '@angular/core';
 import { AuthService } from '../services/auth';
@@ -20,10 +21,12 @@ import { ProductDetail } from '../product-detail/product-detail';
 import { CartService } from '../services/cart';
 import { memberOnlyOffer, viewerPrice } from '../shared/promotion-price';
 import { SkuCartStore } from './sku-cart';
+import { ComboCard } from '../shared/combo-card';
+import { ComboOffer, PromotionCombosApi } from '../shared/promotion-combos';
 import { divisionFor } from '../shared/business-divisions';
 @Component({
   selector: 'app-family-detail',
-  imports: [ProductContent, ProductFacts, ProductDetail, RouterLink, DecimalPipe, DatePipe],
+  imports: [ProductContent, ProductFacts, ProductDetail, RouterLink, DecimalPipe, DatePipe, ComboCard, ShareButtons],
   templateUrl: './family-detail.html',
   styleUrls: ['../product-detail/product-detail.css', './family-detail.css'],
 })
@@ -33,6 +36,16 @@ export class FamilyDetail {
   ngOnInit(){this.skuCart.init();}
   addSku(){const f=this.family(),s=this.selected();if(f&&s)this.skuCart.add(f,s,this.quantity());}
   private auth = inject(AuthService);
+  /** 優惠組合 this product belongs to (組合價 sets and 搭配優惠 covering it); read once per product. */
+  private readonly combosApi = inject(PromotionCombosApi);
+  readonly combos = signal<ComboOffer[]>([]);
+  private combosFor = '';
+  private readonly loadCombos = effect(() => {
+    const id = this.family()?.familyId ?? '';
+    if (!id || id === this.combosFor) return;
+    this.combosFor = id;
+    untracked(() => { this.combos.set([]); this.combosApi.forFamily(id).subscribe((r) => { if (this.combosFor === id) this.combos.set(r); }); });
+  });
   /** 立即購買: put the selection in the cart, then go to checkout (members and guest buyers) or the cart (choose how to check out). */
   readonly buying = signal(false);
   buyNow() {

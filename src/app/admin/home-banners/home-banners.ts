@@ -1,3 +1,4 @@
+import { fadingNotice } from '../admin-notice';
 import {
   Component,
   DestroyRef,
@@ -26,7 +27,7 @@ export class AdminHomeBanners implements OnInit {
   loading = signal(false);
   saving = signal(false);
   error = signal('');
-  message = signal('');
+  message = fadingNotice();
   editor = signal(false);
   deleting = signal<HomeBanner | null>(null);
   formError = signal('');
