@@ -1,0 +1,80 @@
+{
+  "_comment": "Public, indexable pages (path, priority, changefreq). Used by scripts/generate-sitemap.js and the API sitemap (backend/routes/sitemap.js). Member, cart, checkout, admin, login and LIFF pages are excluded.",
+  "pages": [
+    {
+      "path": "/",
+      "priority": "1.0",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/about",
+      "priority": "0.8",
+      "changefreq": "monthly"
+    },
+    {
+      "path": "/about/team",
+      "priority": "0.6",
+      "changefreq": "monthly"
+    },
+    {
+      "path": "/about/vision",
+      "priority": "0.7",
+      "changefreq": "monthly"
+    },
+    {
+      "path": "/about/location",
+      "priority": "0.6",
+      "changefreq": "monthly"
+    },
+    {
+      "path": "/news",
+      "priority": "0.8",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/products",
+      "priority": "0.9",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/products/beauty",
+      "priority": "0.8",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/products/food",
+      "priority": "0.8",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/products/agriculture",
+      "priority": "0.8",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/offers",
+      "priority": "0.8",
+      "changefreq": "daily"
+    },
+    {
+      "path": "/services",
+      "priority": "0.9",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/blog",
+      "priority": "0.8",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/analysis",
+      "priority": "0.7",
+      "changefreq": "monthly"
+    },
+    {
+      "path": "/privacy-policy",
+      "priority": "0.3",
+      "changefreq": "yearly"
+    }
+  ]
+}

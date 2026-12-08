@@ -179,7 +179,7 @@
 - [ ] 療程：時長規則、資源資格、排班。
 - [ ] 文章、新聞、Banner、網站設定與圖片：空庫不會自動帶回，逐類決定由誰重建。
 - [ ] 商城功能的開啟方式（已決定，2026-11-26）：新版前端（`main.release.ts`）只有在 `COMMERCE_RELEASE_ENABLED=true` 時才會顯示網站，而它要求 10 個 `SKU_PROD_*` 全部開啟，並且郵件、匯款說明、LINE 預約連結都已就緒。因此**不對外逐步開放**，改為在 H 節的維護窗口內一次全開，由公司 IP 完成資料建立與驗收後才對外開放。
-- [ ] `public/sitemap.xml`：開發 repo 已提交僅含 15 個靜態頁面（含 /offers 優惠組合頁）的版本（`npm run sitemap:static`），同步後取代正式 repo 中 28 個舊測試商品網址。商品、療程、文章上架後，本機執行 `SITEMAP_API_BASE_URL=https://api.chengyi-group.com.tw/api npm run sitemap`，確認內容不含測試資料後 commit（GitHub Actions 建置不會連 API，只沿用已提交的檔案）。
+- [ ] Sitemap（2026-12-08 改為自動）：商品、療程、文章由後端 `GET /api/sitemap.xml` 在讀取時即時產生（`backend/routes/sitemap.js`，快取 1 小時），上下架不必再更新檔案；`public/robots.txt` 同時指向它與只含 15 個固定頁面的 `public/sitemap.xml`（固定頁面清單在 `shared/sitemap-pages.json`，兩者共用）。上線後確認 `curl -s https://api.chengyi-group.com.tw/api/sitemap.xml | grep -c "<loc>"` 大於 15，且網址都是 `https://chengyi-group.com.tw/…`。Search Console 只能提交自己網域下的 sitemap，API 網域的 sitemap 由 Google 經 robots.txt 讀取，不需手動提交。
 
 ## G. 主機、程序與代理
 
@@ -281,7 +281,7 @@
 5. [ ] 建立第一位管理員（E 節程序），到後台「配送方式」建立通路並確認運費，上架事業部、分類、商品／SKU、療程、排班、文章、新聞、Banner。
    - [ ] 點數商城：DBA 以管理員 ID 對 2026、2027 日曆執行 `import` → `approve --source-confirmed` → `select`；在環境檔設定 `POINTS_MALL_CHECKOUT_ENABLED=true` 後 `pm2 restart cosmetic-api`；API 日誌**沒有**「points mall checkout stays closed」，且 `/api/points-mall/checkout-capabilities` 回傳 `enabled: true`。若仍關閉且日誌沒有原因，代表是設定檢查未通過（例如漏設 `POINTS_MALL_CHECKOUT_DB_NAME`），以 `services/points-mall-checkout-production.js` 的 `config()` 對同一份環境檔檢查原因（演練站的 `mall-on` 會自動顯示）。接著上架兌換商品與點數設定。
 6. [ ] 公司 IP 端到端驗收：註冊與 Email 驗證、登入、商品購買→匯款→後台核款→出貨、取消、退款；點數商城兌換（扣點與庫存保留→運費匯款申報→後台核帳→出貨；會員取消返點與回補庫存；後台退款；逾期未付以「檢查逾期」批次處理後返點與回補庫存）；療程預約（含無 LINE 會員）、改期／取消、LINE 綁定與 LIFF 預約；**合併匯款**（購物車同時放商品與療程 → 一次結帳 → 我的訂單顯示合計並申報一次 → 後台「確認整筆收款」後所有訂單已付款、療程可預約；另測「只換點數商品＋療程」，確認兌換單運費一併核帳並扣點）；**訪客結帳**（無痕視窗加入商品 → 購物車「以訪客身分結帳」→ 以一般價成立訂單 → 確認信寄達且連結指向正式網址 → 用另一台裝置開啟連結並申報匯款 → 後台核款與出貨，訂單列表顯示「訪客」）；商品／療程／點數商城頁面以手機與電腦各看一次（版面已於 12-03 統一）；會員與管理員權限隔離。驗收用的訂單與帳號於對外開放前取消或標記，不留下會被誤認為真實交易的資料。
-7. [ ] 產生正式 sitemap（E 節），commit 後經 PR 合併（會再部署一次前端）。
+7. [ ] 確認 `https://api.chengyi-group.com.tw/api/sitemap.xml` 列出商品、療程與文章（E 節；已改為後端即時產生，不需再 commit sitemap）。
 8. [ ] `pm2 ls` 確認 `cosmetic-api` 與 `cosmetic-commerce-worker` 都在執行；`pm2 logs cosmetic-commerce-worker` 有 `started`，沒有 `halted`／`config_error`。第 6 步驗收時建立一筆未付款訂單並將期限調到過去（或等期限經過），確認 worker 會自動取消並回補庫存。
 9. [ ] 移除 Nginx 維護設定並 `reload`；從非白名單網路與手機行動網路確認網站正常。宣布維護結束。
 

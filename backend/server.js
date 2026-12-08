@@ -136,6 +136,10 @@ app.use('/api/admin/shipping-methods', shippingMethodRouters.admin);
 app.use('/api/admin/promotions', require('./routes/promotions').createPromotionAdminRouter({ pool: db.promise(), verifyToken, verifyAdmin }));
 app.use('/api/promotions', require('./routes/promotions').createPromotionPublicRouter({ pool: db.promise() }));
 // 分享頁: LINE / Facebook previews for products and 優惠組合 (the static storefront cannot give them).
+// Site map built on request (robots.txt on the storefront points here), so new products need no file update.
+app.use('/api/sitemap.xml', require('./routes/sitemap').createSitemapRouter({ pool: db.promise(),
+  readEnabled: () => (skuProduction ? skuProduction.on.publicRead : skuCatalogReadApproved) && (skuProduction?.publicEnv || skuAdminEnv).SKU_CATALOG_READ_ENABLED === 'true',
+  servicesEnabled: () => require('./services/commerce-policy').enabled(process.env) }));
 app.use('/api/share', require('./routes/share').createShareRouter({ pool: db.promise(), env: process.env,
   readEnabled: () => (skuProduction ? skuProduction.on.publicRead : skuCatalogReadApproved) && (skuProduction?.publicEnv || skuAdminEnv).SKU_CATALOG_READ_ENABLED === 'true' }));
 // 前台展示 (schema 056): 商品標籤, 快速選購, 公告列 and 側邊小卡片.
