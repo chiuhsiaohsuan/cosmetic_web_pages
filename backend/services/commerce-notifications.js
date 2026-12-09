@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('node:crypto'),P=require('./commerce-policy');
 const TEMPLATES={order_created:'已收到訂單，請於當日付款期限前匯款。',payment_confirmed:'已確認收款，可至會員中心查詢訂單。',shipment_dispatched:'訂單已出貨，可至訂單明細查詢配送資料。',shipment_updated:'配送資料已更新，請至訂單明細查詢。',order_cancelled:'訂單已取消，取消不代表已完成退款。',points_pending:'本筆點數待生效，訂單完成滿七天且無退款處理時可使用。',points_available:'點數已生效，有效期限一年。',points_expiring_30:'部分點數將於三十天內到期。',points_expiring_7:'部分點數將於七天內到期。',points_recovered:'退款對應點數已回收；不足部分列為待補點數。',email_changed:'會員信箱已變更，若非本人操作請聯繫客服。',appointment_confirmed:'療程預約已確認，請至會員中心核對時間。',appointment_cancelled:'療程預約已取消，請透過官方 LINE 聯繫重新安排。',appointment_reminder:'您有即將開始的療程，請至會員中心確認預約時間。',refund_requested:'已收到退款申請，相關點數與療程預約將暫停處理。',refund_approved:'已登錄退款完成，請至會員中心查看。',refund_rejected:'退款申請審核完成，請聯繫客服了解結果。'};
-TEMPLATES.payment_report_rejected='付款申報尚未核對成功，請確認資料或聯繫客服。';
+TEMPLATES.payment_report_rejected='付款回報尚未核對成功，請確認資料或聯繫客服。';
 TEMPLATES.booking_request_received='已收到療程預約申請，尚待確認；暫占期限請至會員中心查看。';
 TEMPLATES.booking_request_rejected='療程預約申請未獲確認，請至會員中心查看或聯繫客服。';
 TEMPLATES.booking_request_cancelled='療程預約申請已取消，暫占容量已釋放。';
@@ -11,7 +11,7 @@ TEMPLATES.redemption_store_closed='兌換商品的取件門市已關轉，請至
 TEMPLATES.pickup_store_closed='訂單的取件門市已關轉，請至訂單明細重新選擇取件門市。';
 TEMPLATES.points_debt_settled='本次生效點數已優先抵扣待補點數，沒有新增可使用餘額；請至點數紀錄查看。';
 // Short headings for the member's 通知 list; the full sentence stays the summary (they used to repeat each other).
-const TITLES={"order_created":"已收到訂單","payment_confirmed":"已確認收款","payment_report_rejected":"付款申報未核對成功","shipment_dispatched":"訂單已出貨","shipment_updated":"配送資料已更新","order_cancelled":"訂單已取消","points_pending":"點數待生效","points_available":"點數已生效","points_expiring_30":"點數將於 30 天內到期","points_expiring_7":"點數將於 7 天內到期","points_recovered":"點數已回收","points_debt_settled":"點數已抵扣待補點數","email_changed":"會員信箱已變更","appointment_confirmed":"療程預約已確認","appointment_cancelled":"療程預約已取消","appointment_reminder":"療程即將開始","booking_request_received":"已收到預約申請","booking_request_rejected":"預約申請未獲確認","booking_request_cancelled":"預約申請已取消","refund_requested":"已收到退款申請","refund_approved":"退款已完成","refund_rejected":"退款申請審核完成"};
+const TITLES={"order_created":"已收到訂單","payment_confirmed":"已確認收款","payment_report_rejected":"付款回報未核對成功","shipment_dispatched":"訂單已出貨","shipment_updated":"配送資料已更新","order_cancelled":"訂單已取消","points_pending":"點數待生效","points_available":"點數已生效","points_expiring_30":"點數將於 30 天內到期","points_expiring_7":"點數將於 7 天內到期","points_recovered":"點數已回收","points_debt_settled":"點數已抵扣待補點數","email_changed":"會員信箱已變更","appointment_confirmed":"療程預約已確認","appointment_cancelled":"療程預約已取消","appointment_reminder":"療程即將開始","booking_request_received":"已收到預約申請","booking_request_rejected":"預約申請未獲確認","booking_request_cancelled":"預約申請已取消","refund_requested":"已收到退款申請","refund_approved":"退款已完成","refund_rejected":"退款申請審核完成"};
 const notificationTitle=(kind)=>TITLES[kind]||TEMPLATES[kind].slice(0,100);
 function notificationText(kind,details={}){
  const base=TEMPLATES[kind];

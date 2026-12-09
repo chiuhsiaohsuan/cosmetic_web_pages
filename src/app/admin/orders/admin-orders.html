@@ -4,13 +4,13 @@
       <h1>訂單管理</h1>
     </div>
     <div class="orders-primary-action">
-      <button type="button" class="secondary" (click)="batchOpen.set(!batchOpen())" [attr.aria-expanded]="batchOpen()">綠界批次出貨</button>
+      <button type="button" class="admin-action-refresh batch-toggle" (click)="batchOpen.set(!batchOpen())" [attr.aria-expanded]="batchOpen()">綠界批次出貨</button>
       @if(releaseUI){<a class="admin-secondary-link admin-action-link" routerLink="/admin/payments">付款核對</a>}@else{<a class="admin-primary-link admin-action-create" routerLink="/admin/orders/add"
         ><span aria-hidden="true">＋</span> 新增訂單</a
       >}
     </div>
   </header>
-  @if (batchOpen()) { <app-admin-logistics-batch (changed)="reloadAfterBatch()" /> }
+  @if (batchOpen()) { <app-admin-logistics-batch (changed)="reloadAfterBatch()" (closed)="batchOpen.set(false)" /> }
   <form class="order-filter-card" aria-label="訂單搜尋與篩選" (ngSubmit)="searchById()">
     <div class="order-filter-field">
       <label for="order-id-filter">訂單編號</label
@@ -260,6 +260,7 @@
                   <span class="admin-status" [attr.data-state]="order.order_status">{{
                     order.order_status
                   }}</span>
+                  @if (stageLabel(order); as stage) { <small class="logistics-stage">{{ stage }}</small> }
                 </td>
 
                 <td>
@@ -316,7 +317,7 @@
                           {{
                             order.payment_method === 'cash_on_delivery'
                               ? '請核對物流收現 / 結算紀錄，顧客收貨不代表已結清。'
-                              : '請核對實際銀行入帳；申報付款不代表已收到款項。'
+                              : '請核對實際銀行入帳；回報付款不代表已收到款項。'
                           }}
                         </p>
                       }
@@ -355,7 +356,7 @@
     <details>
       <summary>銀行匯款處理流程</summary>
       <p>核對銀行實際入帳 → 確認收款 → 儲存配送資料 → 確認出貨。</p>
-      <p>會員申報匯款不代表已收款；填寫託運單號也不代表已交寄。</p>
+      <p>會員回報匯款不代表已收款；填寫託運單號也不代表已交寄。</p>
     </details>
     <details>
       <summary>貨到付款處理流程</summary>
@@ -478,11 +479,11 @@
                   <div class="payment-line">
                     <span>匯款人 {{ payment.payer_name }} · 帳號後五碼 {{ payment.account_last5 }}</span>
                     <span>NT$ {{ payment.amount | number: '1.0-0' }} · {{ payment.status }}</span>
-                    <small>申報時間 {{ payment.submitted_at | date: 'yyyy/MM/dd HH:mm' }}</small>
+                    <small>回報時間 {{ payment.submitted_at | date: 'yyyy/MM/dd HH:mm' }}</small>
                   </div>
                 } @empty {
                   @if (!o.redemption) {
-                    <p class="muted">{{ o.payment_method === 'cash_on_delivery' ? '依物流回報的收現 / 結算紀錄人工確認，不需匯款申報。' : '尚無匯款申報紀錄；請依銀行實際入帳核對。' }}</p>
+                    <p class="muted">{{ o.payment_method === 'cash_on_delivery' ? '依物流回報的收現 / 結算紀錄人工確認，不需匯款回報。' : '尚無匯款回報紀錄；請依銀行實際入帳核對。' }}</p>
                   }
                 }
               </section>
@@ -500,6 +501,12 @@
                   <!-- Redemptions ship from the points mall (or with 綠界物流 above); this page's form does not apply to them. -->
                   @if (!o.logistics) { <p class="muted">點數兌換單請到 <a routerLink="/admin/points-mall/orders">點數商城訂單</a> 填寫配送資料與確認出貨。</p> }
                 } @else {
+                  <!-- 綠界物流 orders ship from the panel above; this form is the fallback (no ECPay notice, or shipped another way). -->
+                  <details class="manual-shipping" [class.fallback]="!!o.logistics" [open]="!o.logistics">
+                  <summary>手動處理<small>（綠界沒有回報、或改用其他方式寄送時才使用）</small></summary>
+                  @if (o.logistics) {
+                    <p class="manual-note">綠界回報交寄後會自動確認出貨並通知會員。手動確認出貨後，綠界之後的貨態仍會自動更新。</p>
+                  }
                   <ol class="shipment-steps" aria-label="出貨進度">
                     <li [class.done]="!!o.shipments?.length" [class.current]="!o.shipments?.length && !isDispatched(o)">1 填寫並儲存配送資料</li>
                     <li [class.done]="isDispatched(o)" [class.current]="!!o.shipments?.length && !isDispatched(o)">2 交寄後確認出貨</li>
@@ -544,8 +551,10 @@
                     </fieldset>
                   </form>
                   @if (!isDispatched(o)) { <p class="muted">先儲存配送資料，實際交寄後再按「確認出貨」；填入託運單號不代表已交寄。</p> }
+                  </details>
                   }
-                @for (shipment of o.shipments || []; track shipment.id) {
+                <!-- 綠界 orders show these times in the panel. -->
+                @for (shipment of (o.logistics ? [] : o.shipments || []); track shipment.id) {
                   <dl class="shipment-log">
                     <div><dt>出貨</dt><dd>{{ shipmentTimeLabel(shipment.shipped_at, '尚未交寄') }}</dd></div>
                     <div><dt>送達</dt><dd>{{ shipmentTimeLabel(shipment.delivered_at, '尚無紀錄') }}</dd></div>

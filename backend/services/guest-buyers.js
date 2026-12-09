@@ -61,8 +61,8 @@ function orderMail({ order, items, dueAt, instructions, link }) {
 <p>訂單編號：<strong>#${escapeHtml(order.id)}</strong><br>應付金額：<strong>${money(order.total_amount)}</strong>${dueAt ? `<br>匯款期限：<strong>${escapeHtml(taipei(dueAt))}</strong>（台北時間）` : ''}</p>
 <ul>${lines}</ul>
 <h3>匯款資訊</h3>${bank}
-<p>完成匯款後，請點下方連結回到訂單頁申報匯款資料（匯款人、帳號末五碼），我們核對後會安排出貨：</p>
-<p><a href="${escapeHtml(link)}">查看訂單與申報匯款</a></p>
+<p>完成匯款後，請點下方連結回到訂單頁回報匯款資料（匯款人、帳號末五碼），我們核對後會安排出貨：</p>
+<p><a href="${escapeHtml(link)}">查看訂單與回報匯款</a></p>
 <p style="color:#666;font-size:13px">此連結 ${ACCESS_DAYS} 天內有效，可隨時查詢訂單狀態，請勿轉寄給他人。若您沒有在本站訂購，請忽略此信。</p>`,
   };
 }

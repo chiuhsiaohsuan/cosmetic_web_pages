@@ -509,11 +509,21 @@
   line-height: 1.8;
 }
 .orders-primary-action {
-  display: grid;
-  gap: 8px;
-  justify-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
   flex-shrink: 0;
 }
+/* 手動處理: always open (no summary) for orders without 綠界物流; folded under the 綠界 panel otherwise. */
+.manual-shipping:not(.fallback) > summary { display: none; }
+.manual-shipping.fallback { border: 1px dashed #cfd8cb; border-radius: 10px; padding: 10px 14px; }
+.manual-shipping.fallback > summary { cursor: pointer; color: #4d5d52; font-size: 14px; }
+.manual-shipping.fallback > summary small { margin-left: 4px; color: #7b877d; font-size: 12px; }
+.manual-shipping.fallback[open] > summary { margin-bottom: 10px; }
+.manual-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 6px; background: #fbf3e3; color: #7a5a14; font-size: 13px; line-height: 1.6; }
+.logistics-stage { display: block; margin-top: 4px; color: #5d6b60; font-size: 12px; }
 .orders-primary-action small {
   font-size: 12px;
   color: var(--admin-muted, #647063);
@@ -846,7 +856,7 @@
   }
   .orders-primary-action {
     align-self: stretch;
-    justify-items: start;
+    justify-content: flex-start;
     width: 100%;
   }
   .orders-primary-action .admin-primary-link {

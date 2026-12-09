@@ -82,7 +82,7 @@
             </div>
           </div>
           @if (order.payment_status === '待確認') {
-            <p class="hint">匯款資料已申報，等待人工核帳；尚未視為已付款。</p>
+            <p class="hint">匯款資料已回報，等待人工核帳；尚未視為已付款。</p>
           }
           @if (order.payment_method === 'cash_on_delivery' && order.payment_status !== '已付款') {
             <p class="hint">貨到付款：收款狀態由公司核對，不影響符合資格訂單先行出貨。</p>
@@ -120,7 +120,7 @@
             {{ detailId() === order.id ? '收合詳情' : '查看詳情' }}
           </button>
           @if (canPay(order)) {
-            <a class="primary" [routerLink]="['/payment', order.id]">查看匯款 / 申報付款</a>
+            <a class="primary" [routerLink]="['/payment', order.id]">查看匯款 / 回報付款</a>
           }
           @if (order.order_status === '已出貨') {
             <button

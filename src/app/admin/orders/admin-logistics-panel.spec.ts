@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { AdminLogisticsPanel } from './admin-logistics-panel';
 import { Order, OrderLogistics } from '../../services/order';
 import { dialogs } from '../../shared/dialog';
+import { logisticsStageLabel } from './logistics-stage';
 
 const logistics = (over: Partial<OrderLogistics> = {}): OrderLogistics => ({
   service: 'UNIMARTC2C', carrier: '7-ELEVEN 交貨便', storePickup: true, store: { id: '131386', name: '測試門市', address: '臺北市測試路一號' },
@@ -44,9 +45,28 @@ describe('admin 綠界物流 panel', () => {
     expect(confirm).toHaveBeenCalled();
   });
 
+  it('step bar and next step follow the parcel: book, drop off (no label once dispatched), arrived, picked up', () => {
+    const steps = (f: ReturnType<typeof mount>) => [...f.nativeElement.querySelectorAll('.logistics-steps li')].map((li: Element) => (li.className.includes('current') ? '>' : li.className.includes('done') ? '+' : '-') + li.textContent?.trim());
+    const book = mount(order());
+    expect(steps(book)).toEqual(['>建立物流單', '-超商寄件', '-運送中', '-已取件']);
+    const drop = mount(order({ logistics: logistics({ booked: true, trackingNumber: 'D1' }) }));
+    expect(steps(drop)[1]).toBe('>超商寄件');
+    expect(drop.nativeElement.querySelector('.logistics-next').textContent).toContain('將包裹拿至 7-ELEVEN 寄件');
+    expect(drop.nativeElement.textContent).toContain('交貨便代碼');
+    const shipped = [{ id: 1, shipped_at: '2026-12-09T03:00:00Z', source: 'ecpay', logistics_status: '運送中' }];
+    const arrived = mount(order({ shipments: shipped, logistics: logistics({ booked: true, trackingNumber: 'D1', statusKind: 'arriving', status: '已到店' }) } as never));
+    expect(steps(arrived)[2]).toBe('>已到店');
+    expect(arrived.nativeElement.textContent).not.toContain('列印託運單');
+    expect(arrived.nativeElement.textContent).toContain('綠界回報交寄後自動確認');
+    const done = mount(order({ shipments: [{ ...shipped[0], logistics_status: '已送達', delivered_at: '2026-12-10T03:00:00Z' }], logistics: logistics({ booked: true, trackingNumber: 'D1', statusKind: 'delivered' }) } as never));
+    expect(steps(done).every((x) => x.startsWith('+'))).toBe(true);
+    expect(logisticsStageLabel(order())).toBe('待建立物流單');
+    expect(logisticsStageLabel(order({ logistics: logistics({ booked: true }) }))).toBe('待寄件（超商）');
+    expect(logisticsStageLabel(order({ logistics: null } as never))).toBe('');
+  });
   it('unpaid orders cannot be booked; 中華郵政 needs a weight', async () => {
     const unpaid = mount(order({ payment_status: '未付款' }));
-    expect(unpaid.nativeElement.textContent).toContain('確認收款後才能建立物流單');
+    expect(unpaid.nativeElement.textContent).toContain('確認收款後即可建立物流單');
     const post = mount(order({ logistics: logistics({ service: 'POST', carrier: '中華郵政', storePickup: false, store: null, zip: '110', address: '臺北市信義區市府路一號' }) }));
     await post.componentInstance.book();
     expect(post.componentInstance.message()).toContain('包裹重量');

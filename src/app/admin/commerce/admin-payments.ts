@@ -30,7 +30,7 @@ export class AdminPayments {
     if (!parts.length) return '';
     try {
       const notReported = await decideMallShipping(this.injector.get(PointsMallCheckoutApi), parts, decision);
-      return notReported.length ? `兌換單 ${notReported.map((x) => '#' + x).join('、')} 的運費會員尚未申報，請到「兌換訂單」確認後處理。` : '';
+      return notReported.length ? `兌換單 ${notReported.map((x) => '#' + x).join('、')} 的運費會員尚未回報，請到「兌換訂單」確認後處理。` : '';
     } catch (e) { return '一般訂單已處理，但兌換單運費核帳未完成，請到「點數商城 › 兌換訂單」處理：' + commerceMessage(e); }
   }
   readonly orders = signal<CommerceOrderRow[]>([]);
@@ -102,9 +102,9 @@ export class AdminPayments {
         await this.api.rejectGroupPayment(g.groupId, reason);
         const warn = await this.mallStep(g, { confirm: false, reason });
         if (warn) throw Object.assign(new Error(warn), { groupWarning: true });
-      }, `合併匯款 #${g.groupId} 的付款申報已退回。`);
+      }, `合併匯款 #${g.groupId} 的付款回報已退回。`);
     }
-    else await this.run(() => this.api.rejectPayment(d.order.order_id, this.rejectReason.trim()), `訂單 #${d.order.order_id} 的付款申報已退回。`);
+    else await this.run(() => this.api.rejectPayment(d.order.order_id, this.rejectReason.trim()), `訂單 #${d.order.order_id} 的付款回報已退回。`);
   }
   private async run(action: () => Promise<unknown>, done: string) {
     this.busy.set(true); this.error.set(''); this.notice.set('');

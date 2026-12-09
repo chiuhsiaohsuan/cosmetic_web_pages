@@ -6,6 +6,7 @@ import { DatePipe } from '@angular/common';
 import { AdminOrderService } from '../../services/admin-order';
 import { Order } from '../../services/order';
 import { dialogs } from '../../shared/dialog';
+import { logisticsStage } from './logistics-stage';
 
 /**
  * 綠界物流 on the admin order page: book the parcel after payment, print the label, refresh the status.
@@ -19,14 +20,26 @@ import { dialogs } from '../../shared/dialog';
       <div class="logistics-panel" [attr.data-kind]="l.statusKind || (l.booked ? 'booked' : 'none')">
         <div class="logistics-head">
           <h4>綠界物流 · {{ l.carrier }}</h4>
-          @if (l.booked) { <span class="logistics-no">託運單號 <strong>{{ l.trackingNumber }}</strong></span> }
+          @if (l.booked) { <span class="logistics-no">{{ numberLabel() }} <strong>{{ l.trackingNumber }}</strong></span> }
         </div>
+        @if (steps(); as st) {
+          <ol class="logistics-steps" aria-label="綠界出貨進度">
+            @for (step of st; track step.label) {
+              <li [class.done]="step.done" [class.current]="step.current" [attr.aria-current]="step.current ? 'step' : null">{{ step.label }}</li>
+            }
+          </ol>
+        }
+        @if (nextStep()) { <p class="logistics-next"><strong>下一步：</strong>{{ nextStep() }}</p> }
         <dl class="logistics-facts">
           <div><dt>收件人</dt><dd>{{ l.receiverName }} · {{ l.receiverPhone }}</dd></div>
           @if (l.store) { <div><dt>取貨門市</dt><dd>{{ l.store.name }}（{{ l.store.id }}）<small>{{ l.store.address }}</small></dd></div> }
           @else { <div><dt>寄送地址</dt><dd>{{ l.zip }} {{ l.address }}</dd></div> }
           @if (l.status) {
-            <div><dt>物流狀態</dt><dd>{{ l.status }}@if (l.statusAt) { <small>{{ l.statusAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</small> }</dd></div>
+            <div><dt>最新貨態</dt><dd>{{ l.status }}@if (l.statusAt) { <small>{{ l.statusAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</small> }</dd></div>
+          }
+          @if (order().shipments?.[0]; as s) {
+            @if (s.shipped_at) { <div><dt>出貨時間</dt><dd>{{ s.shipped_at | date: 'yyyy/MM/dd HH:mm' : '+0800' }}<small>{{ s.source === 'manual' ? '後台手動確認' : '綠界回報交寄後自動確認' }}</small></dd></div> }
+            @if (s.delivered_at) { <div><dt>{{ l.storePickup ? '取件時間' : '送達時間' }}</dt><dd>{{ s.delivered_at | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</dd></div> }
           }
         </dl>
         @if (l.lastError) { <p class="logistics-error" role="alert">{{ l.needsNewStore ? '上次更換門市失敗' : '上次建立失敗' }}：{{ l.lastError }}</p> }
@@ -47,10 +60,7 @@ import { dialogs } from '../../shared/dialog';
           </div>
         }
 
-        @if (l.canBook) {
-          @if (!bookable()) {
-            <p class="muted">{{ order().order_status === '已取消' ? '訂單已取消。' : '確認收款後才能建立物流單。' }}</p>
-          } @else {
+        @if (l.canBook && bookable()) {
             <details class="logistics-edit" [open]="editOpen()">
               <summary (click)="toggleEdit($event)">{{ l.booked ? '重新建立前修改資料' : '修改收件資料（選填）' }}</summary>
               <div class="logistics-grid">
@@ -82,16 +92,15 @@ import { dialogs } from '../../shared/dialog';
             <div class="logistics-actions">
               <button type="button" class="action-info" (click)="book()" [disabled]="busy()">{{ busy() === 'book' ? '建立中…' : l.booked ? '重新建立物流單' : '建立綠界物流單' }}</button>
             </div>
-          }
         }
         @if (l.booked) {
           <div class="logistics-actions">
-            <button type="button" class="secondary" (click)="print()" [disabled]="!!busy()">{{ busy() === 'print' ? '開啟中…' : '列印託運單' }}</button>
+            <!-- The label is needed only until the parcel is handed over. -->
+            @if (!dispatched()) {
+              <button type="button" class="secondary" (click)="print()" [disabled]="!!busy()">{{ busy() === 'print' ? '開啟中…' : '列印託運單' }}</button>
+            }
             <button type="button" class="secondary" (click)="refresh()" [disabled]="!!busy()">{{ busy() === 'refresh' ? '查詢中…' : '更新物流狀態' }}</button>
           </div>
-          @if (!dispatched() && !l.needsNewStore) {
-            <p class="muted">{{ l.storePickup ? '把包裹拿到超商寄件（出示交貨便代碼或列印的託運單）' : '包裹交給物流' }}後，綠界通知收件時會自動「確認出貨」並通知顧客；也可以照原本方式手動確認出貨。</p>
-          }
         }
         @if (message()) { <p role="status" class="logistics-message">{{ message() }}</p> }
       </div>
@@ -102,6 +111,13 @@ import { dialogs } from '../../shared/dialog';
     .logistics-panel[data-kind='problem'], .logistics-panel[data-kind='returned'] { border-color: #e7c3bb; background: #fdf6f4; }
     .logistics-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
     .logistics-head h4 { margin: 0; font-size: 15px; }
+    .logistics-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+    .logistics-steps li { counter-increment: step; padding: 8px 6px; border-radius: 8px; background: #eef2ec; color: #7a857a; font-size: 13px; text-align: center; }
+    .logistics-steps li::before { content: counter(step) ' '; font-weight: 600; }
+    .logistics-steps li.done { background: #e1ede2; color: #2f6b43; }
+    .logistics-steps li.done::before { content: '✓ '; }
+    .logistics-steps li.current { background: #2f5a3f; color: #fff; font-weight: 600; }
+    .logistics-next { margin: 0; padding: 8px 12px; border-left: 3px solid #2f5a3f; background: #fff; border-radius: 0 6px 6px 0; line-height: 1.6; }
     .logistics-no { font-size: 13px; color: #4d5d52; }
     .logistics-facts { display: grid; gap: 4px; margin: 0; }
     .logistics-facts div { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; }
@@ -118,7 +134,7 @@ import { dialogs } from '../../shared/dialog';
     .logistics-message { margin: 0; }
     .logistics-store-closed { display: grid; gap: 8px; }
     .logistics-store-closed small { display: block; color: #6b7568; }
-    @media (max-width: 640px) { .logistics-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .logistics-grid { grid-template-columns: 1fr; } .logistics-steps { grid-template-columns: 1fr 1fr; } }
   `,
 })
 export class AdminLogisticsPanel {
@@ -135,6 +151,35 @@ export class AdminLogisticsPanel {
     return (o.order_status === '已成立' || o.order_status === '已出貨') && (o.payment_status === '已付款' || o.payment_method === 'cash_on_delivery');
   });
   dispatched = computed(() => !!this.order().shipments?.[0]?.shipped_at);
+  stage = computed(() => logisticsStage(this.order()));
+  /** 7-ELEVEN prints a 交貨便代碼, the other stores a 寄件代碼; home delivery has a 託運單號. */
+  numberLabel = computed(() => { const l = this.order().logistics; return !l?.storePickup ? '託運單號' : l.service === 'UNIMARTC2C' ? '交貨便代碼' : '寄件代碼'; });
+  /** ① 建立物流單 → ② 寄件 → ③ 運送中 → ④ 已取件 / 已送達; null when cancelled, closed store or a parcel problem. */
+  steps = computed(() => {
+    const l = this.order().logistics, stage = this.stage();
+    if (!l || !stage || ['cancelled', 'problem', 'store_closed'].includes(stage)) return null;
+    const at = ({ unpaid: 0, book: 0, dropoff: 1, transit: 2, arrived: 2, done: 4 } as Record<string, number>)[stage] ?? 0;
+    const labels = ['建立物流單', l.storePickup ? '超商寄件' : '物流收件', stage === 'arrived' ? '已到店' : '運送中', l.storePickup ? '已取件' : '已送達'];
+    return labels.map((label, i) => ({ label, done: i < at, current: i === at }));
+  });
+  /** What the admin does now, in one sentence. */
+  nextStep = computed(() => {
+    const l = this.order().logistics;
+    if (!l) return '';
+    const where = l.service === 'UNIMARTC2C' ? ' 7-ELEVEN ' : l.service === 'FAMIC2C' ? '全家' : l.service === 'HILIFEC2C' ? '萊爾富' : '';
+    switch (this.stage()) {
+      case 'unpaid': return '確認收款後即可建立物流單。';
+      case 'book': return '確認收件資料' + (l.service === 'POST' ? '、填寫包裹重量' : l.service === 'TCAT' ? '、選擇包裹尺寸' : '') + '後，按「建立綠界物流單」。';
+      case 'dropoff': return l.storePickup
+        ? `列印託運單（或出示${this.numberLabel()}），將包裹拿至${where}寄件。寄件後系統自動確認出貨並通知會員，不需要手動操作。`
+        : `列印託運單貼在包裹上，交給${l.carrier}收件。收件後系統自動確認出貨並通知會員，不需要手動操作。`;
+      case 'transit': return '包裹運送中，貨態會由綠界自動更新。';
+      case 'arrived': return '包裹已到店，等待會員取件。';
+      case 'done': return l.storePickup ? '會員已取件，出貨流程完成。' : '包裹已送達，出貨流程完成。';
+      case 'problem': return l.canBook ? '物流異常，請確認狀況；需要重寄時可修改資料後重新建立物流單。' : '物流異常，請到綠界廠商後台確認狀況。';
+      default: return '';
+    }
+  });
   constructor() {
     effect(() => {
       const l = this.order().logistics;
@@ -217,7 +262,7 @@ export class AdminLogisticsPanel {
     this.busy.set('refresh'); this.message.set('');
     try {
       const r = await firstValueFrom(this.api.refreshLogistics(o.id));
-      this.message.set(`目前狀態：${r.status || '尚無更新'}`);
+      this.message.set(r.status ? '已向綠界查詢，貨態已更新。' : '已向綠界查詢，目前沒有新的貨態。');
       this.changed.emit();
     } catch (e) {
       this.message.set((e as HttpErrorResponse).error?.message || '查詢失敗，請稍後再試。');

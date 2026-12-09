@@ -81,6 +81,8 @@ app-admin-layout .content .admin-action-link::after { content: '→'; }
 app-admin-layout .content .admin-action-link.admin-action-external::after { content: '↗'; }
 app-admin-layout .content .admin-action-back::before { content: '←'; }
 app-admin-layout .content .admin-action-refresh::before { content: '↻'; }
+/* 訂單管理 綠界批次出貨: same look as 付款核對, no refresh arrow. */
+app-admin-layout .content .admin-action-refresh.batch-toggle::before { content: none; }
 app-admin-layout .content .page-header { gap: 12px; flex-wrap: wrap; }
 app-admin-layout .content .page-header .header-actions { gap: 10px; }
 

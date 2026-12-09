@@ -12,6 +12,7 @@ import { AdminOrderService } from '../../services/admin-order';
 import { Order, Shipment } from '../../services/order';
 import { COMMERCE_RELEASE_UI } from '../../commerce/commerce-features';
 import { AdminLogisticsPanel } from './admin-logistics-panel';
+import { logisticsStageLabel } from './logistics-stage';
 import { AdminLogisticsBatch } from './admin-logistics-batch';
 import { AFTER_DISPATCH_STATUSES, CARRIERS, CarrierPreset, carrierForDelivery } from './carriers';
 
@@ -345,6 +346,8 @@ export class AdminOrders implements OnDestroy {
   };
   logisticsStatuses = ['待交寄', '運送中', '配送中', '已送達', '配送異常', '退回'];
   /** What each status means (shown under the picker). */
+  /** 綠界物流 progress under the order status in the list ('' for other orders). */
+  stageLabel(o: Order) { return logisticsStageLabel(o); }
   readonly logisticsHint: Record<string, string> = {
     運送中: '運送中：已交給物流，包裹在轉運途中（確認出貨後的預設狀態）。',
     配送中: '配送中：包裹已到最後一站，司機正在送往收件地址，或已到店等待取貨。',

@@ -20,6 +20,7 @@ describe('share buttons', () => {
     await f.componentInstance.copy();
     f.detectChanges();
     expect(write).toHaveBeenCalledWith(url);
-    expect(f.nativeElement.querySelector('button').textContent).toBe('已複製');
+    expect(f.nativeElement.querySelector('button').getAttribute('aria-label')).toBe('已複製連結');
+    expect(f.nativeElement.querySelector('.copied').textContent).toBe('已複製');
   });
 });

@@ -9,8 +9,8 @@ async function record(c,{orderId,kind,pricing,bonus=null,now=new Date()}){
  return {paymentDueAt:P.paymentDeadline(now).toISOString(),goodsPaid:Number(goods),shippingPaid:shipping};
 }
 async function reportPayment(c,actor,id,body,now=new Date()){
- const {order,terms}=await S.locked(c,id,actor);if(order.payment_status!=='未付款'||order.order_status!=='待付款')P.fail('PAYMENT_NOT_REPORTABLE','目前不能重複申報付款',409);
- if(now>=new Date(P.fromSql(terms.payment_due_at)))P.fail('PAYMENT_DEADLINE_PASSED','付款申報已逾期，請聯絡客服核對',409);
+ const {order,terms}=await S.locked(c,id,actor);if(order.payment_status!=='未付款'||order.order_status!=='待付款')P.fail('PAYMENT_NOT_REPORTABLE','目前不能重複回報付款',409);
+ if(now>=new Date(P.fromSql(terms.payment_due_at)))P.fail('PAYMENT_DEADLINE_PASSED','付款回報已逾期，請聯絡客服核對',409);
  if(M.parseMoneyToCents(body.amount)!==M.parseMoneyToCents(order.total_amount)||typeof body.payerName!=='string'||!body.payerName.trim()||body.payerName.length>50||!/^\d{5}$/.test(body.accountLast5))P.fail('PAYMENT_DETAILS_INVALID','匯款資料或金額不符');
  const [r]=await c.query("INSERT INTO payments(order_id,payer_name,account_last5,amount,status) VALUES(?,?,?,?,'待確認')",[id,body.payerName.trim(),body.accountLast5,P.integerMoney(body.amount)]);
  await c.query("UPDATE orders SET payment_status='待確認' WHERE id=?",[id]);await c.query('UPDATE commerce_order_terms SET reported_at=?,version=version+1 WHERE order_id=?',[P.sqlDate(now),id]);return {paymentId:String(r.insertId),status:'awaiting_review'};
@@ -151,7 +151,7 @@ async function cancel(c,actor,id,body,key,now=new Date()){
 }
 async function rejectReport(c,actor,id,reason,now=new Date()){
  if(actor.role!=='admin')P.fail('ADMIN_REQUIRED','需要管理員權限',403);const {order}=await S.locked(c,id,actor);reason=V.text(reason,255);
- if(order.payment_status!=='待確認'||order.order_status!=='待付款')P.fail('PAYMENT_STATE_INVALID','沒有待核對的付款申報',409);
+ if(order.payment_status!=='待確認'||order.order_status!=='待付款')P.fail('PAYMENT_STATE_INVALID','沒有待核對的付款回報',409);
  await c.query("UPDATE payments SET status='已拒絕' WHERE order_id=? AND status='待確認'",[id]);await c.query("UPDATE orders SET payment_status='未付款' WHERE id=?",[id]);await c.query('UPDATE commerce_order_terms SET reported_at=NULL,version=version+1 WHERE order_id=?',[id]);await S.audit(c,actor,id,'reject_payment_report',{reason});await N.enqueue(c,{userId:order.user_id,kind:'payment_report_rejected',details:{orderId:String(id)},eventKey:'order:'+id+':report-rejected:'+now.getTime()});return {orderId:String(id),status:'report_rejected'};
 }
 async function assertPhysicalFulfillment(c,id){

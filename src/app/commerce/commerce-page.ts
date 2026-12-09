@@ -97,7 +97,7 @@ export class CommercePage {
     await this.load();
     // Right after checkout (/orders?orderId=…&created=1[&group=…]) open that order so the payment details are in view.
     const q=this.route.snapshot?.queryParamMap, id=q?.get('orderId');
-    if(id&&/^[1-9][0-9]*$/.test(id)&&!this.catalogMode()&&!this.admin()){await this.detail(id);if(q?.get('created'))this.notice.set(q.get('guest')==='sent'?'訂單已建立。確認信（含匯款資訊與訂單查詢連結）已寄到您填寫的 Email，完成匯款後請在下方申報。':q.get('guest')==='failed'?'訂單 #'+id+' 已建立，但確認信未能寄出。請記下訂單編號，依下方資訊匯款並申報；如需協助請聯絡客服。':q.get('group')?'訂單已建立。請依下方「合併匯款」金額一次匯款並申報。':'訂單已建立，請依下方資訊匯款並申報。');}
+    if(id&&/^[1-9][0-9]*$/.test(id)&&!this.catalogMode()&&!this.admin()){await this.detail(id);if(q?.get('created'))this.notice.set(q.get('guest')==='sent'?'訂單已建立。確認信（含匯款資訊與訂單查詢連結）已寄到您填寫的 Email，完成匯款後請在下方回報。':q.get('guest')==='failed'?'訂單 #'+id+' 已建立，但確認信未能寄出。請記下訂單編號，依下方資訊匯款並回報；如需協助請聯絡客服。':q.get('group')?'訂單已建立。請依下方「合併匯款」金額一次匯款並回報。':'訂單已建立，請依下方資訊匯款並回報。');}
   }
   async load() {
     if (this.busy()) return; this.busy.set(true); this.error.set('');
@@ -201,8 +201,8 @@ export class CommercePage {
     // The shipping part of a points-mall redemption is reported through the mall checkout with the same transfer.
     const mall = (r as { mallSubmits?: { orderId: string; amount: string }[] } | undefined)?.mallSubmits ?? [];
     if (!mall.length) return;
-    try { await submitMallShipping(this.injector.get(PointsMallCheckoutApi), mall, { transferredAt, accountLast5: last5 }); this.notice.set('合併匯款已申報，包含點數兌換的運費。'); }
-    catch { this.error.set('一般訂單已申報；點數兌換運費的申報未完成，請到「點數商城 › 我的兌換訂單」以同一筆匯款資料申報，或稍後重試。'); }
+    try { await submitMallShipping(this.injector.get(PointsMallCheckoutApi), mall, { transferredAt, accountLast5: last5 }); this.notice.set('合併匯款已回報，包含點數兌換的運費。'); }
+    catch { this.error.set('一般訂單已回報；點數兌換運費的回報未完成，請到「點數商城 › 我的兌換訂單」以同一筆匯款資料回報，或稍後重試。'); }
   }
   otherOrders(g: { orderIds: string[] }, id: string | number) { return g.orderIds.filter((x) => String(x) !== String(id)).map((x) => '#' + x).join('、'); }
   async report(id: string) { await this.mutate('/orders/' + id + '/payment', { amount: this.amount, payerName: this.payerName, accountLast5: this.accountLast5 }); }

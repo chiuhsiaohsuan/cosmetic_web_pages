@@ -180,7 +180,7 @@
       <div class="service-result" role="status">
         @if (r.created.length) {
           <p>已建立 {{ r.created.length }} 張療程訂單：@for (c of r.created; track c.serviceId) { <span class="pill">{{ c.name }}@if (c.orderId) { ・#{{ c.orderId }} }</span> }</p>
-          <p>請到「我的訂單」查看匯款資訊並完成匯款申報。 <a routerLink="/orders">前往我的訂單 →</a></p>
+          <p>請到「我的訂單」查看匯款資訊並完成匯款回報。 <a routerLink="/orders">前往我的訂單 →</a></p>
         }
         @for (f of r.failed; track f.serviceId) { <p class="error">{{ f.name }}：{{ f.message }}</p> }
       </div>
@@ -291,7 +291,7 @@
                 </button>
               </div>
               @if (storeNotice()) { <p class="hint" role="status">{{ storeNotice() }}</p> }
-              <p class="hint">按「選擇門市」會前往超商門市地圖，選好後自動帶回。{{ logisticsHint }}</p>
+              @if (logisticsInputHint(storePickup.recipientName, storePickup.phone); as h) { <p class="logistics-error" role="alert">{{ h }}</p> }
             } @else {
             <label><span class="field-label">門市代碼<span class="req" aria-hidden="true">*</span></span>
               <input [ngModel]="storePickup.storeId" (ngModelChange)="updateStore('storeId', $event)" maxlength="32" required />
@@ -323,7 +323,7 @@
             </div>
           }
           <app-address-fields [value]="address" [attempted]="attempted" (valueChange)="updateAddress($event)" />
-          @if (ecpayService()) { <p class="hint logistics-hint">{{ logisticsHint }}</p> }
+          @if (ecpayService() && logisticsInputHint(address.recipientName, address.phone); as h) { <p class="logistics-error" role="alert">{{ h }}</p> }
         }
         @if (addressError) {
           <p class="error" role="alert">{{ addressError }}</p>

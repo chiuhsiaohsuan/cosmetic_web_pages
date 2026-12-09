@@ -20,7 +20,14 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
     <section class="logistics-batch" aria-label="綠界批次出貨">
       <header class="batch-head">
         <h2>綠界批次出貨</h2>
-        <button type="button" class="secondary" (click)="load()" [disabled]="busy()">重新整理</button>
+        <span class="head-actions">
+          <button type="button" class="icon-btn" aria-label="重新整理" title="重新整理" (click)="load()" [disabled]="busy() || loading()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+          </button>
+          <button type="button" class="icon-btn" aria-label="收合" title="收合" (click)="closed.emit()" [disabled]="!!busy()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+          </button>
+        </span>
       </header>
       @if (loading()) { <p class="muted">讀取中…</p> }
       @else if (!items().length) { <p class="muted">目前沒有待寄出的綠界物流訂單。</p> }
@@ -74,6 +81,14 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
     .logistics-batch { border: 1px solid #d7e2d3; border-radius: 10px; padding: 14px 16px; margin: 0 0 16px; background: #f8fbf6; display: grid; gap: 10px; }
     .batch-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .batch-head h2 { margin: 0; font-size: 17px; }
+    .head-actions { display: inline-flex; gap: 4px; }
+    /* Same as the points mall's 逾期待匯款 panel; !important beats the admin's filled button theme. */
+    .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; margin: 0; padding: 0;
+      border: 1px solid transparent !important; border-radius: 50% !important; background: transparent !important; color: #5a6b5c !important; cursor: pointer; transition: background .18s, color .18s, border-color .18s; }
+    .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-btn:hover:not(:disabled) { border-color: #d5ddd3 !important; background: #f1f5ef !important; color: #2f4a37 !important; }
+    .icon-btn:focus-visible { outline: 2px solid #31533c; outline-offset: 2px; }
+    .icon-btn:disabled { opacity: .4; cursor: default; }
     .table-wrap { overflow-x: auto; }
     .admin-table { width: 100%; border-collapse: collapse; }
     .admin-table th, .admin-table td { text-align: center; padding: 6px 8px; border-bottom: 1px solid #e3e9e0; }
@@ -89,6 +104,8 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
 export class AdminLogisticsBatch implements OnInit {
   /** Orders were booked: the page reloads its list. */
   changed = output<void>();
+  /** 收合: the page hides the panel. */
+  closed = output<void>();
   private api = inject(AdminOrderService);
   readonly max = MAX;
   items = signal<PendingLogistics[]>([]);

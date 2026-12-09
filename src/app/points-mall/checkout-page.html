@@ -215,8 +215,8 @@
               </p>
             }
             @if (!admin && view === 'detail' && paymentGroup(); as g) {
-              <div class="pm-msg pm-group"><p><strong>合併匯款 #{{ g.groupId }}</strong>：這張兌換單的運費已和同一次結帳的訂單合併，請一次匯款合計 NT$ {{ g.total | number: '1.0-0' }}，並到「我的訂單」申報一次即可，這裡不需另外申報。</p>
-                @if (groupCashOrder(); as cash) { <a class="pm-btn pm-primary" routerLink="/orders" [queryParams]="{ orderId: cash }">前往我的訂單申報</a> }</div>
+              <div class="pm-msg pm-group"><p><strong>合併匯款 #{{ g.groupId }}</strong>：這張兌換單的運費已和同一次結帳的訂單合併，請一次匯款合計 NT$ {{ g.total | number: '1.0-0' }}，並到「我的訂單」回報一次即可，這裡不需另外回報。</p>
+                @if (groupCashOrder(); as cash) { <a class="pm-btn pm-primary" routerLink="/orders" [queryParams]="{ orderId: cash }">前往我的訂單回報</a> }</div>
             }
             @if (!admin && view === 'detail' && o.actions.includes('submit') && !paymentGroup()) {
               <div class="pm-bank"><strong>運費匯款資訊（{{ o.shippingFee | money }} 元）</strong>

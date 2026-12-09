@@ -272,7 +272,7 @@ async function status(id, body, userId, admin = false) {
     if (target && payment) fail('請分別操作付款與訂單狀態');
     if (payment) {
       if (payment === o.payment_status) return { message: '狀態未變更' };
-      if (payment !== '已付款') fail('待確認由付款申報建立，已付款不可回退', 409);
+      if (payment !== '已付款') fail('待確認由付款回報建立，已付款不可回退', 409);
       await confirmPayment(c, o);
     } else if (target !== o.order_status) {
       if (target === '已取消') {

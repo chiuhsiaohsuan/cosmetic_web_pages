@@ -33,7 +33,7 @@ export class AdminOverview {
   // Every admin page appears here, grouped like the sidebar (the overview itself is excluded).
   readonly groups = ADMIN_GROUPS.slice(1);
   readonly todos = signal<Todo[]>([
-    { key: 'payments', label: '待核對匯款', path: '/admin/payments', count: null, hint: '會員已申報，等待核對入帳' },
+    { key: 'payments', label: '待核對匯款', path: '/admin/payments', count: null, hint: '會員已回報，等待核對入帳' },
     { key: 'shipping', label: '一般訂單待出貨', path: '/admin/orders', count: null, hint: '已收款，尚未出貨' },
     { key: 'mall', label: '兌換訂單待出貨', path: '/admin/points-mall/orders', count: null, hint: '點數商城兌換，尚未出貨' },
     { key: 'refunds', label: '待審核退款', path: '/admin/refunds', count: null, hint: '會員申請退款' },
