@@ -6,6 +6,13 @@
     <span class="overview-date">{{ today }}</span>
   </header>
 
+  @if (problems().length) {
+    <section class="health-alert" role="alert" aria-labelledby="health-title">
+      <h2 id="health-title">系統狀態需要處理</h2>
+      <ul>@for (p of problems(); track p) { <li>{{ p }}</li> }</ul>
+    </section>
+  }
+
   <section class="overview-section" aria-labelledby="todo-title">
     <div class="section-heading"><h2 id="todo-title">今日待辦</h2></div>
     <div class="todo-grid">

@@ -1,13 +1,15 @@
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { CommerceAdminApi, CommerceNotification, commerceMessage } from './commerce-admin-api';
+import { CommerceAdminApi, CommerceHealth, CommerceNotification, commerceMessage } from './commerce-admin-api';
+import { lineQuotaText } from './commerce-health';
 
 const KIND: Record<string, string> = {
   order_created: '訂單成立', payment_confirmed: '確認收款', shipment_dispatched: '已出貨', shipment_updated: '配送資料更新',
   order_cancelled: '訂單取消', points_pending: '點數待生效', points_available: '點數生效', points_expiring_30: '點數 30 天內到期',
   points_expiring_7: '點數 7 天內到期', points_recovered: '點數回收', email_changed: '信箱變更', appointment_confirmed: '預約確認',
   appointment_cancelled: '預約取消', appointment_reminder: '預約提醒', refund_requested: '退款申請', refund_approved: '退款完成',
-  refund_rejected: '退款拒絕',
+  refund_rejected: '退款拒絕', redemption_dispatched: '兌換商品出貨', redemption_updated: '兌換配送更新',
+  redemption_store_closed: '兌換門市關轉', pickup_store_closed: '訂單門市關轉',
 };
 const STATUS: Record<string, string> = { pending: '等待寄送', processing: '寄送中', sent: '已寄出', mock_sent: '已寄出（測試）', suppressed: '不需寄送', unknown: '結果未確認', failed: '寄送失敗' };
 
@@ -21,7 +23,7 @@ const STATUS: Record<string, string> = { pending: '等待寄送', processing: '�
         <button type="button" class="secondary admin-action-refresh" (click)="load()" [disabled]="loading()">重新整理</button></header>
       @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
       <section class="admin-list-card">
-        <header class="admin-list-header"><h2>寄給會員的通知</h2>@if (!loading()) { <span>站內通知顯示在會員中心的鈴鐺；LINE 推播目前未啟用 · 共 {{ items().length }} 筆</span> }</header>
+        <header class="admin-list-header"><h2>寄給會員的通知</h2>@if (!loading()) { <span>站內通知顯示在會員中心的鈴鐺；{{ lineText() }} · 共 {{ items().length }} 筆</span> }</header>
         @if (loading()) { <p class="empty" role="status">正在載入…</p> }
         @else if (!items().length) { <p class="empty">目前沒有通知紀錄。</p> }
         @else {
@@ -48,11 +50,24 @@ export class AdminNotifications {
   readonly items = signal<CommerceNotification[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
+  readonly health = signal<CommerceHealth | null>(null);
+  lineText() {
+    const line = this.health()?.line ?? { enabled: this.items()[0]?.lineEnabled === true };
+    if (!line.enabled) return 'LINE 推播目前未啟用';
+    const quota = lineQuotaText(line);
+    return 'LINE 推播已啟用' + (quota ? '（' + quota + '）' : '');
+  }
   kind(n: CommerceNotification) { return KIND[n.kind] ?? n.kind; }
-  status(n: CommerceNotification) { return n.lineEnabled === false && n.status === 'pending' ? '未啟用' : STATUS[n.status] ?? n.status; }
+  status(n: CommerceNotification) {
+    if (n.lineEnabled === false && n.status === 'pending') return '未啟用';
+    // Kinds left out of LINE push (to save the monthly quota) are still shown in the member's in-app list.
+    if (n.lineKind === false && ['pending', 'suppressed'].includes(n.status)) return '不推播';
+    return STATUS[n.status] ?? n.status;
+  }
   async ngOnInit() { await this.load(); }
   async load() {
     this.loading.set(true); this.error.set('');
+    this.api.health().then((h) => this.health.set(h), () => undefined);
     try { this.items.set(await this.api.notifications()); }
     catch (e) { this.error.set(commerceMessage(e, '通知紀錄讀取失敗。')); }
     finally { this.loading.set(false); }

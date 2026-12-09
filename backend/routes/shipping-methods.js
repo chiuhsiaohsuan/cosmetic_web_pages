@@ -21,7 +21,11 @@ function createShippingMethodRouters({ pool, verifyToken, verifyAdmin }) {
 
   const admin = express.Router();
   admin.use(verifyToken, verifyAdmin, (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-  admin.get('/', run(async () => ({ items: await S.list(pool, { activeOnly: false }) })));
+  // ecpay: whether 綠界物流 is switched on (the reason names missing settings only, never their values).
+  admin.get('/', run(async () => {
+    const cfg = require('../services/ecpay-logistics').config();
+    return { items: await S.list(pool, { activeOnly: false }), ecpay: cfg.enabled ? { enabled: true, mode: cfg.mode } : { enabled: false, reason: cfg.reason } };
+  }));
   admin.post('/', run(async (req) => ({ item: await S.create(pool, req.body) })));
   admin.put('/:code', run(async (req) => ({ item: await S.update(pool, req.params.code, req.body) })));
   return { publicRouter, admin };

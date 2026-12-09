@@ -10,6 +10,13 @@
   @if (message()) {
     <p class="notice success" role="status">{{ message() }}</p>
   }
+  @if (ecpay(); as g) {
+    @if (g.enabled) {
+      <p class="admin-context-notice">綠界物流已啟用{{ g.mode === 'stage' ? '（測試環境：不會真的寄送）' : '' }}。</p>
+    } @else if (hasEcpayMethods()) {
+      <p class="notice error" role="alert">已有配送方式設定綠界物流，但綠界物流尚未啟用，目前仍以人工出貨。</p>
+    }
+  }
 
 
   @if (formOpen()) {
@@ -33,12 +40,18 @@
             <input name="code" [(ngModel)]="draft.code" maxlength="32" placeholder="例如 home_delivery" autocomplete="off" />
           </label>
           <label>送貨方式（建立後不可修改）
-            <select name="destination" [(ngModel)]="draft.destination">
+            <select name="destination" [(ngModel)]="draft.destination" (ngModelChange)="onDestination()">
               <option value="address">寄送到地址</option>
               <option value="store">超商取貨（會員填寫門市）</option>
             </select>
           </label>
         }
+        <label>綠界物流
+          <select name="ecpaySubtype" [(ngModel)]="draft.ecpaySubtype">
+            <option value="">不串接（人工出貨）</option>
+            @for (s of ecpayChoices(); track s.value) { <option [value]="s.value">{{ s.label }}</option> }
+          </select>
+        </label>
         <label>排序（數字小的排前面）
           <input name="sortOrder" type="number" min="0" max="9999" step="1" [(ngModel)]="draft.sortOrder" />
         </label>
@@ -49,6 +62,9 @@
         <label><input type="checkbox" name="forPointsMall" [(ngModel)]="draft.forPointsMall" /> 點數商城兌換</label>
         <label><input type="checkbox" name="active" [(ngModel)]="draft.active" /> 開放使用</label>
       </fieldset>
+      @if (draft.ecpaySubtype) {
+        <p class="hint">{{ draft.destination === 'store' ? '會員結帳時從超商門市地圖選擇門市；' : '' }}收款後可在訂單頁一鍵建立綠界物流單、列印託運單，貨態會自動更新。點數商城單獨兌換的訂單仍以人工出貨。</p>
+      }
       @if (draft.fee === 0) {
         <p class="hint">運費為 0 時，點數商城兌換視為免運，不需匯款運費。</p>
       }
@@ -82,7 +98,7 @@
           <tbody>
             @for (m of rows(); track m.code) {
               <tr [class.inactive]="!m.active">
-                <td><strong>{{ m.label }}</strong><small>{{ m.destination === 'store' ? '超商取貨' : '寄送到地址' }}</small></td>
+                <td><strong>{{ m.label }}</strong><small>{{ m.destination === 'store' ? '超商取貨' : '寄送到地址' }}@if (m.ecpaySubtype) { · 綠界 {{ ecpayLabel(m.ecpaySubtype) }} }</small></td>
                 <td class="fee">{{ feeLabel(m.fee) }}</td>
                 <td>
                   @if (m.forGeneral) { <span class="scope">一般商品</span> }

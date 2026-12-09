@@ -277,6 +277,22 @@
               <input [ngModel]="storePickup.phone" (ngModelChange)="updateStore('phone', $event)" inputmode="tel" autocomplete="tel" required
                 [attr.aria-invalid]="attempted && !storePhoneOk() ? 'true' : null" />
             </label>
+            @if (ecpayStore()) {
+              <div class="picked-store" [class.empty]="!storePickup.storeId || pickedService !== ecpayService()">
+                @if (storePickup.storeId && pickedService === ecpayService()) {
+                  <p class="picked-name"><strong>{{ storePickup.storeName }}</strong><span class="picked-id">（門市 {{ storePickup.storeId }}）</span></p>
+                  @if (storePickup.storeAddress) { <p class="picked-address">{{ storePickup.storeAddress }}</p> }
+                } @else {
+                  <p class="picked-name">尚未選擇取貨門市</p>
+                }
+                <button type="button" class="pick-store" (click)="pickStore()" [disabled]="store.busy()"
+                  [attr.aria-invalid]="attempted && (!storePickup.storeId || pickedService !== ecpayService()) ? 'true' : null">
+                  {{ storePickup.storeId && pickedService === ecpayService() ? '重新選擇門市' : '選擇門市' }}
+                </button>
+              </div>
+              @if (storeNotice()) { <p class="hint" role="status">{{ storeNotice() }}</p> }
+              <p class="hint">按「選擇門市」會前往超商門市地圖，選好後自動帶回。{{ logisticsHint }}</p>
+            } @else {
             <label><span class="field-label">門市代碼<span class="req" aria-hidden="true">*</span></span>
               <input [ngModel]="storePickup.storeId" (ngModelChange)="updateStore('storeId', $event)" maxlength="32" required />
             </label>
@@ -288,6 +304,7 @@
                 [attr.aria-invalid]="attempted && storePickup.storeAddress.trim().length < 3 ? 'true' : null" />
             </label>
             <p class="hint">請先至超商官網查詢門市代碼與名稱後填寫。</p>
+            }
           </fieldset>
         } @else if ((!methodsMode() && !mallOnly()) || selectedDelivery()) {
           @if (memberContact()) {
@@ -306,6 +323,7 @@
             </div>
           }
           <app-address-fields [value]="address" [attempted]="attempted" (valueChange)="updateAddress($event)" />
+          @if (ecpayService()) { <p class="hint logistics-hint">{{ logisticsHint }}</p> }
         }
         @if (addressError) {
           <p class="error" role="alert">{{ addressError }}</p>

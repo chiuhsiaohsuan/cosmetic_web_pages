@@ -9,7 +9,8 @@ import { focusFirstInvalid } from '../shared/form-guard';
 import { ServiceCartStore, ServiceCheckoutResult } from '../commerce/service-cart';
 import { AuthService } from '../services/auth';
 import { GuestCheckoutService, guestError } from '../services/guest-checkout';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { EcpayService, LOGISTICS_NAME_HINT, PickedStore, STORE_SERVICES, StoreDraft, decodePickedStore, logisticsNameOk, logisticsPhoneOk, mapUrl, saveDraft, takeDraft } from './ecpay-store';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { MallCartStore } from '../points-mall/mall-cart';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
@@ -81,6 +82,7 @@ export class SkuCartPage {
   }
   private points = inject(PointsService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly available = signal<number | null>(null);
   readonly mallDelivery = signal<DeliveryOption[]>([]);
@@ -114,8 +116,48 @@ export class SkuCartPage {
     return this.deliveryList().find((o) => o.code === this.deliveryCode) ?? null;
   }
   isStorePickup() { return (this.methodsMode() || this.mallOnly()) && this.selectedDelivery()?.destination === 'store'; }
+  // ---------- 綠界物流 ----------
+  readonly logisticsHint = LOGISTICS_NAME_HINT;
+  /** The chosen method's 綠界物流 service, if the shop linked one. */
+  ecpayService(): EcpayService | null { return this.selectedDelivery()?.ecpay ?? null; }
+  /** Store pickup through ECPay: the store comes from ECPay's map, not typed in. */
+  ecpayStore() { const s = this.ecpayService(); return !!s && this.isStorePickup() && STORE_SERVICES.includes(s); }
+  /** Which service the store on the form was picked for ('' = typed or none). */
+  pickedService = '';
+  readonly storeNotice = signal('');
+  private pickUrlCleared = false;
+  private pendingPick: { store: PickedStore | null; draft: StoreDraft | null; error: boolean } | null = null;
+  /** 選擇門市: keep what was typed, then open ECPay's store map (it sends the shopper back to /checkout). */
+  pickStore() {
+    const service = this.ecpayService();
+    if (!service || !STORE_SERVICES.includes(service)) return;
+    saveDraft({ deliveryCode: this.deliveryCode, recipientName: this.storePickup.recipientName, phone: this.storePickup.phone });
+    const mobile = typeof matchMedia === 'function' && matchMedia('(max-width: 768px)').matches;
+    this.leave(mapUrl(service, mobile));
+  }
+  /** Leaves the site (a seam for tests). */
+  leave(url: string) { location.assign(url); }
+  /** Back from the map: restore the form and put the picked store on it (again after a sign-in reset of the form). */
+  private applyPick() {
+    const p = this.pendingPick;
+    if (!p) return;
+    if (p.draft) {
+      this.deliveryCode = p.draft.deliveryCode;
+      this.storePickup = { ...this.storePickup, recipientName: p.draft.recipientName || this.storePickup.recipientName, phone: p.draft.phone || this.storePickup.phone };
+    }
+    if (p.store) {
+      this.storePickup = { ...this.storePickup, storeId: p.store.id, storeName: p.store.name, storeAddress: p.store.address };
+      this.pickedService = p.store.service;
+      this.storeNotice.set(`已選擇門市：${p.store.name}`);
+    } else if (p.error) this.storeNotice.set('門市沒有選取成功，請再按一次「選擇門市」。');
+    if (this.pickUrlCleared) return;
+    this.pickUrlCleared = true;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { cvs: null, cvsError: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
   selectDelivery(code: string) {
     if (code === this.deliveryCode) return;
+    this.pendingPick = null;
+    this.storeNotice.set('');
     this.deliveryCode = code;
     this.store.invalidateQuote();
     this.mallQuote.set(null);
@@ -123,6 +165,7 @@ export class SkuCartPage {
   }
   updateStore(field: keyof ReturnType<typeof emptyStore>, value: string) {
     this.storePickup = { ...this.storePickup, [field]: value };
+    if (field === 'storeId' || field === 'storeName' || field === 'storeAddress') this.pickedService = '';
     this.store.invalidateQuote();
     this.addressError = '';
   }
@@ -130,6 +173,13 @@ export class SkuCartPage {
     const s = this.storePickup, errors: string[] = [];
     if (!s.recipientName.trim() || s.recipientName.trim().length > 50) errors.push('請輸入取件人姓名。');
     if (!phoneValid(s.phone)) errors.push('請輸入有效的台灣手機或市話。');
+    if (this.ecpayStore()) {
+      if (s.recipientName.trim() && !logisticsNameOk(s.recipientName)) errors.push('取件人姓名須為 2～5 個中文字或 4～10 個英文字母。');
+      if (phoneValid(s.phone) && !logisticsPhoneOk(s.phone)) errors.push('超商取貨須填寫 09 開頭的手機號碼。');
+      if (!s.storeId.trim()) errors.push('請按「選擇門市」選取取貨門市。');
+      else if (this.pickedService !== this.ecpayService()) errors.push('門市與配送方式不符，請重新選擇門市。');
+      return errors;
+    }
     if (!s.storeId.trim() || s.storeId.trim().length > 32) errors.push('請輸入門市代碼。');
     if (!s.storeName.trim() || s.storeName.trim().length > 100) errors.push('請輸入門市名稱。');
     if (s.storeAddress.trim().length < 3 || s.storeAddress.trim().length > 200) errors.push('請輸入門市地址。');
@@ -221,7 +271,16 @@ export class SkuCartPage {
     this.attempted = true;
     void focusFirstInvalid(this.host.nativeElement, true);
   }
-  private recipientErrors() { return this.isStorePickup() ? this.storeErrors() : addressErrors(this.address); }
+  private recipientErrors() { return this.isStorePickup() ? this.storeErrors() : this.addressAndLogisticsErrors(); }
+  /** Address delivery through 黑貓 / 郵局 (綠界物流) also needs ECPay's name and mobile rules. */
+  private addressAndLogisticsErrors() {
+    const errors = addressErrors(this.address);
+    if (!errors.length && this.ecpayService()) {
+      if (!logisticsNameOk(this.address.recipientName)) errors.push('收件人姓名須為 2～5 個中文字或 4～10 個英文字母。');
+      if (!logisticsPhoneOk(this.address.phone)) errors.push('宅配須填寫 09 開頭的手機號碼。');
+    }
+    return errors;
+  }
   /** Points-only checkout: quote points and shipping. */
   async mallQuoteNow() {
     if (!this.selectedDelivery()) { this.addressError = '請先選擇配送方式。'; this.showFieldErrors(); return; }
@@ -262,10 +321,15 @@ export class SkuCartPage {
   mallMessage(e: unknown) {
     const code = (e as { error?: { code?: string } })?.error?.code || '';
     const map: Record<string, string> = { POINTS_INSUFFICIENT: '點數不足。', OUT_OF_STOCK: '兌換商品庫存不足。', REDEMPTION_LIMIT: '超過每筆兌換上限。',
-      POINTS_OFFER_UNAVAILABLE: '有兌換商品已下架。', POINTS_OFFER_CHANGED: '兌換條件已變更，請重新確認。', MEMBER_LIMIT: '已達此商品的兌換上限。' };
+      POINTS_OFFER_UNAVAILABLE: '有兌換商品已下架。', POINTS_OFFER_CHANGED: '兌換條件已變更，請重新確認。', MEMBER_LIMIT: '已達此商品的兌換上限。',
+      LOGISTICS_RECIPIENT_INVALID: '收件人不符物流規定：姓名須為 2～5 個中文字或 4～10 個英文字母，手機須為 09 開頭的 10 碼。',
+      LOGISTICS_STORE_REQUIRED: '請用「選擇門市」從超商地圖選取取貨門市。' };
     return map[code] || (code.startsWith('POINTS_HOLD') ? '點數不足或暫時無法保留，請確認可用點數。' : '兌換未完成，請稍後再試。');
   }
   constructor() {
+    const q = this.route.snapshot.queryParamMap;
+    if (q.has('cvs') || q.has('cvsError'))
+      this.pendingPick = { store: decodePickedStore(q.get('cvs')), draft: takeDraft(), error: q.has('cvsError') || !decodePickedStore(q.get('cvs')) };
     this.mall.sync();
     this.services.sync();
     if (this.mall.items().length) {
@@ -278,7 +342,8 @@ export class SkuCartPage {
       this.addressError = '';
       this.deliveryCode = '';
       this.storePickup = emptyStore();
-      untracked(() => this.prefill(epoch));
+      this.pickedService = '';
+      untracked(() => { this.prefill(epoch); this.applyPick(); });
     });
   }
   /** Signed-in member's own name and phone (not for guest buyers or admins). */
@@ -330,7 +395,7 @@ export class SkuCartPage {
       this.showFieldErrors();
       return;
     }
-    const errors = this.isStorePickup() ? this.storeErrors() : addressErrors(this.address);
+    const errors = this.recipientErrors();
     this.addressError = errors.join(' ');
     if (errors.length) { this.showFieldErrors(); return; }
     this.store.requestQuote(this.recipient(), confirm, this.methodsMode() ? this.deliveryCode : null);

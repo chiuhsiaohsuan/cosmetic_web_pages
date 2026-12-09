@@ -6,6 +6,10 @@ const templates = {
   payment_confirmed: ['payment', '付款已確認', '公司已確認收款，請至我的訂單查看。'],
   shipment_dispatched: ['shipment', '訂單已出貨', '公司已確認交寄，可查看訂單配送資料。'],
   shipment_updated: ['shipment', '配送資訊已更新', '公司已更新配送紀錄，非物流即時追蹤。'],
+  redemption_dispatched: ['shipment', '兌換商品已出貨', '兌換商品已交寄，可至兌換紀錄查看配送資料。'],
+  redemption_updated: ['shipment', '兌換商品配送資料已更新', '兌換商品的配送狀態已更新，請至兌換紀錄查看。'],
+  redemption_store_closed: ['shipment', '請重新選擇取件門市', '兌換商品的取件門市已關轉，請至兌換紀錄重新選擇取件門市。'],
+  pickup_store_closed: ['shipment', '請重新選擇取件門市', '訂單的取件門市已關轉，請至訂單明細重新選擇取件門市。'],
   email_changed: [
     'security',
     '帳號 Email 已變更',

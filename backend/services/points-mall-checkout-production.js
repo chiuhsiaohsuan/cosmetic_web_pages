@@ -57,7 +57,18 @@ function config(env = {}) {
   const bank = transferInstructions(env);
   if (shipping && shipping.mode !== 'free' && !bank) reasons.push('BANK_TRANSFER_INSTRUCTIONS_REQUIRED');
   if (env.NODE_ENV === 'test' && requested && env.POINTS_MALL_CHECKOUT_ALLOW_TEST !== 'true') reasons.push('TEST_ENVIRONMENT');
-  return { requested, enabled: reasons.length === 0, reasons, db, uuid, shipping, bank, fulfillment: env.POINTS_MALL_FULFILLMENT_ENABLED === 'true' };
+  return { requested, enabled: reasons.length === 0, reasons, db, uuid, shipping, bank, fulfillment: env.POINTS_MALL_FULFILLMENT_ENABLED === 'true',
+    ecpay: env.ECPAY_LOGISTICS_ENABLED === 'true' };
+}
+// 綠界物流 (schema 061): a redemption placed with an ECPay-linked method records its receiver in order_logistics, so the
+// mall account needs INSERT there. Read from the account's own grants (table, schema or global level).
+async function canInsertOrderLogistics(c) {
+  const [rows] = await c.query('SHOW GRANTS');
+  return rows.map(r => String(Object.values(r)[0])).some(g => {
+    const m = /^GRANT (.+?) ON (\S+) TO /.exec(g);
+    if (!m || !['`cosmetic_v2`.`order_logistics`', '`cosmetic_v2`.*', '*.*'].includes(m[2])) return false;
+    return /(^|, )(INSERT|ALL PRIVILEGES)(,|$)/.test(m[1]);
+  });
 }
 function target(cfg) {
   return async function verifyTarget(c) {
@@ -90,6 +101,12 @@ async function preflight(pool, cfg, clock = () => new Date()) {
       if (!have.size) missing.push(t); else for (const col of cols) if (!have.has(col)) missing.push(t + '.' + col);
     }
     if (missing.length) throw Object.assign(Error('POINTS_PRODUCTION_SCHEMA_INCOMPLETE'), { code: 'POINTS_PRODUCTION_SCHEMA_INCOMPLETE', missing });
+    // With 綠界物流 on and 061 applied, a missing grant would only show when a member redeems: stop here instead.
+    if (cfg.ecpay) {
+      const [[linked]] = await c.query("SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='shipping_methods' AND COLUMN_NAME='ecpay_subtype'");
+      if (Number(linked?.n) > 0 && !(await canInsertOrderLogistics(c)))
+        throw Object.assign(Error('POINTS_PRODUCTION_SCHEMA_INCOMPLETE'), { code: 'POINTS_PRODUCTION_SCHEMA_INCOMPLETE', missing: ['order_logistics INSERT (061)'] });
+    }
     if (cfg.shipping.mode !== 'free') {
       const at = clock();
       if (!(at instanceof Date) || !Number.isFinite(at.getTime()))
@@ -151,4 +168,4 @@ function createRouter({ env = process.env, verifyToken, verifyAdmin, csrf, clock
   });
   return outer;
 }
-module.exports = { config, createRouter, preflight, target, checkoutIdentityGuard, shippingRule, REQUIRED };
+module.exports = { config, createRouter, preflight, target, checkoutIdentityGuard, shippingRule, canInsertOrderLogistics, REQUIRED };

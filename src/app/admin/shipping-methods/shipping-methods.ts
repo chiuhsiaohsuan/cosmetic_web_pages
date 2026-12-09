@@ -16,20 +16,31 @@ export interface ShippingMethod {
   active: boolean;
   sortOrder: number;
   version: string;
+  /** 綠界物流 service linked to this method (null = shipped by hand). */
+  ecpaySubtype?: EcpayService | null;
 }
+export type EcpayService = 'UNIMARTC2C' | 'FAMIC2C' | 'HILIFEC2C' | 'TCAT' | 'POST';
+export const ECPAY_SERVICES: { value: EcpayService; label: string; destination: 'address' | 'store' }[] = [
+  { value: 'UNIMARTC2C', label: '7-ELEVEN 交貨便', destination: 'store' },
+  { value: 'FAMIC2C', label: '全家店到店', destination: 'store' },
+  { value: 'HILIFEC2C', label: '萊爾富店到店', destination: 'store' },
+  { value: 'TCAT', label: '黑貓宅急便', destination: 'address' },
+  { value: 'POST', label: '中華郵政', destination: 'address' },
+];
+export const ecpayLabel = (v: string | null | undefined) => ECPAY_SERVICES.find((s) => s.value === v)?.label ?? '';
 interface Draft {
   code: string; label: string; destination: 'address' | 'store'; fee: number | null;
-  forGeneral: boolean; forPointsMall: boolean; active: boolean; sortOrder: number;
+  forGeneral: boolean; forPointsMall: boolean; active: boolean; sortOrder: number; ecpaySubtype: EcpayService | '';
 }
 const blank = (sortOrder = 0): Draft => ({ code: '', label: '', destination: 'address', fee: null,
-  forGeneral: true, forPointsMall: true, active: true, sortOrder });
+  forGeneral: true, forPointsMall: true, active: true, sortOrder, ecpaySubtype: '' });
 // The channels the company asked for at launch; offered once when the list is empty.
 const SUGGESTED: Draft[] = [
-  { code: 'seven_eleven', label: '7-11', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 1 },
-  { code: 'family_mart', label: '全家', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 2 },
-  { code: 'post', label: '郵局', destination: 'address', fee: 80, forGeneral: true, forPointsMall: true, active: true, sortOrder: 3 },
-  { code: 'home_delivery', label: '黑貓', destination: 'address', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 4 },
-  { code: 'e_can', label: '宅配通', destination: 'address', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 5 },
+  { code: 'seven_eleven', label: '7-11', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 1, ecpaySubtype: '' },
+  { code: 'family_mart', label: '全家', destination: 'store', fee: 60, forGeneral: true, forPointsMall: true, active: true, sortOrder: 2, ecpaySubtype: '' },
+  { code: 'post', label: '郵局', destination: 'address', fee: 80, forGeneral: true, forPointsMall: true, active: true, sortOrder: 3, ecpaySubtype: '' },
+  { code: 'home_delivery', label: '黑貓', destination: 'address', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 4, ecpaySubtype: '' },
+  { code: 'e_can', label: '宅配通', destination: 'address', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 5, ecpaySubtype: '' },
 ];
 
 @Component({
@@ -50,13 +61,20 @@ export class ShippingMethods {
   editing = signal<ShippingMethod | null>(null);
   formOpen = signal(false);
   draft: Draft = blank();
+  /** Whether 綠界物流 is switched on in the API's settings (stage = ECPay's test environment). */
+  ecpay = signal<{ enabled: boolean; mode?: string; reason?: string } | null>(null);
+  readonly ecpayLabel = ecpayLabel;
+  /** Services that fit the method's destination. */
+  ecpayChoices() { return ECPAY_SERVICES.filter((s) => s.destination === this.draft.destination); }
+  onDestination() { if (this.draft.ecpaySubtype && !this.ecpayChoices().some((s) => s.value === this.draft.ecpaySubtype)) this.draft.ecpaySubtype = ''; }
+  hasEcpayMethods() { return this.rows().some((m) => !!m.ecpaySubtype); }
 
   ngOnInit() { this.load(); }
   load() {
     this.loading.set(true);
     this.error.set('');
-    this.http.get<{ items: ShippingMethod[] }>(this.base).subscribe({
-      next: (r) => { this.rows.set(r.items ?? []); this.loading.set(false); },
+    this.http.get<{ items: ShippingMethod[]; ecpay?: { enabled: boolean; mode?: string; reason?: string } }>(this.base).subscribe({
+      next: (r) => { this.rows.set(r.items ?? []); this.ecpay.set(r.ecpay ?? null); this.loading.set(false); },
       error: (e: HttpErrorResponse) => { this.loading.set(false); this.error.set(e.error?.message || '配送方式載入失敗'); },
     });
   }
@@ -74,7 +92,7 @@ export class ShippingMethods {
   startEdit(m: ShippingMethod) {
     this.editing.set(m);
     this.draft = { code: m.code, label: m.label, destination: m.destination, fee: Number(m.fee),
-      forGeneral: m.forGeneral, forPointsMall: m.forPointsMall, active: m.active, sortOrder: m.sortOrder };
+      forGeneral: m.forGeneral, forPointsMall: m.forPointsMall, active: m.active, sortOrder: m.sortOrder, ecpaySubtype: m.ecpaySubtype ?? '' };
     this.formError.set('');
     this.message.set('');
     this.formOpen.set(true);
@@ -92,7 +110,7 @@ export class ShippingMethods {
     const problem = this.localErrors(d, create);
     if (problem) { this.formError.set(problem); return; }
     const common = { label: d.label.trim(), fee: d.fee!, forGeneral: d.forGeneral, forPointsMall: d.forPointsMall,
-      active: d.active, sortOrder: d.sortOrder };
+      active: d.active, sortOrder: d.sortOrder, ecpaySubtype: d.ecpaySubtype || null };
     const request = create
       ? this.http.post<{ item: ShippingMethod }>(this.base, { code: d.code, destination: d.destination, ...common })
       : this.http.put<{ item: ShippingMethod }>(`${this.base}/${encodeURIComponent(current!.code)}`, { ...common, expectedVersion: current!.version });
@@ -121,7 +139,7 @@ export class ShippingMethods {
     const next = () => {
       const d = queue.shift();
       if (!d) { this.saving.set(false); this.message.set('已建立預設配送方式，可再逐一調整。'); this.load(); return; }
-      const { code, destination, ...rest } = d;
+      const { code, destination, ecpaySubtype: _manual, ...rest } = d;
       this.http.post(this.base, { code, destination, ...rest, fee: d.fee! }).subscribe({
         next: () => next(),
         error: (e: HttpErrorResponse) => {

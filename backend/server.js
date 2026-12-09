@@ -70,6 +70,8 @@ app.use(cors({
 }));
 // Only this provider-authenticated endpoint precedes JSON parsing and browser CSRF.
 app.post('/api/line/webhook', express.raw({type:'application/json',limit:'256kb'}), require('./routes/line').webhook);
+// 綠界物流: ECPay's store map reply (shopper's browser) and status notices; each checks what it receives.
+app.use('/api/logistics/ecpay', require('./routes/ecpay-logistics').createEcpayLogisticsRouter({pool:db.promise()}));
 app.use(express.json({ verify: require('./services/payment-money').verifyPaymentMoney }));
 app.use((req,res,next)=>req.commerceMoneyLexicalValid===false?res.status(400).json({code:'INTEGER_AMOUNT_REQUIRED',message:'售價與付款金額必須為整數元'}):next());
 app.use(cookieParser());
@@ -85,7 +87,9 @@ const adminSkuEnv = skuProduction?.adminEnv || skuAdminEnv;
 const adminSkuApproved = skuProduction ? (skuProduction.on.adminWrite || skuProduction.on.stock) : skuTestExecutionApproved;
 const commercePolicy=require('./services/commerce-policy');
 const effectiveShippingPolicy=commercePolicy.configureShipping(skuProduction?.policy || skuTestPolicy);
-app.use('/api/commerce',require('./routes/commerce').createCommerceRouter({pool:db.promise(),verifyToken,verifyAdmin,env:process.env,quoteKey:skuProduction?.quoteKey||skuQuoteKey,shippingPolicy:effectiveShippingPolicy}));
+// 系統狀態 (worker + LINE quota) for the admin overview; e-mails COMMERCE_ALERT_EMAIL when something needs attention.
+const commerceHealth=require('./services/commerce-health').createHealth({env:process.env,mailer:transporter});
+app.use('/api/commerce',require('./routes/commerce').createCommerceRouter({pool:db.promise(),verifyToken,verifyAdmin,env:process.env,quoteKey:skuProduction?.quoteKey||skuQuoteKey,shippingPolicy:effectiveShippingPolicy,health:commerceHealth}));
 app.use('/api/v2/admin/catalog',require('./routes/sku-catalog').createSkuAdminRouter({pool:db.promise(),verifyToken,verifyAdmin,env:adminSkuEnv,executionApproved:adminSkuApproved,canAdjustStock:user=>(skuProduction ? skuProduction.on.stock : skuTestStockApproved)&&user?.role==='admin'}));
 app.use('/api/v2/admin/catalog/taxonomy',require('./routes/sku-taxonomy').createSkuTaxonomyRouter({pool:db.promise(),verifyToken,verifyAdmin,env:adminSkuEnv,executionApproved:skuProduction ? skuProduction.on.adminWrite : skuTestExecutionApproved}));
 app.use('/api/v2',require('./routes/sku-public').createPublicCatalogRouter({pool:db.promise(),env:skuProduction?.publicEnv || skuAdminEnv,readApproved:skuProduction ? skuProduction.on.publicRead : skuCatalogReadApproved,quantityPreviewLimit:skuProduction ? (skuProduction.on.cart ? skuProduction.policy.maxQuantity : 0) : skuTestQuantityPreviewLimit}));
@@ -267,6 +271,7 @@ if (require.main === module) {
     const port = process.env.PORT || 3000;
     (async()=>{
       if(commercePolicy.enabled()){commercePolicy.assertConfiguration(process.env,skuProduction?.quoteKey||skuQuoteKey);await require('./services/commerce-store').transaction(db.promise(),async()=>{});}
+      if(commercePolicy.enabled())commerceHealth.startAlerts();
       if (localE2E) app.listen(port, '127.0.0.1', () => console.log('Local E2E server running on loopback'));
       else app.listen(port, () => console.log('Server running'));
     })().catch(()=>{console.error('Server preflight failed; no listener started');process.exitCode=1;db.end();});

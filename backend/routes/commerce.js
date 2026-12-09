@@ -1,7 +1,7 @@
 'use strict';
 const Groups=require('../services/payment-groups');
 const express=require('express'),P=require('../services/commerce-policy'),S=require('../services/commerce-store'),O=require('../services/commerce-orders'),Services=require('../services/commerce-services'),Q=require('../services/sku-quote'),V=require('../services/sku-validation'),Completion=require('../services/points-completion-policy');
-function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quoteKey,shippingPolicy,now=()=>new Date()}){
+function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quoteKey,shippingPolicy,now=()=>new Date(),health=require('../services/commerce-health').createHealth({env,now})}){
  const router=express.Router(),tokens=Buffer.isBuffer(quoteKey)&&quoteKey.length===32?Q.codec(quoteKey,()=>now().getTime()):null;
  const discountBps=env.COMMERCE_DISCOUNT_BPS===undefined?0:Number(env.COMMERCE_DISCOUNT_BPS);
  P.pricing([],'0.00',discountBps);
@@ -50,6 +50,7 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   const refundItems=await loadRefundItems(c,rows);
   return {items:rows.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]}))};
  }));
+ router.get('/admin/health',async(_req,res)=>{try{res.json(await health.status());}catch{res.status(503).json({code:'HEALTH_UNAVAILABLE'});}});
  router.get('/admin/notifications',work(async c=>({items:(await require('../services/commerce-notification-log').list(c,env)).map(serialize)})));
  router.post('/admin/orders/:id/confirm-payment',work((c,req)=>{V.fields(req.body,['bankReceivedAt']);return S.idempotent(c,actor(req),'confirm-payment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>O.confirmPayment(c,actor(req),req.params.id,req.body,now()));}));
  router.post('/admin/orders/:id/reject-payment',work((c,req)=>{V.fields(req.body,['reason']);return S.idempotent(c,actor(req),'reject-payment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>O.rejectReport(c,actor(req),req.params.id,req.body.reason,now()));}));

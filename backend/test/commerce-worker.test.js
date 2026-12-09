@@ -39,6 +39,13 @@ test('refund-in-progress defers the reminder instead of discarding it or calling
 test('LINE requires friendship and opt-in; missing friendship never invokes the sender',async()=>{
  const f=fixture({mode:'line',friend:false});assert.equal((await f.worker.dispatchOne()).reason,'line_not_consented_or_not_friend');assert.equal(f.state.sends,0);
 });
+test('kinds outside COMMERCE_LINE_KINDS stay in-app only: LINE is not called and the binding is not read',async()=>{
+ const f=fixture({mode:'line'});Object.assign(f.state.event,{kind:'shipment_updated',appointment_id:null,appointment_version:null});
+ const r=await f.worker.dispatchOne();assert.equal(r.status,'suppressed');assert.equal(r.reason,'line_kind_off');assert.equal(f.state.sends,0);
+ assert.ok(!f.state.queries.some(q=>q.startsWith('SELECT line_user_id')));
+ const all=fixture({mode:'line'});all.options.env.COMMERCE_LINE_KINDS='all';Object.assign(all.state.event,{kind:'shipment_updated',appointment_id:null,appointment_version:null});
+ assert.equal((await createWorker(all.options).dispatchOne()).status,'sent');
+});
 test('network uncertainty and stale processing become UNKNOWN without automatic resend',async()=>{
  const f=fixture({throwSend:true});assert.equal((await f.worker.dispatchOne()).status,'unknown');assert.equal((await f.worker.dispatchOne()).status,'halted');assert.equal(f.state.sends,1);
  const stale=fixture({stale:true});assert.equal((await stale.worker.dispatchOne()).status,'unknown');assert.equal(stale.state.sends,0);
@@ -51,6 +58,12 @@ test('LINE adapter has one fixed API endpoint, no redirects, bounded timeout and
  let calls=0;const sender=createLineSender({token:'synthetic-token',approved:true,siteUrl:'https://example.invalid/',fetchImpl:async(url,options)=>{calls++;assert.equal(url,'https://api.line.me/v2/bot/message/push');assert.equal(options.redirect,'error');assert.equal(options.headers['X-Line-Retry-Key'],'11111111-1111-4111-8111-111111111111');assert.ok(options.signal instanceof AbortSignal);assert.match(JSON.parse(options.body).messages[0].text,/https:\/\/example.invalid\/orders/);return {ok:true};}});
  await sender.send({to:'U'+'a'.repeat(32),event:{provider_key:'11111111-1111-4111-8111-111111111111'},payload:{text:'Synthetic'}});assert.equal(calls,1);
  assert.throws(()=>createLineSender({token:'x',siteUrl:'https://example.invalid/',approved:false}));
+});
+test('LINE 429 (monthly quota) is a definite rejection; 408/409/5xx stay uncertain',async()=>{
+ for(const [status,rejected] of [[429,true],[400,true],[408,false],[409,false],[500,false]]){
+  const sender=createLineSender({token:'synthetic-token',approved:true,siteUrl:'https://example.invalid/',fetchImpl:async()=>({ok:false,status})});
+  await assert.rejects(sender.send({to:'U'+'a'.repeat(32),event:{provider_key:'11111111-1111-4111-8111-111111111111'},payload:{text:'Synthetic'}}),e=>e.definitelyRejected===rejected);
+ }
 });
 test('appointment and booking notifications link to booking progress, not payment or catalogues',async()=>{
  for(const kind of ['appointment_confirmed','appointment_reminder','appointment_cancelled','booking_request_received']){

@@ -90,7 +90,12 @@ async function detail(id, userId) {
   }
   const time=require('./shipment-time');
   const shipmentDtos=shipments.map(s=>time.serialize(s,['shipped_at','delivered_at','status_updated_at']));
-  return { ...time.serialize(orderDto,['shipped_at']), order_type: redemption ? 'points_redemption' : 'cash', redemption, linked_order_id, delivery,
+  // 綠界物流 (schema 061): store or address, parcel number and the latest status; the admin also sees ECPay's ids.
+  const L = require('./ecpay-orders');
+  let logistics = null;
+  try { logistics = L.view(await L.row(pool, id), { admin: userId === undefined }); }
+  catch (e) { if (e.code && e.code !== 'ER_NO_SUCH_TABLE') throw e; } // informational; a test double may not know the table
+  return { ...time.serialize(orderDto,['shipped_at']), order_type: redemption ? 'points_redemption' : 'cash', redemption, linked_order_id, delivery, logistics,
     items, shipments: userId===undefined?shipmentDtos:shipmentDtos.map(s=>({...s,tracking_url:trustedTrackingLink(s.tracking_url)})), payments, dispatch_version: dispatchVersion(rows[0].id, shipments[0]) };
 }
 async function create(body, userId, admin = false, requestKey, actorId = userId) {
@@ -324,6 +329,34 @@ function shipmentInput(b) {
   }
   return b;
 }
+// 確認出貨 on an order and its shipment already locked in this transaction (the admin's button, or 綠界物流 reporting
+// that the carrier has the parcel: source 'ecpay').
+async function dispatchLocked(c, o, s, { senderMode, source = 'manual' } = {}) {
+  const id = o.id;
+  const pointsReady = o.payment_method === 'points' && require('./points-redemption').freeOrderReady(o,
+    await require('./points-redemption').orderSnapshot(c, Number(id)));
+  const paymentReady = o.payment_method === 'points' ? pointsReady : o.payment_method === 'cash_on_delivery' || o.payment_status === '已付款';
+  if (
+    o.order_status !== '已成立' ||
+    !paymentReady ||
+    typeof s?.carrier_name !== 'string' || !s.carrier_name.trim() ||
+    typeof s?.tracking_number !== 'string' || !s.tracking_number.trim()
+  )
+    fail('須為已成立訂單，匯款須先確認收款，並先儲存宅配公司及託運單號', 409);
+  // DATETIME has no timezone. Match the notification UTC clock explicitly;
+  // mysql2 timezone options do not change MySQL CURRENT_TIMESTAMP semantics.
+  const [[stamp]] = await c.query("SELECT DATE_FORMAT(UTC_TIMESTAMP(3),'%Y-%m-%d %H:%i:%s.%f') AS shipment_event_at");
+  await c.query(
+    "UPDATE shipments SET logistics_status='運送中',shipped_at=?,shipped_at_basis='UTC',status_updated_at=?,status_updated_at_basis='UTC',source=? WHERE id=?",
+    [stamp.shipment_event_at, stamp.shipment_event_at, source, s.id],
+  );
+  await c.query(
+    "UPDATE orders SET order_status='已出貨',shipped_at_basis=CASE WHEN shipped_at IS NULL THEN 'UTC' ELSE shipped_at_basis END,shipped_at=COALESCE(shipped_at,?) WHERE id=?",
+    [stamp.shipment_event_at, id],
+  );
+  await require('./notification-outbox').enqueueShipment(c, o, s, { senderMode });
+  if(o.user_id)await enqueueNotification(c,{userId:o.user_id,kind:'shipment_dispatched',reference:id,eventKey:'shipment:'+s.id+':dispatched'});
+}
 async function shipment(id, body, dispatch = false, { senderMode } = {}) {
   return transaction(async (c) => {
     await require('./shipment-schema').assertShipmentSchema(c);
@@ -345,29 +378,7 @@ async function shipment(id, body, dispatch = false, { senderMode } = {}) {
           expected !== dispatchVersion(o.id, s)) {
         fail('配送資料已變更或缺少有效版本，請重新核對後再確認出貨', 409);
       }
-      const pointsReady = o.payment_method === 'points' && require('./points-redemption').freeOrderReady(o,
-        await require('./points-redemption').orderSnapshot(c, Number(id)));
-      const paymentReady = o.payment_method === 'points' ? pointsReady : o.payment_method === 'cash_on_delivery' || o.payment_status === '已付款';
-      if (
-        o.order_status !== '已成立' ||
-        !paymentReady ||
-        typeof s?.carrier_name !== 'string' || !s.carrier_name.trim() ||
-        typeof s?.tracking_number !== 'string' || !s.tracking_number.trim()
-      )
-        fail('須為已成立訂單，匯款須先確認收款，並先儲存宅配公司及託運單號', 409);
-      // DATETIME has no timezone. Match the notification UTC clock explicitly;
-      // mysql2 timezone options do not change MySQL CURRENT_TIMESTAMP semantics.
-      const [[stamp]] = await c.query("SELECT DATE_FORMAT(UTC_TIMESTAMP(3),'%Y-%m-%d %H:%i:%s.%f') AS shipment_event_at");
-      await c.query(
-        "UPDATE shipments SET logistics_status='運送中',shipped_at=?,shipped_at_basis='UTC',status_updated_at=?,status_updated_at_basis='UTC',source='manual' WHERE id=?",
-        [stamp.shipment_event_at, stamp.shipment_event_at, s.id],
-      );
-      await c.query(
-        "UPDATE orders SET order_status='已出貨',shipped_at_basis=CASE WHEN shipped_at IS NULL THEN 'UTC' ELSE shipped_at_basis END,shipped_at=COALESCE(shipped_at,?) WHERE id=?",
-        [stamp.shipment_event_at, id],
-      );
-      await require('./notification-outbox').enqueueShipment(c, o, s, { senderMode });
-      if(o.user_id)await enqueueNotification(c,{userId:o.user_id,kind:'shipment_dispatched',reference:id,eventKey:'shipment:'+s.id+':dispatched'});
+      await dispatchLocked(c, o, s, { senderMode });
     } else {
       const b = shipmentInput(body);
       if (!s?.shipped_at && b.logistics_status !== '待交寄') fail('請先確認出貨');
@@ -417,4 +428,5 @@ module.exports = {
   confirmPayment,
   shipment,
   shipmentInput,
+  dispatchLocked,
 };

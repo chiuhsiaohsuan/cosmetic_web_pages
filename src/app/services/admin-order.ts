@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../enviroments/enviroment';
-import { Order, Shipment } from './order';
+import { Order, OrderLogistics, PendingLogistics, Shipment, StoreChange } from './order';
 
 export type OrderStatus = '待付款' | '已成立' | '已出貨' | '已完成' | '已取消';
 
@@ -27,6 +27,31 @@ export class AdminOrderService {
     >,
   ) {
     return this.http.put(`${this.apiUrl}/${id}/shipment`, data, { withCredentials: true });
+  }
+  /** 綠界物流: book the parcel (optionally with corrected receiver / store / address and parcel details). */
+  bookLogistics(id: number, body: Record<string, string | number>) {
+    return this.http.post<OrderLogistics>(`${this.apiUrl}/${id}/logistics/book`, body, { withCredentials: true });
+  }
+  /** The signed label form the browser posts to ECPay. */
+  logisticsLabel(id: number) {
+    return this.http.post<{ action: string; fields: Record<string, string> }>(`${this.apiUrl}/${id}/logistics/print`, {}, { withCredentials: true });
+  }
+  refreshLogistics(id: number) {
+    return this.http.post<OrderLogistics>(`${this.apiUrl}/${id}/logistics/refresh`, {}, { withCredentials: true });
+  }
+  /** The pickup store closed: ask ECPay again for the member's new store, or record one changed in ECPay's back office. */
+  changeLogisticsStore(id: number, body: { expectedVersion: string; manual?: boolean }) {
+    return this.http.post<StoreChange>(`${this.apiUrl}/${id}/logistics/store`, body, { withCredentials: true });
+  }
+  pendingLogistics() {
+    return this.http.get<{ items: PendingLogistics[] }>(`${this.apiUrl}/logistics/pending`, { withCredentials: true });
+  }
+  bookLogisticsBatch(body: { orderIds: string[]; weightKg?: number; specification?: string }) {
+    return this.http.post<{ results: { orderId: string; ok: boolean; trackingNumber?: string; message?: string }[]; booked: number }>(
+      `${this.apiUrl}/logistics/book-batch`, body, { withCredentials: true });
+  }
+  logisticsLabels(orderIds: string[]) {
+    return this.http.post<{ action: string; fields: Record<string, string> }>(`${this.apiUrl}/logistics/print-batch`, { orderIds }, { withCredentials: true });
   }
   dispatch(id: number, expectedDispatchVersion: string) {
     return this.http.post(`${this.apiUrl}/${id}/dispatch`, { expected_dispatch_version: expectedDispatchVersion }, { withCredentials: true });

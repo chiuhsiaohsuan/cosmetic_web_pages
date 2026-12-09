@@ -18,6 +18,7 @@ const Points = require('./points-mall-hold-store');
 const Stock = require('./points-mall-stock-hold');
 const Money = require('./money');
 const { dispatchVersion } = require('./dispatch-version');
+const Logistics = require('./ecpay-logistics');
 
 function fail(code, status = 409) { throw Object.assign(Error(code), { code, status }); }
 const json = x => typeof x === 'string' ? JSON.parse(x) : x;
@@ -73,6 +74,17 @@ function deliveryInput(body) {
   }
   return { carrier_name: required(body.carrierName), carrier_code: optional(body.carrierCode, 200),
     tracking_number: required(body.trackingNumber), tracking_url: trackingUrl };
+}
+// 綠界物流 (schema 061): a method linked to an ECPay service needs ECPay's receiver rules (name, mobile, a store
+// picked on ECPay's map). A linked redemption ships in its general order's parcel, so only one placed on its own is recorded.
+function ecpayReceiver(a) {
+  return a.kind === 'store' ? { name: a.recipientName, phone: a.phone, storeId: a.storeId, storeName: a.storeName, storeAddress: a.storeAddress }
+    : { name: a.recipientName, phone: a.phone, postalCode: a.postalCode, city: a.county, district: a.district, address: a.detail };
+}
+function ecpayCheck(method, destination) {
+  if (!method.ecpay) return null;
+  Logistics.checkRecipient(method.ecpay, ecpayReceiver(destination));
+  return method.ecpay;
 }
 const ADMIN_ACTIONS = ['confirm', 'reject', 'refund', 'expire', 'delivery', 'ship'];
 
@@ -189,6 +201,7 @@ WHERE order_id=? AND user_id=? AND debit_txn_id IS NULL AND payment_state=?`,
       await authorize(c, actor, false);
       const method = await methodFor(c, input.deliveryCode);
       input.destination = Fulfillment.destinationFor(method, input.destinationBody);
+      const ecpay = input.linkedOrderId ? null : ecpayCheck(method, input.destination);
       const requestedPoints = input.items.reduce((sum, item) => sum + item.quantity * item.pointsEach, 0);
       V.integer(requestedPoints, 1);
       const requestedFree = !!input.linkedOrderId || freeFor(method, requestedPoints);
@@ -246,7 +259,7 @@ WHERE order_id=? AND user_id=? AND debit_txn_id IS NULL AND payment_state=?`,
             priceBasis: 'points', productKind: 'fixed_physical', fulfillmentKind: 'shipping',
             recipient: a, deliveryCode: input.deliveryCode,
             shipping: linked ? { mode: 'free', fee: state.shippingFee, linkedOrderId: linked } : { ...rule, fee: state.shippingFee },
-            delivery: { code: method.code, label: method.label, destination: method.destination },
+            delivery: { code: method.code, label: method.label, destination: method.destination, ...(ecpay ? { ecpay } : {}) },
             policyVersion: Shipping.VERSION, createdAt: at };
           const itemId = V.id(await insert(c, 'order_items', { order_id: orderId, product_id: i.skuId, quantity: i.quantity,
             price: 0, snapshot_version: 1, family_id_snapshot: p.family_id, product_name_snapshot: p.name,
@@ -260,6 +273,7 @@ WHERE order_id=? AND user_id=? AND debit_txn_id IS NULL AND payment_state=?`,
           shipping_fee: Number(state.shippingFee.split('.')[0]), shipping_payment_status: free ? 'not_required' : 'unpaid',
           debit_txn_id: null, created_at: sqlTime(at), payment_due_at: state.paymentDueAt && sqlTime(state.paymentDueAt),
           payment_state: linked ? 'linked_hold' : free ? 'reserving_no_payment' : 'awaiting_payment', active_payment_id: null, active_payment_kind: null });
+        if (ecpay) await require('./ecpay-orders').recordAtCheckout(c, orderId, ecpay, ecpayReceiver(a));
         if (linked) await insert(c, 'points_mall_order_links', { redemption_order_id: orderId, cash_order_id: linked, user_id: actor.ownerId, created_at: sqlTime(at) });
         await U.points.reserve(c, { userId: actor.ownerId, orderId, points: total }, { clock });
         await U.stock.reserveAll(c, { userId: actor.ownerId, orderId, items, requestHash: hash }, { clock });
@@ -496,6 +510,7 @@ ${date('p', 'mall_review_due_at', 'reviewDueAt')} FROM payments p WHERE p.id=? A
       await authorize(c, actor, false, false);
       const method = await methodFor(c, body.deliveryCode);
       const destination = Fulfillment.destinationFor(method, body.destination);
+      ecpayCheck(method, destination);
       const reader = U.read.repository(c, [body.deliveryCode]), items = []; let totalPoints = 0;
       for (const i of input) {
         const o = await reader.offer(i.skuId);
@@ -550,6 +565,8 @@ ${date('shipments','shipped_at','shippedAt')} FROM shipments WHERE order_id=? OR
       payments: payments.map(p => ({ ...p, amount: String(p.amount), transferredAt: Read.instant(p.transferredAt), reviewDueAt: Read.instant(p.reviewDueAt) })),
       shippingRefundRequired: r.orderStatus === '已取消' && r.paymentState === 'paid', cashRefundConfirmed: false,
       shippedAt: Read.instant(r.shippedAt),
+      // 綠界物流: the admin books the parcel on the order page (訂單與出貨).
+      ...(items[0].delivery?.ecpay ? { ecpay: items[0].delivery.ecpay } : {}),
       shipment: s ? { carrierName: s.carrier_name, carrierCode: s.carrier_code, trackingNumber: s.tracking_number, trackingUrl: s.tracking_url,
         logisticsStatus: s.logistics_status, shippedAt: Read.instant(s.shippedAt), ...(admin ? { dispatchVersion: dispatchVersion(orderId, s) } : {}) } : null };
   }

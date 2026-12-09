@@ -37,7 +37,7 @@ describe('admin shipping methods', () => {
     c.draft.fee = 95;
     c.save();
     const put = h.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/admin/shipping-methods/post'));
-    expect(put.request.body).toEqual({ label: '郵局', fee: 95, forGeneral: true, forPointsMall: true, active: true, sortOrder: 3, expectedVersion: '1' });
+    expect(put.request.body).toEqual({ label: '郵局', fee: 95, forGeneral: true, forPointsMall: true, active: true, sortOrder: 3, ecpaySubtype: null, expectedVersion: '1' });
     put.flush({ item: method({ fee: '95.00', version: '2' }) });
     h.expectOne((r) => r.method === 'GET').flush({ items: [method({ fee: '95.00', version: '2' })] });
     expect(c.message()).toContain('既有訂單不變');
@@ -54,6 +54,35 @@ describe('admin shipping methods', () => {
     expect(c.formError()).toBe('此代碼已存在');
   });
 
+  it('綠界物流: only services that fit the destination; saved with the method and shown in the list', () => {
+    const f = page([method({ code: 'seven', label: '7-11', destination: 'store', fee: '60.00', ecpaySubtype: 'UNIMARTC2C' })]), c = f.componentInstance;
+    expect(f.nativeElement.textContent).toContain('綠界 7-ELEVEN 交貨便');
+    c.startEdit(c.rows()[0]);
+    expect(c.ecpayChoices().map((s) => s.value)).toEqual(['UNIMARTC2C', 'FAMIC2C', 'HILIFEC2C']);
+    c.draft.ecpaySubtype = 'FAMIC2C';
+    c.save();
+    const put = h.expectOne((r) => r.method === 'PUT');
+    expect(put.request.body.ecpaySubtype).toBe('FAMIC2C');
+    put.flush({ item: method() });
+    h.expectOne((r) => r.method === 'GET').flush({ items: [], ecpay: { enabled: false, reason: 'x' } });
+    c.startCreate();
+    c.draft.destination = 'store'; c.draft.ecpaySubtype = 'HILIFEC2C';
+    c.draft.destination = 'address'; c.onDestination();
+    expect(c.draft.ecpaySubtype).toBe('');
+    expect(c.ecpayChoices().map((s) => s.value)).toEqual(['TCAT', 'POST']);
+  });
+
+  it('warns when methods are linked to 綠界物流 but it is not switched on', () => {
+    const f = TestBed.createComponent(ShippingMethods);
+    f.detectChanges();
+    h.expectOne((r) => r.method === 'GET').flush({ items: [method({ ecpaySubtype: 'POST' })], ecpay: { enabled: false, reason: '綠界物流尚未啟用' } });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('綠界物流尚未啟用，目前仍以人工出貨');
+    f.componentInstance.ecpay.set({ enabled: true, mode: 'stage' });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('綠界物流已啟用（測試環境：不會真的寄送）');
+  });
+
   it('an empty list offers the launch channels and creates them in order', () => {
     const f = page([]), c = f.componentInstance;
     expect(f.nativeElement.textContent).toContain('建立預設通路');
@@ -64,6 +93,7 @@ describe('admin shipping methods', () => {
       created.push(`${r.request.body.code}:${r.request.body.fee}:${r.request.body.destination}`);
       r.flush({ item: {} });
     }
+    expect(created.every(Boolean)).toBe(true);
     expect(created).toEqual(['seven_eleven:60:store', 'family_mart:60:store', 'post:80:address', 'home_delivery:130:address', 'e_can:130:address']);
     h.expectOne((r) => r.method === 'GET').flush({ items: [] });
   });

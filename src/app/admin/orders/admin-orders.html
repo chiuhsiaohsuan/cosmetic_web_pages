@@ -4,11 +4,13 @@
       <h1>訂單管理</h1>
     </div>
     <div class="orders-primary-action">
+      <button type="button" class="secondary" (click)="batchOpen.set(!batchOpen())" [attr.aria-expanded]="batchOpen()">綠界批次出貨</button>
       @if(releaseUI){<a class="admin-secondary-link admin-action-link" routerLink="/admin/payments">付款核對</a>}@else{<a class="admin-primary-link admin-action-create" routerLink="/admin/orders/add"
         ><span aria-hidden="true">＋</span> 新增訂單</a
       >}
     </div>
   </header>
+  @if (batchOpen()) { <app-admin-logistics-batch (changed)="reloadAfterBatch()" /> }
   <form class="order-filter-card" aria-label="訂單搜尋與篩選" (ngSubmit)="searchById()">
     <div class="order-filter-field">
       <label for="order-id-filter">訂單編號</label
@@ -386,7 +388,7 @@
         <button class="close-btn" (click)="closeDetailModal()" aria-label="關閉">×</button>
       </div>
       @if (selectedOrder()?.linked_order_id) {
-        <p class="linked-note">與{{ selectedOrder()?.payment_method === 'points' ? '一般訂單' : '點數兌換單' }} #{{ selectedOrder()?.linked_order_id }} 合併寄送，請一起出貨。</p>
+        <p class="linked-note">與{{ selectedOrder()?.payment_method === 'points' ? '一般訂單' : '點數兌換單' }} #{{ selectedOrder()?.linked_order_id }} 合併寄送，{{ selectedOrder()?.payment_method !== 'points' && selectedOrder()?.logistics ? '綠界回報寄件後，兌換單會自動一起出貨。' : '請一起出貨。' }}</p>
       }
 
       @if (detailLoading()) {
@@ -493,50 +495,56 @@
                     <p class="shipment-choice">顧客選擇：<strong>{{ d.label }}</strong>{{ d.destination === 'store' ? '（超商門市取貨）' : '（寄送到地址）' }}</p>
                   }
                 </div>
-                <ol class="shipment-steps" aria-label="出貨進度">
-                  <li [class.done]="!!o.shipments?.length" [class.current]="!o.shipments?.length && !isDispatched(o)">1 填寫並儲存配送資料</li>
-                  <li [class.done]="isDispatched(o)" [class.current]="!!o.shipments?.length && !isDispatched(o)">2 交寄後確認出貨</li>
-                  <li [class.done]="o.shipments?.[0]?.logistics_status === '已送達'" [class.current]="isDispatched(o) && o.shipments?.[0]?.logistics_status !== '已送達'">3 更新配送狀態</li>
-                </ol>
-                <form #deliveryForm="ngForm" (ngSubmit)="saveDelivery()">
-                  <fieldset [disabled]="saving() || o.order_status === '已取消'">
-                    <div class="carrier-presets" role="group" aria-label="常用物流業者">
-                      <span>常用物流</span>
-                      @for (c of carriers; track c.name) {
-                        <button type="button" class="chip" [class.active]="shipmentForm.carrier_name === c.name" (click)="pickCarrier(c)">{{ c.name }}</button>
-                      }
-                    </div>
-                    <div class="shipment-grid">
-                      <label><span class="field-label">物流業者<span class="req" aria-hidden="true">*</span></span><input name="carrier" [(ngModel)]="shipmentForm.carrier_name" maxlength="200" required placeholder="選上方常用物流或自行輸入" /></label>
-                      <label><span class="field-label">託運單號<span class="req" aria-hidden="true">*</span></span><input name="tracking" [(ngModel)]="shipmentForm.tracking_number" maxlength="200" required /></label>
-                      <label class="wide"><span class="field-label">查件網址<span class="optional">（選填，https:// 開頭；選常用物流會自動帶入）</span></span><input name="url" type="url" [(ngModel)]="shipmentForm.tracking_url" maxlength="2048" pattern="https://.+" /></label>
-                      <label><span class="field-label">物流公司代碼<span class="optional">（選填）</span></span><input name="code" [(ngModel)]="shipmentForm.carrier_code" maxlength="200" /></label>
-                    </div>
-                    @if (isDispatched(o)) {
-                      <div class="status-picker" role="radiogroup" aria-label="物流狀態">
-                        <span class="field-label">物流狀態</span>
-                        <div class="status-options">
-                          @for (status of afterDispatchStatuses; track status) {
-                            <button type="button" role="radio" class="chip" [class.active]="shipmentForm.logistics_status === status"
-                              [class.warn]="status === '配送異常' || status === '退回'" [attr.aria-checked]="shipmentForm.logistics_status === status"
-                              (click)="setLogisticsStatus(status)">{{ status }}</button>
-                          }
-                        </div>
-                        <p class="muted status-note">{{ logisticsHint[shipmentForm.logistics_status] || '' }}</p>
+                @if (o.logistics) { <app-admin-logistics-panel [order]="o" (changed)="reloadSelected()" /> }
+                @if (o.payment_method === 'points') {
+                  <!-- Redemptions ship from the points mall (or with 綠界物流 above); this page's form does not apply to them. -->
+                  @if (!o.logistics) { <p class="muted">點數兌換單請到 <a routerLink="/admin/points-mall/orders">點數商城訂單</a> 填寫配送資料與確認出貨。</p> }
+                } @else {
+                  <ol class="shipment-steps" aria-label="出貨進度">
+                    <li [class.done]="!!o.shipments?.length" [class.current]="!o.shipments?.length && !isDispatched(o)">1 填寫並儲存配送資料</li>
+                    <li [class.done]="isDispatched(o)" [class.current]="!!o.shipments?.length && !isDispatched(o)">2 交寄後確認出貨</li>
+                    <li [class.done]="o.shipments?.[0]?.logistics_status === '已送達'" [class.current]="isDispatched(o) && o.shipments?.[0]?.logistics_status !== '已送達'">3 更新配送狀態</li>
+                  </ol>
+                  <form #deliveryForm="ngForm" (ngSubmit)="saveDelivery()">
+                    <fieldset [disabled]="saving() || o.order_status === '已取消'">
+                      <div class="carrier-presets" role="group" aria-label="常用物流業者">
+                        <span>常用物流</span>
+                        @for (c of carriers; track c.name) {
+                          <button type="button" class="chip" [class.active]="shipmentForm.carrier_name === c.name" (click)="pickCarrier(c)">{{ c.name }}</button>
+                        }
                       </div>
-                    } @else {
-                      <p class="muted status-note">物流狀態：<strong>待交寄</strong>。確認出貨後才能更新配送進度。</p>
-                    }
-                    <div class="shipment-actions">
-                      <button type="submit" [class.secondary]="!isDispatched(o) && !!o.shipments?.length" [disabled]="saving()">{{ saving() ? '處理中…' : isDispatched(o) ? '儲存配送狀態' : '儲存配送資料' }}</button>
-                      @if (!isDispatched(o)) {
-                        <button type="button" (click)="openDispatchConfirmation($event)" class="action-info"
-                          [disabled]="saving() || o.order_status !== '已成立' || !o.shipments?.length">確認出貨</button>
+                      <div class="shipment-grid">
+                        <label><span class="field-label">物流業者<span class="req" aria-hidden="true">*</span></span><input name="carrier" [(ngModel)]="shipmentForm.carrier_name" maxlength="200" required placeholder="選上方常用物流或自行輸入" /></label>
+                        <label><span class="field-label">託運單號<span class="req" aria-hidden="true">*</span></span><input name="tracking" [(ngModel)]="shipmentForm.tracking_number" maxlength="200" required /></label>
+                        <label class="wide"><span class="field-label">查件網址<span class="optional">（選填，https:// 開頭；選常用物流會自動帶入）</span></span><input name="url" type="url" [(ngModel)]="shipmentForm.tracking_url" maxlength="2048" pattern="https://.+" /></label>
+                        <label><span class="field-label">物流公司代碼<span class="optional">（選填）</span></span><input name="code" [(ngModel)]="shipmentForm.carrier_code" maxlength="200" /></label>
+                      </div>
+                      @if (isDispatched(o)) {
+                        <div class="status-picker" role="radiogroup" aria-label="物流狀態">
+                          <span class="field-label">物流狀態</span>
+                          <div class="status-options">
+                            @for (status of afterDispatchStatuses; track status) {
+                              <button type="button" role="radio" class="chip" [class.active]="shipmentForm.logistics_status === status"
+                                [class.warn]="status === '配送異常' || status === '退回'" [attr.aria-checked]="shipmentForm.logistics_status === status"
+                                (click)="setLogisticsStatus(status)">{{ status }}</button>
+                            }
+                          </div>
+                          <p class="muted status-note">{{ logisticsHint[shipmentForm.logistics_status] || '' }}</p>
+                        </div>
+                      } @else {
+                        <p class="muted status-note">物流狀態：<strong>待交寄</strong>。確認出貨後才能更新配送進度。</p>
                       }
-                    </div>
-                  </fieldset>
-                </form>
-                @if (!isDispatched(o)) { <p class="muted">先儲存配送資料，實際交寄後再按「確認出貨」；填入託運單號不代表已交寄。</p> }
+                      <div class="shipment-actions">
+                        <button type="submit" [class.secondary]="!isDispatched(o) && !!o.shipments?.length" [disabled]="saving()">{{ saving() ? '處理中…' : isDispatched(o) ? '儲存配送狀態' : '儲存配送資料' }}</button>
+                        @if (!isDispatched(o)) {
+                          <button type="button" (click)="openDispatchConfirmation($event)" class="action-info"
+                            [disabled]="saving() || o.order_status !== '已成立' || !o.shipments?.length">確認出貨</button>
+                        }
+                      </div>
+                    </fieldset>
+                  </form>
+                  @if (!isDispatched(o)) { <p class="muted">先儲存配送資料，實際交寄後再按「確認出貨」；填入託運單號不代表已交寄。</p> }
+                  }
                 @for (shipment of o.shipments || []; track shipment.id) {
                   <dl class="shipment-log">
                     <div><dt>出貨</dt><dd>{{ shipmentTimeLabel(shipment.shipped_at, '尚未交寄') }}</dd></div>

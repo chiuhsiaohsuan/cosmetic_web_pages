@@ -30,6 +30,7 @@ async function list(c, env) {
     order_id: orderIdOf(payload),
     inAppDelivered: candidates[i].some(key => found.has(`${n.user_id}:${key}`)),
     lineEnabled: env.COMMERCE_LINE_SEND_APPROVED === 'true',
+    lineKind: require('./commerce-line-kinds').pushesToLine(env, n.kind),
   }));
 }
 module.exports = { list };

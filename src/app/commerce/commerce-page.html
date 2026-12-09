@@ -143,10 +143,12 @@
                   @if (sh.receiverName) { <div><dt>收件人</dt><dd>{{ sh.receiverName }}{{ sh.receiverPhone ? '・' + sh.receiverPhone : '' }}</dd></div> }
                   @if (sh.receiverAddress) { <div class="wide"><dt>收件地址</dt><dd>{{ sh.receiverAddress }}</dd></div> }
                 </dl>
+                @if (sh.ecpay?.needsNewStore) { <app-store-repick [ref]="'o' + d.order.order_id" [logistics]="sh.ecpay" /> }
                 @for (x of sh.shipments; track x.id) {
                   <div class="shipment-card">
                     <p class="shipment-status"><strong>{{ x.logistics_status || '處理中' }}</strong>@if (x.shipped_at) {<span>出貨 {{ x.shipped_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}@if (x.delivered_at) {<span>送達 {{ x.delivered_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}</p>
                     <p>{{ x.carrier_name || '物流業者' }}@if (x.tracking_number) {・單號 <span class="tracking">{{ x.tracking_number }}</span>}</p>
+                    @if (sh.logistics; as lg) { <p class="shipment-progress">物流進度：{{ lg.status }}@if (lg.statusAt) {<span>（{{ lg.statusAt | date:'MM/dd HH:mm':'+0800' }}）</span>}</p> }
                     @if (x.tracking_url) { <a [href]="x.tracking_url" target="_blank" rel="noopener noreferrer">查詢物流進度 ↗</a> }
                   </div>
                 } @empty { <p class="hint">尚未出貨；出貨後會在這裡顯示物流業者與單號。</p> }

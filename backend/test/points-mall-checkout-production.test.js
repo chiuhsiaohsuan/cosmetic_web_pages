@@ -23,7 +23,7 @@ function calendarCsv(year) {
   return rows.join('\n');
 }
 function fakePool({ db = 'cosmetic_v2', account = 'cosmetic_mall_app@10.0.0.%', uuid = UUID, fk = 1,
-  drop = null, fulfillment = false, calendar = 'approved', endFails = false } = {}) {
+  drop = null, fulfillment = false, calendar = 'approved', endFails = false, ecpayColumn = false, grants = [] } = {}) {
   const sql = [];
   const version = Version.prepare(calendarCsv(2026), 2026);
   const selected = { versionId: '1', revision: '1', updatedAt: '2026-01-02T00:00:00.000Z',
@@ -33,6 +33,8 @@ function fakePool({ db = 'cosmetic_v2', account = 'cosmetic_mall_app@10.0.0.%', 
     sql.push(q);
     if (q.startsWith('SELECT DATABASE()')) return [[{ db, account, uuid, fk }]];
     if (q.startsWith('SET SESSION TRANSACTION READ ONLY')) return [[]];
+    if (q.includes("COLUMN_NAME='ecpay_subtype'")) return [[{ n: ecpayColumn ? 1 : 0 }]];
+    if (q === 'SHOW GRANTS') return [grants.map(g => ({ 'Grants for cosmetic_v2_mall@127.0.0.1': g }))];
     if (q.includes('information_schema.COLUMNS')) {
       const need = { ...P.REQUIRED, ...(fulfillment ? { shipments: ['id', 'order_id', 'carrier_name', 'carrier_code', 'tracking_number', 'tracking_url', 'logistics_status', 'source', 'status_updated_at', 'status_updated_at_basis', 'shipped_at', 'shipped_at_basis'] } : {}) };
       return [Object.entries(need).flatMap(([t, cols]) => (cols.length ? cols : ['id']).map(col => ({ t, col }))).filter(r => r.t + '.' + r.col !== drop && r.t !== drop)];
@@ -250,4 +252,28 @@ test('pool close rejection is recorded without opening Checkout or rejecting rea
   const get = await serve(t, router);
   assert.equal((await get('/points-mall/checkout-capabilities')).body.enabled, false);
   assert.equal((await get('/member/points/mall/redemptions', { method: 'POST' })).status, 503);
+});
+
+// ---------- 綠界物流 (schema 061) ----------
+test('with 綠界物流 on and 061 applied, the mall account must be able to record a redemption\'s receiver', async () => {
+  const cfg = P.config({ ...FULL, ECPAY_LOGISTICS_ENABLED: 'true' });
+  const base = ['GRANT USAGE ON *.* TO `cosmetic_v2_mall`@`127.0.0.1`', 'GRANT SELECT ON `cosmetic_v2`.`shipping_methods` TO `cosmetic_v2_mall`@`127.0.0.1`'];
+  await assert.rejects(P.preflight(fakePool({ ecpayColumn: true, grants: base }), cfg, () => new Date(NOW)),
+    (e) => e.code === 'POINTS_PRODUCTION_SCHEMA_INCOMPLETE' && e.missing.includes('order_logistics INSERT (061)'));
+  await P.preflight(fakePool({ ecpayColumn: true, grants: [...base, 'GRANT INSERT ON `cosmetic_v2`.`order_logistics` TO `cosmetic_v2_mall`@`127.0.0.1`'] }), cfg, () => new Date(NOW));
+  await P.preflight(fakePool({ ecpayColumn: true, grants: ['GRANT SELECT, INSERT, UPDATE ON `cosmetic_v2`.* TO `x`@`%`'] }), cfg, () => new Date(NOW));
+  // Before 061, or with 綠界物流 off, nothing more is asked.
+  await P.preflight(fakePool({ ecpayColumn: false, grants: base }), cfg, () => new Date(NOW));
+  const off = fakePool({ ecpayColumn: true, grants: base });
+  await P.preflight(off, P.config(FULL), () => new Date(NOW));
+  assert.ok(!off.sql.includes('SHOW GRANTS'));
+});
+
+test('grant reading: only INSERT (or ALL) on the table, the schema or everything counts', async () => {
+  const conn = (lines) => ({ async query() { return [lines.map(g => ({ g }))]; } });
+  assert.equal(await P.canInsertOrderLogistics(conn(['GRANT SELECT ON `cosmetic_v2`.`order_logistics` TO `m`@`h`'])), false);
+  assert.equal(await P.canInsertOrderLogistics(conn(['GRANT INSERT ON `cosmetic_v2`.`order_logistics_events` TO `m`@`h`'])), false);
+  assert.equal(await P.canInsertOrderLogistics(conn(['GRANT INSERT ON `other`.* TO `m`@`h`'])), false);
+  assert.equal(await P.canInsertOrderLogistics(conn(['GRANT ALL PRIVILEGES ON *.* TO `root`@`localhost`'])), true);
+  assert.equal(await P.canInsertOrderLogistics(conn(['GRANT SELECT, INSERT ON `cosmetic_v2`.`order_logistics` TO `m`@`h`'])), true);
 });

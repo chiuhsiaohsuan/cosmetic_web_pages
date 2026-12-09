@@ -39,7 +39,12 @@ export interface CommerceService {
   id: string; name: string; product_code: string; price: string; member_price: string | null; status: string;
   family_id: string; sku_version: string; description: string; main_asset_id: string;
 }
-export interface CommerceNotification { id: string; kind: string; status: string; not_before: string; order_id?: string; inAppDelivered?: boolean; lineEnabled?: boolean; }
+export interface CommerceNotification { id: string; kind: string; status: string; not_before: string; order_id?: string; inAppDelivered?: boolean; lineEnabled?: boolean; lineKind?: boolean; }
+/** 系統狀態: the background worker and the monthly LINE message quota. */
+export interface CommerceHealth {
+  worker: { state: 'ok' | 'stale' | 'halted' | 'stopped' | 'config_error' | 'missing'; at?: string; lineDelivery?: string | null };
+  line: { enabled: boolean; used?: number; limit?: number | null; error?: boolean };
+}
 
 /** Thrown when the server may or may not have applied a change; the page must reload instead of retrying. */
 export class OutcomeUnknownError extends Error {}
@@ -54,6 +59,7 @@ export class CommerceAdminApi {
   order(id: string | number) { return firstValueFrom(this.http.get<CommerceOrderDetail>(this.base + '/orders/' + encodeURIComponent(String(id)))); }
   refunds() { return firstValueFrom(this.http.get<{ items: CommerceRefund[] }>(this.base + '/admin/refunds')).then((r) => r.items); }
   services() { return firstValueFrom(this.http.get<{ items: CommerceService[] }>(this.base + '/admin/services')).then((r) => r.items); }
+  health() { return firstValueFrom(this.http.get<CommerceHealth>(this.base + '/admin/health')); }
   notifications() { return firstValueFrom(this.http.get<{ items: CommerceNotification[] }>(this.base + '/admin/notifications')).then((r) => r.items); }
 
   confirmPayment(id: string | number, bankReceivedAt: string) { return this.send('POST', `/admin/orders/${id}/confirm-payment`, { bankReceivedAt }); }

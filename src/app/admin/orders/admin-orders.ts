@@ -11,11 +11,13 @@ import { RouterLink, ActivatedRoute } from '@angular/router';
 import { AdminOrderService } from '../../services/admin-order';
 import { Order, Shipment } from '../../services/order';
 import { COMMERCE_RELEASE_UI } from '../../commerce/commerce-features';
+import { AdminLogisticsPanel } from './admin-logistics-panel';
+import { AdminLogisticsBatch } from './admin-logistics-batch';
 import { AFTER_DISPATCH_STATUSES, CARRIERS, CarrierPreset, carrierForDelivery } from './carriers';
 
 @Component({
   selector: 'app-admin-orders',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, AdminLogisticsPanel, AdminLogisticsBatch],
   templateUrl: './admin-orders.html',
   styleUrl: './admin-orders.css',
 })
@@ -560,6 +562,23 @@ export class AdminOrders implements OnDestroy {
     });
   }
 
+  /** 綠界批次出貨 panel (several orders booked / printed at once). */
+  batchOpen = signal(false);
+  reloadAfterBatch() { if (this.selectedOrder()) this.reloadSelected(); else this.loadOrders(); }
+  /** 綠界物流 changed the order (booked, status refreshed): read it again and refresh the list. */
+  reloadSelected() {
+    const current = this.selectedOrder();
+    if (!current) return;
+    this.orderService.getOrder(current.id).subscribe({
+      next: (detail) => {
+        if (this.selectedOrder()?.id !== detail.id) return;
+        this.selectedOrder.set(detail);
+        this.setShipmentForm(detail);
+        this.loadOrders();
+      },
+      error: () => this.shipmentMessage.set('重新讀取訂單失敗，請重開明細確認。'),
+    });
+  }
   closeDetailModal() {
     if (this.saving() || this.showDispatchModal()) return;
     this.showDetailModal.set(false);

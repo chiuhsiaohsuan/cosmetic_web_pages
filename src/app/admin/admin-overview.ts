@@ -5,6 +5,7 @@ import { firstValueFrom, timeout } from 'rxjs';
 import { AdminIcon } from './admin-icon';
 import { ADMIN_GROUPS } from './admin-navigation';
 import { CommerceAdminApi } from './commerce/commerce-admin-api';
+import { healthProblems } from './commerce/commerce-health';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 import { environment } from '../../enviroments/enviroment';
 
@@ -39,7 +40,11 @@ export class AdminOverview {
     { key: 'bookings', label: '預約申請', path: '/admin/service-schedule', count: null, hint: '等待確認的療程預約' },
   ]);
 
+  /** 系統狀態 problems (background worker, LINE quota); empty when fine or when it cannot be read. */
+  readonly problems = signal<string[]>([]);
+
   async ngOnInit() {
+    Promise.resolve().then(() => this.commerce.health()).then((h) => this.problems.set(healthProblems(h)), () => undefined);
     const set = (key: string, count: number | '—') => this.todos.update((list) => list.map((t) => (t.key === key ? { ...t, count } : t)));
     const read = async (key: string, job: () => Promise<number>) => { try { set(key, await job()); } catch { set(key, '—'); } };
     const api = environment.apiUrl + '/commerce';

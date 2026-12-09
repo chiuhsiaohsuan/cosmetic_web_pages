@@ -31,7 +31,32 @@ export interface Shipment {
   created_at: string;
   updated_at: string;
 }
+/** 綠界物流 on an order (schema 061): store or address, parcel number, latest status; admin-only fields optional. */
+export interface OrderLogistics {
+  service: 'UNIMARTC2C' | 'FAMIC2C' | 'HILIFEC2C' | 'TCAT' | 'POST';
+  carrier: string;
+  storePickup: boolean;
+  store: { id: string; name: string; address: string } | null;
+  booked: boolean;
+  trackingNumber: string;
+  status: string;
+  statusKind: 'shipped' | 'arriving' | 'delivered' | 'returned' | 'problem' | null;
+  statusAt: string | null;
+  receiverName?: string; receiverPhone?: string; zip?: string | null; address?: string | null;
+  logisticsId?: string | null; merchantTradeNo?: string | null; statusCode?: number | null; bookedAt?: string | null;
+  lastError?: string | null; needsNewStore?: boolean; canBook?: boolean; version?: string;
+  /** The pickup store closed and the member picked this one; it waits for ECPay (or the shop). */
+  requestedStore?: { id: string; name: string; address: string | null } | null;
+  storeChangedAt?: string | null; storeUpdateByApi?: boolean;
+}
+/** Answer to a new pickup store: changed now, or kept until the shop finishes it (back_office = 萊爾富). */
+export interface StoreChange { changed: boolean; pending: null | 'shop' | 'back_office'; logistics: OrderLogistics }
+/** An order waiting for its 綠界 parcel, for the batch list. */
+export interface PendingLogistics extends OrderLogistics {
+  orderId: string; createdAt: string; redemption: boolean; ready: boolean; stage: 'to_book' | 'booked' | 'unpaid';
+}
 export interface Order {
+  logistics?: OrderLogistics | null;
   shipped_at_basis?: 'UTC' | null;
   dispatch_version?: string | null;
   payments?: Array<{id: number; payer_name: string; account_last5: string; amount: number; status: string; submitted_at: string; confirmed_at: string | null}>;

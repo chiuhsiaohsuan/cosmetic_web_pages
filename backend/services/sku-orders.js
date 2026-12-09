@@ -258,6 +258,9 @@ async function create(
     ],
   );
   const orderId = V.id(String(order.insertId), 'sku');
+  // 綠界物流: keep the receiver and the store (or zip + address) the parcel will be booked with.
+  const ecpay = delivery ? Q.ecpaySubtype(delivery) : null;
+  if (ecpay) await require('./ecpay-orders').recordAtCheckout(c, orderId, ecpay, a);
   let releaseTerms;
   // 點數贈點 (members): pinned on the order now, so later edits of the promotion never change what this order earns.
   const bonus=policy.releaseVersion&&buyer.member?require('./promotion-engine').bestBonus(await require('./promotion-engine').activeBonuses(c),M.parseMoneyToCents(pricingSnapshot.subtotal)):null;

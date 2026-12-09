@@ -5,6 +5,10 @@ TEMPLATES.payment_report_rejected='付款申報尚未核對成功，請確認資
 TEMPLATES.booking_request_received='已收到療程預約申請，尚待確認；暫占期限請至會員中心查看。';
 TEMPLATES.booking_request_rejected='療程預約申請未獲確認，請至會員中心查看或聯繫客服。';
 TEMPLATES.booking_request_cancelled='療程預約申請已取消，暫占容量已釋放。';
+TEMPLATES.redemption_dispatched='兌換商品已交寄，可至兌換紀錄查看配送資料。';
+TEMPLATES.redemption_updated='兌換商品的配送狀態已更新，請至兌換紀錄查看。';
+TEMPLATES.redemption_store_closed='兌換商品的取件門市已關轉，請至兌換紀錄重新選擇取件門市。';
+TEMPLATES.pickup_store_closed='訂單的取件門市已關轉，請至訂單明細重新選擇取件門市。';
 TEMPLATES.points_debt_settled='本次生效點數已優先抵扣待補點數，沒有新增可使用餘額；請至點數紀錄查看。';
 // Short headings for the member's 通知 list; the full sentence stays the summary (they used to repeat each other).
 const TITLES={"order_created":"已收到訂單","payment_confirmed":"已確認收款","payment_report_rejected":"付款申報未核對成功","shipment_dispatched":"訂單已出貨","shipment_updated":"配送資料已更新","order_cancelled":"訂單已取消","points_pending":"點數待生效","points_available":"點數已生效","points_expiring_30":"點數將於 30 天內到期","points_expiring_7":"點數將於 7 天內到期","points_recovered":"點數已回收","points_debt_settled":"點數已抵扣待補點數","email_changed":"會員信箱已變更","appointment_confirmed":"療程預約已確認","appointment_cancelled":"療程預約已取消","appointment_reminder":"療程即將開始","booking_request_received":"已收到預約申請","booking_request_rejected":"預約申請未獲確認","booking_request_cancelled":"預約申請已取消","refund_requested":"已收到退款申請","refund_approved":"退款已完成","refund_rejected":"退款申請審核完成"};
@@ -26,6 +30,10 @@ async function enqueue(c,{userId,kind,eventKey,notBefore=new Date(),appointmentI
  if(inApp)await recordInApp(c,{userId,kind,eventKey,appointmentId,details});
 }
 async function recordInApp(c,{userId,kind,eventKey,appointmentId=null,details={}}){
- const category=kind.startsWith('points_')?'points':kind==='email_changed'?'security':kind.startsWith('shipment_')?'shipment':kind.startsWith('refund_')||kind==='payment_confirmed'?'payment':'order';const hash=crypto.createHash('sha256').update(P.VERSION+':'+eventKey).digest('hex');await c.query('INSERT INTO member_notifications(user_id,event_key,kind,category,reference_id,title,summary,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE event_key=event_key',[userId,hash,kind,category,String(details.orderId||appointmentId||0),notificationTitle(kind),notificationText(kind,details)]);
+ const category=kind.startsWith('points_')?'points':kind==='email_changed'?'security':kind.startsWith('shipment_')||kind.startsWith('redemption_')||kind==='pickup_store_closed'?'shipment':kind.startsWith('refund_')||kind==='payment_confirmed'?'payment':'order';const hash=crypto.createHash('sha256').update(P.VERSION+':'+eventKey).digest('hex');await c.query('INSERT INTO member_notifications(user_id,event_key,kind,category,reference_id,title,summary,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE event_key=event_key',[userId,hash,kind,category,String(details.orderId||appointmentId||0),notificationTitle(kind),notificationText(kind,details)]);
 }
+TITLES.redemption_dispatched='兌換商品已出貨';
+TITLES.redemption_updated='兌換商品配送資料已更新';
+TITLES.redemption_store_closed='請重新選擇取件門市';
+TITLES.pickup_store_closed='請重新選擇取件門市';
 module.exports={TEMPLATES,TITLES,notificationTitle,enqueue,recordInApp,notificationText};

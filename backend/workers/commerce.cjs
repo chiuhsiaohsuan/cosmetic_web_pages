@@ -3,6 +3,8 @@
 // Each cycle runs commerce maintenance: unpaid orders past their payment deadline are cancelled
 // (stock restored), matured points activate, expired points lapse and expiry reminders are queued.
 // LINE delivery of commerce notifications runs only when COMMERCE_LINE_SEND_APPROVED=true.
+// 綠界物流 (ECPAY_LOGISTICS_ENABLED=true): every ECPAY_REFRESH_HOURS (default 6, 0 = off) parcels with no status
+// notice for a while are asked about, in case a notice from ECPay was missed.
 //
 // Exit codes: 0 = disabled or stopped by signal; 3 = configuration error; 1 = crash (PM2 may restart);
 //             2 = halted (unknown transaction outcome or wrong database). Do NOT auto-restart on 2:
@@ -19,7 +21,10 @@ function settings(env) {
   if (!env.DB_NAME) throw configError('DB_NAME required');
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.COMMERCE_WORKER_DB_UUID || ''))
     throw configError('COMMERCE_WORKER_DB_UUID must be the target @@server_uuid');
-  return { intervalMs: seconds * 1000, lineApproved: env.COMMERCE_LINE_SEND_APPROVED === 'true' };
+  const hours = env.ECPAY_REFRESH_HOURS === undefined || env.ECPAY_REFRESH_HOURS === '' ? 6 : Number(env.ECPAY_REFRESH_HOURS);
+  if (!Number.isInteger(hours) || hours < 0 || hours > 48) throw configError('ECPAY_REFRESH_HOURS must be 0-48');
+  return { intervalMs: seconds * 1000, lineApproved: env.COMMERCE_LINE_SEND_APPROVED === 'true',
+    logisticsRefreshMs: env.ECPAY_LOGISTICS_ENABLED === 'true' ? hours * 3600000 : 0 };
 }
 function configError(message) { return Object.assign(Error(message), { code: 'WORKER_CONFIG' }); }
 
@@ -33,27 +38,42 @@ function targetVerifier(env) {
 }
 
 function createDaemon({ env, pool, log = (e) => console.log(JSON.stringify(e)), sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
-  now = () => new Date(), makeWorker = createWorker, makeSender = createLineSender, heartbeatMs = 15 * 60000 }) {
+  now = () => new Date(), makeWorker = createWorker, makeSender = createLineSender, heartbeatMs = 15 * 60000,
+  refreshLogistics = (p, e) => require('../services/ecpay-orders').refreshStale(p, { env: e }),
+  writeStatus = (s) => require('../services/commerce-health').writeWorkerStatus(env, s) }) {
   let stopping = false;
+  // The API shows this state on 工作總覽 and e-mails the admin when it goes stale or halts. Never fatal.
+  let statusWarned = false;
+  const report = (s) => {
+    try { writeStatus({ ...s, at: now().toISOString() }); }
+    catch (e) { if (!statusWarned) { statusWarned = true; log({ kind: 'commerce_worker', status: 'status_file_error', message: String(e?.message || e).slice(0, 200) }); } }
+  };
+  let lastLogisticsRefresh = -Infinity;
   const stop = () => { stopping = true; };
 
   async function run({ once = false } = {}) {
-    if (env.COMMERCE_WORKER_ENABLED !== 'true') { log({ kind: 'commerce_worker', status: 'disabled', reason: 'COMMERCE_WORKER_ENABLED' }); return EXIT.STOPPED; }
-    if (!P.enabled(env)) { log({ kind: 'commerce_worker', status: 'disabled', reason: 'COMMERCE_RELEASE_ENABLED' }); return EXIT.STOPPED; }
+    if (env.COMMERCE_WORKER_ENABLED !== 'true') { log({ kind: 'commerce_worker', status: 'disabled', reason: 'COMMERCE_WORKER_ENABLED' }); report({ status: 'disabled' }); return EXIT.STOPPED; }
+    if (!P.enabled(env)) { log({ kind: 'commerce_worker', status: 'disabled', reason: 'COMMERCE_RELEASE_ENABLED' }); report({ status: 'disabled' }); return EXIT.STOPPED; }
     let cfg;
-    try { cfg = settings(env); } catch (e) { log({ kind: 'commerce_worker', status: 'config_error', message: e.message }); return EXIT.CONFIG; }
+    try { cfg = settings(env); } catch (e) { log({ kind: 'commerce_worker', status: 'config_error', message: e.message }); report({ status: 'config_error', detail: { message: e.message } }); return EXIT.CONFIG; }
     let sender = null;
     if (cfg.lineApproved) {
       try {
         sender = makeSender({ token: env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN, siteUrl: env.LINE_SITE_URL, approved: true });
-      } catch { log({ kind: 'commerce_worker', status: 'config_error', message: 'LINE sender requires an access token and an https LINE_SITE_URL ending in /' }); return EXIT.CONFIG; }
+      } catch {
+        const message = 'LINE sender requires an access token and an https LINE_SITE_URL ending in /';
+        log({ kind: 'commerce_worker', status: 'config_error', message }); report({ status: 'config_error', detail: { message } }); return EXIT.CONFIG;
+      }
     }
     const worker = makeWorker({ pool, sender, verifyTarget: targetVerifier(env), env });
-    log({ kind: 'commerce_worker', status: 'started', intervalSeconds: cfg.intervalMs / 1000, lineDelivery: sender ? 'line' : 'disabled' });
+    const running = { status: 'running', intervalSeconds: cfg.intervalMs / 1000, lineDelivery: sender ? 'line' : 'disabled' };
+    log({ kind: 'commerce_worker', status: 'started', intervalSeconds: running.intervalSeconds, lineDelivery: running.lineDelivery });
+    report(running);
     let lastBeat = now().getTime();
     for (;;) {
-      const outcome = await cycle(worker, sender);
-      if (outcome.halted) { log({ kind: 'commerce_worker', status: 'halted', ...outcome.detail }); return EXIT.HALTED; }
+      const outcome = await cycle(worker, sender, cfg);
+      if (outcome.halted) { log({ kind: 'commerce_worker', status: 'halted', ...outcome.detail }); report({ status: 'halted', detail: outcome.detail }); return EXIT.HALTED; }
+      report(running);
       // Log cycles that did something; otherwise a periodic heartbeat shows the worker is alive.
       if (outcome.report) { log({ kind: 'commerce_worker', status: 'cycle', ...outcome.report }); lastBeat = now().getTime(); }
       else if (now().getTime() - lastBeat >= heartbeatMs) { log({ kind: 'commerce_worker', status: 'heartbeat' }); lastBeat = now().getTime(); }
@@ -62,12 +82,21 @@ function createDaemon({ env, pool, log = (e) => console.log(JSON.stringify(e)), 
       if (stopping) break;
     }
     log({ kind: 'commerce_worker', status: 'stopped' });
+    report({ status: 'stopped' });
     return EXIT.STOPPED;
   }
 
   // One maintenance pass plus up to MAX_DISPATCH_PER_CYCLE deliveries.
-  async function cycle(worker, sender) {
+  async function cycle(worker, sender, cfg = {}) {
     const report = {};
+    // A missed ECPay notice must not hold up the rest: errors are reported and the next run tries again.
+    if (cfg.logisticsRefreshMs && now().getTime() - lastLogisticsRefresh >= cfg.logisticsRefreshMs) {
+      lastLogisticsRefresh = now().getTime();
+      try {
+        const r = await refreshLogistics(pool, env);
+        if (r?.checked || r?.failed) report.logistics = { checked: r.checked, changed: r.changed, failed: r.failed };
+      } catch (e) { report.logisticsError = errorSummary(e); }
+    }
     try {
       const m = await worker.maintenance();
       if (m.status === 'halted') return halted('maintenance', m);
@@ -117,7 +146,9 @@ async function main(argv = process.argv.slice(2)) {
       const c = await pool.getConnection();
       try { await targetVerifier(env)(c); } finally { c.release(); }
       console.log(JSON.stringify({ kind: 'commerce_worker', status: 'check_ok', enabled: env.COMMERCE_WORKER_ENABLED === 'true' && P.enabled(env),
-        intervalSeconds: cfg.intervalMs / 1000, lineDelivery: cfg.lineApproved ? 'line' : 'disabled' }));
+        intervalSeconds: cfg.intervalMs / 1000, lineDelivery: cfg.lineApproved ? 'line' : 'disabled', logisticsRefreshHours: cfg.logisticsRefreshMs / 3600000,
+        lineKinds: (() => { const k = require('../services/commerce-line-kinds').lineKinds(env); return k ? [...k] : 'all'; })(),
+        statusFile: require('../services/commerce-health').statusFile(env) }));
       return EXIT.STOPPED;
     }
     const daemon = createDaemon({ env, pool });

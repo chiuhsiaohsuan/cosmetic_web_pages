@@ -18,12 +18,14 @@ export interface CheckoutOrder {
   createdAt: string | null; paymentDueAt: string | null; reviewDueAt: string | null; serverNow: string; actions: string[]; items: CheckoutItem[];
   destination?: Record<string, unknown>; linkedOrderId?: string | null; shippingRefundRequired: boolean; cashRefundConfirmed: false;
   payments: CheckoutPayment[]; shippedAt?: string | null; shipment?: CheckoutShipment | null;
+  /** The 綠界物流 service this redemption ships with (booked on the admin order page). */
+  ecpay?: string;
 }
 export interface CheckoutQuote { request: Record<string, unknown>; totalPoints: number; shippingFee: string; paymentRequired: boolean; reservation: false; serverNow: string; }
 export interface CheckoutProduct { skuId: string; name: string; label: string; pointsEach: number; stock: number; perOrderLimit: number; }
 /** Guest-visible mall item (public catalog). */
 export interface PublicMallItem { skuId: string; familyId: string; name: string; label: string; description: string; contentLayout?: ContentLayout | null; imageId: string | null; pointsEach: number; stock: number; perOrderLimit: number; startsAt: string | null; endsAt: string | null; }
-export interface CheckoutCapabilities { protocol: string; enabled: boolean; delivery: { code: string; label: string; fee: string; destination: string }[]; bankTransferInstructions?: string | null; fulfillment?: boolean; }
+export interface CheckoutCapabilities { protocol: string; enabled: boolean; delivery: { code: string; label: string; fee: string; destination: string; ecpay?: string }[]; bankTransferInstructions?: string | null; fulfillment?: boolean; }
 export interface ExpirableList { serverNow: string; nextBefore: string | null; due: { orderId: string; ownerId: string; totalPoints: number; shippingFee: string; paymentDueAt: string }[]; reviewOverdue: { orderId: string; paymentId: string; reviewDueAt: string }[]; }
 export interface BatchResult { results: { orderId: string; status: 'expired' | 'skipped' | 'failed' | 'not_attempted'; code?: string; replayed?: boolean; outcome?: string; requestKey: string }[]; counts: { requested: number; expired: number; skipped: number; failed: number; notAttempted: number }; complete: boolean; }
 export type CheckoutAction = 'submit' | 'cancel' | 'confirm' | 'reject' | 'refund' | 'expire' | 'delivery' | 'ship';
@@ -49,7 +51,9 @@ const MESSAGES: Record<string, string> = {
   POINTS_SHIPMENT_VERSION_CONFLICT: '配送資料已被更新，已重新讀取，請再次核對。', POINTS_SHIPMENT_STATE_INVALID: '配送狀態不允許此操作。',
   POINTS_SHIPMENT_INPUT_INVALID: '配送資料格式不正確（查件網址須為 HTTPS）。', POINTS_FULFILLMENT_NOT_OPEN: '出貨功能尚未開放。',
   POINTS_BATCH_INVALID: '請選擇 1 至 50 筆訂單。', POINTS_BATCH_DUPLICATE_ORDER: '批次中有重複訂單。',
-  POINTS_MALL_FORBIDDEN: '目前登入身分無法執行此操作。', POINTS_CHECKOUT_NOT_OPEN: '點數交易尚未開放。',
+  POINTS_MALL_FORBIDDEN: '目前登入身分無法執行此操作。',
+  LOGISTICS_RECIPIENT_INVALID: '收件人不符物流規定：姓名須為 2～5 個中文字或 4～10 個英文字母，手機須為 09 開頭的 10 碼。',
+  LOGISTICS_STORE_REQUIRED: '請用「選擇門市」從超商地圖選取取貨門市。', POINTS_CHECKOUT_NOT_OPEN: '點數交易尚未開放。',
 };
 export function checkoutMessage(e: any): string {
   const code = e?.error?.code;

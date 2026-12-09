@@ -10,7 +10,7 @@ import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
 describe('admin overview to-do counts', () => {
-  function setup(mallFails = false) {
+  function setup(mallFails = false, health?: unknown) {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
       { provide: CommerceAdminApi, useValue: {
         orders: async () => [
@@ -20,6 +20,7 @@ describe('admin overview to-do counts', () => {
           { kind: 'service', order_status: '已成立', payment_status: '已付款' },
         ],
         refunds: async () => [{ status: 'requested' }, { status: 'approved' }],
+        ...(health ? { health: async () => health } : {}),
       } },
       { provide: PointsMallCheckoutApi, useValue: { list: () => (mallFails ? throwError(() => new Error('x')) : of({ data: [{}, {}, {}] })) } },
     ] });
@@ -48,5 +49,17 @@ describe('admin overview to-do counts', () => {
     const counts = Object.fromEntries(f.componentInstance.todos().map((t) => [t.key, t.count]));
     expect(counts['mall']).toBe('—');
     expect('bookings' in counts).toBe(false);
+  });
+
+  it('shows 系統狀態需要處理 when the background worker stopped or the LINE quota is nearly used, and nothing when fine', async () => {
+    const bad = setup(false, { worker: { state: 'stale', at: '2026-12-09T01:00:00Z' }, line: { enabled: true, used: 170, limit: 200 } });
+    bad.f.detectChanges(); await flush(); bad.f.detectChanges();
+    const alert = bad.f.nativeElement.querySelector('.health-alert');
+    expect(alert.textContent).toContain('背景排程超過 10 分鐘沒有運作');
+    expect(alert.textContent).toContain('LINE 本月已用 170 / 200 則，即將用完。');
+    TestBed.resetTestingModule();
+    const fine = setup(false, { worker: { state: 'ok' }, line: { enabled: true, used: 20, limit: 200 } });
+    fine.f.detectChanges(); await flush(); fine.f.detectChanges();
+    expect(fine.f.nativeElement.querySelector('.health-alert')).toBeNull();
   });
 });

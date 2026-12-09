@@ -29,6 +29,14 @@ router.get(
   '/:id/shipments',
   s.run(async (req) => (await s.detail(req.params.id, req.user.id)).shipments),
 );
+// 綠界物流: the pickup store closed and the member picked another one on the store map.
+router.post(
+  '/:id/logistics/store',
+  s.run((req) => {
+    if (!/^[1-9]\d{0,9}$/.test(String(req.params.id))) s.fail('找不到訂單', 404);
+    return require('../services/ecpay-orders').changeStore(s.pool, Number(req.params.id), req.body, { userId: req.user.id });
+  }),
+);
 router.put(
   '/:id/status',
   s.run((req) => s.status(req.params.id, req.body, req.user.id)),

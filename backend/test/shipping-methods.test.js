@@ -19,17 +19,20 @@ function methodsTable() {
     async query(sql, a = []) {
       if (sql.startsWith('INSERT INTO shipping_methods')) {
         if (rows.some((r) => r.code === a[0])) throw Object.assign(Error('dup'), { code: 'ER_DUP_ENTRY' });
-        rows.push({ id: id++, code: a[0], label: a[1], destination: a[2], fee: a[3], for_general: a[4], for_points_mall: a[5],
+        const sub = sql.includes('ecpay_subtype') ? a.splice(3, 1)[0] : null;
+        rows.push({ id: id++, code: a[0], label: a[1], destination: a[2], ecpay_subtype: sub, fee: a[3], for_general: a[4], for_points_mall: a[5],
           is_active: a[6], sort_order: a[7], version: 1 });
         return [{ affectedRows: 1 }];
       }
       if (sql.startsWith('UPDATE shipping_methods')) {
+        const sub = sql.includes('ecpay_subtype=?') ? { ecpay_subtype: a.splice(6, 1)[0] } : {};
         const r = rows.find((x) => x.code === a[6] && String(x.version) === a[7]);
         if (!r) return [{ affectedRows: 0 }];
-        Object.assign(r, { label: a[0], fee: a[1], for_general: a[2], for_points_mall: a[3], is_active: a[4], sort_order: a[5], version: r.version + 1 });
+        Object.assign(r, sub, { label: a[0], fee: a[1], for_general: a[2], for_points_mall: a[3], is_active: a[4], sort_order: a[5], version: r.version + 1 });
         return [{ affectedRows: 1 }];
       }
       if (sql.startsWith('SELECT 1 AS ok')) return [rows.filter((r) => r.code === a[0])];
+      if (sql.startsWith('SELECT destination FROM')) return [rows.filter((r) => r.code === a[0])];
       if (sql.includes('FROM shipping_methods')) {
         let out = [...rows];
         if (sql.includes('code=?')) out = out.filter((r) => r.code === a[0]);
@@ -48,7 +51,7 @@ const body = (extra = {}) => ({ code: 'home', label: '宅配', destination: 'add
 test('admin creates methods with validated code, label, fee, destination and channels', async () => {
   const t = methodsTable();
   const m = await S.create(t, body());
-  assert.deepEqual(m, { code: 'home', label: '宅配', destination: 'address', fee: '130.00', forGeneral: true,
+  assert.deepEqual(m, { code: 'home', label: '宅配', destination: 'address', fee: '130.00', ecpaySubtype: null, forGeneral: true,
     forPointsMall: true, active: true, sortOrder: 3, version: '1' });
   for (const [bad, code] of [
     [{ code: 'Home' }, 'SHIPPING_METHOD_CODE_INVALID'], [{ code: 'x' }, 'SHIPPING_METHOD_CODE_INVALID'],
@@ -85,6 +88,29 @@ test('checkout reads only active methods for its channel; deactivation hides wit
   assert.deepEqual(await S.databaseSource('general').list(t), [{ code: 'seven_eleven', label: '7-11', fee: '60.00', destination: 'store' }]);
   assert.equal(await S.find(t, "x' OR 1=1 --", 'general'), null);
   assert.throws(() => S.databaseSource('both'), { code: 'SHIPPING_CHANNEL_INVALID' });
+});
+
+test('綠界物流: a method links to a service matching its destination; checkout sees it only while switched on', async () => {
+  const t = methodsTable();
+  const seven = await S.create(t, body({ code: 'seven', label: '7-11', destination: 'store', fee: 60, ecpaySubtype: 'UNIMARTC2C' }));
+  assert.equal(seven.ecpaySubtype, 'UNIMARTC2C');
+  await assert.rejects(S.create(t, body({ code: 'bad_1', destination: 'store', ecpaySubtype: 'TCAT' })), { code: 'SHIPPING_METHOD_INVALID' });
+  await assert.rejects(S.create(t, body({ code: 'bad_2', ecpaySubtype: 'FAMIC2C' })), { code: 'SHIPPING_METHOD_INVALID' });
+  await assert.rejects(S.create(t, body({ code: 'bad_3', ecpaySubtype: 'OKMARTC2C' })), { code: 'SHIPPING_METHOD_INVALID' });
+  await S.create(t, body());
+  const edit = { label: '宅配', fee: 130, forGeneral: true, forPointsMall: true, active: true, sortOrder: 3 };
+  await assert.rejects(S.update(t, 'home', { ...edit, ecpaySubtype: 'HILIFEC2C', expectedVersion: '1' }), { code: 'SHIPPING_METHOD_INVALID' });
+  assert.equal((await S.update(t, 'home', { ...edit, ecpaySubtype: 'TCAT', expectedVersion: '1' })).ecpaySubtype, 'TCAT');
+  assert.equal((await S.update(t, 'home', { ...edit, expectedVersion: '2' })).ecpaySubtype, 'TCAT', 'left out = unchanged');
+  assert.equal((await S.update(t, 'home', { ...edit, ecpaySubtype: null, expectedVersion: '3' })).ecpaySubtype, null);
+  const saved = { ...process.env };
+  try {
+    assert.equal((await S.databaseSource('general').list(t))[0].ecpay, undefined, 'closed: plain store method');
+    Object.assign(process.env, { ECPAY_LOGISTICS_ENABLED: 'true', ECPAY_LOGISTICS_ENV: 'stage', ECPAY_LOGISTICS_MERCHANT_ID: '2000933',
+      ECPAY_LOGISTICS_HASH_KEY: 'XBERn1YOvpM9nfZc', ECPAY_LOGISTICS_HASH_IV: 'h1ONHk4P4yqbl5LK', ECPAY_LOGISTICS_API_BASE: 'https://api.example.test',
+      ECPAY_SENDER_NAME: '測試寄件', ECPAY_SENDER_CELLPHONE: '0912345678', ECPAY_SENDER_ZIP: '100', ECPAY_SENDER_ADDRESS: '臺北市中正區測試路一號' });
+    assert.equal((await S.databaseSource('general').list(t))[0].ecpay, 'UNIMARTC2C');
+  } finally { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; }
 });
 
 // ---------- general-product quotes and orders in 'methods' mode ----------
