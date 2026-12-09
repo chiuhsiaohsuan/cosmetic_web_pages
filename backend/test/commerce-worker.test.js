@@ -52,6 +52,12 @@ test('LINE adapter has one fixed API endpoint, no redirects, bounded timeout and
  await sender.send({to:'U'+'a'.repeat(32),event:{provider_key:'11111111-1111-4111-8111-111111111111'},payload:{text:'Synthetic'}});assert.equal(calls,1);
  assert.throws(()=>createLineSender({token:'x',siteUrl:'https://example.invalid/',approved:false}));
 });
+test('LINE 429 (monthly quota) is a definite rejection; 408/409/5xx stay uncertain',async()=>{
+ for(const [status,rejected] of [[429,true],[400,true],[408,false],[409,false],[500,false]]){
+  const sender=createLineSender({token:'synthetic-token',approved:true,siteUrl:'https://example.invalid/',fetchImpl:async()=>({ok:false,status})});
+  await assert.rejects(sender.send({to:'U'+'a'.repeat(32),event:{provider_key:'11111111-1111-4111-8111-111111111111'},payload:{text:'Synthetic'}}),e=>e.definitelyRejected===rejected);
+ }
+});
 test('appointment and booking notifications link to booking progress, not payment or catalogues',async()=>{
  for(const kind of ['appointment_confirmed','appointment_reminder','appointment_cancelled','booking_request_received']){
   const sender=createLineSender({token:'synthetic-token',approved:true,siteUrl:'https://example.invalid/',fetchImpl:async(_,options)=>{assert.ok(JSON.parse(options.body).messages[0].text.endsWith('https://example.invalid/member/booking'));return {ok:true};}});
