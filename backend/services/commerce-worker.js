@@ -58,6 +58,8 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
    }
    if(event.kind==='appointment_reminder')await require('./commerce-notifications').recordInApp(c,{userId:event.user_id,kind:event.kind,eventKey:event.event_key,appointmentId:event.appointment_id,details:typeof event.payload==='string'?JSON.parse(event.payload):event.payload});
    let to=null;
+   // Kinds not listed in COMMERCE_LINE_KINDS stay in-app only (monthly LINE quota).
+   if(sender.mode==='line'&&!require('./commerce-line-kinds').pushesToLine(env,event.kind))return suppress('line_kind_off');
    if(sender.mode==='line'){
     const [[binding]]=await c.query('SELECT line_user_id,notifications_enabled,consent_at,blocked,friendship_confirmed_at FROM line_bindings WHERE user_id=?',[event.user_id]);
     if(!binding||!/^U[a-f0-9]{32}$/.test(binding.line_user_id||'')||!binding.notifications_enabled||!binding.consent_at||binding.blocked||!binding.friendship_confirmed_at)return suppress('line_not_consented_or_not_friend');to=binding.line_user_id;

@@ -39,6 +39,13 @@ test('refund-in-progress defers the reminder instead of discarding it or calling
 test('LINE requires friendship and opt-in; missing friendship never invokes the sender',async()=>{
  const f=fixture({mode:'line',friend:false});assert.equal((await f.worker.dispatchOne()).reason,'line_not_consented_or_not_friend');assert.equal(f.state.sends,0);
 });
+test('kinds outside COMMERCE_LINE_KINDS stay in-app only: LINE is not called and the binding is not read',async()=>{
+ const f=fixture({mode:'line'});Object.assign(f.state.event,{kind:'shipment_updated',appointment_id:null,appointment_version:null});
+ const r=await f.worker.dispatchOne();assert.equal(r.status,'suppressed');assert.equal(r.reason,'line_kind_off');assert.equal(f.state.sends,0);
+ assert.ok(!f.state.queries.some(q=>q.startsWith('SELECT line_user_id')));
+ const all=fixture({mode:'line'});all.options.env.COMMERCE_LINE_KINDS='all';Object.assign(all.state.event,{kind:'shipment_updated',appointment_id:null,appointment_version:null});
+ assert.equal((await createWorker(all.options).dispatchOne()).status,'sent');
+});
 test('network uncertainty and stale processing become UNKNOWN without automatic resend',async()=>{
  const f=fixture({throwSend:true});assert.equal((await f.worker.dispatchOne()).status,'unknown');assert.equal((await f.worker.dispatchOne()).status,'halted');assert.equal(f.state.sends,1);
  const stale=fixture({stale:true});assert.equal((await stale.worker.dispatchOne()).status,'unknown');assert.equal(stale.state.sends,0);
