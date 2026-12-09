@@ -21,7 +21,7 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
   const due=await transaction(async c=>(await scoped(c,"SELECT t.order_id FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id WHERE t.payment_due_at<=? AND t.reported_at IS NULL AND o.payment_status='未付款' AND o.order_status='待付款' ORDER BY t.order_id LIMIT 50",[P.sqlDate(at)],'o.user_id'))[0]);
   for(const row of due){const value=await transaction(async c=>{
    const {order,terms}=await S.locked(c,row.order_id);if(!owned(order.user_id))throw Error('Worker scope mismatch');if(order.payment_status!=='未付款'||order.order_status!=='待付款'||terms.reported_at||new Date(P.fromSql(terms.payment_due_at))>at)return {skipped:true};
-   if(terms.kind==='physical')await require('./sku-orders').cancel(c,String(order.user_id),String(order.id),{reason:'當日匯款期限已過，未申報付款'},{key:'commerce-expiry-order-'+order.id,systemExpiry:true,expiryAt:at,notificationEnv:{COMMERCE_RELEASE_ENABLED:'true',IN_APP_NOTIFICATIONS_ENABLED:'true'}});
+   if(terms.kind==='physical')await require('./sku-orders').cancel(c,String(order.user_id),String(order.id),{reason:'當日匯款期限已過，未回報付款'},{key:'commerce-expiry-order-'+order.id,systemExpiry:true,expiryAt:at,notificationEnv:{COMMERCE_RELEASE_ENABLED:'true',IN_APP_NOTIFICATIONS_ENABLED:'true'}});
    else{await c.query("UPDATE orders SET order_status='已取消',cancel_reason='付款逾期',cancelled_at=? WHERE id=?",[P.sqlDate(at),order.id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[order.id]);await require('./commerce-notifications').enqueue(c,{userId:order.user_id,kind:'order_cancelled',eventKey:'order:'+order.id+':cancelled'});}
    return {orderId:String(order.id)};
   });result.expiredOrders.push(value);}
@@ -57,20 +57,22 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
     }
    }
    if(event.kind==='appointment_reminder')await require('./commerce-notifications').recordInApp(c,{userId:event.user_id,kind:event.kind,eventKey:event.event_key,appointmentId:event.appointment_id,details:typeof event.payload==='string'?JSON.parse(event.payload):event.payload});
-   let to=null;
+   let to=null,message=null;
    // Kinds not listed in COMMERCE_LINE_KINDS stay in-app only (monthly LINE quota).
    if(sender.mode==='line'&&!require('./commerce-line-kinds').pushesToLine(env,event.kind))return suppress('line_kind_off');
    if(sender.mode==='line'){
     const [[binding]]=await c.query('SELECT line_user_id,notifications_enabled,consent_at,blocked,friendship_confirmed_at FROM line_bindings WHERE user_id=?',[event.user_id]);
     if(!binding||!/^U[a-f0-9]{32}$/.test(binding.line_user_id||'')||!binding.notifications_enabled||!binding.consent_at||binding.blocked||!binding.friendship_confirmed_at)return suppress('line_not_consented_or_not_friend');to=binding.line_user_id;
+    // The full LINE message (order, goods, amount, parcel), read before the claim; null = the short sentence.
+    message=await require('./commerce-line-message').lineMessage(c,event,typeof event.payload==='string'?JSON.parse(event.payload):event.payload);
    }
    const [claimed]=await c.query("UPDATE commerce_notifications SET status='processing',not_before=? WHERE id=? AND status='pending'",[P.sqlDate(at),event.id]);
    if(claimed.affectedRows!==1)throw Object.assign(Error('Notification claim was not confirmed'),{code:'NOTICE_CLAIM_UNCONFIRMED',retryAllowed:false});
-   return {event,to};
+   return {event,to,message};
   });
   if(!claim||!claim.event){if(claim?.status==='unknown')halted=true;return claim||{status:'idle'};}
   let status=sender.mode==='mock'?'mock_sent':'sent';
-  try{await sender.send({to:claim.to,event:claim.event,payload:typeof claim.event.payload==='string'?JSON.parse(claim.event.payload):claim.event.payload});}catch(e){status=e.definitelyRejected===true?'failed':'unknown';}
+  try{await sender.send({to:claim.to,event:claim.event,message:claim.message,payload:typeof claim.event.payload==='string'?JSON.parse(claim.event.payload):claim.event.payload});}catch(e){status=e.definitelyRejected===true?'failed':'unknown';}
   try{await transaction(async c=>{
    const [saved]=await c.query('UPDATE commerce_notifications SET status=?,finished_at=? WHERE id=? AND status=\'processing\'',[status,P.sqlDate(now()),claim.event.id]);
    if(saved.affectedRows!==1)throw Object.assign(Error('Notification delivery status was not confirmed'),{code:'NOTICE_RESULT_UNCONFIRMED'});
@@ -82,9 +84,10 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
 function createLineSender({token,fetchImpl=globalThis.fetch,siteUrl,approved=false}){
  if(!approved||typeof token!=='string'||!token||typeof fetchImpl!=='function')throw Error('Approved explicit LINE credentials required');
  const site=new URL(siteUrl);if(site.protocol!=='https:'||site.username||site.password||site.pathname!=='/'||site.search||site.hash)throw Error('Approved HTTPS site required');
- return {mode:'line',async send({to,event,payload}){
+ return {mode:'line',async send({to,event,payload,message=null}){
   const path=event.kind?.startsWith('redemption_')?'/member/points/redemptions':event.kind?.startsWith('points_')?'/member/points':event.kind?.startsWith('booking_request_')||event.kind?.startsWith('appointment_')?'/member/booking':event.kind==='email_changed'?'/member/profile':'/orders';
-  const text=String(payload.text)+'\n'+new URL(path,site).href;
+  // A full message ends with its own link label; otherwise the short sentence is followed by the page for its kind.
+  const text=message?message.lines.join('\n')+'\n\n'+message.linkLabel+'：'+new URL(message.path,site).href:String(payload.text)+'\n'+new URL(path,site).href;
   const response=await fetchImpl('https://api.line.me/v2/bot/message/push',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','X-Line-Retry-Key':event.provider_key},body:JSON.stringify({to,messages:[{type:'text',text}]})});
   // 429 = LINE refused (monthly quota or rate limit): not delivered, so mark failed instead of halting the worker.
   if(!response.ok)throw Object.assign(Error('LINE delivery not acknowledged'),{definitelyRejected:response.status>=400&&response.status<500&&![408,409].includes(response.status)});

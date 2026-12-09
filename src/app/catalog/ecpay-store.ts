@@ -20,7 +20,6 @@ export function logisticsNameOk(name: string): boolean {
   return width >= 4 && width <= 10;
 }
 export const logisticsPhoneOk = (phone: string) => /^09\d{8}$/.test(phone.replace(/[\s-]/g, ''));
-export const LOGISTICS_NAME_HINT = '物流規定：姓名須為 2～5 個中文字或 4～10 個英文字母，不可含數字或符號；手機須為 09 開頭的 10 碼。';
 
 export function mapUrl(service: EcpayService, mobile: boolean): string {
   return `${environment.apiUrl}/logistics/ecpay/map?service=${encodeURIComponent(service)}${mobile ? '&mobile=1' : ''}`;

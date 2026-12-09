@@ -36,7 +36,7 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         label: '付款核對',
         path: '/admin/payments',
         icon: 'check',
-        description: '確認會員匯款或退回申報',
+        description: '確認會員匯款或退回匯款回報',
       },
       {
         label: '退款審核',

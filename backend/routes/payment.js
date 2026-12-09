@@ -9,8 +9,8 @@ router.post(
       if (req.paymentAmountLexicalValid === false) s.fail('Invalid payment amount format', 400);
       const b = req.body,
         o = await s.locked(c, b.order_id, req.user.id);
-      if (o.payment_method === 'points') s.fail('點數兌換訂單不開放匯款申報', 409);
-      if (o.payment_method === 'cash_on_delivery') s.fail('貨到付款訂單不需申報銀行匯款', 409);
+      if (o.payment_method === 'points') s.fail('點數兌換訂單不開放匯款回報', 409);
+      if (o.payment_method === 'cash_on_delivery') s.fail('貨到付款訂單不需回報銀行匯款', 409);
       if (
         typeof b.payer_name !== 'string' ||
         !b.payer_name.trim() ||
@@ -20,7 +20,7 @@ router.post(
       )
         s.fail('付款資料或金額錯誤');
       if (o.order_status !== '待付款' || o.payment_status !== '未付款')
-        s.fail('此訂單不可重複申報付款', 409);
+        s.fail('此訂單不可重複回報付款', 409);
       const [r] = await c.query(
         "INSERT INTO payments (order_id,payer_name,account_last5,amount,status) VALUES (?,?,?,?,'待確認')",
         [o.id, b.payer_name, b.account_last5, M.formatCents(M.parseMoneyToCents(o.total_amount))],

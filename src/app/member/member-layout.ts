@@ -19,7 +19,7 @@ const POINTS_MALL_PAGE={url:'/points-mall',label:'點數商城',description:'以
 @Component({selector:'app-member-layout',imports:[RouterOutlet,RouterLink,RouterLinkActive],host:{class:'member-surface'},template:`
  @if(guest()){
  <div class="member-shell guest-shell"><div class="member-workspace">
-  <p class="guest-banner" role="note">您正以<strong>訪客身分</strong>查看訂單。日後可用確認信中的「查看訂單與申報匯款」連結回到這裡。<a routerLink="/register">加入會員</a>，下次購物享會員價與點數回饋。</p>
+  <p class="guest-banner" role="note">您正以<strong>訪客身分</strong>查看訂單。日後可用確認信中的「查看訂單與回報匯款」連結回到這裡。<a routerLink="/register">加入會員</a>，下次購物享會員價與點數回饋。</p>
   @if(visible()){<router-outlet />}@else{<div class="member-state" role="status">登入身分已變更，正在重新確認。</div>}
  </div></div>
  } @else {

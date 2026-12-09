@@ -19,7 +19,7 @@
     } @else if (!rows().length) {
       <p class="empty">{{ filter() === 'reported' ? '目前沒有待核對的匯款。' : filter() === 'waiting' ? '沒有等待匯款的訂單。' : '尚無已收款訂單。' }}</p>
     } @else {
-      <div class="row-cols" aria-hidden="true"><span>訂單</span><span>類型</span><span>收件人</span><span>金額</span><span>{{ filter() === 'paid' ? '入帳時間' : '申報 / 期限' }}</span><span></span></div>
+      <div class="row-cols" aria-hidden="true"><span>訂單</span><span>類型</span><span>收件人</span><span>金額</span><span>{{ filter() === 'paid' ? '入帳時間' : '回報 / 期限' }}</span><span></span></div>
       <ul class="rows">
         @for (o of rows(); track o.order_id) {
           <li [class.open]="openId() === '' + o.order_id">
@@ -30,7 +30,7 @@
               <span class="amount">NT$ {{ o.total_amount | number:'1.0-0' }}</span>
               <span class="when">
                 @if (filter() === 'paid') { {{ o.bank_received_at | date:'MM/dd HH:mm':'+0800' }} }
-                @else if (o.reported_at) { 申報 {{ o.reported_at | date:'MM/dd HH:mm':'+0800' }} }
+                @else if (o.reported_at) { 回報 {{ o.reported_at | date:'MM/dd HH:mm':'+0800' }} }
                 @else { 期限 {{ o.payment_due_at | date:'MM/dd HH:mm':'+0800' }} }
                 @if (filter() !== 'paid' && overdue(o)) { <span class="tag warn">已逾期</span> }
               </span>
@@ -51,7 +51,7 @@
                       <p class="muted">訂單金額 NT$ {{ detail()!.order.total_amount | number:'1.0-0' }}，付款期限 {{ detail()!.order.payment_due_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</p>
                     </div>
                     <div>
-                      <h3>會員匯款申報</h3>
+                      <h3>會員匯款回報</h3>
                       @for (p of detail()!.payments; track p.id) {
                         <dl class="facts">
                           <dt>匯款人</dt><dd>{{ p.payer_name }}</dd>
@@ -59,7 +59,7 @@
                           <dt>金額</dt><dd>NT$ {{ p.amount | number:'1.0-0' }}</dd>
                           <dt>狀態</dt><dd>{{ p.status }}</dd>
                         </dl>
-                      } @empty { <p class="muted">會員尚未申報匯款。</p> }
+                      } @empty { <p class="muted">會員尚未回報匯款。</p> }
                     </div>
                   </div>
                   @if (filter() !== 'paid') {
@@ -72,8 +72,8 @@
                       </form>
                       @if (o.reported_at) {
                         <form class="action-box" (ngSubmit)="reject()">
-                          <h3>退回申報</h3>
-                          <label>原因（會員看得到）<input name="reason" [(ngModel)]="rejectReason" maxlength="200" placeholder="例如：查無此筆入帳，請確認後重新申報" /></label>
+                          <h3>退回匯款回報</h3>
+                          <label>原因（會員看得到）<input name="reason" [(ngModel)]="rejectReason" maxlength="200" placeholder="例如：查無此筆入帳，請確認後重新回報" /></label>
                           <button type="submit" class="danger-outline" [disabled]="busy()">退回</button>
                         </form>
                       }

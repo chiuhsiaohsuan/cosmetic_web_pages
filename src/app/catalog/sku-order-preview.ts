@@ -63,7 +63,7 @@ import { GuestCheckoutService } from '../services/guest-checkout';
               {{ r.total | number: '1.0-0' }}
             </p>
             @if (r.paymentDueAt) {
-              <p>請於當日付款期限前匯款。<a routerLink="/member/commerce">查看付款期限、申報匯款與退款</a></p>
+              <p>請於當日付款期限前匯款。<a routerLink="/member/commerce">查看付款期限、回報匯款與退款</a></p>
             } @else { <p>取消不代表退款完成；舊版訂單退款請聯繫客服。</p> }
             @for (i of details()?.items || []; track i.orderItemId) {
               <div class="snapshot">

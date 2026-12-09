@@ -40,7 +40,7 @@ const MESSAGES: Record<string, string> = {
   POINTS_DELIVERY_INVALID: '請選擇有效的配送方式。',
   POINTS_CHECKOUT_CONFLICT: '訂單狀態已變更，已重新讀取最新資料。', POINTS_ORDER_NOT_FOUND: '找不到此訂單。', POINTS_MALL_NOT_FOUND: '找不到此訂單。',
   POINTS_ORDER_TERMINAL: '訂單已出貨或已結束，無法再執行此操作。',
-  POINTS_MALL_PAYMENT_DEADLINE_PASSED: '匯款申報期限已到，無法提交。', POINTS_MALL_PAYMENT_NOT_DUE: '尚未到期，不能逾期關閉。',
+  POINTS_MALL_PAYMENT_DEADLINE_PASSED: '匯款回報期限已到，無法提交。', POINTS_MALL_PAYMENT_NOT_DUE: '尚未到期，不能逾期關閉。',
   POINTS_MALL_PAYMENT_DETAILS_INVALID: '匯款金額、時間或帳號末五碼不正確。', POINTS_MALL_TIME_INVALID: '時間不正確，請確認匯款時間不晚於現在。',
   POINTS_MALL_TRANSFER_MANUAL_REVIEW_REQUIRED: '匯款時間須介於訂單成立與匯款期限之間，且不可晚於現在；請修正時間，若確實如此請聯絡客服。',
   POINTS_MALL_PAYMENT_MANUAL_REVIEW_REQUIRED: '此訂單需由管理員核帳，無法直接取消。',

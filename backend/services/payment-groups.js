@@ -146,7 +146,7 @@ async function rejectReport(c, actor, groupId, reason, now = new Date()) {
   const { cash, mall } = await load(c, actor, groupId);
   const orders = [];
   for (const r of cash) if (r.order.payment_status === '待確認') orders.push(await O.rejectReport(c, actor, r.id, reason, now));
-  if (!orders.length && !mall.length) P.fail('PAYMENT_STATE_INVALID', '沒有待核對的付款申報', 409);
+  if (!orders.length && !mall.length) P.fail('PAYMENT_STATE_INVALID', '沒有待核對的付款回報', 409);
   return { groupId: String(groupId), status: 'rejected', orders, mallRejects: mall };
 }
 

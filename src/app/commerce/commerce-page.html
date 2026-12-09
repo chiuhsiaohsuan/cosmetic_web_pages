@@ -39,7 +39,7 @@
       <section class="care-story">
         @if(service.contentLayout){<app-product-content class="sf-content" [layout]="service.contentLayout" [images]="images(service)" [name]="service.name" [showAttributes]="false" />}
         <div class="care-steps-block"><p class="care-eyebrow">HOW TO BOOK</p><h2>購買之後，如何預約？</h2>
-          <ol class="care-steps"><li><span>01</span><strong>加入購物車並結帳</strong><p>在購物車確認聯絡資料，建立療程訂單。</p></li><li><span>02</span><strong>匯款並等候核對</strong><p>依訂單資訊匯款並申報，服務人員確認收款。</p></li><li><span>03</span><strong>線上選擇時段</strong><p>到會員中心「我的療程」申請時段，等候服務人員確認。</p></li></ol>
+          <ol class="care-steps"><li><span>01</span><strong>加入購物車並結帳</strong><p>在購物車確認聯絡資料，建立療程訂單。</p></li><li><span>02</span><strong>匯款並等候核對</strong><p>依訂單資訊匯款並回報，服務人員確認收款。</p></li><li><span>03</span><strong>線上選擇時段</strong><p>到會員中心「我的療程」申請時段，等候服務人員確認。</p></li></ol>
         </div>
       </section>
     } @else if(!busy() && capabilities()?.enabled && !error()) {<section class="service-unavailable" role="status"><h1>此療程目前未開放</h1><p>療程可能已下架，請返回列表查看目前開放的項目。</p><a routerLink="/services">返回療程列表 →</a></section>}
@@ -60,7 +60,7 @@
     </div>
   } @else {
   <header class="page-header"><div><h1>{{ admin() ? '付款、退款與療程管理' : catalogMode() ? '探索療程' : '我的訂單' }}</h1>
-  <p>{{ admin() ? '核款、預約與退款分區處理。請先選擇工作項目，再核對最新資料。' : catalogMode() ? '選擇適合您的療程，完成匯款核對後即可申請預約。' : '查看商品與療程訂單，在訂單明細中辦理匯款申報與退款。' }}</p>@if(!admin()){<a [routerLink]="catalogMode() ? '/orders' : '/member/booking'">{{catalogMode() ? '查看我的訂單 →' : '查看療程預約進度 →'}}</a>}</div>@if(admin()){<a class="admin-secondary-link" routerLink="/admin/readiness">返回進階工作區</a>}</header>
+  <p>{{ admin() ? '核款、預約與退款分區處理。請先選擇工作項目，再核對最新資料。' : catalogMode() ? '選擇適合您的療程，完成匯款核對後即可申請預約。' : '查看商品與療程訂單，在訂單明細中辦理匯款回報與退款。' }}</p>@if(!admin()){<a [routerLink]="catalogMode() ? '/orders' : '/member/booking'">{{catalogMode() ? '查看我的訂單 →' : '查看療程預約進度 →'}}</a>}</div>@if(admin()){<a class="admin-secondary-link" routerLink="/admin/readiness">返回進階工作區</a>}</header>
   }
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (notice()) { <p role="status">{{ notice() }}</p> }
@@ -80,7 +80,7 @@
       </div>
       </div>
       @if (quote(); as q) {
-        <section id="service-quote" class="service-quote"><p class="service-eyebrow">YOUR SELECTED CARE</p><h2>{{ q.name }}</h2><p>應付金額：NT$ {{ q.pricing.total | number:'1.0-0' }}，療程不收運費。</p><p>確認資料後建立訂單，再依訂單資訊完成匯款申報。此處不會線上扣款，也尚未保留預約時段。</p>
+        <section id="service-quote" class="service-quote"><p class="service-eyebrow">YOUR SELECTED CARE</p><h2>{{ q.name }}</h2><p>應付金額：NT$ {{ q.pricing.total | number:'1.0-0' }}，療程不收運費。</p><p>確認資料後建立訂單，再依訂單資訊完成匯款回報。此處不會線上扣款，也尚未保留預約時段。</p>
           <form class="service-order-form" (ngSubmit)="buy()">
           <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
           <label><span class="field-label">姓名<span class="req" aria-hidden="true">*</span></span><input name="name" [(ngModel)]="name" maxlength="50" autocomplete="name" required /></label><label><span class="field-label">電話<span class="req" aria-hidden="true">*</span></span><input name="phone" [(ngModel)]="phone" type="tel" inputmode="tel" maxlength="10" autocomplete="tel" required pattern="0[0-9]{8,9}" title="請輸入 09 開頭手機或含區碼市話，例如 0912345678" /></label><label><span class="field-label">Email<span class="req" aria-hidden="true">*</span></span><input name="email" [(ngModel)]="email" type="email" maxlength="254" autocomplete="email" required /></label>
@@ -123,7 +123,7 @@
               <button type="button" class="detail-close" (click)="closeDetail()" aria-label="關閉訂單明細"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>關閉</button></header>
             <dl class="detail-summary">
               <div><dt>訂單建立</dt><dd>{{ d.order.created_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</dd></div>
-              @if (d.order.reported_at) { <div><dt>匯款申報</dt><dd>{{ d.order.reported_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</dd></div> }
+              @if (d.order.reported_at) { <div><dt>匯款回報</dt><dd>{{ d.order.reported_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</dd></div> }
               <div><dt>商品金額</dt><dd>NT$ {{ d.order.goods_paid | money }}</dd></div>
               <div><dt>運費</dt><dd>{{ +d.order.shipping_paid > 0 ? 'NT$ ' + (d.order.shipping_paid | money) : '免運' }}</dd></div>
               @if (orderPromotion(d); as op) { <div><dt>滿額優惠</dt><dd>{{ op.name }}{{ +op.discount > 0 ? '（−NT$ ' + (op.discount | money) + '）' : '' }}{{ op.freeShipping ? '・免運' : '' }}</dd></div> }
@@ -155,15 +155,15 @@
               } @else { <p class="hint">正在讀取配送資訊…</p> }
             }
             @if (d.payment_group; as g) {
-              <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong><p>此訂單與訂單 {{ otherOrders(g, d.order.order_id) }} 是同一次結帳建立的，請<strong>一次匯款合計 NT$ {{ g.total | number:'1.0-0' }}</strong>，申報一次即可；確認收款後所有訂單會一起更新。</p>@if (g.parts) {<ul class="group-parts">@for (p of g.parts; track p.orderId) {<li>#{{ p.orderId }} {{ p.kind === 'points_shipping' ? '點數兌換運費' : '訂單金額' }} NT$ {{ p.amount | number:'1.0-0' }}</li>}</ul>}</div>
+              <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong><p>此訂單與訂單 {{ otherOrders(g, d.order.order_id) }} 是同一次結帳建立的，請<strong>一次匯款合計 NT$ {{ g.total | number:'1.0-0' }}</strong>，回報一次即可；確認收款後所有訂單會一起更新。</p>@if (g.parts) {<ul class="group-parts">@for (p of g.parts; track p.orderId) {<li>#{{ p.orderId }} {{ p.kind === 'points_shipping' ? '點數兌換運費' : '訂單金額' }} NT$ {{ p.amount | number:'1.0-0' }}</li>}</ul>}</div>
             }
             @if (d.order.payment_status === '未付款' && d.order.order_status === '待付款' && !admin()) {
-              <h3>匯款申報{{ d.payment_group ? '（合併匯款）' : '' }}</h3><p style="white-space:pre-line">{{ cap.bankTransferInstructions || '匯款資訊尚未設定，請聯繫客服確認，勿自行匯款。' }}</p><form class="transfer-report-form" (ngSubmit)="d.payment_group ? reportGroup(d.payment_group.groupId) : report(d.order.order_id)"><p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p><label><span class="field-label">匯款金額<span class="req" aria-hidden="true">*</span></span><input name="amount" [(ngModel)]="amount" inputmode="numeric" required pattern="[1-9][0-9]*" title="請輸入整數金額，例如 1500" /></label><label><span class="field-label">匯款人<span class="req" aria-hidden="true">*</span></span><input name="payerName" [(ngModel)]="payerName" maxlength="50" required /></label><label><span class="field-label">帳號末五碼<span class="req" aria-hidden="true">*</span></span><input name="accountLast5" [(ngModel)]="accountLast5" maxlength="5" inputmode="numeric" required pattern="[0-9]{5}" title="請輸入 5 位數字" /></label>@if (mallParts(d.payment_group).length) {<label><span class="field-label">匯款時間（台北）<span class="req" aria-hidden="true">*</span></span><input name="transferredAt" type="datetime-local" [(ngModel)]="transferredAt" required /></label>}<button type="submit" [disabled]="busy() || unknown()">送出核對資料</button></form>
+              <h3>匯款回報{{ d.payment_group ? '（合併匯款）' : '' }}</h3><p style="white-space:pre-line">{{ cap.bankTransferInstructions || '匯款資訊尚未設定，請聯繫客服確認，勿自行匯款。' }}</p><form class="transfer-report-form" (ngSubmit)="d.payment_group ? reportGroup(d.payment_group.groupId) : report(d.order.order_id)"><p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p><label><span class="field-label">匯款金額<span class="req" aria-hidden="true">*</span></span><input name="amount" [(ngModel)]="amount" inputmode="numeric" required pattern="[1-9][0-9]*" title="請輸入整數金額，例如 1500" /></label><label><span class="field-label">匯款人<span class="req" aria-hidden="true">*</span></span><input name="payerName" [(ngModel)]="payerName" maxlength="50" required /></label><label><span class="field-label">帳號末五碼<span class="req" aria-hidden="true">*</span></span><input name="accountLast5" [(ngModel)]="accountLast5" maxlength="5" inputmode="numeric" required pattern="[0-9]{5}" title="請輸入 5 位數字" /></label>@if (mallParts(d.payment_group).length) {<label><span class="field-label">匯款時間（台北）<span class="req" aria-hidden="true">*</span></span><input name="transferredAt" type="datetime-local" [(ngModel)]="transferredAt" required /></label>}<button type="submit" [disabled]="busy() || unknown()">送出核對資料</button></form>
             }
             @if (admin() && d.order.payment_status !== '已付款' && d.order.order_status === '待付款') {
               <form class="inline-action-form" (ngSubmit)="confirm(d.order.order_id)"><label><span class="field-label">銀行實際入帳時間（台北時間，含秒，不是核帳時間）<span class="req" aria-hidden="true">*</span></span><input name="bankReceivedAt" type="datetime-local" step="1" [(ngModel)]="bankReceivedAt" required /></label><button type="submit" [disabled]="busy() || unknown()" aria-describedby="payment-confirm-feedback">確認已收款</button></form>
               <p id="payment-confirm-feedback" class="error">{{ error() }}</p>
-              @if (d.order.payment_status === '待確認') { <form class="inline-action-form" (ngSubmit)="rejectPayment(d.order.order_id)"><label><span class="field-label">未核對成功原因<span class="req" aria-hidden="true">*</span></span><input name="paymentRejectReason" [(ngModel)]="paymentRejectReason" maxlength="255" required /></label><button type="submit" [disabled]="busy() || unknown()">拒絕此付款申報</button></form> }
+              @if (d.order.payment_status === '待確認') { <form class="inline-action-form" (ngSubmit)="rejectPayment(d.order.order_id)"><label><span class="field-label">未核對成功原因<span class="req" aria-hidden="true">*</span></span><input name="paymentRejectReason" [(ngModel)]="paymentRejectReason" maxlength="255" required /></label><button type="submit" [disabled]="busy() || unknown()">拒絕此付款回報</button></form> }
             }
             @if (d.order.payment_status === '未付款' && d.order.order_status === '待付款') { <form class="inline-action-form" (ngSubmit)="cancel(d.order.order_id)"><label><span class="field-label">取消原因<span class="req" aria-hidden="true">*</span></span><input name="cancelReason" [(ngModel)]="cancelReason" maxlength="200" required /></label><button type="submit" [disabled]="busy() || unknown()">取消未付款訂單</button></form> }
             @if (canRequestRefund(d)) {

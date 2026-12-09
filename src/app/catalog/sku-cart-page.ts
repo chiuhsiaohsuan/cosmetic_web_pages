@@ -10,7 +10,7 @@ import { ServiceCartStore, ServiceCheckoutResult } from '../commerce/service-car
 import { AuthService } from '../services/auth';
 import { GuestCheckoutService, guestError } from '../services/guest-checkout';
 import { ActivatedRoute, Router } from '@angular/router';
-import { EcpayService, LOGISTICS_NAME_HINT, PickedStore, STORE_SERVICES, StoreDraft, decodePickedStore, logisticsNameOk, logisticsPhoneOk, mapUrl, saveDraft, takeDraft } from './ecpay-store';
+import { EcpayService, PickedStore, STORE_SERVICES, StoreDraft, decodePickedStore, logisticsNameOk, logisticsPhoneOk, mapUrl, saveDraft, takeDraft } from './ecpay-store';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { MallCartStore } from '../points-mall/mall-cart';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
@@ -117,7 +117,17 @@ export class SkuCartPage {
   }
   isStorePickup() { return (this.methodsMode() || this.mallOnly()) && this.selectedDelivery()?.destination === 'store'; }
   // ---------- 綠界物流 ----------
-  readonly logisticsHint = LOGISTICS_NAME_HINT;
+  /**
+   * 綠界物流 rules, shown only once what was typed cannot be valid (a phone still being typed is not an error until
+   * it can no longer become 09 + 8 digits, or checkout was attempted). '' when fine.
+   */
+  logisticsInputHint(name: string, phone: string): string {
+    const msgs: string[] = [];
+    if (name.trim() && !logisticsNameOk(name)) msgs.push('姓名須為 2～5 個中文字或 4～10 個英文字母，不可含數字或符號');
+    const digits = phone.replace(/[\s-]/g, '');
+    if (digits && !logisticsPhoneOk(phone) && (this.attempted || !/^0?$|^09\d{0,7}$/.test(digits))) msgs.push('手機須為 09 開頭的 10 碼');
+    return msgs.length ? msgs.join('；') + '。' : '';
+  }
   /** The chosen method's 綠界物流 service, if the shop linked one. */
   ecpayService(): EcpayService | null { return this.selectedDelivery()?.ecpay ?? null; }
   /** Store pickup through ECPay: the store comes from ECPay's map, not typed in. */
