@@ -1,4 +1,6 @@
 import { contactOf } from '../shared/member-contact';
+import { StoreRepick } from '../catalog/ecpay-store-repick';
+import { OrderLogistics } from '../services/order';
 import { MoneyPipe } from '../shared/money.pipe';
 import { Component, ElementRef, Injector, effect, inject, signal, computed, viewChild } from '@angular/core';
 import { MemberPageHeader } from '../member/member-page-header';
@@ -31,7 +33,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts],
+  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts, StoreRepick],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {
@@ -114,14 +116,20 @@ export class CommercePage {
     } catch (e) { this.showError(e); } finally { this.busy.set(false); }
   }
   /** Shipping for the open order (members): recipient, chosen delivery and the shipments the shop recorded. */
-  shipping = signal<{ orderId: string; receiverName: string; receiverPhone: string; receiverAddress: string; delivery: string; shipments: any[] } | null>(null);
+  shipping = signal<{ orderId: string; receiverName: string; receiverPhone: string; receiverAddress: string; delivery: string; shipments: any[];
+    /** 綠界物流: the carrier's latest status (到店、已取貨…), when the shop ships through ECPay. */
+    logistics: { status: string; statusAt: string | null; statusKind: string | null } | null;
+    /** The whole 綠界 record (a closed pickup store is re-picked from it). */
+    ecpay: OrderLogistics | null } | null>(null);
   private loadShipping(id: string) {
     this.shipping.set(null);
     if (this.admin()) return;
     this.http.get<any>(environment.apiUrl + '/orders/' + encodeURIComponent(id)).subscribe({
       next: (o) => { if (String(this.selected()?.order?.order_id) !== String(id)) return;
         this.shipping.set({ orderId: String(id), receiverName: o.receiver_name || '', receiverPhone: o.receiver_phone || '', receiverAddress: o.receiver_address || '',
-          delivery: o.delivery?.label || '', shipments: Array.isArray(o.shipments) ? o.shipments : [] }); },
+          delivery: o.delivery?.label || '', shipments: Array.isArray(o.shipments) ? o.shipments : [],
+          logistics: o.logistics?.booked && o.logistics.status ? { status: String(o.logistics.status), statusAt: o.logistics.statusAt ?? null, statusKind: o.logistics.statusKind ?? null } : null,
+          ecpay: o.logistics ?? null }); },
       error: () => this.shipping.set(null),
     });
   }

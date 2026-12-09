@@ -114,6 +114,19 @@
       - **驗證：** 900 為 tables 100、fk 195、checks 121；站台權限 101 表／69 可寫。
       - **回退：** 舊版後端不讀這張表，不需要回退。若一定要回退：`DROP TABLE cosmetic_v2.product_family_pins`（只有排序資料，刪除後前台回到依上架時間排序）。
       - **演練站已驗證（2026-12-08）：** 套用後 tables 100、fk 195、checks 121，站台權限 101 表／69 可寫。
+- [ ] **061 綠界物流（2026-12-09 新增，baseline-17，增量升級）：** `shipping_methods` 加 `ecpay_subtype`（超商取貨只能是 UNIMARTC2C／FAMIC2C／HILIFEC2C，寄送到地址只能是 TCAT／POST；+1 CHECK）。新增 `order_logistics`（用綠界物流下單的訂單：收件人、門市或郵遞區號＋地址、物流單號與最新貨態；+1 FK、+2 CHECK）與 `order_logistics_events`（綠界貨態通知與查詢紀錄，同一物流單／代碼／時間只存一次；+1 FK）。站台帳號：`order_logistics` SELECT／INSERT／UPDATE，`order_logistics_events` SELECT／INSERT；點數商城帳號：`order_logistics` INSERT（單獨兌換的訂單在兌換時記錄收件人與門市）。付款方式不變（先匯款、收款後才建立物流單，不開放取貨付款）；不涉及價格、庫存、點數。
+      - **時機：** 060 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：配送方式照舊人工出貨，後台設定綠界物流時會提示「資料庫尚未更新（061）」。
+      - **指令（root，socket）：** `echo "5b16c7ad21986327c321b818ef537a31c3ffa65f3146c7abe23ac810d0658e48  backend/schema/cosmetic_v2/061-ecpay-logistics.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/061-ecpay-logistics.sql`。
+      - **驗證：** 900 為 tables 102、fk 197、checks 124；站台權限 103 表／71 可寫；點數商城帳號權限 53 表。
+      - **環境檔（`cosmetic-v2.env`，0600）：** 依 `backend/deploy/production.env.template` 的「綠界物流」段落填入 `ECPAY_LOGISTICS_*` 與寄件人 `ECPAY_SENDER_*`（金鑰只放在主機環境檔，不進版本庫、不貼到對話）。先用 `ECPAY_LOGISTICS_ENV=stage` 搭配綠界公開測試商店驗證，再換成正式金鑰與 `production`。`TRUSTED_CARRIER_HOSTS` 加上 `www.hilife.com.tw`（萊爾富查件頁）。修改後 `pm2 restart cosmetic-api --update-env`。
+      - **網路：** 綠界從 `postgate.ecpay.com.tw` 以 HTTPS 443 呼叫 `/api/logistics/ecpay/notify`（API 經 Cloudflare Tunnel 對外）。
+      - **維護模式例外（主機管理者操作）：** 比照 `/api/line/webhook`，在 `cosmetic-api-tunnel` 的 Nginx 8081 server 區塊、`location /api/` **之前**加入 `location = /api/logistics/ecpay/notify { proxy_pass http://後端; }`（`proxy_pass` 與其他 proxy 設定照抄 LINE webhook 那一段），讓維護期間綠界的貨態通知照常進來；後端以 CheckMacValue 與 MerchantID 驗證，偽造的通知一律拒絕。只放行 notify：`/api/logistics/ecpay/map`、`map-reply` 是顧客瀏覽器使用的結帳頁面，維護期間本來就不對外。修改後 `sudo nginx -t` 通過再 `sudo systemctl reload nginx`；從非白名單網路以 `curl -s -X POST https://api.chengyi-group.com.tw/api/logistics/ecpay/notify` 應回 `0|CheckMacValue Error`（代表已到後端），而其他 `/api/` 路徑仍回 503。未加例外時，維護期間的通知會被擋，綠界會隔天重送，也可在訂單按「更新物流狀態」補抓。
+      - **點數商城啟動檢查：** 綠界物流啟用且 061 已套用時，點數商城會確認自己的帳號有 `order_logistics` INSERT；缺少時兌換保持關閉，API 日誌顯示「points mall checkout stays closed: POINTS_PRODUCTION_SCHEMA_INCOMPLETE order_logistics INSERT (061)」。補上 061 最後一行的 GRANT 後重啟即可。
+      - **排程查詢貨態：** `cosmetic-commerce-worker` 每 `ECPAY_REFRESH_HOURS` 小時（預設 6；0 = 關閉；僅在 `ECPAY_LOGISTICS_ENABLED=true` 時執行）向綠界查詢「45 天內建立、尚未送達或退回、12 小時沒有貨態通知」的物流單，每次最多 30 筆、連續失敗 3 次即停到下一輪，補抓漏收的通知。有查詢時 worker 日誌出現 `"logistics":{"checked":…,"changed":…,"failed":…}`；查詢失敗記為 `logisticsError`，不會讓 worker 停止。改環境檔後 `pm2 restart cosmetic-commerce-worker --update-env`。
+      - **取件門市關轉：** 綠界通知門市關轉時，訂單顯示「請重新選擇取件門市」並通知會員（站內通知 `pickup_store_closed`／兌換單 `redemption_store_closed`）；不需要也不允許重新建立物流單。會員在訂單明細按「重新選擇門市」從超商地圖選新門市，系統隨即請綠界改送（7-ELEVEN、全家走綠界 API）；綠界不接受時保留會員的選擇，後台訂單顯示「向綠界更新取件門市」可再試。萊爾富沒有更新 API：請到綠界廠商後台更新取件門市，再在後台訂單按「已在綠界後台更新」。會員送出新門市的 `POST /api/orders/:id/logistics/store` 是舊訂單寫入入口關閉後唯一放行的路徑（僅限本人訂單、僅在門市關轉時）。
+      - **批次出貨：** 後台「訂單管理」右上「綠界批次出貨」列出待建立物流單／已建立待寄件的訂單，可一次建立（最多 20 筆，郵局同一重量、黑貓同一尺寸）與依物流業者分開列印託運單。
+      - **後台設定：** 後台「配送方式」逐一選擇「綠界物流」服務（例如 7-11 → 7-ELEVEN 交貨便、全家 → 全家店到店、黑貓 → 黑貓宅急便、郵局 → 中華郵政）。未選的配送方式維持人工出貨。
+      - **回退：** 把環境檔的 `ECPAY_LOGISTICS_ENABLED` 改為 false 並重啟即回到人工出貨（已建立的物流單請到綠界後台處理）。舊版後端不讀新欄位與新表，不需要回退資料庫。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 
@@ -261,6 +274,7 @@
   set_real_ip_from 127.0.0.1;            # 只信任本機的 cloudflared
   real_ip_header CF-Connecting-IP;       # 以 Cloudflare 提供的真實來源判斷白名單
   location = /api/line/webhook { proxy_pass http://後端; }   # LINE 以簽章驗證，不受白名單限制
+  location = /api/logistics/ecpay/notify { proxy_pass http://後端; }   # 綠界貨態通知以 CheckMacValue 驗證（061 起）
   location /api/ {
       if ($cosmetic_maintenance_allow = 0) { return 503; }
       proxy_pass http://後端;

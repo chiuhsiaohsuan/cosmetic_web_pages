@@ -9,6 +9,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../enviroments/enviroment';
 import { AddressFields, emptyAddress } from '../member/address-fields';
+import { StoreRepick } from '../catalog/ecpay-store-repick';
 import { RecipientAddress } from '../member/member-api';
 import { AuthService } from '../services/auth';
 import { PointsService } from '../services/points';
@@ -28,7 +29,7 @@ const ADMIN_FILTERS = [['awaiting_dispatch', '待出貨'], ['awaiting_review', '
 // prices, fees, stock or deadlines: it renders API values and the API's allowed actions.
 @Component({
   selector: 'app-points-checkout-page',
-  imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, AddressFields],
+  imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, AddressFields, StoreRepick],
   templateUrl: './checkout-page.html',
   styleUrl: './checkout-page.css',
 })
@@ -89,6 +90,8 @@ export class PointsCheckoutPage implements OnInit {
       next: c => {
         if (this.identityChanged()) return;
         if (c.protocol !== 'checkout-v2' || !c.enabled) { this.loading.set(false); this.error.set('點數交易尚未開放。'); return; }
+        // 綠界 store pickup needs the store map, which only the cart has: this page offers the other methods.
+        if (this.view === 'catalog') c = { ...c, delivery: c.delivery.filter(d => !(d.ecpay && d.destination === 'store')) };
         this.cap.set(c); this.delivery = c.delivery.find(d => d.code === 'post')?.code ?? c.delivery[0]?.code ?? '';
         this.view === 'catalog' ? this.loadCatalog() : this.reload();
       },

@@ -5,9 +5,9 @@ const { createDaemon, targetVerifier, settings, EXIT } = require('../workers/com
 const UUID = '11111111-2222-4333-8444-555555555555';
 const env = (extra = {}) => ({ COMMERCE_WORKER_ENABLED: 'true', COMMERCE_RELEASE_ENABLED: 'true', DB_NAME: 'cosmetic_v2',
   COMMERCE_WORKER_DB_UUID: UUID, ...extra });
-function harness({ envExtra, maintenance, dispatch, sender = null } = {}) {
+function harness({ envExtra, maintenance, dispatch, sender = null, refreshLogistics, now } = {}) {
   const logs = [], made = [];
-  const daemon = createDaemon({ env: env(envExtra), pool: {}, log: (e) => logs.push(e), sleep: async () => {},
+  const daemon = createDaemon({ env: env(envExtra), pool: {}, log: (e) => logs.push(e), sleep: async () => {}, refreshLogistics, ...(now ? { now } : {}),
     makeWorker: (opts) => { made.push(opts); return { maintenance: maintenance || (async () => ({ status: 'processed', expiredOrders: [], activated: [], expiredLots: [], reminders: 0 })),
       dispatchOne: dispatch || (async () => ({ status: 'idle' })) }; },
     makeSender: () => sender || { mode: 'line' } });
@@ -77,4 +77,20 @@ test('target verifier rejects another schema or server', async () => {
   await assert.rejects(verify(conn('cosmetic_v2', '99999999-2222-4333-8444-555555555555')), { code: 'WORKER_TARGET_MISMATCH' });
   const h = harness({ maintenance: async () => { throw Object.assign(Error('Worker database identity mismatch'), { code: 'WORKER_TARGET_MISMATCH' }); } });
   assert.equal(await h.daemon.run(), EXIT.HALTED);
+});
+
+test('綠界物流: parcels without news are refreshed every ECPAY_REFRESH_HOURS; a failure is reported, not fatal', async () => {
+  let t = 0; const calls = [];
+  const refreshLogistics = async (_pool, e) => { calls.push(e.ECPAY_REFRESH_HOURS); if (calls.length === 2) throw Object.assign(Error('ECPay down'), { code: 'LOGISTICS_UNREACHABLE' }); return { status: 'processed', checked: 2, changed: 1, failed: 0 }; };
+  const h = harness({ envExtra: { ECPAY_LOGISTICS_ENABLED: 'true', ECPAY_REFRESH_HOURS: '2' }, refreshLogistics, now: () => new Date(t) });
+  const w = { maintenance: async () => ({ status: 'processed' }), dispatchOne: async () => ({ status: 'idle' }) };
+  const cfg = settings(env({ ECPAY_LOGISTICS_ENABLED: 'true', ECPAY_REFRESH_HOURS: '2' }));
+  assert.deepEqual((await h.daemon.cycle(w, null, cfg)).report, { logistics: { checked: 2, changed: 1, failed: 0 } });
+  t = 3600000; assert.equal((await h.daemon.cycle(w, null, cfg)).report, null, 'not again within two hours');
+  t = 7200000; assert.equal((await h.daemon.cycle(w, null, cfg)).report.logisticsError.code, 'LOGISTICS_UNREACHABLE');
+  assert.equal(calls.length, 2);
+  assert.equal(settings(env()).logisticsRefreshMs, 0, 'off while 綠界物流 is off');
+  assert.equal(settings(env({ ECPAY_LOGISTICS_ENABLED: 'true' })).logisticsRefreshMs, 6 * 3600000);
+  assert.equal(settings(env({ ECPAY_LOGISTICS_ENABLED: 'true', ECPAY_REFRESH_HOURS: '0' })).logisticsRefreshMs, 0);
+  assert.throws(() => settings(env({ ECPAY_REFRESH_HOURS: '1.5' })), /ECPAY_REFRESH_HOURS/);
 });

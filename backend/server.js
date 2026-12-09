@@ -70,6 +70,8 @@ app.use(cors({
 }));
 // Only this provider-authenticated endpoint precedes JSON parsing and browser CSRF.
 app.post('/api/line/webhook', express.raw({type:'application/json',limit:'256kb'}), require('./routes/line').webhook);
+// 綠界物流: ECPay's store map reply (shopper's browser) and status notices; each checks what it receives.
+app.use('/api/logistics/ecpay', require('./routes/ecpay-logistics').createEcpayLogisticsRouter({pool:db.promise()}));
 app.use(express.json({ verify: require('./services/payment-money').verifyPaymentMoney }));
 app.use((req,res,next)=>req.commerceMoneyLexicalValid===false?res.status(400).json({code:'INTEGER_AMOUNT_REQUIRED',message:'售價與付款金額必須為整數元'}):next());
 app.use(cookieParser());

@@ -11,7 +11,9 @@ test('release blocks legacy write bypasses and preserves reads/new transactional
  const middleware=boundary({COMMERCE_RELEASE_ENABLED:'true'});
  function invoke(method,url){let next=false,status=200;middleware({method,originalUrl:url},{status(n){status=n;return this;},json(){}},()=>next=true);return {next,status};}
  for(const url of ['/api/orders','/api/orders/4/cancel','/api/cart/4','/api/payments','/api/admin/payments/4','/api/admin/products/4','/api/admin/product-categories','/api/admin/orders','/api/admin/orders/4/status'])assert.deepEqual(invoke('POST',url),{next:false,status:409},url);
- for(const url of ['/api/commerce/service-orders','/api/v2/orders','/api/admin/orders/4/ship'])assert.equal(invoke('POST',url).next,true,url);
+ for(const url of ['/api/commerce/service-orders','/api/v2/orders','/api/admin/orders/4/ship','/api/orders/4/logistics/store'])assert.equal(invoke('POST',url).next,true,url);
+ // Only the 綠界 store re-pick is let through under /api/orders.
+ for(const url of ['/api/orders/4/logistics/store/x','/api/orders/x/logistics/store','/api/orders/4/logistics/book'])assert.deepEqual(invoke('POST',url),{next:false,status:409},url);
  assert.equal(invoke('GET','/api/orders').next,true);
  let next=false;boundary({})({method:'POST',url:'/api/orders'},{},()=>next=true);assert.equal(next,true);
 });

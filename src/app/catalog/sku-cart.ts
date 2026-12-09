@@ -101,6 +101,8 @@ export interface DeliveryOption {
   label: string;
   fee: string;
   destination: 'address' | 'store';
+  /** 綠界物流 service when the shop has linked one (store pickup then picks the store on ECPay's map). */
+  ecpay?: 'UNIMARTC2C' | 'FAMIC2C' | 'HILIFEC2C' | 'TCAT' | 'POST';
 }
 export function validateReleasePricing(q: SkuQuote): void {
   const p=q.pricing;if(!p)return;

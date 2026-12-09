@@ -3,6 +3,8 @@
 // Each cycle runs commerce maintenance: unpaid orders past their payment deadline are cancelled
 // (stock restored), matured points activate, expired points lapse and expiry reminders are queued.
 // LINE delivery of commerce notifications runs only when COMMERCE_LINE_SEND_APPROVED=true.
+// 綠界物流 (ECPAY_LOGISTICS_ENABLED=true): every ECPAY_REFRESH_HOURS (default 6, 0 = off) parcels with no status
+// notice for a while are asked about, in case a notice from ECPay was missed.
 //
 // Exit codes: 0 = disabled or stopped by signal; 3 = configuration error; 1 = crash (PM2 may restart);
 //             2 = halted (unknown transaction outcome or wrong database). Do NOT auto-restart on 2:
@@ -19,7 +21,10 @@ function settings(env) {
   if (!env.DB_NAME) throw configError('DB_NAME required');
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(env.COMMERCE_WORKER_DB_UUID || ''))
     throw configError('COMMERCE_WORKER_DB_UUID must be the target @@server_uuid');
-  return { intervalMs: seconds * 1000, lineApproved: env.COMMERCE_LINE_SEND_APPROVED === 'true' };
+  const hours = env.ECPAY_REFRESH_HOURS === undefined || env.ECPAY_REFRESH_HOURS === '' ? 6 : Number(env.ECPAY_REFRESH_HOURS);
+  if (!Number.isInteger(hours) || hours < 0 || hours > 48) throw configError('ECPAY_REFRESH_HOURS must be 0-48');
+  return { intervalMs: seconds * 1000, lineApproved: env.COMMERCE_LINE_SEND_APPROVED === 'true',
+    logisticsRefreshMs: env.ECPAY_LOGISTICS_ENABLED === 'true' ? hours * 3600000 : 0 };
 }
 function configError(message) { return Object.assign(Error(message), { code: 'WORKER_CONFIG' }); }
 
@@ -33,8 +38,10 @@ function targetVerifier(env) {
 }
 
 function createDaemon({ env, pool, log = (e) => console.log(JSON.stringify(e)), sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
-  now = () => new Date(), makeWorker = createWorker, makeSender = createLineSender, heartbeatMs = 15 * 60000 }) {
+  now = () => new Date(), makeWorker = createWorker, makeSender = createLineSender, heartbeatMs = 15 * 60000,
+  refreshLogistics = (p, e) => require('../services/ecpay-orders').refreshStale(p, { env: e }) }) {
   let stopping = false;
+  let lastLogisticsRefresh = -Infinity;
   const stop = () => { stopping = true; };
 
   async function run({ once = false } = {}) {
@@ -52,7 +59,7 @@ function createDaemon({ env, pool, log = (e) => console.log(JSON.stringify(e)), 
     log({ kind: 'commerce_worker', status: 'started', intervalSeconds: cfg.intervalMs / 1000, lineDelivery: sender ? 'line' : 'disabled' });
     let lastBeat = now().getTime();
     for (;;) {
-      const outcome = await cycle(worker, sender);
+      const outcome = await cycle(worker, sender, cfg);
       if (outcome.halted) { log({ kind: 'commerce_worker', status: 'halted', ...outcome.detail }); return EXIT.HALTED; }
       // Log cycles that did something; otherwise a periodic heartbeat shows the worker is alive.
       if (outcome.report) { log({ kind: 'commerce_worker', status: 'cycle', ...outcome.report }); lastBeat = now().getTime(); }
@@ -66,8 +73,16 @@ function createDaemon({ env, pool, log = (e) => console.log(JSON.stringify(e)), 
   }
 
   // One maintenance pass plus up to MAX_DISPATCH_PER_CYCLE deliveries.
-  async function cycle(worker, sender) {
+  async function cycle(worker, sender, cfg = {}) {
     const report = {};
+    // A missed ECPay notice must not hold up the rest: errors are reported and the next run tries again.
+    if (cfg.logisticsRefreshMs && now().getTime() - lastLogisticsRefresh >= cfg.logisticsRefreshMs) {
+      lastLogisticsRefresh = now().getTime();
+      try {
+        const r = await refreshLogistics(pool, env);
+        if (r?.checked || r?.failed) report.logistics = { checked: r.checked, changed: r.changed, failed: r.failed };
+      } catch (e) { report.logisticsError = errorSummary(e); }
+    }
     try {
       const m = await worker.maintenance();
       if (m.status === 'halted') return halted('maintenance', m);
@@ -117,7 +132,7 @@ async function main(argv = process.argv.slice(2)) {
       const c = await pool.getConnection();
       try { await targetVerifier(env)(c); } finally { c.release(); }
       console.log(JSON.stringify({ kind: 'commerce_worker', status: 'check_ok', enabled: env.COMMERCE_WORKER_ENABLED === 'true' && P.enabled(env),
-        intervalSeconds: cfg.intervalMs / 1000, lineDelivery: cfg.lineApproved ? 'line' : 'disabled' }));
+        intervalSeconds: cfg.intervalMs / 1000, lineDelivery: cfg.lineApproved ? 'line' : 'disabled', logisticsRefreshHours: cfg.logisticsRefreshMs / 3600000 }));
       return EXIT.STOPPED;
     }
     const daemon = createDaemon({ env, pool });

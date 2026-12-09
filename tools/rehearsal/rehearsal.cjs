@@ -8,6 +8,7 @@
 //   node tools/rehearsal/rehearsal.cjs promote-admin <email>  DBA step: verified member -> admin
 //   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
+//   node tools/rehearsal/rehearsal.cjs ecpay-on               綠界物流 on ECPay's public stage merchant (applies 061 if missing)
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
 //   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
@@ -233,6 +234,30 @@ async function mallOn() {
   }
   console.log('Points mall redemption checkout is OPEN.');
 }
+// ---------- 綠界物流 (ECPay's public stage merchant; nothing is shipped) ----------
+async function ecpayOn() {
+  const has = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='order_logistics'\"").stdout.trim();
+  if (has !== '1') {
+    step('Apply 061-ecpay-logistics.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '061-ecpay-logistics.sql'), `${NAME.db}:/tmp/061-ecpay-logistics.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/061-ecpay-logistics.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
+    console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
+  }
+  // ECPay's published test merchant for C2C and home delivery (developers.ecpay.com.tw); not a secret.
+  const values = { ECPAY_LOGISTICS_ENABLED: 'true', ECPAY_LOGISTICS_ENV: 'stage', ECPAY_LOGISTICS_MERCHANT_ID: '2000933',
+    ECPAY_LOGISTICS_HASH_KEY: 'XBERn1YOvpM9nfZc', ECPAY_LOGISTICS_HASH_IV: 'h1ONHk4P4yqbl5LK', ECPAY_LOGISTICS_API_BASE: 'http://localhost:' + PORT.web,
+    ECPAY_SENDER_NAME: '演練寄件', ECPAY_SENDER_CELLPHONE: '0912345678', ECPAY_SENDER_ZIP: '100', ECPAY_SENDER_ADDRESS: '臺北市中正區演練路一段一號',
+    TRUSTED_CARRIER_HOSTS: 'www.t-cat.com.tw,www.e-can.com.tw,postserv.post.gov.tw,eservice.7-11.com.tw,fmec.famiport.com.tw,www.hilife.com.tw' };
+  const current = asApp('cat ' + ENV_FILE).stdout.split('\n').filter((l) => l && !Object.keys(values).some((k) => l.startsWith(k + '=')));
+  asApp('cat > ' + ENV_FILE + '.new && chmod 600 ' + ENV_FILE + '.new && mv ' + ENV_FILE + '.new ' + ENV_FILE,
+    { input: [...current, ...Object.entries(values).map(([k, v]) => k + '=' + v)].join('\n') + '\n' });
+  asApp('cd ' + RELEASE + '/backend && COSMETIC_ENV_FILE=' + ENV_FILE + ' pm2 restart ecosystem.config.cjs --update-env >/dev/null');
+  await sleep(2000);
+  await waitFor('API restarted', 60, async () => (await get('/api/commerce/capabilities').catch(() => null))?.status === 200);
+  const state = asApp('cd ' + RELEASE + '/backend && node -e \'require("dotenv").config({path:"' + ENV_FILE + '",quiet:true});const c=require("./services/ecpay-logistics").config(process.env);console.log(c.enabled?"enabled "+c.mode:c.reason)\'', { allowFail: true }).stdout.trim();
+  console.log('綠界物流:', state);
+}
 // Rehearsal shortcut only: real points come from completed orders and mature after 8 days, and the schema pins
 // matures_at. This writes one already-effective admin_grant lot with its balance and ledger row in one transaction.
 function grantPoints(email, points) {
@@ -353,8 +378,8 @@ async function waitFor(label, seconds, check) {
 
 async function main([cmd, ...rest]) {
   const commands = { up: () => up(rest), 'promote-admin': () => promoteAdmin(rest[0]), calendar: () => calendar(rest[0]),
-    'mall-on': mallOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app: () => app(rest), status, logs, web, down };
-  if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(5, 14).join('\n')); process.exitCode = 1; return; }
+    'mall-on': mallOn, 'ecpay-on': ecpayOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app: () => app(rest), status, logs, web, down };
+  if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(5, 15).join('\n')); process.exitCode = 1; return; }
   await commands[cmd]();
 }
 main(process.argv.slice(2)).catch((e) => { console.error('\nERROR: ' + e.message); process.exitCode = 1; });

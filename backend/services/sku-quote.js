@@ -100,16 +100,21 @@ function storeRecipient(b) {
   };
 }
 // Recipient shape follows the method: home/post delivery needs an address, store pickup needs a store.
+// A method linked to 綠界物流 (while it is switched on) also needs ECPay's name / mobile / store-or-address rules.
 function destination(method, b) {
-  return method.destination === 'store' ? storeRecipient(b) : recipient(b);
+  const r = method.destination === 'store' ? storeRecipient(b) : recipient(b);
+  const subtype = ecpaySubtype(method);
+  if (subtype) require('./ecpay-logistics').checkRecipient(subtype, r);
+  return r;
 }
+const ecpaySubtype = (m) => (m.ecpaySubtype && require('./ecpay-logistics').config().enabled ? m.ecpaySubtype : null);
 // Resolve the member's chosen method; only active methods enabled for general products are accepted.
 async function deliveryMethod(c, code) {
   const m = await require('./shipping-methods').find(c, code, 'general', { lock: true });
   if (!m) V.fail('SKU_DELIVERY_METHOD_UNAVAILABLE', '此配送方式目前無法使用，請重新選擇', 409);
   return m;
 }
-const deliverySnapshot = (m) => ({ code: m.code, label: m.label, destination: m.destination });
+const deliverySnapshot = (m) => ({ code: m.code, label: m.label, destination: m.destination, ...(ecpaySubtype(m) ? { ecpay: ecpaySubtype(m) } : {}) });
 function recipient(b) {
   V.fields(b, ['name', 'phone', 'city', 'district', 'postalCode', 'address']);
   const a = require('./member-validation').address({
@@ -274,4 +279,4 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
 function assertCalculationVersion(value,p) {
   if (value?.calculationVersion !== calculationVersion(p)) V.fail('SKU_QUOTE_RECALCULATION_REQUIRED', 'Quote calculation version changed; request a new quote', 409);
 }
-module.exports = { CALCULATION_VERSION, RELEASE_CALCULATION_VERSION,calculationVersion,assertCalculationVersion, codec, policy, recipient, storeRecipient, destination, deliveryMethod, methodsMode, comparison, quote };
+module.exports = { CALCULATION_VERSION, RELEASE_CALCULATION_VERSION,calculationVersion,assertCalculationVersion, codec, policy, recipient, storeRecipient, destination, deliveryMethod, ecpaySubtype, methodsMode, comparison, quote };

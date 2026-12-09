@@ -20,6 +20,11 @@ async function deliveryList(rows) {
   if (counts.has('none')) list.push({ code: 'none', label: '未記錄寄送方式', total: counts.get('none').total });
   return list;
 }
+// 綠界物流, several orders at once: the list to work through, booking one by one, one label page per carrier.
+const Logistics = require('../services/ecpay-orders');
+router.get('/logistics/pending', s.run(() => Logistics.pending(s.pool)));
+router.post('/logistics/book-batch', s.run((req) => Logistics.bookMany(s.pool, req.body)));
+router.post('/logistics/print-batch', s.run((req) => Logistics.printMany(s.pool, req.body)));
 router.get(
   '/',
   s.run(async (req) => {
@@ -89,6 +94,14 @@ router.put(
   '/:id/shipment',
   s.run((req) => s.shipment(req.params.id, req.body)),
 );
+// 綠界物流: book the parcel, the label form (posted by the admin's browser to ECPay), the latest status.
+const L = require('../services/ecpay-orders');
+const orderId = (v) => { if (!/^[1-9]\d{0,9}$/.test(String(v))) s.fail('找不到訂單', 404); return Number(v); };
+router.post('/:id/logistics/book', s.run((req) => L.book(s.pool, orderId(req.params.id), req.body)));
+router.post('/:id/logistics/print', s.run((req) => L.printForm(s.pool, orderId(req.params.id))));
+router.post('/:id/logistics/refresh', s.run((req) => L.refresh(s.pool, orderId(req.params.id))));
+// The pickup store closed: send the member's new store to ECPay again, or record one changed in ECPay's back office.
+router.post('/:id/logistics/store', s.run((req) => L.changeStore(s.pool, orderId(req.params.id), req.body, { admin: true })));
 router.post(
   '/:id/dispatch',
   s.run((req) => s.shipment(req.params.id, { expected_dispatch_version: req.body?.expected_dispatch_version }, true)),

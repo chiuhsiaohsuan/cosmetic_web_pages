@@ -28,7 +28,7 @@ export interface MemberNotification {
 }
 /** Short headings per kind (mirrors backend commerce-notifications TITLES). Older notifications stored the full
  *  sentence as their title too, so the list showed it twice; they get the heading here. */
-const NOTICE_TITLES: Record<string, string> = {"order_created":"已收到訂單", "payment_confirmed":"已確認收款", "payment_report_rejected":"付款申報未核對成功", "shipment_dispatched":"訂單已出貨", "shipment_updated":"配送資料已更新", "order_cancelled":"訂單已取消", "points_pending":"點數待生效", "points_available":"點數已生效", "points_expiring_30":"點數將於 30 天內到期", "points_expiring_7":"點數將於 7 天內到期", "points_recovered":"點數已回收", "points_debt_settled":"點數已抵扣待補點數", "email_changed":"會員信箱已變更", "appointment_confirmed":"療程預約已確認", "appointment_cancelled":"療程預約已取消", "appointment_reminder":"療程即將開始", "booking_request_received":"已收到預約申請", "booking_request_rejected":"預約申請未獲確認", "booking_request_cancelled":"預約申請已取消", "refund_requested":"已收到退款申請", "refund_approved":"退款已完成", "refund_rejected":"退款申請審核完成"};
+const NOTICE_TITLES: Record<string, string> = {"order_created":"已收到訂單", "payment_confirmed":"已確認收款", "payment_report_rejected":"付款申報未核對成功", "shipment_dispatched":"訂單已出貨", "shipment_updated":"配送資料已更新", "order_cancelled":"訂單已取消", "points_pending":"點數待生效", "points_available":"點數已生效", "points_expiring_30":"點數將於 30 天內到期", "points_expiring_7":"點數將於 7 天內到期", "points_recovered":"點數已回收", "points_debt_settled":"點數已抵扣待補點數", "email_changed":"會員信箱已變更", "appointment_confirmed":"療程預約已確認", "appointment_cancelled":"療程預約已取消", "appointment_reminder":"療程即將開始", "booking_request_received":"已收到預約申請", "booking_request_rejected":"預約申請未獲確認", "booking_request_cancelled":"預約申請已取消", "refund_requested":"已收到退款申請", "refund_approved":"退款已完成", "refund_rejected":"退款申請審核完成", "redemption_dispatched":"兌換商品已出貨", "redemption_updated":"兌換商品配送資料已更新", "redemption_store_closed":"請重新選擇取件門市", "pickup_store_closed":"請重新選擇取件門市"};
 export function withHeading(n: MemberNotification): MemberNotification {
   const title = NOTICE_TITLES[n.kind];
   if (title && n.title !== title && (n.title === n.summary || n.summary.startsWith(n.title))) return { ...n, title };
@@ -202,6 +202,8 @@ export class NotificationList {
   open(n: MemberNotification) {
     this.store.read(n, () => {
       if (n.category === 'points') this.router.navigate(['/member/points']);
+      else if (n.kind.startsWith('redemption_') && n.orderId && /^[1-9][0-9]{0,19}$/.test(n.orderId))
+        this.router.navigate(['/member/points/mall/orders', n.orderId]);
       else if(n.kind.startsWith('booking_request_'))this.router.navigate(['/member/booking']);
       else if(n.kind.startsWith('appointment_'))this.router.navigate(['/member/commerce']);
       else if (n.orderId && /^[1-9][0-9]{0,19}$/.test(n.orderId))

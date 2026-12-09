@@ -7,7 +7,8 @@ const KIND: Record<string, string> = {
   order_cancelled: '訂單取消', points_pending: '點數待生效', points_available: '點數生效', points_expiring_30: '點數 30 天內到期',
   points_expiring_7: '點數 7 天內到期', points_recovered: '點數回收', email_changed: '信箱變更', appointment_confirmed: '預約確認',
   appointment_cancelled: '預約取消', appointment_reminder: '預約提醒', refund_requested: '退款申請', refund_approved: '退款完成',
-  refund_rejected: '退款拒絕',
+  refund_rejected: '退款拒絕', redemption_dispatched: '兌換商品出貨', redemption_updated: '兌換配送更新',
+  redemption_store_closed: '兌換門市關轉', pickup_store_closed: '訂單門市關轉',
 };
 const STATUS: Record<string, string> = { pending: '等待寄送', processing: '寄送中', sent: '已寄出', mock_sent: '已寄出（測試）', suppressed: '不需寄送', unknown: '結果未確認', failed: '寄送失敗' };
 

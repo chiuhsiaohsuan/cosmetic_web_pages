@@ -81,7 +81,7 @@ function createLineSender({token,fetchImpl=globalThis.fetch,siteUrl,approved=fal
  if(!approved||typeof token!=='string'||!token||typeof fetchImpl!=='function')throw Error('Approved explicit LINE credentials required');
  const site=new URL(siteUrl);if(site.protocol!=='https:'||site.username||site.password||site.pathname!=='/'||site.search||site.hash)throw Error('Approved HTTPS site required');
  return {mode:'line',async send({to,event,payload}){
-  const path=event.kind?.startsWith('points_')?'/member/points':event.kind?.startsWith('booking_request_')||event.kind?.startsWith('appointment_')?'/member/booking':event.kind==='email_changed'?'/member/profile':'/orders';
+  const path=event.kind?.startsWith('redemption_')?'/member/points/redemptions':event.kind?.startsWith('points_')?'/member/points':event.kind?.startsWith('booking_request_')||event.kind?.startsWith('appointment_')?'/member/booking':event.kind==='email_changed'?'/member/profile':'/orders';
   const text=String(payload.text)+'\n'+new URL(path,site).href;
   const response=await fetchImpl('https://api.line.me/v2/bot/message/push',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','X-Line-Retry-Key':event.provider_key},body:JSON.stringify({to,messages:[{type:'text',text}]})});
   if(!response.ok)throw Object.assign(Error('LINE delivery not acknowledged'),{definitelyRejected:response.status>=400&&response.status<500&&![408,409,429].includes(response.status)});

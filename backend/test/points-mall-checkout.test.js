@@ -490,3 +490,36 @@ test('default source keeps the original fixed options', async () => {
   assert.deepEqual((await f.app.deliveryOptions()).map(o => [o.code, o.fee]), Shipping.DELIVERY.map(o => [o.code, o.fee]));
   assert.equal(typeof Methods.staticSource, 'function');
 });
+
+// ---------- 綠界物流 (schema 061) ----------
+test('綠界物流: ECPay receiver rules apply at quote and redeem; a redemption placed on its own records its store or address', async () => {
+  const m = methodSource([{ code: 'post', label: '7-11', fee: '60.00', destination: 'store', ecpay: 'UNIMARTC2C' }]);
+  const f = fixture({ mode: 'fixed' }, { deliveryMethods: m.source });
+  // "Test member" has a space: not a name ECPay accepts.
+  await assert.rejects(f.app.redeem(member, storeBody(), key(910)), { code: 'LOGISTICS_RECIPIENT_INVALID' });
+  await assert.rejects(f.app.quote(member, { items: [{ skuId: '30', quantity: 1 }], deliveryCode: 'post', destination: storeBody().destination }),
+    { code: 'LOGISTICS_RECIPIENT_INVALID' });
+  assert.equal(f.rows('orders').length, 0);
+  const store = { recipientName: '王小明', phone: '0912-345-678', storeId: '131386', storeName: '測試門市', storeAddress: '臺北市測試路一號' };
+  const r = await f.app.redeem(member, { ...storeBody(), destination: store }, key(911));
+  const row = f.rows('order_logistics').at(-1);
+  assert.deepEqual([row.order_id, row.subtype, row.receiver_name, row.receiver_phone, row.store_id, row.store_name, row.store_address, row.zip, row.address],
+    [r.orderId, 'UNIMARTC2C', '王小明', '0912345678', '131386', '測試門市', '臺北市測試路一號', null, null]);
+  // The snapshot says so: the admin page points to the order page for booking.
+  assert.equal(JSON.parse(f.rows('order_items').at(-1).product_snapshot).delivery.ecpay, 'UNIMARTC2C');
+  // A store code ECPay could not have sent is refused.
+  await assert.rejects(f.app.redeem(member, { ...storeBody(), destination: { ...store, storeId: '台北-1' } }, key(912)), { code: 'LOGISTICS_STORE_REQUIRED' });
+});
+
+test('綠界物流: home delivery keeps zip + address; methods without ECPay record nothing', async () => {
+  const m = methodSource([{ code: 'post', label: '黑貓', fee: '95.00', destination: 'address', ecpay: 'TCAT' }]);
+  const f = fixture({ mode: 'fixed' }, { deliveryMethods: m.source });
+  const named = { ...body('95.00'), destination: { ...body().destination, recipientName: '王小明', detail: '測試路一段一號' } };
+  const r = await f.app.redeem(member, named, key(913));
+  const row = f.rows('order_logistics').at(-1);
+  assert.deepEqual([row.order_id, row.subtype, row.store_id, row.zip, row.address], [r.orderId, 'TCAT', null, '100', '臺北市中正區測試路一段一號']);
+  m.state.options = [{ code: 'post', label: '郵局', fee: '95.00', destination: 'address' }];
+  await f.app.redeem(member, body('95.00'), key(914));
+  assert.equal(f.rows('order_logistics').length, 1);
+  assert.equal('ecpay' in JSON.parse(f.rows('order_items').at(-1).product_snapshot).delivery, false);
+});

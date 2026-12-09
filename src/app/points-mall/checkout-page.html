@@ -229,6 +229,7 @@
             <ul class="pm-items">
               @for (i of o.items; track i.skuId) { <li><span>{{ i.name }}</span><span>{{ i.pointsEach | number }} 點 × {{ i.quantity }}</span></li> }
             </ul>
+            @if (!admin && view === 'detail' && o.ecpay && o.orderStatus === '已成立') { <app-store-repick [ref]="'p' + o.orderId" /> }
             @if (o.shipment; as s) {
               <div class="pm-ship">
                 <strong>物流：</strong>{{ s.logisticsStatus }}
@@ -237,6 +238,9 @@
                 @if (trackingUrl(s.trackingUrl); as url) { ・<a [href]="url" target="_blank" rel="noopener noreferrer">查件</a> }
                 @if (s.shippedAt) { ・出貨 {{ s.shippedAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} }
               </div>
+            }
+            @if (admin && o.ecpay && o.orderStatus === '已成立') {
+              <p class="pm-linked">此兌換單使用綠界物流：請到 <a routerLink="/admin/orders" [queryParams]="{ orderId: o.orderId }">訂單 #{{ o.orderId }}</a> 建立物流單、列印託運單；寄件後會自動改為已出貨。</p>
             }
             @if (view === 'detail' || admin) {
               @if (o.payments.length) {
