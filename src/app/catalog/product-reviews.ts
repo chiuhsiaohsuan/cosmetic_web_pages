@@ -60,6 +60,11 @@ const LD_ID = 'product-review-ld';
           }
           <p class="note">評分與心得都來自已購買的會員。評分送出即計入，心得依<a routerLink="/review-policy" target="_blank">評論刊登規範</a>審核後刊登。內容為個人使用心得，效果因人而異。</p>
         </section>
+      } @else {
+        <section class="reviews empty" aria-labelledby="reviews-title">
+          <div class="head"><h2 id="reviews-title">顧客評論</h2></div>
+          <p class="no-text">目前還沒有評論。購買並收到商品後，可到會員中心的訂單明細撰寫評論。</p>
+        </section>
       }
     }
   `,

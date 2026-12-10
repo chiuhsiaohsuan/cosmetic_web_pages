@@ -93,12 +93,14 @@
               </select>
             </label>
           }
-          <label><span class="field-label">開始（台北時間）<span class="req" aria-hidden="true">*</span></span>
-            <input name="starts" type="datetime-local" [(ngModel)]="draft.starts" required />
-          </label>
-          <label><span class="field-label">結束（台北時間）<span class="req" aria-hidden="true">*</span></span>
-            <input name="ends" type="datetime-local" [(ngModel)]="draft.ends" required />
-          </label>
+          <div class="wide date-row">
+            <label><span class="field-label">開始（台北時間）<span class="req" aria-hidden="true">*</span></span>
+              <input name="starts" type="datetime-local" [(ngModel)]="draft.starts" required />
+            </label>
+            <label><span class="field-label">結束（台北時間）<span class="req" aria-hidden="true">*</span></span>
+              <input name="ends" type="datetime-local" [(ngModel)]="draft.ends" required />
+            </label>
+          </div>
         </div>
         @if (draft.kind === 'member') {
           <p class="hint">

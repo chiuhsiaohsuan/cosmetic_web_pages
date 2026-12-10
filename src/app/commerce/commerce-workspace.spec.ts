@@ -99,10 +99,16 @@ describe('commerce task sections', () => {
     expect(f.nativeElement.querySelector('.refund-dialog')).toBeNull(); // the form opens in its own window
     c.openRefund();
     f.detectChanges();
-    const quantity=f.nativeElement.querySelector('.refund-dialog input[type="number"]') as HTMLInputElement;
-    expect(quantity.max).toBe('1');
-    expect(f.nativeElement.textContent).toContain('共 2 件，已退 1 件');
-    expect(f.nativeElement.textContent).toContain('依下單時的實付金額（含會員折扣）計算');
+    const quantity=f.nativeElement.querySelector('.refund-dialog select') as HTMLSelectElement;
+    expect([...quantity.options].map(o=>o.textContent!.trim())).toEqual(['不退','1 件']); // only what is left
+    expect(f.nativeElement.textContent).toContain('購買 2 件・實付 NT$ 90・已退 1 件');
+    expect(f.nativeElement.textContent).toContain('退回數量');
+    expect(f.nativeElement.querySelector('.refund-shipping')).toBeNull(); // no shipping paid, so nothing to tick
+    const reason=f.nativeElement.querySelector('.refund-dialog select[name=refundReason]') as HTMLSelectElement;
+    expect([...reason.options].map(o=>o.textContent!.trim())).toContain('其他');
+    expect(f.nativeElement.querySelector('textarea[name=refundReasonOther]')).toBeNull(); // only for 其他
+    c.refundReason='其他';f.detectChanges();await f.whenStable();f.detectChanges();
+    expect(f.nativeElement.querySelector('textarea[name=refundReasonOther]')).not.toBeNull();
   });
   it('opens a readable order detail with shipping, and the same button collapses it',async()=>{
     const f=await page('member'),c=f.componentInstance,h=TestBed.inject(HttpTestingController);
