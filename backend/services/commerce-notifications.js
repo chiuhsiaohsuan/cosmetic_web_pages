@@ -36,4 +36,11 @@ TITLES.redemption_dispatched='兌換商品已出貨';
 TITLES.redemption_updated='兌換商品配送資料已更新';
 TITLES.redemption_store_closed='請重新選擇取件門市';
 TITLES.pickup_store_closed='請重新選擇取件門市';
+// 商品評論 (schema 062): the result of the check; the notice opens the order, where the review is shown.
+TEMPLATES.review_approved='您的商品評論心得已審核通過，已顯示在商品頁。';
+TEMPLATES.review_rejected='您的商品評論心得未通過審核，請至訂單明細查看原因，修改後可再送出；評分已計入。';
+TEMPLATES.review_hidden='您的商品評論心得已不在商品頁顯示，請至訂單明細查看原因，修改後可再送出；評分仍計入。';
+TITLES.review_approved='評論心得已公開';
+TITLES.review_rejected='評論心得未通過審核';
+TITLES.review_hidden='評論心得已隱藏';
 module.exports={TEMPLATES,TITLES,notificationTitle,enqueue,recordInApp,notificationText};

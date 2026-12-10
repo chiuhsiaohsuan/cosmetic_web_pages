@@ -150,6 +150,11 @@ app.use('/api/share', require('./routes/share').createShareRouter({ pool: db.pro
 const storefrontRouters = require('./routes/storefront').createStorefrontRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/admin/storefront', storefrontRouters.admin);
 app.use('/api/storefront', storefrontRouters.publicRouter);
+// 商品評論 (schema 062): members review what they bought; every review is checked in 後台 before it is shown.
+const reviewRouters = require('./routes/product-reviews').createProductReviewRouters({ pool: db.promise(), verifyToken, verifyAdmin });
+app.use('/api/reviews', reviewRouters.publicRouter);
+app.use('/api/member/reviews', reviewRouters.member);
+app.use('/api/admin/reviews', reviewRouters.admin);
 app.use(
     '/api/skin-analysis',
     skinAnalysisRouter

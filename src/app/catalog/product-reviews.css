@@ -1,0 +1,29 @@
+.reviews { margin: 40px 0 8px; padding-top: 28px; border-top: 1px solid #e6e2da; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.head h2 { margin: 0; font-size: 22px; }
+.sort { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #5d6a5b; }
+.sort select { padding: 6px 10px; border: 1px solid #d7d2c8; border-radius: 8px; background: #fff; font: inherit; }
+.overview { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 360px); gap: 28px; align-items: center; margin: 18px 0 8px; }
+.score { display: grid; justify-items: center; gap: 6px; padding: 14px; border-radius: 12px; background: #f7f5f0; --star-size: 18px; }
+.score strong { font-size: 40px; line-height: 1; color: #2f3b2d; }
+.score span { font-size: 13px; color: #6b7769; }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: #5d6a5b; }
+.bars li { display: grid; grid-template-columns: 34px 1fr 32px; align-items: center; gap: 8px; }
+.bars li > span:last-child { text-align: right; }
+.bar { height: 8px; border-radius: 4px; background: #ebe7df; overflow: hidden; }
+.bar span { display: block; height: 100%; background: #c9973a; }
+.list { list-style: none; margin: 16px 0 0; padding: 0; }
+.list li { padding: 16px 0; border-bottom: 1px solid #eeeae3; }
+.meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #6b7769; }
+.name { font-weight: 600; color: #3d4a3b; }
+.verified { padding: 2px 8px; border-radius: 10px; background: #e3eee4; color: #2f6b43; font-size: 12px; }
+.body { margin: 8px 0 0; white-space: pre-line; line-height: 1.7; color: #333d31; overflow-wrap: anywhere; }
+.reply { margin: 10px 0 0 12px; padding: 10px 14px; border-left: 3px solid #c9b48a; background: #faf8f3; font-size: 14px; }
+.reply strong { font-size: 13px; color: #7a6a45; }
+.reply p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.more { display: block; margin: 16px auto 0; padding: 9px 22px; border: 1px solid #c9c3b6; border-radius: 20px; background: #fff; cursor: pointer; font: inherit; }
+.more:disabled { opacity: .6; cursor: default; }
+.note { margin: 14px 0 0; font-size: 12px; color: #8a9388; }
+@media (max-width: 640px) { .overview { grid-template-columns: 1fr; gap: 14px; } }
+.no-text { margin: 12px 0 0; color: #7a8478; font-size: 14px; }
+.note a { color: inherit; }

@@ -1,3 +1,4 @@
+import { OrderReviews } from './order-reviews';
 import { contactOf } from '../shared/member-contact';
 import { StoreRepick } from '../catalog/ecpay-store-repick';
 import { OrderLogistics } from '../services/order';
@@ -33,7 +34,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts, StoreRepick],
+  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts, StoreRepick, OrderReviews],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {

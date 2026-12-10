@@ -162,6 +162,7 @@
                 } @empty { <p class="hint">尚未出貨；出貨後會在這裡顯示物流業者與單號。</p> }
               } @else { <p class="hint">正在讀取配送資訊…</p> }
             }
+            @if (!admin() && user() && d.order.kind === 'physical' && (d.order.order_status === '已出貨' || d.order.order_status === '已完成')) { <app-order-reviews [orderId]="'' + d.order.order_id" /> }
             @if (d.payment_group; as g) {
               <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong><p>此訂單與訂單 {{ otherOrders(g, d.order.order_id) }} 是同一次結帳建立的，請<strong>一次匯款合計 NT$ {{ g.total | number:'1.0-0' }}</strong>，回報一次即可；確認收款後所有訂單會一起更新。</p>@if (g.parts) {<ul class="group-parts">@for (p of g.parts; track p.orderId) {<li>#{{ p.orderId }} {{ p.kind === 'points_shipping' ? '點數兌換運費' : '訂單金額' }} NT$ {{ p.amount | number:'1.0-0' }}</li>}</ul>}</div>
             }

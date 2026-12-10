@@ -1,6 +1,7 @@
 import { multiplyMoney } from '../shared/money';
 import { ShareButtons } from '../shared/share-buttons';
 import { ProductContent, ProductFacts } from '../shared/product-content-v2';
+import { ProductReviews } from './product-reviews';
 import { Component, computed, DestroyRef, effect, Injector, inject, signal, untracked } from '@angular/core';
 import { AuthService } from '../services/auth';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -26,7 +27,7 @@ import { ComboOffer, PromotionCombosApi } from '../shared/promotion-combos';
 import { divisionFor } from '../shared/business-divisions';
 @Component({
   selector: 'app-family-detail',
-  imports: [ProductContent, ProductFacts, ProductDetail, RouterLink, DecimalPipe, DatePipe, ComboCard, ShareButtons],
+  imports: [ProductContent, ProductFacts, ProductDetail, RouterLink, DecimalPipe, DatePipe, ComboCard, ShareButtons, ProductReviews],
   templateUrl: './family-detail.html',
   styleUrls: ['../product-detail/product-detail.css', './family-detail.css'],
 })

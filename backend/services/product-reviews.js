@@ -1,0 +1,233 @@
+'use strict';
+// 商品評論 (schema 062). Members review general products they bought (order shipped, not cancelled), one review per
+// product per order: stars, and optionally a written 使用心得. Stars count toward the product's score as soon as they
+// are sent, whatever happens to the text; only the text is checked in 後台 before it is shown, and it is turned down
+// only for one of the published reasons (評論刊登規範). The result reaches the member as an in-app notice (no LINE push:
+// review kinds are not in COMMERCE_LINE_KINDS). Treatments and the points mall are not reviewed.
+const N = require('./commerce-notifications');
+
+const fail = (status, code, message) => { throw Object.assign(new Error(message), { status, code }); };
+const invalid = (message) => fail(400, 'REVIEW_INVALID', message);
+const ID = /^[1-9]\d{0,18}$/;
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const chars = (s) => Array.from(s).length;
+const PAGE = 10;
+/** The only reasons a written review is sent back or hidden (評論刊登規範); the member sees the label. */
+const REASONS = Object.freeze({
+  medical: '含醫療效能或療效用語',
+  personal_data: '含個人資料',
+  advertising: '含廣告、推銷或外部連結',
+  abusive: '含不當言論',
+  off_topic: '與商品或使用經驗無關',
+});
+
+function id(value, label = '評論') {
+  const s = String(value ?? '');
+  if (!ID.test(s)) invalid(`${label}編號不正確`);
+  return s;
+}
+function version(value) {
+  const s = String(value ?? '');
+  if (!ID.test(s)) invalid('版本不正確，請重新整理後再試');
+  return s;
+}
+/** Member input: 1-5 stars; 使用心得 empty (stars only) or 10-500 characters; a nickname (1-20) or empty for 匿名. */
+function input(body = {}) {
+  const rating = Number(body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) invalid('請選擇 1 到 5 顆星');
+  const rawBody = body.body == null ? '' : body.body;
+  if (typeof rawBody !== 'string') invalid('使用心得格式不正確');
+  const text = rawBody.replace(/\r\n?/g, '\n').trim();
+  if (text && chars(text) < 10) invalid('使用心得至少 10 個字，或留空只給評分');
+  if (chars(text) > 500) invalid('使用心得最多 500 個字');
+  if (CONTROL.test(text)) invalid('使用心得含有無法顯示的字元');
+  const raw = body.displayName == null ? '' : body.displayName;
+  if (typeof raw !== 'string') invalid('暱稱格式不正確');
+  const name = raw.trim();
+  if (chars(name) > 20) invalid('暱稱最多 20 個字');
+  if (/[\n\r]/.test(name) || CONTROL.test(name)) invalid('暱稱含有無法顯示的字元');
+  return { rating, body: text || null, displayName: name || null };
+}
+function text(value, label, max, required = true) {
+  if (value == null || (typeof value === 'string' && !value.trim())) { if (required) invalid(`請填寫${label}`); return null; }
+  if (typeof value !== 'string') invalid(`${label}格式不正確`);
+  const s = value.replace(/\r\n?/g, '\n').trim();
+  if (chars(s) > max) invalid(`${label}最多 ${max} 個字`);
+  if (CONTROL.test(s)) invalid(`${label}含有無法顯示的字元`);
+  return s;
+}
+// Times are stored in UTC; they leave SQL as ISO text so the server's own time zone never shifts them.
+const utc = (col, as = col) => `DATE_FORMAT(${col},'%Y-%m-%dT%H:%i:%s.%fZ') AS ${as}`;
+const iso = (v) => (v == null ? null : String(v).replace(/(\.\d{3})\d{3}Z$/, '$1Z'));
+const COLS = `id,family_id,order_id,user_id,rating,body,display_name,status,reason_code,reason_note,reply,version,${utc('created_at')},${utc('reviewed_at')},${utc('replied_at')}`;
+const reasonText = (r) => (r.reason_code ? REASONS[r.reason_code] + (r.reason_note ? `：${r.reason_note}` : '') : null);
+
+// The general products of one of the member's own orders that may be reviewed.
+const ELIGIBLE = `SELECT CAST(oi.family_id_snapshot AS CHAR) AS family_id, MIN(oi.product_name_snapshot) AS name
+ FROM orders o JOIN order_items oi ON oi.order_id=o.id JOIN product_families f ON f.id=oi.family_id_snapshot
+ WHERE o.id=? AND o.user_id=? AND o.shipped_at IS NOT NULL AND o.order_status<>'已取消' AND o.payment_method<>'points'
+ AND f.product_kind='fixed_physical'`;
+
+function memberView(r) {
+  return {
+    id: String(r.id), rating: Number(r.rating), body: r.body, displayName: r.display_name, status: r.status,
+    reason: reasonText(r), reply: r.reply, createdAt: iso(r.created_at), version: String(r.version),
+  };
+}
+// Stars only: nothing to check, shown at once. Text: waits for checking.
+const statusFor = (v) => (v.body ? 'pending' : 'approved');
+
+/** 我的訂單: the products of an order the member may review, each with the review already written (if any). */
+async function mine(pool, userId, orderId) {
+  const o = id(orderId, '訂單');
+  const [items] = await pool.query(ELIGIBLE + ' GROUP BY oi.family_id_snapshot ORDER BY MIN(oi.id)', [o, userId]);
+  if (!items.length) return { items: [] };
+  const [rows] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE order_id=? AND user_id=?`, [o, userId]);
+  const by = new Map(rows.map((r) => [String(r.family_id), r]));
+  return { items: items.map((x) => ({ familyId: x.family_id, name: x.name, review: by.has(x.family_id) ? memberView(by.get(x.family_id)) : null })) };
+}
+
+async function submit(pool, user, body = {}) {
+  if (user.role === 'admin') fail(403, 'REVIEW_NOT_ALLOWED', '管理員帳號不能評論商品');
+  const orderId = id(body.orderId, '訂單'), familyId = id(body.familyId, '商品'), v = input(body);
+  const [[ok]] = await pool.query(ELIGIBLE + ' AND oi.family_id_snapshot=? GROUP BY oi.family_id_snapshot', [orderId, user.id, familyId]);
+  if (!ok) fail(403, 'REVIEW_NOT_ALLOWED', '訂單出貨後才能評論，且只能評論這筆訂單買過的商品');
+  const status = statusFor(v);
+  try {
+    const [r] = await pool.query(
+      `INSERT INTO product_reviews(family_id,order_id,user_id,rating,body,display_name,status,reviewed_at,created_at,updated_at)
+       VALUES(?,?,?,?,?,?,?,${status === 'approved' ? 'UTC_TIMESTAMP(3)' : 'NULL'},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+      [familyId, orderId, user.id, v.rating, v.body, v.displayName, status]);
+    const [[row]] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE id=?`, [r.insertId]);
+    return { review: memberView(row) };
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') fail(409, 'REVIEW_EXISTS', '這筆訂單的這項商品已經寫過評論');
+    throw e;
+  }
+}
+
+/**
+ * The member may change a review at any time. New stars count at once. Text that is unchanged keeps its status (so a
+ * new score does not take an approved text off the page); changed text is checked again; no text is shown at once.
+ */
+async function edit(pool, userId, reviewId, body = {}) {
+  const rid = id(reviewId), ver = version(body.version), v = input(body);
+  const [[old]] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE id=? AND user_id=?`, [rid, userId]);
+  if (!old) fail(404, 'REVIEW_NOT_FOUND', '找不到這則評論');
+  const sameText = (old.body ?? null) === v.body;
+  let set;
+  if (sameText) set = { status: old.status, reviewed: 'reviewed_at', reasonCode: old.reason_code, reasonNote: old.reason_note };
+  else set = { status: statusFor(v), reviewed: statusFor(v) === 'approved' ? 'UTC_TIMESTAMP(3)' : 'reviewed_at', reasonCode: null, reasonNote: null };
+  const [r] = await pool.query(
+    `UPDATE product_reviews SET rating=?,body=?,display_name=?,status=?,reason_code=?,reason_note=?,reviewed_at=${set.reviewed},
+     version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND user_id=? AND version=?`,
+    [v.rating, v.body, v.displayName, set.status, set.reasonCode, set.reasonNote, rid, userId, ver]);
+  if (!r.affectedRows) fail(409, 'REVIEW_VERSION', '評論已有變更，請重新整理後再試');
+  const [[row]] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE id=? AND user_id=?`, [rid, userId]);
+  return { review: memberView(row) };
+}
+
+const SORTS = { new: 'created_at DESC, id DESC', high: 'rating DESC, created_at DESC, id DESC', low: 'rating ASC, created_at DESC, id DESC' };
+/**
+ * 商品頁: the score counts every review's stars, whatever the status of its text; the list shows approved texts only.
+ */
+async function publicList(pool, familyId, { sort = 'new', page = 1 } = {}) {
+  const fid = id(familyId, '商品');
+  const order = SORTS[sort] || SORTS.new;
+  const p = Math.min(Math.max(Number.parseInt(page, 10) || 1, 1), 1000);
+  const [dist] = await pool.query(
+    `SELECT rating, COUNT(*) AS n, SUM(status='approved' AND body IS NOT NULL) AS texts FROM product_reviews WHERE family_id=? GROUP BY rating`, [fid]);
+  const stars = [0, 0, 0, 0, 0];
+  let texts = 0;
+  for (const d of dist) { stars[Number(d.rating) - 1] = Number(d.n); texts += Number(d.texts || 0); }
+  const count = stars.reduce((a, b) => a + b, 0);
+  const average = count ? Math.round((stars.reduce((a, n, i) => a + n * (i + 1), 0) / count) * 10) / 10 : null;
+  const [rows] = texts ? await pool.query(
+    `SELECT id,rating,body,display_name,reply,${utc('replied_at')},${utc('created_at')} FROM product_reviews
+     WHERE family_id=? AND status='approved' AND body IS NOT NULL ORDER BY ${order} LIMIT ? OFFSET ?`, [fid, PAGE, (p - 1) * PAGE]) : [[]];
+  return {
+    summary: { count, average, stars, texts },
+    page: p, pages: Math.max(1, Math.ceil(texts / PAGE)),
+    items: rows.map((r) => ({ id: String(r.id), rating: Number(r.rating), body: r.body, name: r.display_name || '匿名', verified: true,
+      createdAt: iso(r.created_at), reply: r.reply, repliedAt: iso(r.replied_at) })),
+  };
+}
+
+/** 商品卡片: average and count of every review's stars for up to 60 products (products without reviews are left out). */
+async function summaries(pool, ids) {
+  const list = [...new Set(String(ids || '').split(',').filter((x) => ID.test(x)))].slice(0, 60);
+  if (!list.length) return { items: [] };
+  const [rows] = await pool.query(
+    `SELECT CAST(family_id AS CHAR) AS family_id, COUNT(*) AS n, AVG(rating) AS avg FROM product_reviews
+     WHERE family_id IN (${list.map(() => '?').join(',')}) GROUP BY family_id`, list);
+  return { items: rows.map((r) => ({ familyId: r.family_id, count: Number(r.n), average: Math.round(Number(r.avg) * 10) / 10 })) };
+}
+
+const STATUSES = ['pending', 'approved', 'rejected', 'hidden'];
+/** 後台 › 商品評論: written reviews only (stars alone need no checking), one status at a time, with each status' count. */
+async function adminList(pool, { status = 'pending', page = 1 } = {}) {
+  if (!STATUSES.includes(status)) invalid('狀態不正確');
+  const p = Math.min(Math.max(Number.parseInt(page, 10) || 1, 1), 1000), size = 20;
+  const [counts] = await pool.query('SELECT status, COUNT(*) AS n FROM product_reviews WHERE body IS NOT NULL GROUP BY status');
+  const [rows] = await pool.query(
+    `SELECT r.id,r.family_id,r.order_id,r.rating,r.body,r.display_name,r.status,r.reason_code,r.reason_note,r.reply,r.version,
+     ${utc('r.created_at', 'created_at')},${utc('r.reviewed_at', 'reviewed_at')}, f.name AS product_name, f.slug
+     FROM product_reviews r JOIN product_families f ON f.id=r.family_id
+     WHERE r.status=? AND r.body IS NOT NULL ORDER BY r.created_at ${status === 'pending' ? 'ASC' : 'DESC'}, r.id LIMIT ? OFFSET ?`,
+    [status, size, (p - 1) * size]);
+  const total = Object.fromEntries(STATUSES.map((s) => [s, 0]));
+  for (const c of counts) total[c.status] = Number(c.n);
+  return {
+    counts: total, page: p, pages: Math.max(1, Math.ceil(total[status] / size)),
+    items: rows.map((r) => ({
+      id: String(r.id), familyId: String(r.family_id), productName: r.product_name, slug: r.slug, orderId: String(r.order_id),
+      rating: Number(r.rating), body: r.body, displayName: r.display_name, status: r.status, reasonCode: r.reason_code,
+      reasonNote: r.reason_note, reply: r.reply, createdAt: iso(r.created_at), reviewedAt: iso(r.reviewed_at), version: String(r.version),
+    })),
+  };
+}
+
+// What each action may change: from which status, to which status. Reject and hide need one of the published reasons.
+const MOVES = { approve: [['pending'], 'approved'], reject: [['pending'], 'rejected'], hide: [['approved'], 'hidden'], show: [['hidden'], 'approved'] };
+async function decide(pool, adminId, reviewId, body = {}) {
+  const rid = id(reviewId), ver = version(body.version), move = MOVES[body.action];
+  if (!move) invalid('操作不正確');
+  const needsReason = body.action === 'reject' || body.action === 'hide';
+  if (needsReason && !Object.hasOwn(REASONS, body.reasonCode)) invalid('請選擇評論刊登規範中的理由');
+  const code = needsReason ? body.reasonCode : null;
+  const note = needsReason ? text(body.reasonNote, '補充說明', 200, false) : null;
+  const c = await pool.getConnection();
+  try {
+    await c.beginTransaction();
+    const [r] = await c.query(
+      `UPDATE product_reviews SET status=?,reason_code=?,reason_note=?,reviewed_at=UTC_TIMESTAMP(3),reviewed_by=?,version=version+1,updated_at=UTC_TIMESTAMP(3)
+       WHERE id=? AND version=? AND body IS NOT NULL AND status IN (${move[0].map(() => '?').join(',')})`,
+      [move[1], code, note, adminId, rid, ver, ...move[0]]);
+    const [[row]] = await c.query(`SELECT ${COLS} FROM product_reviews WHERE id=?`, [rid]);
+    if (!row) fail(404, 'REVIEW_NOT_FOUND', '找不到這則評論');
+    if (!r.affectedRows) fail(409, 'REVIEW_VERSION', '評論已有變更，請重新整理後再試');
+    const kind = { approve: 'review_approved', reject: 'review_rejected', hide: 'review_hidden' }[body.action];
+    if (kind) await N.enqueue(c, { userId: row.user_id, kind, eventKey: `review:${rid}:${body.action}:${row.version}`, details: { orderId: String(row.order_id) } });
+    await c.commit();
+    return { id: rid, status: row.status, version: String(row.version) };
+  } catch (e) {
+    await c.rollback().catch(() => {});
+    throw e;
+  } finally { c.release(); }
+}
+
+/** The company's answer under a review whose text is shown (or hidden); an empty text removes it. */
+async function reply(pool, reviewId, body = {}) {
+  const rid = id(reviewId), ver = version(body.version);
+  const value = text(body.reply, '回覆', 500, false);
+  const [r] = await pool.query(
+    `UPDATE product_reviews SET reply=?,replied_at=IF(? IS NULL,NULL,UTC_TIMESTAMP(3)),version=version+1,updated_at=UTC_TIMESTAMP(3)
+     WHERE id=? AND version=? AND body IS NOT NULL AND status IN ('approved','hidden')`, [value, value, rid, ver]);
+  const [[row]] = await pool.query('SELECT id,status,body,reply,version FROM product_reviews WHERE id=?', [rid]);
+  if (!row) fail(404, 'REVIEW_NOT_FOUND', '找不到這則評論');
+  const open = (row.status === 'approved' || row.status === 'hidden') && row.body != null;
+  if (!r.affectedRows) fail(409, open ? 'REVIEW_VERSION' : 'REVIEW_NOT_APPROVED', open ? '評論已有變更，請重新整理後再試' : '審核通過的心得才能回覆');
+  return { id: rid, reply: row.reply, version: String(row.version) };
+}
+
+module.exports = { REASONS, input, mine, submit, edit, publicList, summaries, adminList, decide, reply };

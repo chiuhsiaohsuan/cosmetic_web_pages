@@ -73,6 +73,7 @@ export const routes: Routes = [
       { path: 'payment/:orderId', loadComponent: () => import('./payment/payment').then((m) => m.Payment) },
       { path: 'reset-password', loadComponent: () => import('./reset-password/reset-password').then((m) => m.ResetPasswordComponent) },
       { path: 'analysis', loadComponent: () => import('./analysis/analysis').then((m) => m.Analysis) },
+      { path: 'review-policy', loadComponent: () => import('./review-policy/review-policy').then((m) => m.ReviewPolicy) },
       { path: 'privacy-policy', loadComponent: () => import('./privacy-policy/privacy-policy').then((m) => m.PrivacyPolicy) },
     ]
   },
@@ -97,6 +98,7 @@ export const routes: Routes = [
       { path: 'product-categories', loadComponent: () => import('./admin/products/sku-taxonomy-admin').then((m) => m.SkuTaxonomyAdmin) },
       { path: 'shipping-methods', loadComponent: () => import('./admin/shipping-methods/shipping-methods').then((m) => m.ShippingMethods) },
       { path: 'promotions', loadComponent: () => import('./admin/promotions/promotions').then((m) => m.Promotions) },
+      { path: 'reviews', loadComponent: () => import('./admin/reviews/admin-reviews').then((m) => m.AdminReviews) },
       { path: 'storefront', loadComponent: () => import('./admin/storefront/storefront-admin').then((m) => m.StorefrontAdmin) },
       { path: 'orders/add', loadComponent: () => import('./admin/orders/admin-order-add/admin-order-add').then((m) => m.AdminOrderAdd) },
       { path: 'orders', loadComponent: () => import('./admin/orders/admin-orders').then((m) => m.AdminOrders) },

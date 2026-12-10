@@ -129,6 +129,12 @@
       - **批次出貨：** 後台「訂單管理」右上「綠界批次出貨」列出待建立物流單／已建立待寄件的訂單，可一次建立（最多 20 筆，郵局同一重量、黑貓同一尺寸）與依物流業者分開列印託運單。
       - **後台設定：** 後台「配送方式」逐一選擇「綠界物流」服務（例如 7-11 → 7-ELEVEN 交貨便、全家 → 全家店到店、黑貓 → 黑貓宅急便、郵局 → 中華郵政）。未選的配送方式維持人工出貨。
       - **回退：** 把環境檔的 `ECPAY_LOGISTICS_ENABLED` 改為 false 並重啟即回到人工出貨（已建立的物流單請到綠界後台處理）。舊版後端不讀新欄位與新表，不需要回退資料庫。
+- [ ] **062 商品評論（2026-12-10 新增，baseline-18，增量升級）：** 新增 `product_reviews`（會員對買過的一般商品評論：每筆訂單的每項商品一則，1～5 星，心得選填 10～500 字，暱稱或匿名；心得狀態 待審核／已公開／已退回／已隱藏，退回與隱藏只能選五項公開理由之一（可加補充說明）；品牌回覆；+1 表、+3 FK 至 `product_families`、`orders`、`users`，+2 CHECK）。站台帳號 SELECT／INSERT／UPDATE；點數商城帳號無。不涉及價格、庫存、訂單、點數資料。
+      - **範圍（2026-12-10 決定，參考 Amazon、Sephora、@cosme、Bazaarvoice 的做法）：** 只做一般商品（療程、點數商城不開放）；寫評論不送點數；顯示暱稱或「匿名」，標示「已購買」。**星等送出即計入平均，任何狀態都計入，審核不影響分數**；只有文字心得先審核後公開，退回或隱藏只能依「評論刊登規範」（`/review-policy`）的五項理由。只給星等不需審核。會員隨時可修改，改過的心得重新審核。管理員帳號不能評論。可評論的條件：本人的訂單、已出貨且未取消。審核結果以站內通知告知會員（不推 LINE）。
+      - **時機：** 061 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：商品頁不顯示評論，會員訂單與後台「商品評論」會提示「資料庫尚未套用 062（商品評論）」。
+      - **指令（root，socket）：** `echo "3cb7706aba67e1f53ad659dc5616739be525fd7fc636e987fe5cae87d9b5a52d  backend/schema/cosmetic_v2/062-product-reviews.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/062-product-reviews.sql`。
+      - **驗證：** 900 為 tables 103、fk 200、checks 126；站台權限 104 表／72 可寫。
+      - **回退：** 舊版後端不讀這張表，不需要回退。若一定要回退：`DROP TABLE cosmetic_v2.product_reviews`（會刪除所有評論）。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

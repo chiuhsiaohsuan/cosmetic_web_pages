@@ -20,9 +20,11 @@ import { CardPromotion, cardPromotion, viewerPrice } from '../shared/promotion-p
 import { CartService } from '../services/cart';
 import { divisionFor } from '../shared/business-divisions';
 import { PromotionCombosApi, comboBadge, familyCombos } from '../shared/promotion-combos';
+import { ReviewSummaries } from '../services/product-reviews';
+import { ReviewStars } from '../shared/review-stars';
 @Component({
   selector: 'app-family-catalog',
-  imports: [RouterLink, ProductPrice, QuickCatalog],
+  imports: [RouterLink, ProductPrice, QuickCatalog, ReviewStars],
   templateUrl: './family-catalog.html',
   styleUrls: ['../product/product.css', './family-catalog.css'],
 })
@@ -50,6 +52,8 @@ export class FamilyCatalog {
   // The business division exists in the menu but is not open yet (API 409 SKU_DIVISION_UNAVAILABLE).
   unavailable = signal(false);
   page = signal<CatalogPage | null>(null);
+  /** 商品評論 (062): average stars of the products on this page (none until a product has an approved review). */
+  readonly reviews = inject(ReviewSummaries);
   divisions = signal<PublicDivision[]>([]);
   search = signal('');
   sort = signal('default');
@@ -145,6 +149,7 @@ export class FamilyCatalog {
           return;
         }
         this.page.set(result.catalog);
+        this.reviews.load(result.catalog.items.map((f) => f.familyId));
         this.divisions.set(result.taxonomy.items);
       });
   }

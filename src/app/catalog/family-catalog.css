@@ -323,3 +323,4 @@ input:focus-visible {
 }
 .combo-kicker { padding: 1px 8px; border: 1px solid var(--promo-gold-line, #e4d3a6); border-radius: 999px; background: var(--promo-gold-soft, #f8efd9); font-size: 11px; letter-spacing: .1em; }
 .combo-more { color: #8a7a52; font-size: 12px; }
+.sf-card-stars{--star-size:13px;margin:-2px 0 4px}

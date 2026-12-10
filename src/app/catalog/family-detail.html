@@ -113,6 +113,7 @@
           </section>
         }
         <app-product-content class="sf-content" [layout]="f.contentLayout" [images]="galleryUrls()" [description]="f.description" [name]="f.name" [showAttributes]="false" />
+        @if (f.productKind === 'fixed_physical') { <app-product-reviews [familyId]="f.familyId" [name]="f.name" /> }
       }
     }
   </div>

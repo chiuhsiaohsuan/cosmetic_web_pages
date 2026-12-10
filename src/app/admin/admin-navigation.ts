@@ -74,6 +74,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         icon: 'promotions',
         description: '打折、特價、滿額優惠與點數贈點',
       },
+      {
+        label: '商品評論',
+        path: '/admin/reviews',
+        icon: 'check',
+        description: '審核會員評論、隱藏與回覆',
+      },
     ],
   },
   {
