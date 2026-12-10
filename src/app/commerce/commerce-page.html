@@ -144,6 +144,14 @@
                   @if (sh.receiverAddress) { <div class="wide"><dt>收件地址</dt><dd>{{ sh.receiverAddress }}</dd></div> }
                 </dl>
                 @if (sh.ecpay?.needsNewStore) { <app-store-repick [ref]="'o' + d.order.order_id" [logistics]="sh.ecpay" /> }
+                @if (parcelSteps(); as st) {
+                  <ol class="parcel-steps" aria-label="配送進度">
+                    @for (step of st; track step.label) {
+                      <li [class.done]="step.done" [class.current]="step.current" [attr.aria-current]="step.current ? 'step' : null">{{ step.label }}</li>
+                    }
+                  </ol>
+                  @if (sh.ecpay?.store; as store) { <p class="parcel-store">取件門市：<strong>{{ store.name }}</strong>@if (store.address) {<span>{{ store.address }}</span>}</p> }
+                }
                 @for (x of sh.shipments; track x.id) {
                   <div class="shipment-card">
                     <p class="shipment-status"><strong>{{ x.logistics_status || '處理中' }}</strong>@if (x.shipped_at) {<span>出貨 {{ x.shipped_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}@if (x.delivered_at) {<span>送達 {{ x.delivered_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}</p>

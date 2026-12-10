@@ -114,7 +114,9 @@
       - **驗證：** 900 為 tables 100、fk 195、checks 121；站台權限 101 表／69 可寫。
       - **回退：** 舊版後端不讀這張表，不需要回退。若一定要回退：`DROP TABLE cosmetic_v2.product_family_pins`（只有排序資料，刪除後前台回到依上架時間排序）。
       - **演練站已驗證（2026-12-08）：** 套用後 tables 100、fk 195、checks 121，站台權限 101 表／69 可寫。
-- [ ] **061 綠界物流（2026-12-09 新增，baseline-17，增量升級）：** `shipping_methods` 加 `ecpay_subtype`（超商取貨只能是 UNIMARTC2C／FAMIC2C／HILIFEC2C，寄送到地址只能是 TCAT／POST；+1 CHECK）。新增 `order_logistics`（用綠界物流下單的訂單：收件人、門市或郵遞區號＋地址、物流單號與最新貨態；+1 FK、+2 CHECK）與 `order_logistics_events`（綠界貨態通知與查詢紀錄，同一物流單／代碼／時間只存一次；+1 FK）。站台帳號：`order_logistics` SELECT／INSERT／UPDATE，`order_logistics_events` SELECT／INSERT；點數商城帳號：`order_logistics` INSERT（單獨兌換的訂單在兌換時記錄收件人與門市）。付款方式不變（先匯款、收款後才建立物流單，不開放取貨付款）；不涉及價格、庫存、點數。
+- [x] **061 綠界物流（2026-12-09 新增，baseline-17，增量升級）：** `shipping_methods` 加 `ecpay_subtype`（超商取貨只能是 UNIMARTC2C／FAMIC2C／HILIFEC2C，寄送到地址只能是 TCAT／POST；+1 CHECK）。新增 `order_logistics`（用綠界物流下單的訂單：收件人、門市或郵遞區號＋地址、物流單號與最新貨態；+1 FK、+2 CHECK）與 `order_logistics_events`（綠界貨態通知與查詢紀錄，同一物流單／代碼／時間只存一次；+1 FK）。站台帳號：`order_logistics` SELECT／INSERT／UPDATE，`order_logistics_events` SELECT／INSERT；點數商城帳號：`order_logistics` INSERT（單獨兌換的訂單在兌換時記錄收件人與門市）。付款方式不變（先匯款、收款後才建立物流單，不開放取貨付款）；不涉及價格、庫存、點數。
+      - **正式主機執行結果：** 2026-12-09 套用 061（`order_logistics` 已存在），環境檔加入 `ECPAY_*`；先以綠界測試環境驗證（設定檢查 `ECPAY OK stage`，測試單 #4 建立物流單並出貨），2026-12-10 換成正式金鑰，設定檢查為 `ECPAY OK production`；正式主機目前為 release `912ce8e`。測試單 #4 的物流單建立於測試環境，在正式環境查不到，worker 每 6 小時補查會記一筆 `failed`，建立滿 45 天後不再補查；不需處理。
+      - [ ] **尚待主機管理者：** 下方「維護模式例外」的 Nginx 設定。
       - **時機：** 060 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：配送方式照舊人工出貨，後台設定綠界物流時會提示「資料庫尚未更新（061）」。
       - **指令（root，socket）：** `echo "5b16c7ad21986327c321b818ef537a31c3ffa65f3146c7abe23ac810d0658e48  backend/schema/cosmetic_v2/061-ecpay-logistics.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/061-ecpay-logistics.sql`。
       - **驗證：** 900 為 tables 102、fk 197、checks 124；站台權限 103 表／71 可寫；點數商城帳號權限 53 表。
@@ -135,6 +137,8 @@
 **操作程序（Step 2，2026-12-01 定稿；逐步指令與兩支設定程式見交接文件「Step 2｜新版後端安裝與正式設定」，程式含公司資料，只放在主機 `~/cosmetic_v2_build/`，不進 repo）：** `git pull` 更新 release → `npm ci --prefix backend --omit=dev --include=optional` 並檢查 Sharp PNG／JPEG／WebP → 建立 `UPLOAD_ROOT=/home/chengyi/cosmetic-uploads` 與 `.sku-private`（750）→ `make-env.cjs` 以 `production.env.template` 產生環境檔（保留 Step 1 的兩組資料庫密碼，新產生 `JWT_SECRET`、兩把會員金鑰、報價金鑰；只能執行一次，重跑會停止）、核准檔 `sku-approval.json` 與 `sku-quote.key`（皆在 `/home/chengyi/cosmetic-secrets/`，目錄 700、檔案 600）→ 以 nano 填入三個機密（Brevo SMTP key、LINE Login 與 Messaging API 的 channel secret）→ `check-config.cjs` 以伺服器自己的啟動檢查驗證（核准檔 10 scopes、商城設定、LINE 格式、Brevo SMTP 登入、兩個資料庫帳號與 server UUID），須回 `CONFIG_OK` → `workers/commerce.cjs --check` 須回 `check_ok`。此步**不碰 PM2、不啟動新版**（新舊版 PM2 名稱都是 `cosmetic-api`，切換在維護窗口）。已在 Linux 容器驗證兩支程式（含拒絕重跑、缺機密時 `CONFIG_FAIL`）。
 - [x] **Step 2 正式主機執行結果（2026-12-01）：** release `6acd7dd`、Node v24.18.0／npm 11.16.0；`npm ci` 無錯誤；`SHARP_OK png,jpeg,webp`；上傳目錄讀寫正常（750）；`make-env` 產生 368 個配送區域、核准檔有效至 2027-12-31；`check-config` 為 `CONFIG_OK`（10 scopes、商城設定、LINE 格式、匯款說明 4 行、Brevo SMTP 登入、站台與商城帳號連線及 server UUID）；`workers/commerce.cjs --check` 為 `check_ok`；機密目錄 700、三檔 600。舊版 PM2：id 0 `cosmetic-api`，`/home/chengyi/cosmetic_web_pages/backend/server.js`，online，無背景工作程式。
 - [ ] **核准檔到期即停止購物（重要）：** `sku-approval.json` 的 `expiresAt` 每次請求都會檢查，過期後購物車、報價與結帳立即停止。首發設為 2027-12-31 23:59:59（台北），須在到期前更新核准檔並重啟；建議與 2028 年日曆更新一起排在 2027 年 12 月上旬，並設行事曆提醒。
+      - **提醒：** 行事曆 2027-12-01 與 2027-12-20 各一次。
+      - **更新方式（核准檔無簽章，只改日期）：** 先備份 `sku-approval.json`，以 nano 只修改 `expiresAt`（照原格式，例如延至 2028 年底，其他欄位不動），確認權限仍為 600，再 `pm2 restart cosmetic-api --update-env`。驗證：前台加入購物車可進入結帳頁。日期格式錯誤時 API 會啟動失敗，還原備份後再重啟即可。
 
 - [ ] `DB_HOST=127.0.0.1`（帳號 host 為 127.0.0.1，必須走 TCP，不可用 socket／`localhost`）、`DB_NAME=cosmetic_v2`、`DB_USER=cosmetic_v2_app`。
 - [ ] **點數商城兌換（2026-11-26 決定首發包含）** 的設定：
@@ -157,7 +161,7 @@
       - 在同一個 LINE Login channel 新增 LIFF app：Endpoint `https://<網站網域>/liff/member`、Scope 含 `openid`、Size Full。填入 `LINE_LIFF_MEMBER_ID`（LIFF ID）、`LINE_LIFF_CHANNEL_ID`（該 channel ID，須等於 LIFF ID 的前段）、`LINE_LIFF_LOGIN_ENABLED=true`。
       - 官方帳號圖文選單新增「會員專區」，連結 `https://liff.line.me/<LINE_LIFF_MEMBER_ID>`。
       - 實機驗收（正式網域、手機 LINE）：未綁定 → 以 Email 登入 → 在會員專區綁定 LINE → 回到會員專區；關閉後再從圖文選單開啟應自動登入。管理員帳號不能用 LINE 登入（設計如此）。
-      - LINE 推播（出貨／預約提醒）仍維持 `COMMERCE_LINE_SEND_APPROVED=false`。
+      - LINE 推播已於 2026-12-09 開啟（見 G 節「LINE 推播」）。
 - [ ] `.env` 權限僅限執行帳號讀取；未進版控。
 - [ ] `NODE_ENV=production`、`COSMETIC_ENV_FILE` 指向 release 目錄外的環境檔（0600 或受控 0640；定為 `/home/chengyi/cosmetic-secrets/cosmetic-v2.env`，於 B 節 Step 1-2 建立）；production 不得出現任何非空 `SKU_TEST_*`（否則拒絕啟動）。
 - [ ] `UPLOAD_ROOT` 為 release 目錄外的持久絕對路徑，同層 `${UPLOAD_ROOT}.sku-private` 由服務帳號可讀寫、不經 Nginx 對外；兩者都納入備份。
@@ -219,8 +223,14 @@
 - [ ] Worker 設定（環境檔）：`COMMERCE_WORKER_ENABLED=true`、`COMMERCE_WORKER_DB_UUID=<目標 DB 的 @@server_uuid>`；上線前先執行 `node workers/commerce.cjs --check`，須回傳 `check_ok`。
 - [ ] Worker 停止時的處理：結束碼 2（交易結果不明或連錯資料庫）與 3（設定錯誤）**不會自動重啟**，須查看 `pm2 logs cosmetic-commerce-worker` 最後一筆 `halted`／`config_error` 紀錄，確認資料狀態後才 `pm2 restart`。PM2 列表此時顯示 `waiting restart`，但重啟次數不會增加，不能用狀態文字判斷；程式崩潰（結束碼 1）會在 30 秒後自動重啟。需安排有人每日查看 worker 狀態與日誌。
 - [ ] 2026-11-26 已在 ubuntu:26.04 + MySQL 8.4.13 的 `cosmetic_v2`（以 `cosmetic_v2_app@127.0.0.1` 連線）實測：逾期未付款訂單被取消並產生站內通知；未到期與已付款訂單不受影響；重複執行不重複處理；DB UUID 錯誤時以結束碼 2 停止；非 production 拒絕啟動；日誌無密碼；PM2 在結束碼 2 時不重啟、崩潰時會重啟。
-- [ ] LINE 推播（`COMMERCE_LINE_SEND_APPROVED`）首發未啟用：此時站內通知照常產生，但**療程預約提醒**（前 24 小時與 2 小時）只會在推播時寫入，因此首發期間會員收不到預約提醒。
-      **已決定（2026-11-26）：首發不提供預約提醒**，日後開啟 LINE 推播時一併提供。網站目前沒有任何文字承諾會發送預約提醒；客服說明、預約須知等營運文案也不可寫成會提醒。日後啟用 LINE 推播前，須先把累積的舊 `pending` 通知標記為不發送，避免一次補發大量過期通知。
+- [x] **LINE 推播（2026-12-09 開啟）：** 首發時未啟用（2026-11-26 決定首發不提供預約提醒）；2026-12-09 決定開啟，**療程預約提醒（前 24 小時與 2 小時）一併提供**。
+      - **開啟程序（已執行）：** 以 LINE Developers 發行 long-lived Channel access token，只寫入環境檔 `LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`；以 `/v2/bot/info` 驗證回 200、`/v2/bot/message/quota` 為 `limited 200`（免費方案每月 200 則）；把上線以來累積的 7 則 `pending` 舊通知標記為 `suppressed`（保留未來的預約提醒）；`COMMERCE_LINE_SEND_APPROVED=true` 後 `--check` 為 `lineDelivery: line`，重啟 worker。
+      - **推播類別（`COMMERCE_LINE_KINDS`，空白＝預設）：** 訂單成立、確認收款、已出貨、取件門市關轉、兌換商品出貨、兌換門市關轉、療程提醒；其餘（配送狀態更新、點數、取消、退款等）只留站內通知，後台「通知紀錄」顯示「不推播」。`all` 為全部推播。
+      - **訊息內容：** 發送時讀取訂單編號、商品、金額、付款期限、物流業者／門市／單號，附直接開啟該筆訂單的連結；讀不到資料時改送站內通知的短句。
+      - **額度用完：** LINE 回 429 時該則記為「寄送失敗」，worker 照常運作（站內通知不受影響）；用到 80% 與 100% 時「工作總覽」顯示提醒並寄信（`COMMERCE_ALERT_EMAIL`）。
+      - **收件條件：** 已綁定 LINE、同意通知、未封鎖官方帳號。會員封鎖後再加回好友，系統只恢復好友狀態，通知維持關閉，由會員在會員中心自行勾選「接收出貨通知」。
+      - **回退：** `COMMERCE_LINE_SEND_APPROVED=false` 後 `pm2 restart cosmetic-commerce-worker --update-env`。
+- [x] **系統狀態提醒（2026-12-09）：** worker 每個週期寫入狀態檔（預設 `/tmp/cosmetic-commerce-worker-<DB_NAME>.json`，可用 `COMMERCE_WORKER_STATUS_FILE` 指定；API 與 worker 須為同一帳號、同一主機）。後台「工作總覽」在 worker 超過 10 分鐘沒有運作、因結果不明停止（halted）、已停止或設定錯誤時顯示「系統狀態需要處理」；環境檔設定 `COMMERCE_ALERT_EMAIL` 時，API 每 5 分鐘檢查一次，同一問題只寄一封。`pm2 restart` 造成的 2 分鐘內停止不算異常。
 
 ## F. 回退與切換
 

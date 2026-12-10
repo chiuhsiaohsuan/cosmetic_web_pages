@@ -86,7 +86,7 @@ function service({pool,transaction,identity=officialIdentity,config=settings,aut
       await transaction(async c=>{
         const b=await binding(c,userId);
         if(!unlink&&!b.line_user_id) fail('請先綁定 LINE',409);
-        if(!unlink&&enabled&&b.blocked) fail('請先在 LINE 解除封鎖並重新綁定',409);
+        if(!unlink&&enabled&&b.blocked) fail('請先在 LINE 解除封鎖官方帳號，再開啟通知',409);
         if(!unlink&&enabled&&persistFriendship&&!b.friendship_confirmed_at) fail('此綁定尚無好友查核紀錄，請解除後重新綁定',409);
         if(!unlink&&enabled===!!b.notifications_enabled) return;
         const version=uuid();
@@ -99,7 +99,9 @@ function service({pool,transaction,identity=officialIdentity,config=settings,aut
     async webhook(events) {
       for(const e of events) {
         if(!e||typeof e!=='object') fail('Webhook 事件格式錯誤');
-        if(e.type!=='unfollow') continue;
+        // unfollow (blocked): stop pushes. follow (added again): the friendship is restored, but notifications stay off
+        // until the member turns them on again on the site (their earlier consent ended with the block).
+        if(e.type!=='unfollow'&&e.type!=='follow') continue;
         if(typeof e.webhookEventId!=='string'||e.webhookEventId.length>100||!/^U[a-f0-9]{32}$/.test(e.source?.userId||'')||!Number.isSafeInteger(e.timestamp)) fail('Webhook 事件格式錯誤');
         await transaction(async c=>{
           const [insert]=await c.query('INSERT IGNORE INTO line_webhook_receipts(event_id) VALUES(?)',[e.webhookEventId]); if(!insert.affectedRows) return;
@@ -108,6 +110,12 @@ function service({pool,transaction,identity=officialIdentity,config=settings,aut
           const [[user]]=await c.query('SELECT id FROM users WHERE id=? FOR UPDATE',[candidate.user_id]); if(!user) return;
           const [[b]]=await c.query('SELECT * FROM line_bindings WHERE user_id=? FOR UPDATE',[candidate.user_id]);
           if(b.line_user_id!==e.source.userId||e.timestamp<new Date(b.bound_at).getTime()) return;
+          if(e.type==='follow'){
+            if(!b.blocked) return;
+            const version=uuid();
+            await c.query(`UPDATE line_bindings SET blocked=FALSE,notifications_enabled=FALSE,binding_version=?${persistFriendship?',friendship_confirmed_at=NOW(3)':''} WHERE user_id=?`,[version,b.user_id]);
+            await audit(c,b.user_id,version,'follow');return;
+          }
           const version=uuid();
           await c.query('UPDATE line_bindings SET blocked=TRUE,notifications_enabled=FALSE,binding_version=? WHERE user_id=?',[version,b.user_id]);
           await cancel(c,b.user_id);await audit(c,b.user_id,version,'unfollow');

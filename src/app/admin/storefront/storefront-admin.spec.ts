@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { StorefrontAdmin } from './storefront-admin';
 import { dialogs } from '../../shared/dialog';
@@ -314,7 +314,10 @@ describe('快速選購 and storefront links', () => {
     (drawer.querySelector('.fold') as HTMLButtonElement).click(); f.detectChanges();
     expect((el.querySelector('.guide .fold') as HTMLElement).getAttribute('aria-expanded')).toBe('false');
     expect(new Set([...el.querySelectorAll('.items')].map((x) => x.id)).size).toBe(4);
+    // The test router has no routes: stub the navigation so it cannot fail after the test ends (NG0205).
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     (drawer.querySelector('.items:not([hidden]) a') as HTMLAnchorElement).click(); f.detectChanges();
+    expect(nav).toHaveBeenCalled();
     expect(drawer.open).toBe(false);
   });
 });

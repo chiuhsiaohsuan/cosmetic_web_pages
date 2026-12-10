@@ -23,7 +23,7 @@ const failure = (e: any) => REASONS[e?.error?.code] || (e?.status === 401 ? '登
 const addressText = (a: RecipientAddress) => `${a.postalCode} ${a.county}${a.district}${a.detail}`;
 
 @Component({
-  selector: 'app-redemption-checkout', imports: [MoneyPipe, RouterLink, FormsModule, DecimalPipe], styleUrl: './redemption.css',
+  selector: 'app-redemption-checkout', imports: [RouterLink, FormsModule, DecimalPipe], styleUrl: './redemption.css',
   template: `<main class="redeem">
     <a routerLink="/points-mall">← 回點數商城</a><h1>點數兌換確認</h1>
     <p class="notice" role="status">兌換尚未開放。您可以核對商品、數量與收件地址；目前不會扣點、扣庫存或建立訂單。</p>

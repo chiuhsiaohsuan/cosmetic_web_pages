@@ -158,7 +158,8 @@ export class SkuCartPage {
     if (p.store) {
       this.storePickup = { ...this.storePickup, storeId: p.store.id, storeName: p.store.name, storeAddress: p.store.address };
       this.pickedService = p.store.service;
-      this.storeNotice.set(`已選擇門市：${p.store.name}`);
+      // The store card above shows the pick; only a failed pick needs a message.
+      this.storeNotice.set('');
     } else if (p.error) this.storeNotice.set('門市沒有選取成功，請再按一次「選擇門市」。');
     if (this.pickUrlCleared) return;
     this.pickUrlCleared = true;
