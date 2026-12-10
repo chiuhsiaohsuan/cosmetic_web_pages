@@ -43,4 +43,10 @@ TEMPLATES.review_hidden='您的商品評論心得已不在商品頁顯示，請�
 TITLES.review_approved='評論心得已公開';
 TITLES.review_rejected='評論心得未通過審核';
 TITLES.review_hidden='評論心得已隱藏';
+// 優惠券 (063): a member coupon was given (生日券 / 首購券 / 後台發放). In-app only (not in COMMERCE_LINE_KINDS).
+TEMPLATES.coupon_issued='您獲得一張優惠券，可至會員中心「我的優惠券」查看，結帳時選用。';
+TITLES.coupon_issued='您有一張新的優惠券';
+// 優惠券到期提醒: 3 days before a member coupon ends, once (in-app only).
+TEMPLATES.coupon_expiring='您有優惠券將於 3 天內到期，可至會員中心「我的優惠券」查看，結帳時選用。';
+TITLES.coupon_expiring='優惠券即將到期';
 module.exports={TEMPLATES,TITLES,notificationTitle,enqueue,recordInApp,notificationText};

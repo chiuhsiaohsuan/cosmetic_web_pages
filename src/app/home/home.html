@@ -10,13 +10,15 @@
         class="carousel-track"
         [style.transform]="'translateX(-' + currentSlide() * 100 + '%)'">
 
-        @for (slide of slides(); track slide.id) {
+        @for (slide of slides(); track slide.id; let first = $first) {
 
             <div class="carousel-slide">
 
                 <img
                     [src]="slide.src"
                     [alt]="slide.alt"
+                    [attr.fetchpriority]="first ? 'high' : 'low'"
+                    decoding="async"
                     draggable="false">
 
             </div>

@@ -405,6 +405,9 @@ function fixture() {
       return [state.promotions.filter((p) => args[0].includes(p.id)).flatMap((p) => (p.targets || []).map((t) => ({ promotion_id: p.id, target_type: t.type, target_id: t.id })))];
     if (sql.includes('FROM promotion_sku_prices WHERE promotion_id IN'))
       return [state.promotions.filter((p) => args[0].includes(p.id)).flatMap((p) => (p.prices || []).map((x) => ({ promotion_id: p.id, sku_id: x.sku_id, price: x.price })))];
+    // 優惠券 (063): no coupon is set up in these fixtures, so the worker gives none.
+    if (sql.includes("FROM coupons c WHERE c.kind='member' AND c.auto_issue=?")) return [[]];
+    if (sql.includes('FROM member_coupons m JOIN coupons c ON c.id=m.coupon_id')) return [[]];
     throw Error('Unmocked public SQL: ' + sql);
   };
   return {

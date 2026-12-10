@@ -36,8 +36,10 @@ const RESIZED_OUTPUT = { jpeg: { quality: 82, mozjpeg: true }, webp: { quality: 
 /**
  * resize { width, height }: crop to that shape from the centre and shrink to at most that size (never enlarged), for
  * pictures shown at one fixed shape (小卡片 16:9). Without it the picture keeps its size, as before.
+ * shrink { maxEdge }: keep the shape, shrink the longest side to at most maxEdge and save as WebP (首頁輪播大圖).
  */
-function uploader(directory, field, multiple = false, { storageRoot = root, resize = null } = {}) {
+const SHRUNK_OUTPUT = { quality: 82, effort: 5 };
+function uploader(directory, field, multiple = false, { storageRoot = root, resize = null, shrink = null } = {}) {
   const parser = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -90,12 +92,15 @@ function uploader(directory, field, multiple = false, { storageRoot = root, resi
             buffer = resize
               ? await oriented.resize({ width: resize.width, height: resize.height, fit: 'cover', position: 'centre', withoutEnlargement: true })
                   .toFormat(metadata.format, RESIZED_OUTPUT[metadata.format]).toBuffer()
-              : await oriented.toFormat(metadata.format).toBuffer();
+              : shrink
+                ? await oriented.resize({ width: shrink.maxEdge, height: shrink.maxEdge, fit: 'inside', withoutEnlargement: true })
+                    .webp(SHRUNK_OUTPUT).toBuffer()
+                : await oriented.toFormat(metadata.format).toBuffer();
           } catch {
             throw invalid('圖片內容無效，請使用靜態 PNG、JPEG 或 WebP（最多 1600 萬像素）');
           }
           if (buffer.length > maxBytes) throw invalid('重新編碼後圖片超過 5 MiB', 413);
-          const extension = metadata.format === 'jpeg' ? 'jpg' : metadata.format;
+          const extension = shrink ? 'webp' : metadata.format === 'jpeg' ? 'jpg' : metadata.format;
           prepared.push({ file, buffer, filename: crypto.randomUUID() + '.' + extension });
         }
         await fs.mkdir(path.join(storageRoot, directory), { recursive: true });

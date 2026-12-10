@@ -299,6 +299,8 @@ async function status(id, body, userId, admin = false) {
           "UPDATE orders SET order_status='已取消',cancel_reason=?,cancelled_at=NOW() WHERE id=?",
           [body.cancel_reason, id],
         );
+        // 優惠券 (063): an order cancelled before payment gives its coupon back; after payment it stays used.
+        if (o.payment_status === '未付款') await require('./coupons').release(c, id);
         if(o.user_id)await enqueueNotification(c,{userId:o.user_id,kind:'order_cancelled',reference:id,eventKey:'order:'+id+':cancelled'});
       } else if (target === '已完成' && o.order_status === '已出貨') {
         await c.query(

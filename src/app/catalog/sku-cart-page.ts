@@ -15,7 +15,7 @@ import { firstValueFrom, forkJoin } from 'rxjs';
 import { MallCartStore } from '../points-mall/mall-cart';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 import { PointsService } from '../services/points';
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Cart } from '../cart/cart';
@@ -27,9 +27,10 @@ import { MemberApi, RecipientAddress } from '../member/member-api';
 const emptyStore = () => ({ recipientName: '', phone: '', storeId: '', storeName: '', storeAddress: '' });
 import { SkuOrderPreview } from './sku-order-preview';
 import { Checkout } from '../checkout/checkout';
+import { CouponsApi, WalletCoupon, couponTerms } from '../services/coupons';
 @Component({
   selector: 'app-sku-cart-page',
-  imports: [DecimalPipe, RouterLink, FormsModule, AddressFields, SkuOrderPreview],
+  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, AddressFields, SkuOrderPreview],
   templateUrl: './sku-cart-page.html',
   styleUrl: './sku-cart-page.css',
 })
@@ -248,8 +249,44 @@ export class SkuCartPage {
   regularSubtotal() { return sumMoney(this.store.lines().map(line => multiplyMoney(line.regularPrice ?? '0.00', line.quantity))); }
   discount() { return subtractMoney(this.regularSubtotal(), this.subtotal()); }
   /** Member and price-promotion savings: everything off the regular prices except 優惠組合 and 滿額 (shown on their own lines). */
-  quoteDiscount(regular: string, subtotal: string, promotionDiscount?: string, comboDiscount?: string) {
-    return subtractMoney(regular, sumMoney([subtotal, promotionDiscount ?? '0.00', comboDiscount ?? '0.00']));
+  quoteDiscount(regular: string, subtotal: string, promotionDiscount?: string, comboDiscount?: string, couponDiscount?: string) {
+    return subtractMoney(regular, sumMoney([subtotal, promotionDiscount ?? '0.00', comboDiscount ?? '0.00', couponDiscount ?? '0.00']));
+  }
+  // ---------- 優惠券 (063): one per order, a typed 優惠代碼 or one of the member's own coupons ----------
+  private couponsApi = inject(CouponsApi);
+  readonly couponTerms = couponTerms;
+  /** The member's usable coupons for the picker (none for guests, or before 063 is applied). */
+  readonly myCoupons = signal<WalletCoupon[]>([]);
+  couponCode = '';
+  couponPick = '';
+  private couponsLoaded = false;
+  loadMyCoupons() {
+    if (this.couponsLoaded || !this.viewerIsMember()) return;
+    this.couponsLoaded = true;
+    this.couponsApi.wallet().subscribe({ next: (w) => this.myCoupons.set(w.available), error: () => this.myCoupons.set([]) });
+  }
+  readonly couponInputError = signal('');
+  applyCode() {
+    const code = this.couponCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,20}$/.test(code)) { this.couponInputError.set('優惠代碼為 4～20 個英文字母或數字'); return; }
+    this.couponInputError.set('');
+    this.couponPick = '';
+    this.store.coupon.set({ code });
+    this.quote();
+  }
+  pickCoupon(id: string) {
+    this.couponPick = id;
+    this.couponInputError.set('');
+    if (!id) { this.removeCoupon(); return; }
+    this.couponCode = '';
+    this.store.coupon.set({ memberCouponId: id });
+    this.quote();
+  }
+  removeCoupon() {
+    this.couponCode = '';
+    this.couponPick = '';
+    this.store.coupon.set(null);
+    if (this.store.quote()) this.quote();
   }
   recipient(): QuoteRecipient {
     if (this.isStorePickup()) {
@@ -356,6 +393,8 @@ export class SkuCartPage {
       this.pickedService = '';
       untracked(() => { this.prefill(epoch); this.applyPick(); });
     });
+    // 我的優惠券 for the cart hint and the checkout picker, once the viewer is known to be a member.
+    effect(() => { if (this.viewerIsMember()) untracked(() => this.loadMyCoupons()); });
   }
   /** Signed-in member's own name and phone (not for guest buyers or admins). */
   memberContact(): { name: string; phone: string } | null {

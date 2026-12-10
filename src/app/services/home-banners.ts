@@ -12,7 +12,7 @@ export interface HomeBanner {
 export const DEFAULT_HOME_BANNERS: HomeBanner[] = [
   ...[1, 2, 3, 4].map((n) => ({
     id: String(n),
-    image: `2026海報(${n}).png`,
+    image: `2026海報(${n}).webp`,
     alt: `承檍品牌主視覺 ${n}`,
     sortOrder: n * 10,
     active: true,
@@ -63,6 +63,8 @@ export class HomeBannerService {
     );
   }
   imageUrl(image: string) {
+    // 資料庫裡的內建海報仍記為舊的 .png 檔名，改指向壓縮後的 .webp
+    if (/^2026海報\([1-4]\)\.png$/.test(image)) image = image.replace(/\.png$/, '.webp');
     if (DEFAULT_HOME_BANNERS.some((b) => b.image === image)) return '/' + image;
     if (/^data:image\/(png|jpeg|webp);base64,/.test(image)) return image;
     return /^home-banners\/[a-zA-Z0-9_.-]+$/.test(image)

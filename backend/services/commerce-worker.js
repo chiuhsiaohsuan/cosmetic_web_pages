@@ -13,7 +13,7 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
   const predicate=' AND '+field+' IN ('+scope.map(()=>'?').join(',')+')'+(notificationScope?' AND '+(field.startsWith('n.')?'n.id':'id')+' IN (?)':'');
   return c.query(sql.includes(' ORDER BY ')?sql.replace(' ORDER BY ',predicate+' ORDER BY '):sql+predicate,[...args,...scope,...(notificationScope?notices:[])]);
  }
- let halted=false;
+ let halted=false,lastCoupons=-Infinity;
  const verifiedPool={async getConnection(){const c=await pool.getConnection();try{await verifyTarget(c);return c;}catch(e){c.destroy();throw e;}}};
  const transaction=async work=>{try{return await S.transaction(verifiedPool,async c=>{const value=await work(c);require('./commerce-local-audit-review').assertActive(c);return value;});}catch(e){if(e.outcome==='unknown')halted=true;throw e;}};
  async function maintenance(){
@@ -25,6 +25,9 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
    else{await c.query("UPDATE orders SET order_status='已取消',cancel_reason='付款逾期',cancelled_at=? WHERE id=?",[P.sqlDate(at),order.id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[order.id]);await require('./commerce-notifications').enqueue(c,{userId:order.user_id,kind:'order_cancelled',eventKey:'order:'+order.id+':cancelled'});}
    return {orderId:String(order.id)};
   });result.expiredOrders.push(value);}
+  // 優惠券 (063): 生日券 in the birthday month and 首購券 to members with no order (all members; not in a scoped run),
+  // at most every 10 minutes (a member opening 我的優惠券 gets a due coupon at once), and the 3-day 到期提醒.
+  if(!scope&&at.getTime()-lastCoupons>=600000){lastCoupons=at.getTime();const Coupons=require('./coupons');const [given,reminded]=await transaction(async c=>[await Coupons.issueAutomatic(c,{now:at}),await Coupons.remindExpiring(c,{now:at})]);if(given)result.couponsGiven=given;if(reminded)result.couponReminders=reminded;}
   if(env.POINTS_ENABLED!=='true')return {status:'processed',...result};
   const lots=await transaction(async c=>(await scoped(c,"SELECT CAST(l.id AS CHAR) AS lotId,l.user_id AS userId FROM points_lots l JOIN commerce_order_terms t ON t.order_id=CAST(l.source_ref AS UNSIGNED) WHERE l.source_type='order_earn' AND l.effective_at IS NULL AND l.voided_at IS NULL AND l.matures_at<=? AND t.refund_state<>'full' AND NOT EXISTS(SELECT 1 FROM commerce_refunds r WHERE r.order_id=t.order_id AND r.status='requested') ORDER BY l.id LIMIT 50",[P.sqlDate(at)],'l.user_id'))[0]);
   for(const lot of lots){if(!owned(lot.userId))throw Error('Worker scope mismatch');result.activated.push(await transaction(c=>Points.activate(c,lot,{now:at})));}

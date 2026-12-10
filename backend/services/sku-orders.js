@@ -155,8 +155,9 @@ async function create(
   const q = await Q.quote(
     c,
     owner,
-    { recipient: input.recipient, previousQuoteToken: input.quoteToken, ...(methods ? { deliveryCode: input.deliveryCode } : {}) },
-    { codec, policy, authVersion },
+    // 優惠券: the coupon of the confirmed quote, checked again under a lock so its limits are counted once.
+    { recipient: input.recipient, previousQuoteToken: input.quoteToken, ...(methods ? { deliveryCode: input.deliveryCode } : {}), ...(original.couponRequest ? { coupon: original.couponRequest } : {}) },
+    { codec, policy, authVersion, couponLock: !!original.couponRequest },
   );
   if (
     q.status !== 200 ||
@@ -164,7 +165,7 @@ async function create(
     q.result.blockers.length ||
     !q.result.quoteToken
   )
-    V.fail('SKU_PRICE_OR_POLICY_CHANGED', '價格、庫存或配送已變更，請重新報價', 409);
+    V.fail('SKU_PRICE_OR_POLICY_CHANGED', q.result.couponRejected ? q.result.couponRejected.message + '，請重新確認金額' : '價格、庫存或配送已變更，請重新報價', 409);
   if (
     original.ownerId !== owner ||
     original.buyerId !== owner ||
@@ -219,6 +220,8 @@ async function create(
         shipping: { policyVersion: policy.version, fee: q.result.shippingFee, ...(q.result.delivery ? { delivery: q.result.delivery } : {}) },
         // 滿額優惠 of the whole order (its discount is already spread into each line's paid amount).
         ...(q.result.threshold ? { orderPromotion: q.result.threshold } : {}),
+        // 優惠券 of the whole order (its discount is spread into each line's paid amount like 滿額).
+        ...(q.result.coupon ? { orderCoupon: q.result.coupon } : {}),
         imageUrl: s.imageUrl || f.imageUrl,
       },
     });
@@ -236,7 +239,8 @@ async function create(
   // 優惠組合: the same combos as the confirmed quote, or the buyer confirms again.
   if(V.digest(q.result.combos||null)!==V.digest(original.combos||null)||V.digest(q.result.comboLines||null)!==V.digest(original.comboLines||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','組合優惠已變更，請重新確認金額',409);
   if(q.result.comboLines&&q.result.comboLines.length!==snapshots.length)V.fail('SKU_ORDER_TOTAL_MISMATCH','組合優惠快照不完整',503);
-  if(policy.releaseVersion){const pricing=require('./commerce-policy').pricing(snapshots.map(({line})=>M.multiplyMoney(line.unitPrice,line.quantity)),q.result.shippingFee,policy.discountBps||0,q.result.threshold?M.parseMoneyToCents(q.result.threshold.discount):0n,q.result.comboLines?q.result.comboLines.map(x=>M.parseMoneyToCents(x)):null);if(V.digest(q.result.threshold||null)!==V.digest(original.threshold||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','滿額優惠已變更，請重新確認金額',409);if(V.digest(pricing)!==V.digest(q.result.pricing)||V.digest(pricing)!==V.digest(original.pricing))V.fail('SKU_ORDER_TOTAL_MISMATCH','折扣或進位快照不符',503);pricingSnapshot=pricing;expectedTotal=pricing.total;}
+  if(V.digest(q.result.coupon||null)!==V.digest(original.coupon||null)||(original.couponRequest&&!q.couponApplied))V.fail('SKU_ORDER_TOTAL_MISMATCH',q.result.couponRejected?q.result.couponRejected.message+'，請重新確認金額':'優惠券已變更，請重新確認金額',409);
+  if(policy.releaseVersion){const pricing=require('./commerce-policy').pricing(snapshots.map(({line})=>M.multiplyMoney(line.unitPrice,line.quantity)),q.result.shippingFee,policy.discountBps||0,q.result.threshold?M.parseMoneyToCents(q.result.threshold.discount):0n,q.result.comboLines?q.result.comboLines.map(x=>M.parseMoneyToCents(x)):null,q.couponApplied?q.couponApplied.discountCents:0n);if(V.digest(q.result.threshold||null)!==V.digest(original.threshold||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','滿額優惠已變更，請重新確認金額',409);if(V.digest(pricing)!==V.digest(q.result.pricing)||V.digest(pricing)!==V.digest(original.pricing))V.fail('SKU_ORDER_TOTAL_MISMATCH','折扣或進位快照不符',503);pricingSnapshot=pricing;expectedTotal=pricing.total;}
   if(policy.releaseVersion&&(!Array.isArray(pricingSnapshot.itemPaidAmounts)||pricingSnapshot.itemPaidAmounts.length!==snapshots.length))V.fail('SKU_ORDER_TOTAL_MISMATCH','商品折後金額快照不完整',503);
   if (expectedTotal !== Cart.money(q.result.total))
     V.fail('SKU_ORDER_TOTAL_MISMATCH', 'Order lines and shipping do not match the server quote', 503);
@@ -265,6 +269,7 @@ async function create(
   // 點數贈點 (members): pinned on the order now, so later edits of the promotion never change what this order earns.
   const bonus=policy.releaseVersion&&buyer.member?require('./promotion-engine').bestBonus(await require('./promotion-engine').activeBonuses(c),M.parseMoneyToCents(pricingSnapshot.subtotal)):null;
   if(policy.releaseVersion)releaseTerms=await require('./commerce-orders').record(c,{orderId,kind:'physical',pricing:pricingSnapshot,bonus});
+  if(q.couponApplied)await require('./coupons').record(c,{orderId,owner,applied:q.couponApplied,discountCents:pricingSnapshot.couponDiscount?M.parseMoneyToCents(pricingSnapshot.couponDiscount):0n});
   else await require('./points-earn-policy').captureForNewOrder(c, orderId);
   for (const [itemIndex,{ line: l, snapshot: s }] of snapshots.entries()) {
     const p = products.get(l.skuId),
@@ -441,6 +446,8 @@ async function cancel(c, owner, id, body, { key, notificationEnv = {},systemExpi
     "UPDATE orders SET order_status='已取消',cancel_reason=?,cancelled_at=NOW() WHERE id=?",
     [reason, id],
   );
+  // 優惠券: cancelled before payment (checked above), so the coupon is given back.
+  if (items.some((i) => json(i.product_snapshot)?.orderCoupon)) await require('./coupons').release(c, id);
   await require('./in-app-notifications').enqueueNotification(
     c,
     {

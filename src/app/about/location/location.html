@@ -34,8 +34,10 @@
   <div class="surroundings-grid">
     @for (image of surroundingsImages; track image; let i = $index) {
       <img
-        [src]="image"
+        [src]="thumb(image)"
         [alt]="'周圍環境照片 ' + (i + 1)"
+        loading="lazy"
+        decoding="async"
         (click)="openImage(i)"
       >
     }

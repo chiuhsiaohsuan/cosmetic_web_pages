@@ -44,6 +44,11 @@ export class LocationComponent {
     '/surroundings/PXL_20260726_101832039.jpg'
   ];
 
+  /** The grid shows an 800px copy; the full photo loads only when opened. */
+  thumb(image: string) {
+    return image.replace('/surroundings/', '/surroundings/thumbs/');
+  }
+
   selectedImageIndex: number | null = null;
 
   openImage(index: number) {

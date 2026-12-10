@@ -23,7 +23,7 @@ function integerMoney(value){const cents=M.parseMoneyToCents(value);if(cents%100
  * comboDiscounts (優惠組合, phase 5): whole NT$ in cents per line, taken off those lines before 滿額; each line's 滿額 share
  * is then weighed by what is left of it. Shown as comboDiscount only when there is one.
  */
-function pricing(amounts,shippingFee='0.00',discountBps=0,promotionDiscount=0n,comboDiscounts=null){
+function pricing(amounts,shippingFee='0.00',discountBps=0,promotionDiscount=0n,comboDiscounts=null,couponDiscount=0n){
  if(!Number.isSafeInteger(discountBps)||discountBps<0||discountBps>10000)fail('DISCOUNT_INVALID','折扣設定不正確');
  const itemCents=amounts.map(a=>M.parseMoneyToCents(integerMoney(a)));
  const original=itemCents.reduce((n,a)=>n+a,0n),shipping=M.parseMoneyToCents(integerMoney(shippingFee));
@@ -43,9 +43,14 @@ function pricing(amounts,shippingFee='0.00',discountBps=0,promotionDiscount=0n,c
  // 滿額折抵 in whole NT$: each line's share by amount (after its combo discount), leftover dollars to the largest remainders.
  const base=itemCents.map((amount,i)=>amount-combo[i]),baseTotal=original-comboCents;
  if(promoCents&&baseTotal){const dollars=promoCents/100n,shares=base.map((amount,index)=>({index,d:dollars*amount/baseTotal,r:dollars*amount%baseTotal}));let left=dollars-shares.reduce((n,x)=>n+x.d,0n);for(const x of [...shares].sort((a,b)=>a.r===b.r?a.index-b.index:a.r>b.r?-1:1)){if(left<=0n)break;x.d++;left--;}for(const x of shares)allocations[x.index].cents-=x.d*100n;}
+ // 優惠券 (063) in whole NT$, after 滿額: each line's share by what is left of it (whole dollars), leftover dollars to the
+ // largest remainders. Never more than the whole dollars left on the lines.
+ const asked=BigInt(couponDiscount);if(asked<0n||asked%100n)fail('DISCOUNT_INVALID','優惠券折抵金額不正確');
+ let couponCents=0n;{const lineDollars=allocations.map(item=>item.cents>0n?item.cents/100n:0n),room=lineDollars.reduce((n,x)=>n+x,0n);let dollars=asked/100n;if(dollars>room)dollars=room;
+  if(dollars){const shares=lineDollars.map((amount,index)=>({index,d:dollars*amount/room,r:dollars*amount%room}));let left=dollars-shares.reduce((n,x)=>n+x.d,0n);for(const x of [...shares].sort((a,b)=>a.r===b.r?a.index-b.index:a.r>b.r?-1:1)){if(left<=0n)break;x.d++;left--;}for(const x of shares)allocations[x.index].cents-=x.d*100n;couponCents=dollars*100n;}}
  if(allocations.some(item=>item.cents<0n))fail('DISCOUNT_INVALID','折扣超過商品金額');
  const itemPaidAmounts=allocations.map(item=>M.formatCents(item.cents));
- const result={version:MONEY_MODE,discountBps,itemsSubtotal:M.formatCents(original),subtotal:M.formatCents(goods),itemPaidAmounts:Object.freeze(itemPaidAmounts),shippingFee:M.formatCents(shipping),total:M.formatCents(goods+shipping),discountAmount:M.formatCents(original-floorCents),roundingAdjustment:M.formatCents(paid-floorCents),exactDiscountedCentsNumerator:numerator.toString(),exactDiscountedCentsDenominator:'10000',...(comboCents?{comboDiscount:M.formatCents(comboCents)}:{}),...(promoCents?{promotionDiscount:M.formatCents(promoCents)}:{})};
+ const result={version:MONEY_MODE,discountBps,itemsSubtotal:M.formatCents(original),subtotal:M.formatCents(goods-couponCents),itemPaidAmounts:Object.freeze(itemPaidAmounts),shippingFee:M.formatCents(shipping),total:M.formatCents(goods-couponCents+shipping),discountAmount:M.formatCents(original-floorCents),roundingAdjustment:M.formatCents(paid-floorCents),exactDiscountedCentsNumerator:numerator.toString(),exactDiscountedCentsDenominator:'10000',...(comboCents?{comboDiscount:M.formatCents(comboCents)}:{}),...(promoCents?{promotionDiscount:M.formatCents(promoCents)}:{}),...(couponCents?{couponDiscount:M.formatCents(couponCents)}:{})};
  return Object.freeze(result);
 }
 function utc(value){

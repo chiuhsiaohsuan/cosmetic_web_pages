@@ -155,6 +155,10 @@ const reviewRouters = require('./routes/product-reviews').createProductReviewRou
 app.use('/api/reviews', reviewRouters.publicRouter);
 app.use('/api/member/reviews', reviewRouters.member);
 app.use('/api/admin/reviews', reviewRouters.admin);
+// 優惠券 (schema 063): 我的優惠券 and 後台 › 優惠券 (checkout applies a coupon through the quote).
+const couponRouters = require('./routes/coupons').createCouponRouters({ pool: db.promise(), verifyToken, verifyAdmin });
+app.use('/api/member/coupons', couponRouters.member);
+app.use('/api/admin/coupons', couponRouters.admin);
 app.use(
     '/api/skin-analysis',
     skinAnalysisRouter

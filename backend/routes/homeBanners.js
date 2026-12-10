@@ -181,8 +181,9 @@ function createHomeBannerRouters({ pool, verifyToken, verifyAdmin }) {
       c?.release();
     }
   };
-  admin.post('/', files.uploader('home-banners', 'image'), write('create'));
-  admin.put('/:id', files.uploader('home-banners', 'image'), write('update'));
+  const bannerUpload = () => files.uploader('home-banners', 'image', false, { shrink: { maxEdge: 1920 } });
+  admin.post('/', bannerUpload(), write('create'));
+  admin.put('/:id', bannerUpload(), write('update'));
   admin.delete('/:id', write('delete'));
   return { publicRouter, admin };
 }
