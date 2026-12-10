@@ -178,6 +178,17 @@ describe('release commerce UI', () => {
     await lookup;
     expect(page.unknown()).toBe(true);
   });
+  it('綠界 parcel steps follow the parcel and hide for other orders, closed stores and problems', () => {
+    const set = (ecpay: any, shipments: any[] = []) => page.shipping.set({ orderId: '9', receiverName: '', receiverPhone: '', receiverAddress: '', delivery: '', shipments, ecpay } as any);
+    const at = () => page.parcelSteps()?.map((x) => (x.done ? '✓' : x.current ? '>' : '·') + x.label).join(' ');
+    set(null); expect(page.parcelSteps()).toBeNull();
+    set({ storePickup: true, statusKind: 'created' }); expect(at()).toBe('>準備出貨 ·已出貨 ·已到店 ·已取件');
+    set({ storePickup: true, statusKind: 'shipped' }, [{ shipped_at: '2026-12-10' }]); expect(at()).toBe('✓準備出貨 >已出貨 ·已到店 ·已取件');
+    set({ storePickup: true, statusKind: 'arriving' }, [{ shipped_at: '2026-12-10' }]); expect(at()).toBe('✓準備出貨 ✓已出貨 >已到店 ·已取件');
+    set({ storePickup: false, statusKind: 'delivered' }, [{ shipped_at: '2026-12-10' }]); expect(at()).toBe('✓準備出貨 ✓已出貨 ✓配送中 ✓已送達');
+    set({ storePickup: true, needsNewStore: true }); expect(page.parcelSteps()).toBeNull();
+    set({ storePickup: true, statusKind: 'problem' }, [{ shipped_at: '2026-12-10' }]); expect(page.parcelSteps()).toBeNull();
+  });
   it('renders the disabled-state message without starting business requests', async () => {
     const fixture = TestBed.createComponent(CommercePage);
     fixture.detectChanges();

@@ -1,0 +1,35 @@
+.order-reviews { margin-top: 20px; }
+.order-reviews > ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.order-reviews > ul > li { padding: 12px 0; border-top: 1px solid #ece8e0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.product { font-weight: 600; color: #2f3b2d; text-decoration: none; }
+.write { padding: 6px 16px; border: 1px solid #2f5a3c; border-radius: 16px; background: #fff; color: #2f5a3c; cursor: pointer; font: inherit; font-size: 14px; }
+.status { padding: 3px 10px; border-radius: 10px; font-size: 13px; background: #f0f2ee; color: #5d6a5b; }
+.status[data-status='approved'] { background: #e3eee4; color: #2f6b43; }
+.status[data-status='rejected'] { background: #fbe9e6; color: #a3392b; }
+.mine { margin-top: 8px; font-size: 14px; }
+.mine .by { margin-left: 8px; color: #6b7769; font-size: 13px; }
+.mine p { margin: 6px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.mine .reason { color: #a3392b; }
+.mine .reply { padding: 8px 12px; background: #faf8f3; border-left: 3px solid #c9b48a; }
+.mine .reply strong { display: block; font-size: 12px; color: #7a6a45; }
+.link { padding: 0; border: 0; background: none; color: #2f5a3c; text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; }
+.review-form { display: grid; gap: 10px; margin-top: 10px; padding: 14px; border-radius: 10px; background: #f7f5f0; }
+.rating { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; }
+.rating legend { float: left; margin-right: 10px; font-size: 14px; }
+.rating label { font-size: 28px; line-height: 1; color: #d6d0c4; cursor: pointer; }
+.rating label.on { color: #c9973a; }
+.rating input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rating label:focus-within { outline: 2px solid #2f5a3c; outline-offset: 2px; border-radius: 4px; }
+.field { display: grid; gap: 4px; }
+.field textarea, .field input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #d7d2c8; border-radius: 8px; font: inherit; background: #fff; }
+.field small { color: #7a8478; font-size: 12px; }
+.field small.over { color: #a3392b; }
+.error { margin: 0; color: #a3392b; font-size: 14px; }
+.ok { margin: 8px 0 0; color: #2f6b43; font-size: 14px; }
+.actions { display: flex; align-items: center; gap: 14px; }
+.actions button[type='submit'] { padding: 8px 20px; border: 0; border-radius: 18px; background: #2f5a3c; color: #fff; cursor: pointer; font: inherit; }
+.actions button[type='submit']:disabled { opacity: .6; cursor: default; }
+.status[data-status='stars'] { background: #e3eee4; color: #2f6b43; }
+.status[data-status='hidden'] { background: #fbe9e6; color: #a3392b; }
+.hint a { color: inherit; }

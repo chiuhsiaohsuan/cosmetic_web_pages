@@ -27,6 +27,7 @@ describe('D2-D checkout preview boundary', () => {
     cart = {
       identityEpoch: signal(0),
       orderPending: signal(false),
+      coupon: signal<unknown>(null),
       orderMemory: null,
       quote: signal({
         quoteToken: 'opaque',

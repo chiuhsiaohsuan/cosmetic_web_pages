@@ -47,7 +47,7 @@ describe('綠界物流 store pickup at checkout', () => {
     const { c } = await open('/checkout?cvs=' + cvs({ service: 'UNIMARTC2C', id: '131386', name: '測試門市', address: '臺北市測試路一號' }));
     expect(c.deliveryCode).toBe('seven');
     expect(c.storePickup).toEqual({ recipientName: '陳美美', phone: '0912345678', storeId: '131386', storeName: '測試門市', storeAddress: '臺北市測試路一號' });
-    expect(c.storeNotice()).toBe('已選擇門市：測試門市');
+    expect(c.storeNotice()).toBe(''); // the store card shows the pick
     expect(c.recipient()).toEqual({ name: '陳美美', phone: '0912345678', storeId: '131386', storeName: '測試門市', storeAddress: '臺北市測試路一號' });
     expect(TestBed.inject(Router).url).not.toContain('cvs=');
   });

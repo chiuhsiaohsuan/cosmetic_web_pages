@@ -173,6 +173,8 @@ export class SkuOrderPreview {
   readonly mallError = signal('');
   /** After the general order: create the linked redemption (points held until this order is paid). */
   private async afterCreate(orderId: string) {
+    // 優惠券 (063): used by this order; the next checkout starts without one.
+    this.cart.coupon.set(null);
     const destination = this.mallDestination(), code = this.deliveryCode();
     if (destination && code && this.mall.items().length && !this.demo) {
       try {

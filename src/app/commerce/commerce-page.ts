@@ -1,3 +1,4 @@
+import { OrderReviews } from './order-reviews';
 import { contactOf } from '../shared/member-contact';
 import { StoreRepick } from '../catalog/ecpay-store-repick';
 import { OrderLogistics } from '../services/order';
@@ -33,7 +34,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts, StoreRepick],
+  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts, StoreRepick, OrderReviews],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {
@@ -121,6 +122,19 @@ export class CommercePage {
     logistics: { status: string; statusAt: string | null; statusKind: string | null } | null;
     /** The whole 綠界 record (a closed pickup store is re-picked from it). */
     ecpay: OrderLogistics | null } | null>(null);
+  /**
+   * 綠界 parcel progress for the member: 準備出貨 → 已出貨 → 已到店 / 配送中 → 已取件 / 已送達. null for other orders, a
+   * closed pickup store (the re-pick box explains it) or a parcel problem (the status line says what happened).
+   */
+  parcelSteps = computed(() => {
+    const sh = this.shipping(), e = sh?.ecpay;
+    if (!sh || !e || e.needsNewStore || e.statusKind === 'problem' || e.statusKind === 'returned') return null;
+    const shipped = sh.shipments.some((x) => !!x?.shipped_at);
+    const delivered = e.statusKind === 'delivered' || sh.shipments.some((x) => x?.logistics_status === '已送達');
+    const at = delivered ? 4 : shipped && e.statusKind === 'arriving' ? 2 : shipped ? 1 : 0;
+    const labels = ['準備出貨', '已出貨', e.storePickup ? '已到店' : '配送中', e.storePickup ? '已取件' : '已送達'];
+    return labels.map((label, i) => ({ label, done: i < at, current: i === at }));
+  });
   private loadShipping(id: string) {
     this.shipping.set(null);
     if (this.admin()) return;

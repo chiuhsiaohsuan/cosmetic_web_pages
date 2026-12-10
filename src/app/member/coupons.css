@@ -1,0 +1,16 @@
+.coupon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 0 0 16px; padding: 0; list-style: none; }
+.coupon { display: grid; grid-template-columns: 104px 1fr; border: 1px solid #cdd8c7; border-radius: 12px; background: #fffefa; overflow: hidden; }
+.coupon-value { display: flex; align-items: center; justify-content: center; padding: 12px 8px; background: var(--member-green, #405e48); color: #fff;
+  font-size: 22px; font-weight: 600; letter-spacing: 0.02em; text-align: center; border-right: 2px dashed #fffefa; }
+.coupon-body { padding: 14px 16px; }
+.coupon-body h3 { margin: 8px 0 4px; font-size: 16px; }
+.coupon-body p { margin: 4px 0 0; }
+.coupon-body .terms { font-size: 14px; color: var(--member-ink, #304b3b); }
+.empty-note { color: var(--member-muted, #5d6b60); }
+.past-list { margin: 0; padding: 0; list-style: none; }
+.past-list li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--member-border, #dce2d8); }
+.past-list li:first-child { border-top: 0; }
+.past-name { display: grid; gap: 2px; }
+.past-list small { font-size: 13px; color: var(--member-muted, #5d6b60); }
+.past-status { flex: none; text-align: right; color: var(--member-muted, #5d6b60); font-size: 14px; display: grid; gap: 2px; }
+@media (max-width: 480px) { .coupon { grid-template-columns: 84px 1fr; } .coupon-value { font-size: 18px; } }

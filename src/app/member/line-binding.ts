@@ -25,7 +25,7 @@ interface BindingStatus { available: boolean; linked: boolean; synthetic_fixture
         @if(s.friendship_confirmed_at) { <p>曾於 {{ s.friendship_confirmed_at | date:'yyyy/MM/dd HH:mm' }} 確認為官方帳號好友；這不是目前仍為好友的即時保證。</p> }
         @else { <p>尚無好友查核紀錄，真實出貨通知尚不可用。既有 LINE 綁定仍保留。</p> }
         @if(!s.notifications_enabled) { <p>LINE 出貨通知已停用。</p> }
-        @if(s.blocked) { <p>官方帳號已被封鎖，通知已停止。請在 LINE 解除封鎖後重新綁定。</p> }
+        @if(s.blocked) { <p>官方帳號已被封鎖，通知已停止。在 LINE 解除封鎖後，回到這裡勾選「接收出貨通知」即可恢復。</p> }
         <label><input type="checkbox" [checked]="s.notifications_enabled" [disabled]="busy() || s.blocked || (!s.notifications_enabled && !s.friendship_confirmed_at)" (change)="toggle($any($event.target).checked, $event)">接收出貨通知</label>
         <button type="button" class="unlink" (click)="unlink()" [disabled]="busy()">解除綁定</button>
       } @else if(s.available) {

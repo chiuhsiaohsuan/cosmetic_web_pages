@@ -203,6 +203,11 @@
         @if (fillError()) { <span class="fill-error" role="alert">{{ fillError() }}</span> }
       </p>
     }
+    @if (!checkout() && store.lines().length && myCoupons().length) {
+      <p class="threshold-hint coupon-hint" role="status">
+        您有 <strong>{{ myCoupons().length }}</strong> 張可用優惠券，結帳時可選用。<a routerLink="/member/coupons">查看我的優惠券 →</a>
+      </p>
+    }
     @if (!store.logged()) {
       @if (store.lines().length) {
         <aside class="cart-total guest-total">
@@ -345,6 +350,37 @@
             </div>
           }
         } @else {
+        <fieldset class="coupon-box">
+          <legend>優惠券</legend>
+          @if (store.coupon(); as chosen) {
+            @if (store.quote()?.coupon; as c) {
+              <p class="coupon-applied" role="status">已套用：{{ c.name }}{{ c.code ? '（' + c.code + '）' : '' }}
+                <button type="button" class="link-button" (click)="removeCoupon()">移除</button></p>
+            } @else if (store.quote()?.couponRejected; as r) {
+              <p class="error" role="alert">{{ r.message }} <button type="button" class="link-button" (click)="removeCoupon()">移除</button></p>
+            } @else {
+              <p class="hint">{{ 'code' in chosen ? '優惠代碼 ' + chosen.code : '已選擇優惠券' }}，按「確認金額」後套用。
+                <button type="button" class="link-button" (click)="removeCoupon()">移除</button></p>
+            }
+          }
+          @if (myCoupons().length) {
+            <label class="coupon-pick">我的優惠券
+              <select [ngModel]="couponPick" (ngModelChange)="pickCoupon($event)" name="couponPick" [disabled]="store.busy()">
+                <option value="">不使用</option>
+                @for (c of myCoupons(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}・{{ couponTerms(c) }}・{{ c.validUntil | date: 'y/M/d' : '+0800' }} 到期</option>
+                }
+              </select>
+            </label>
+          }
+          <div class="coupon-code">
+            <label>優惠代碼<input [(ngModel)]="couponCode" name="couponCode" maxlength="20" autocomplete="off" autocapitalize="characters"
+              placeholder="輸入優惠代碼" (keydown.enter)="applyCode()" /></label>
+            <button type="button" (click)="applyCode()" [disabled]="store.busy() || !couponCode.trim()">套用</button>
+          </div>
+          @if (couponInputError()) { <p class="error" role="alert">{{ couponInputError() }}</p> }
+          <p class="hint">每筆訂單可使用一張優惠券，可與行銷活動同時使用；療程與點數商城不適用。</p>
+        </fieldset>
         <button
           class="primary"
           (click)="quote()"
@@ -362,7 +398,7 @@
               </div>
               <div>
                 <dt>{{ q.pricing ? '會員與活動優惠' : '會員折扣' }}</dt>
-                <dd>− NT$ {{ quoteDiscount(q.regularSubtotal, q.subtotal, q.pricing?.promotionDiscount, q.pricing?.comboDiscount) | number: '1.0-0' }}</dd>
+                <dd>− NT$ {{ quoteDiscount(q.regularSubtotal, q.subtotal, q.pricing?.promotionDiscount, q.pricing?.comboDiscount, q.pricing?.couponDiscount) | number: '1.0-0' }}</dd>
               </div>
               @for (c of q.combos ?? []; track c.promotionId) {
                 <div class="combo-line">
@@ -378,9 +414,17 @@
                   </div>
                 }
               }
+              @if (q.coupon; as c) {
+                @if (+c.discount > 0) {
+                  <div class="coupon-line">
+                    <dt>優惠券（{{ c.name }}）</dt>
+                    <dd>− NT$ {{ c.discount | number: '1.0-0' }}</dd>
+                  </div>
+                }
+              }
               <div>
                 <dt>運費{{ q.delivery ? '（' + q.delivery.label + '）' : '' }}</dt>
-                <dd>@if (q.threshold?.freeShipping) {<s class="waived">NT$ {{ q.threshold!.waivedShippingFee | number: '1.0-0' }}</s> 免運} @else {NT$ {{ q.shippingFee | number: '1.0-0' }}}</dd>
+                <dd>@if (q.coupon && +q.coupon.shippingWaived > 0) {<s class="waived">NT$ {{ q.coupon.shippingWaived | number: '1.0-0' }}</s> 免運（優惠券）} @else if (q.threshold?.freeShipping) {<s class="waived">NT$ {{ q.threshold!.waivedShippingFee | number: '1.0-0' }}</s> 免運} @else {NT$ {{ q.shippingFee | number: '1.0-0' }}}</dd>
               </div>
               <div>
                 <dt>應付總額</dt>

@@ -144,6 +144,14 @@
                   @if (sh.receiverAddress) { <div class="wide"><dt>收件地址</dt><dd>{{ sh.receiverAddress }}</dd></div> }
                 </dl>
                 @if (sh.ecpay?.needsNewStore) { <app-store-repick [ref]="'o' + d.order.order_id" [logistics]="sh.ecpay" /> }
+                @if (parcelSteps(); as st) {
+                  <ol class="parcel-steps" aria-label="配送進度">
+                    @for (step of st; track step.label) {
+                      <li [class.done]="step.done" [class.current]="step.current" [attr.aria-current]="step.current ? 'step' : null">{{ step.label }}</li>
+                    }
+                  </ol>
+                  @if (sh.ecpay?.store; as store) { <p class="parcel-store">取件門市：<strong>{{ store.name }}</strong>@if (store.address) {<span>{{ store.address }}</span>}</p> }
+                }
                 @for (x of sh.shipments; track x.id) {
                   <div class="shipment-card">
                     <p class="shipment-status"><strong>{{ x.logistics_status || '處理中' }}</strong>@if (x.shipped_at) {<span>出貨 {{ x.shipped_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}@if (x.delivered_at) {<span>送達 {{ x.delivered_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}</p>
@@ -154,6 +162,7 @@
                 } @empty { <p class="hint">尚未出貨；出貨後會在這裡顯示物流業者與單號。</p> }
               } @else { <p class="hint">正在讀取配送資訊…</p> }
             }
+            @if (!admin() && user() && d.order.kind === 'physical' && (d.order.order_status === '已出貨' || d.order.order_status === '已完成')) { <app-order-reviews [orderId]="'' + d.order.order_id" /> }
             @if (d.payment_group; as g) {
               <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong><p>此訂單與訂單 {{ otherOrders(g, d.order.order_id) }} 是同一次結帳建立的，請<strong>一次匯款合計 NT$ {{ g.total | number:'1.0-0' }}</strong>，回報一次即可；確認收款後所有訂單會一起更新。</p>@if (g.parts) {<ul class="group-parts">@for (p of g.parts; track p.orderId) {<li>#{{ p.orderId }} {{ p.kind === 'points_shipping' ? '點數兌換運費' : '訂單金額' }} NT$ {{ p.amount | number:'1.0-0' }}</li>}</ul>}</div>
             }

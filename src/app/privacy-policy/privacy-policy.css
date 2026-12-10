@@ -27,7 +27,7 @@ h1 { margin: 0 0 8px; font-size: 32px; }
 h2 { margin: 42px 0 16px; font-size: 24px; line-height: 1.45; }
 h3 { margin: 24px 0 8px; font-size: 18px; }
 p { margin: 0 0 16px; }
-ol { padding-left: 26px; margin: 0 0 16px; }
+ol, ul { padding-left: 26px; margin: 0 0 16px; }
 li { padding-left: 4px; margin-bottom: 8px; }
 a { color: #476c55; overflow-wrap: anywhere; }
 

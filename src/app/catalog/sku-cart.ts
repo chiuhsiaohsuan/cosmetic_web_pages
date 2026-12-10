@@ -8,6 +8,7 @@ import { CartService } from '../services/cart';
 import { environment } from '../../enviroments/enviroment';
 import { PublicFamily, PublicSku } from './catalog-api';
 import { viewerPrice } from '../shared/promotion-price';
+import { AppliedCoupon, CouponChoice } from '../services/coupons';
 const GUEST_CART_KEY = 'cosmetic.sku-guest-cart.v1';
 function readGuestCart(): SkuCartLine[] {
   try {
@@ -55,7 +56,10 @@ export interface SkuCartDto {
   stockReserved: false;
 }
 export interface SkuQuote {
-  pricing?: { version: string; discountBps: number; itemsSubtotal: string; subtotal: string; shippingFee: string; total: string; discountAmount: string; roundingAdjustment: string; exactDiscountedCentsNumerator: string; exactDiscountedCentsDenominator: string; comboDiscount?: string; promotionDiscount?: string };
+  pricing?: { version: string; discountBps: number; itemsSubtotal: string; subtotal: string; shippingFee: string; total: string; discountAmount: string; roundingAdjustment: string; exactDiscountedCentsNumerator: string; exactDiscountedCentsDenominator: string; comboDiscount?: string; promotionDiscount?: string; couponDiscount?: string };
+  /** 優惠券 the quote applied (063), or why the chosen one could not be used (the quote is then without it). */
+  coupon?: AppliedCoupon;
+  couponRejected?: { message: string };
   /** 優惠組合 (組合價 / 搭配優惠) applied to this order, and each line's share (same order as lines). */
   combos?: { promotionId: string; name: string; kind: 'bundle' | 'mix_match'; sets: number; discount: string }[];
   comboLines?: string[];
@@ -108,7 +112,7 @@ export function validateReleasePricing(q: SkuQuote): void {
   const p=q.pricing;if(!p)return;
   // v2 = same single-ceiling math under the 8-day completion policy; v1 kept for quotes issued before it.
   if(!['integer-ceiling-v1','integer-ceiling-v2'].includes(p.version)||!Number.isSafeInteger(p.discountBps)||p.discountBps<0||p.discountBps>10000||p.exactDiscountedCentsDenominator!=='10000')throw Error('報價政策無法驗證');
-  const fields=[p.itemsSubtotal,p.subtotal,p.shippingFee,p.total,p.discountAmount,p.roundingAdjustment,...(p.promotionDiscount!==undefined?[p.promotionDiscount]:[]),...(p.comboDiscount!==undefined?[p.comboDiscount]:[])];
+  const fields=[p.itemsSubtotal,p.subtotal,p.shippingFee,p.total,p.discountAmount,p.roundingAdjustment,...(p.promotionDiscount!==undefined?[p.promotionDiscount]:[]),...(p.comboDiscount!==undefined?[p.comboDiscount]:[]),...(p.couponDiscount!==undefined?[p.couponDiscount]:[])];
   if(!fields.every(isCanonicalMoney))throw Error('報價金額無法驗證');
   // 滿額優惠: whole NT$, taken off after the ceiling; the quote names it, and only then.
   const promo=p.promotionDiscount===undefined?0n:parseMoneyToCents(p.promotionDiscount);
@@ -118,8 +122,11 @@ export function validateReleasePricing(q: SkuQuote): void {
   const combo=p.comboDiscount===undefined?0n:parseMoneyToCents(p.comboDiscount);
   const named=(q.combos??[]).reduce((n,c)=>n+(isCanonicalMoney(c.discount)?parseMoneyToCents(c.discount):-1n),0n),shares=(q.comboLines??[]).reduce((n,x)=>n+(isCanonicalMoney(x)?parseMoneyToCents(x):-1n),0n);
   if(combo<0n||combo%100n!==0n||named!==combo||shares!==combo)throw Error('組合優惠無法驗證');
+  // 優惠券: whole NT$ after 滿額; the pricing and the applied coupon name the same amount.
+  const coupon=p.couponDiscount===undefined?0n:parseMoneyToCents(p.couponDiscount);
+  if(coupon<0n||coupon%100n!==0n||coupon!==(q.coupon&&isCanonicalMoney(q.coupon.discount)?parseMoneyToCents(q.coupon.discount):0n))throw Error('優惠券金額無法驗證');
   const original=q.lines.reduce((sum,line)=>sum+parseMoneyToCents(line.subtotal??'0.00'),0n),numerator=original*BigInt(10000-p.discountBps),rounded=((numerator+999999n)/1000000n)*100n;
-  if(q.lines.some(line=>[line.regularPrice,line.memberPrice,line.unitPrice].some(price=>price!==null&&parseMoneyToCents(price)%100n!==0n))||parseMoneyToCents(p.shippingFee)%100n!==0n||parseMoneyToCents(p.itemsSubtotal)!==original||p.exactDiscountedCentsNumerator!==String(numerator)||parseMoneyToCents(p.subtotal)!==rounded-combo-promo||parseMoneyToCents(p.total)!==rounded-combo-promo+parseMoneyToCents(p.shippingFee)||parseMoneyToCents(p.discountAmount)!==original-numerator/10000n||parseMoneyToCents(p.roundingAdjustment)!==rounded-numerator/10000n||q.subtotal!==p.subtotal||q.total!==p.total||q.shippingFee!==p.shippingFee)throw Error('報價進位結果無法驗證');
+  if(q.lines.some(line=>[line.regularPrice,line.memberPrice,line.unitPrice].some(price=>price!==null&&parseMoneyToCents(price)%100n!==0n))||parseMoneyToCents(p.shippingFee)%100n!==0n||parseMoneyToCents(p.itemsSubtotal)!==original||p.exactDiscountedCentsNumerator!==String(numerator)||parseMoneyToCents(p.subtotal)!==rounded-combo-promo-coupon||parseMoneyToCents(p.total)!==rounded-combo-promo-coupon+parseMoneyToCents(p.shippingFee)||parseMoneyToCents(p.discountAmount)!==original-numerator/10000n||parseMoneyToCents(p.roundingAdjustment)!==rounded-numerator/10000n||q.subtotal!==p.subtotal||q.total!==p.total||q.shippingFee!==p.shippingFee)throw Error('報價進位結果無法驗證');
 }
 export function validateCart(r: SkuCartDto, owner: string): SkuCartDto {
   if (
@@ -186,6 +193,8 @@ export class SkuCartStore {
   unknownRequest = signal<string | null>(null);
   private unknownMerge = false;
   lines = signal<SkuCartLine[]>([]);
+  /** 優惠券 chosen at checkout (063); sent with every quote until removed or the order is placed. */
+  coupon = signal<CouponChoice | null>(null);
   revision = signal('');
   quote = signal<SkuQuote | null>(null);
   // 'methods': the member chooses an admin-managed shipping method; 'fixed': one approved fee, no choice.
@@ -542,6 +551,7 @@ export class SkuCartStore {
         recipient,
         ...(this.deliveryMode() === 'methods' && deliveryCode ? { deliveryCode } : {}),
         ...(confirm && prior?.quoteToken ? { previousQuoteToken: prior.quoteToken } : {}),
+        ...(this.coupon() ? { coupon: this.coupon() } : {}),
       })
       .subscribe({
         next: (q) => {
@@ -611,6 +621,7 @@ export class SkuCartStore {
     this.serial++;
     this.lines.set([]);
     this.quote.set(null);
+    this.coupon.set(null);
     this.revision.set('');
     this.error.set('');
     this.busy.set(false);

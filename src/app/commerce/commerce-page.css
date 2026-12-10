@@ -45,3 +45,9 @@
 .refund-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
 @media(max-width:600px){.refund-dialog{width:100vw}.refund-actions{flex-direction:column-reverse}.refund-actions button{width:100%;margin:0}}
 .order-dialog button.ghost{background:#fff;color:#2f4a37;border:1px solid #cfd8ca}.order-dialog button.ghost:hover:not(:disabled){background:#f3f6f0}
+.parcel-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 8px;padding:0;list-style:none}
+.parcel-steps li{padding:8px 4px;border-radius:8px;background:#f0f2ee;color:#859083;font-size:13px;text-align:center}
+.parcel-steps li.done{background:#e3eee4;color:#2f6b43}.parcel-steps li.done::before{content:'✓ '}
+.parcel-steps li.current{background:#2f5a3c;color:#fff;font-weight:600}
+.parcel-store{margin:0 0 8px;font-size:14px}.parcel-store span{display:block;color:#6b7769;font-size:13px}
+@media (max-width:520px){.parcel-steps{grid-template-columns:1fr 1fr}}

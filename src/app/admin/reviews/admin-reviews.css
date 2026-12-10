@@ -1,0 +1,25 @@
+.reviews-admin { display: grid; gap: 16px; }
+.lead { margin: 4px 0 0; color: #5f6b5c; font-size: 14px; }
+.phase-note { margin: 0; padding: 12px 16px; border: 1px solid #ead9b0; border-radius: 10px; background: #fffaf0; color: #5f4a16; font-size: 14px; line-height: 1.7; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid #d6ddd1; border-radius: 999px; background: #fff; color: #3b4a3e; font-size: 14px; cursor: pointer; }
+.filters button[aria-pressed='true'] { border-color: #405e48; background: #405e48; color: #fff; }
+.filters button span { font-size: 12px; opacity: .75; }
+.empty { padding: 28px; border: 1px dashed #cfd8ca; border-radius: 12px; text-align: center; background: #fbfbf7; }
+.review-table td { vertical-align: top; }
+.review-table td.body { min-width: 260px; max-width: 420px; text-align: left; }
+.review-table td.body p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6; }
+.review-table td.body p + p { margin-top: 6px; }
+.review-table .reason { color: #9e2f26; font-size: 13px; }
+.review-table .reply { padding: 6px 10px; border-left: 3px solid #c9b48a; background: #faf8f3; font-size: 13px; }
+.review-table .reply strong { display: block; font-size: 12px; color: #7a6a45; }
+.review-table .ops { white-space: nowrap; }
+.review-table .ops button + button { margin-left: 6px; }
+.inline-box { display: grid; gap: 6px; margin-top: 8px; }
+.inline-box label { display: grid; gap: 4px; font-size: 13px; color: #4a5547; }
+.inline-box textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #d6ddd1; border-radius: 8px; font: inherit; }
+.box-actions { display: flex; gap: 8px; }
+.muted { color: #8a948a; font-size: 13px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.inline-box select { padding: 6px 8px; border: 1px solid #d6ddd1; border-radius: 8px; font: inherit; background: #fff; }
+.lead a { color: inherit; }

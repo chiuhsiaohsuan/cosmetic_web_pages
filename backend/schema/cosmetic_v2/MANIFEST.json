@@ -1,5 +1,5 @@
 {
-  "version": "cosmetic_v2-baseline-17",
+  "version": "cosmetic_v2-baseline-19",
   "schema": "cosmetic_v2",
   "host": "localhost",
   "appHost": "127.0.0.1",
@@ -9,9 +9,9 @@
     "sha256": "18f0622cc83e0ac58cdc3f59efb5ef883a99c3599aa3d0738b29741ee3f103cc"
   },
   "expect": {
-    "tables": 102,
-    "foreignKeys": 197,
-    "checks": 124,
+    "tables": 106,
+    "foreignKeys": 207,
+    "checks": 131,
     "triggers": 55,
     "views": 1,
     "routines": 1,
@@ -26,8 +26,8 @@
   "grants": {
     "definer": 29,
     "mallTables": 53,
-    "siteTables": 103,
-    "siteWriteTables": 71,
+    "siteTables": 107,
+    "siteWriteTables": 75,
     "siteLockGrants": {
       "order_items": "UPDATE (`id`)",
       "commerce_refund_items": "UPDATE (`refund_id`)",
@@ -52,6 +52,8 @@
     "059-storefront-guide.sql",
     "060-product-pins.sql",
     "061-ecpay-logistics.sql",
+    "062-product-reviews.sql",
+    "063-coupons.sql",
     "900-verify-readonly.sql",
     "901-site-account-readonly.sql"
   ],
@@ -80,7 +82,9 @@
     "baseline-14 (2026-12-07): 058-combo-promotions.sql adds 優惠組合 (行銷活動 phase 5): promotions.kind gains mix_match (搭配優惠: buy min_quantity items of a range; % off, NT$ off or a set price per set) and bundle (組合價: fixed options x quantity for set_price); new columns min_quantity and set_price; chk_promotions_kind_values is replaced under the same name (rules of the four existing kinds unchanged, new rules appended). New table promotion_bundle_items (+1 table, +2 FK, +1 CHECK). Grant: site SELECT/INSERT/DELETE on promotion_bundle_items; mall none. Orders keep one line per option; the combo discount is spread into goods_paid_snapshot. 900 output must show tables 98, fk 192, checks 119; site grants 99 tables / 67 writable. 010-057 and 900/901 are unchanged.",
     "baseline-15 (2026-12-07): 059-storefront-guide.sql: promotion_targets.target_type gains 'tag' (搭配優惠 may cover the products of a 商品標籤; target_id = product_tags.id, checked by the application like the other target types). New table storefront_catalog_sections (選購指南 set by hand: 精選 tags / one 事業部's 分類 / links, each open or folded at first; +1 table, +1 FK, +1 CHECK). storefront_blocks gains icon (built-in 小卡片 icon name), image_path (uploaded picture under /uploads/storefront/) and section_id (+1 FK to the sections, +1 CHECK: icon or picture, never both; only 小卡片 carry them; only links carry a section). Grant: site SELECT/INSERT/UPDATE/DELETE on storefront_catalog_sections; mall none. No price, stock or order data. 900 output must show tables 99, fk 194, checks 121; site grants 100 tables / 68 writable. 010-058 and 900/901 are unchanged.",
     "baseline-16 (2026-12-08): 060-product-pins.sql adds 商品排序 置頂商品: product_family_pins (family_id PK, sort_order; +1 table, +1 FK to product_families, no CHECK). The storefront 預設排序 lists pinned products first in that order, then the rest newest first. Grant: site SELECT/INSERT/DELETE (the admin replaces the whole list); mall none. No price, stock or order data. 900 output must show tables 100, fk 195, checks 121; site grants 101 tables / 69 writable. 010-059 and 900/901 are unchanged.",
-    "baseline-17 (2026-12-09): 061-ecpay-logistics.sql adds 綠界物流: shipping_methods.ecpay_subtype (UNIMARTC2C / FAMIC2C / HILIFEC2C for store pickup, TCAT / POST for an address; +1 CHECK tying it to destination). New table order_logistics (one row per order placed with such a method: receiver, store or zip + address, the booked parcel numbers and its latest status, and the new store a member picks when the pickup store closes; +1 FK, +2 CHECK) and order_logistics_events (ECPay status notices and queries, unique per parcel / code / time; +1 FK). Grants: site SELECT/INSERT/UPDATE on order_logistics, SELECT/INSERT on order_logistics_events; mall INSERT on order_logistics (a redemption shipped on its own records its receiver at checkout). No price, stock or points data. 900 output must show tables 102, fk 197, checks 124; site grants 103 tables / 71 writable, mall grants 53 tables. 010-060 and 900/901 are unchanged."
+    "baseline-17 (2026-12-09): 061-ecpay-logistics.sql adds 綠界物流: shipping_methods.ecpay_subtype (UNIMARTC2C / FAMIC2C / HILIFEC2C for store pickup, TCAT / POST for an address; +1 CHECK tying it to destination). New table order_logistics (one row per order placed with such a method: receiver, store or zip + address, the booked parcel numbers and its latest status, and the new store a member picks when the pickup store closes; +1 FK, +2 CHECK) and order_logistics_events (ECPay status notices and queries, unique per parcel / code / time; +1 FK). Grants: site SELECT/INSERT/UPDATE on order_logistics, SELECT/INSERT on order_logistics_events; mall INSERT on order_logistics (a redemption shipped on its own records its receiver at checkout). No price, stock or points data. 900 output must show tables 102, fk 197, checks 124; site grants 103 tables / 71 writable, mall grants 53 tables. 010-060 and 900/901 are unchanged.",
+    "baseline-18 (2026-12-10): 062-product-reviews.sql adds 商品評論: product_reviews (one review per product per order by the member who bought it: 1-5 stars and an optional 10-500 character text, a nickname or 匿名; the text's status pending / approved / rejected / hidden, rejected and hidden only with one of five published reason codes plus an optional note; the company's reply; +1 table, +3 FK to product_families, orders and users, +2 CHECK). Stars count toward the product's score at once in every status; only the text is checked before it is shown. Grant: site SELECT/INSERT/UPDATE; mall none. No price, stock, order or points data changes. 900 output must show tables 103, fk 200, checks 126; site grants 104 tables / 72 writable. 010-061 and 900/901 are unchanged.",
+    "baseline-19 (2026-12-10): 063-coupons.sql adds 優惠券: coupons (優惠代碼 the buyer types, or 會員優惠券 given to members: by hand in 後台 or automatically as 生日券 once a year in the birthday month / 首購券 once to a member with no order; amount / percent with an optional cap / free shipping, optional minimum, code audience all or members, total and per-buyer limits; +1 table, +3 CHECK), member_coupons (one given coupon, idempotent issue_key, available / used, valid for valid_days; +1 table, +3 FK, +1 CHECK) and coupon_redemptions (the coupon an order used, unique per order; released when the order is cancelled before payment; +1 table, +4 FK, +1 CHECK). One coupon per order, after 行銷活動, general goods only; the discount is spread over the lines paid amounts. Grants: site SELECT/INSERT/UPDATE on all three; mall none. No change to existing tables, prices, stock or points. 900 output must show tables 106, fk 207, checks 131; site grants 107 tables / 75 writable. 010-062 and 900/901 are unchanged."
   ],
   "files": {
     "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
@@ -101,6 +105,8 @@
     "058-combo-promotions.sql": "5c4d5440804c7d9aa3b0f25c0a5f93d86ade3b6da1be5f0140dee984c3489357",
     "059-storefront-guide.sql": "e8221a3540b071ba40b286fca8311e578cde9aa40d7693d808b362c279b99beb",
     "060-product-pins.sql": "9694a7c65d70e3557e5d25879afa16fb06eb60326ad769b9204086c4c2a44119",
-    "061-ecpay-logistics.sql": "5b16c7ad21986327c321b818ef537a31c3ffa65f3146c7abe23ac810d0658e48"
+    "061-ecpay-logistics.sql": "5b16c7ad21986327c321b818ef537a31c3ffa65f3146c7abe23ac810d0658e48",
+    "062-product-reviews.sql": "3cb7706aba67e1f53ad659dc5616739be525fd7fc636e987fe5cae87d9b5a52d",
+    "063-coupons.sql": "3d37624a97a1f9c4234d80f492d23950f0624d71b1769774d756cddecbf21e0e"
   }
 }

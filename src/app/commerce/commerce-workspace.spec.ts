@@ -114,6 +114,8 @@ describe('commerce task sections', () => {
     h.expectOne((r)=>r.url.endsWith('/api/orders/42')).flush({receiver_name:'合成收件人',receiver_phone:'0912345678',receiver_address:'100 臺北市中正區測試路一號',
       delivery:{label:'宅配'},shipments:[{id:1,carrier_name:'合成物流',tracking_number:'AB123',tracking_url:'https://example.test/t',logistics_status:'運送中',shipped_at:'2026-12-05T01:00:00.000Z'}]});
     await f.whenStable();f.detectChanges();
+    // A shipped order asks which of its products the member may review (商品評論, 062).
+    h.expectOne((r)=>r.url.endsWith('/member/reviews/order/42')).flush({items:[]});
     const dialog=f.nativeElement.querySelector('dialog.order-dialog') as HTMLDialogElement;
     expect(dialog.hasAttribute('open')).toBe(true);expect(dialog.classList.contains('inline')).toBe(false);expect(dialog.querySelector('#order-detail')).not.toBeNull();
     const text=f.nativeElement.querySelector('#order-detail').textContent;

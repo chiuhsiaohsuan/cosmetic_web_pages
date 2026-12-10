@@ -144,7 +144,7 @@ async function request(method = 'GET', url = '/api/admin/home-banners', data, op
       new Blob(
         [
           options.bytes ||
-            (await sharp({ create: { width: 8, height: 4, channels: 3, background: '#31533c' } })
+            (await sharp({ create: { width: options.width || 8, height: 4, channels: 3, background: '#31533c' } })
               .png()
               .toBuffer()),
         ],
@@ -202,10 +202,18 @@ test('upload creates reencoded image and metadata together', async () => {
   const r = await request('POST', undefined, payload(), { image: true });
   assert.equal(r.status, 201);
   assert.equal(r.body.id, '6');
-  assert.match(rows.at(-1).image_path, /^home-banners\/[a-f0-9-]+\.png$/);
+  assert.match(rows.at(-1).image_path, /^home-banners\/[a-f0-9-]+\.webp$/);
   assert.equal(rows.at(-1).sort_order, 5);
-  assert.equal((await sharp(path.join(root, rows.at(-1).image_path)).metadata()).width, 8);
+  const saved = await sharp(await fs.readFile(path.join(root, rows.at(-1).image_path))).metadata();
+  assert.equal(saved.format, 'webp');
+  assert.equal(saved.width, 8);
   assert.equal(releases, 1);
+});
+test('large banner upload is shrunk to 1920 on its longest side, keeping its shape', async () => {
+  const r = await request('POST', undefined, payload(), { image: true, width: 3840 });
+  assert.equal(r.status, 201);
+  const saved = await sharp(await fs.readFile(path.join(root, rows.at(-1).image_path))).metadata();
+  assert.deepEqual([saved.format, saved.width, saved.height], ['webp', 1920, 2]);
 });
 test('editing order and unpublishing preserves image without trusting client paths', async () => {
   const r = await request(

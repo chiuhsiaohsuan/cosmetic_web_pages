@@ -438,8 +438,22 @@ a {
 .quote-result .threshold-line dd, .quote-result .combo-line dd { color: var(--color-brand-strong); }
 .quote-result .waived { margin-right: 6px; color: #8a8f86; }
 .quote-result .bonus-note { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--promo-gold-soft); color: var(--promo-gold-ink); }
-.combo-hint a { margin-left: 6px; color: var(--color-brand-strong); font-weight: 600; white-space: nowrap; }
+.combo-hint a, .coupon-hint a { margin-left: 6px; color: var(--color-brand-strong); font-weight: 600; white-space: nowrap; }
 .combo-hint .go { margin-left: 8px; }
 .combo-hint .fill { margin: 0 2px 0 8px; padding: 4px 14px; border: 0; border-radius: 999px; background: var(--color-brand-strong); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
 .combo-hint .fill:disabled { opacity: .55; cursor: default; }
 .combo-hint .fill-error { display: block; margin-top: 6px; color: #9e2f26; }
+/* 優惠券 (063): a member's own coupon or a typed 優惠代碼, one per order. */
+.coupon-box { display: grid; gap: 10px; margin: 18px 0 4px; padding: 16px 18px; border: 1px dashed #b9c6b3; border-radius: 12px; background: #fbfcf9; }
+.coupon-box legend { padding: 0 6px; font-weight: 600; color: #2f4a37; }
+.coupon-box label { display: grid; gap: 6px; font-size: 14px; color: #3d4a3f; }
+.coupon-box select, .coupon-box input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #c9d1cc; border-radius: var(--radius-control); background: #fff; font: inherit; }
+.coupon-box input { text-transform: uppercase; letter-spacing: 0.04em; }
+.coupon-code { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.coupon-code button { min-height: 44px; padding: 8px 20px; border: 1px solid #2f4a37; border-radius: var(--radius-control); background: #fff; color: #2f4a37; font: inherit; cursor: pointer; }
+.coupon-code button:disabled { opacity: 0.5; cursor: default; }
+.coupon-box p { margin: 0; }
+.coupon-box .hint { font-size: 13px; color: #5d6657; }
+.coupon-box .coupon-applied { color: var(--color-brand-strong); font-weight: 600; }
+.coupon-box .link-button { margin-left: 8px; padding: 0; border: 0; background: none; color: #476c55; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.quote-result .coupon-line dd { color: var(--color-brand-strong); }

@@ -147,9 +147,11 @@ const comparison = (lines) =>
     productKind: x.productKind,
     fulfillmentKind: x.fulfillmentKind,
   }));
-async function quote(c, owner, body, { codec: tokens, policy: configured, authVersion = 0 }) {
+async function quote(c, owner, body, { codec: tokens, policy: configured, authVersion = 0, couponLock = false }) {
   const p = policy(configured);
-  V.fields(body, methodsMode(p) ? ['recipient', 'previousQuoteToken', 'deliveryCode'] : ['recipient', 'previousQuoteToken']);
+  V.fields(body, methodsMode(p) ? ['recipient', 'previousQuoteToken', 'deliveryCode', 'coupon'] : ['recipient', 'previousQuoteToken', 'coupon']);
+  // 優惠券 (063): { code } or { memberCouponId }; checked below, after 行銷活動.
+  const couponRequest = require('./coupons').request(body.coupon);
   const delivery = methodsMode(p) ? await deliveryMethod(c, body.deliveryCode) : null;
   const address = delivery ? destination(delivery, body.recipient) : recipient(body.recipient);
   const cart = await Cart.get(c, owner, p);
@@ -212,10 +214,25 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
   const comboLines = comboCents ? priced.map(([, i]) => combo.lineCents[i]) : null;
   // 滿額優惠 (行銷活動 phase 3, release pricing only): goods at their (promotion) prices after 優惠組合, before shipping, decide it.
   const deal = release ? E.bestThreshold(await E.activeThresholds(c, cart.member !== false), total - comboCents, shipping) : null;
-  const shippingFee = deal?.freeShipping ? '0.00' : listedShippingFee;
+  let shippingFee = deal?.freeShipping ? '0.00' : listedShippingFee;
   const threshold = deal ? { promotionId: deal.id, name: deal.name, membersOnly: deal.membersOnly, minAmount: M.formatCents(deal.minCents),
     discount: M.formatCents(deal.discountCents), freeShipping: deal.freeShipping, waivedShippingFee: deal.freeShipping ? listedShippingFee : '0.00' } : null;
-  const pricing=release?require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines):null;
+  let pricing=release?require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines):null;
+  // 優惠券 (063, release pricing only): one per order, on the goods left after 行銷活動; a coupon that cannot be used
+  // leaves the quote as it was and says why (couponRejected).
+  let coupon = null, couponApplied = null, couponRejected = null;
+  if (couponRequest) {
+    const Coupons = require('./coupons');
+    const checked = !pricing ? { ok: false, message: '目前無法使用優惠券' } : await Coupons.evaluate(c, { owner: actor, member: cart.member !== false,
+      phone: address.phone, req: couponRequest, goodsCents: M.parseMoneyToCents(pricing.subtotal), shippingCents: M.parseMoneyToCents(shippingFee), lock: couponLock });
+    if (!checked.ok) couponRejected = { message: checked.message };
+    else {
+      couponApplied = checked.applied;
+      if (couponApplied.shippingWaivedCents > 0n) shippingFee = '0.00';
+      pricing=require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines,couponApplied.discountCents);
+      coupon = Coupons.publicApplied(couponApplied, pricing.couponDiscount ? M.parseMoneyToCents(pricing.couponDiscount) : 0n);
+    }
+  }
   // What each combo took off, and each priced line's share (the order snapshots both; refunds read the paid amounts).
   const combos = comboLines ? { combos: combo.applied, comboLines: comboLines.map((x) => M.formatCents(x)) } : {};
   if(pricing)for(const item of cart.items){if(item.regularPrice)require('./commerce-policy').integerMoney(item.regularPrice);if(item.memberPrice)require('./commerce-policy').integerMoney(item.memberPrice);}
@@ -242,6 +259,7 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...(pricing?{pricing}:{}),
     ...combos,
     ...(threshold ? { threshold } : {}),
+    ...(coupon ? { coupon, couponRequest } : {}),
   };
   const changed =
     !!previous &&
@@ -264,6 +282,8 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...combos,
     ...(threshold ? { threshold } : {}),
     ...(bonus ? { bonus } : {}),
+    ...(coupon ? { coupon } : {}),
+    ...(couponRejected ? { couponRejected } : {}),
     policyVersion: p.version,
     quoteToken: blockers.length ? null : tokens.issue(envelope, p.ttlSeconds),
     expiresInSeconds: p.ttlSeconds,
@@ -274,7 +294,8 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     stockReserved: false,
     purpose: 'quote_only',
   };
-  return { status: changed ? 409 : 200, result };
+  // couponApplied stays on the server (the order records it; it holds the buyer key).
+  return { status: changed ? 409 : 200, result, ...(couponApplied ? { couponApplied } : {}) };
 }
 function assertCalculationVersion(value,p) {
   if (value?.calculationVersion !== calculationVersion(p)) V.fail('SKU_QUOTE_RECALCULATION_REQUIRED', 'Quote calculation version changed; request a new quote', 409);

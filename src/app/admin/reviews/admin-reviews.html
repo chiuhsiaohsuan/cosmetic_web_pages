@@ -1,0 +1,98 @@
+<section class="reviews-admin">
+  <header class="page-header">
+    <div>
+      <h1>商品評論</h1>
+      <p class="lead">評分送出即計入，不經審核；這裡只審核文字心得。退回或隱藏只能依<a routerLink="/review-policy" target="_blank">評論刊登規範</a>的五項理由，會員修改後會再回到「待審核」。</p>
+    </div>
+  </header>
+
+  <p class="phase-note" role="note">
+    評分低或內容負面，不是退回或隱藏的理由；不刊登負評可能構成引人錯誤的表示。心得顯示在官網上可能被視為商品廣告，含醫療效能用語（如治療、消炎、美白淡斑、除皺）時請退回。
+  </p>
+
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+
+  <nav class="filters" aria-label="評論狀態">
+    @for (f of filters; track f) {
+      <button type="button" [class.secondary]="status() !== f" [attr.aria-pressed]="status() === f" (click)="show(f)">{{ label[f] }} <span>{{ counts()[f] }}</span></button>
+    }
+  </nav>
+
+  @if (loading()) {
+    <p role="status">正在載入…</p>
+  } @else if (!rows().length) {
+    <div class="empty"><p>{{ status() === 'pending' ? '目前沒有待審核的評論。' : '沒有「' + label[status()] + '」的評論。' }}</p></div>
+  } @else {
+    <section class="admin-list-card">
+      <div class="admin-table-scroll" tabindex="0">
+        <table class="review-table">
+          <thead><tr><th>商品</th><th>評分</th><th>內容</th><th>顯示名稱</th><th>訂單</th><th>送出時間（台北）</th><th>操作</th></tr></thead>
+          <tbody>
+            @for (r of rows(); track r.id) {
+              <tr>
+                <td><a [routerLink]="['/products/family', r.familyId]" target="_blank">{{ r.productName }}</a></td>
+                <td><app-review-stars [rating]="r.rating" /></td>
+                <td class="body">
+                  <p>{{ r.body }}</p>
+                  @if (r.reasonCode) { <p class="reason">{{ r.status === 'hidden' ? '隱藏原因' : '退回原因' }}：{{ reasonText(r) }}</p> }
+                  @if (r.reply && open()?.id !== r.id) { <p class="reply"><strong>品牌回覆</strong>{{ r.reply }}</p> }
+                  @if (open(); as o) {
+                    @if (o.id === r.id) {
+                      <form class="inline-box" (ngSubmit)="o.kind === 'reply' ? saveReply(r) : act(r, o.kind)">
+                        @if (o.kind !== 'reply') {
+                          <label>
+                            <span>{{ o.kind === 'reject' ? '退回理由' : '隱藏理由' }}（會員會看到）</span>
+                            <select name="reasonCode" [(ngModel)]="reasonCode" required>
+                              <option value="">請選擇評論刊登規範中的理由</option>
+                              @for (c of reasonCodes; track c) { <option [value]="c">{{ reasons[c] }}</option> }
+                            </select>
+                          </label>
+                        }
+                        <label>
+                          <span>{{ o.kind === 'reply' ? '品牌回覆（顯示在評論下方；清空後儲存即移除）' : '補充說明（選填，會員會看到）' }}</span>
+                          <textarea name="text" rows="3" [(ngModel)]="text" [attr.maxlength]="o.kind === 'reply' ? 500 : 200"
+                            [placeholder]="o.kind === 'reply' ? '例如：謝謝您的分享' : '例如：請改寫「美白淡斑」等用語'"></textarea>
+                        </label>
+                        <div class="box-actions">
+                          <button type="submit" [disabled]="busy() === r.id">{{ o.kind === 'reject' ? '確定退回' : o.kind === 'hide' ? '確定隱藏' : '儲存回覆' }}</button>
+                          <button type="button" class="secondary" (click)="open.set(null)">取消</button>
+                        </div>
+                      </form>
+                    }
+                  }
+                </td>
+                <td>{{ r.displayName || '匿名' }}</td>
+                <td>#{{ r.orderId }}</td>
+                <td>{{ r.createdAt | date: 'yyyy/MM/dd HH:mm' : 'Asia/Taipei' }}</td>
+                <td class="ops">
+                  @switch (r.status) {
+                    @case ('pending') {
+                      <button type="button" (click)="act(r, 'approve')" [disabled]="busy() === r.id">通過</button>
+                      <button type="button" class="secondary" (click)="edit(r, 'reject')" [disabled]="busy() === r.id">退回</button>
+                    }
+                    @case ('approved') {
+                      <button type="button" class="secondary" (click)="edit(r, 'reply')" [disabled]="busy() === r.id">{{ r.reply ? '修改回覆' : '回覆' }}</button>
+                      <button type="button" class="secondary" (click)="edit(r, 'hide')" [disabled]="busy() === r.id">隱藏</button>
+                    }
+                    @case ('hidden') {
+                      <button type="button" class="secondary" (click)="act(r, 'show')" [disabled]="busy() === r.id">重新顯示</button>
+                    }
+                    @default { <span class="muted">等待會員修改</span> }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+    @if (pages() > 1) {
+      <nav class="pager" aria-label="分頁">
+        <button type="button" class="secondary" [disabled]="page() <= 1" (click)="go(page() - 1)">上一頁</button>
+        <span>{{ page() }} / {{ pages() }}</span>
+        <button type="button" class="secondary" [disabled]="page() >= pages()" (click)="go(page() + 1)">下一頁</button>
+      </nav>
+    }
+  }
+</section>

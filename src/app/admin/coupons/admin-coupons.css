@@ -1,0 +1,14 @@
+.create-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.coupon-table code { white-space: nowrap; padding: 1px 6px; border-radius: 6px; background: #eef3ea; color: #2f4a37; font-size: 12px; letter-spacing: 0.04em; }
+.coupon-table .num { white-space: nowrap; }
+.code-input { text-transform: uppercase; letter-spacing: 0.06em; }
+.block-label { display: grid; gap: 6px; }
+.block-label textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid #cfd8ca; border-radius: 10px; font: inherit; }
+.small-dialog { width: min(560px, calc(100vw - 32px)); }
+.usage-wrap { display: flex; flex-direction: column; max-height: calc(100vh - 40px); }
+.pager { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+.grid select { min-height: 40px; }
+.coupon-table .admin-status { white-space: nowrap; }
+.coupon-table .effect { white-space: nowrap; }
+.coupon-table .effect small { display: block; color: #6b7a70; font-size: 12px; }
+.coupon-table td:nth-child(-n+3) { min-width: 8.5em; }
