@@ -33,3 +33,9 @@
 .status[data-status='stars'] { background: #e3eee4; color: #2f6b43; }
 .status[data-status='hidden'] { background: #fbe9e6; color: #a3392b; }
 .hint a { color: inherit; }
+.row-end { display: inline-flex; align-items: center; gap: 8px; }
+.row-end .edit-icon { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; min-height: 0; max-width: none; margin: 0; padding: 0; border: 1px solid #d7ddd2; border-radius: 50%; background: #fff; color: #2f5a3c; cursor: pointer; transition: background .15s, border-color .15s; }
+.row-end .edit-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.row-end .edit-icon:hover, .row-end .edit-icon:focus-visible { background: #eef3ea; border-color: #2f5a3c; }
+.row-end .edit-icon::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); right: 0; padding: 4px 8px; border-radius: 6px; background: #2f3b2d; color: #fff; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.row-end .edit-icon:hover::after, .row-end .edit-icon:focus-visible::after { opacity: 1; }

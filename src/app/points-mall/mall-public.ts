@@ -95,7 +95,7 @@ export class MallCatalog {
     } @else {
       @let i = item()!;
       <div class="sf-main">
-        <figure class="sf-media"><img [src]="api.publicImage(i.imageId)" [alt]="i.name" (error)="fallback($event)" /></figure>
+        <figure class="sf-media"><img [src]="api.publicImage(i.imageId)" [alt]="i.name" loading="lazy" decoding="async" (error)="fallback($event)" /></figure>
         <div class="sf-info">
           <p class="sf-eyebrow">點數商城・會員兌換</p>
           <h1 class="sf-title">{{ i.name }}</h1>

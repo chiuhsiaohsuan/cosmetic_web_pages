@@ -9,7 +9,7 @@ import { SkuCartStore } from './sku-cart';
 import { pageMeta } from '../shared/page-meta';
 import { ShareButtons } from '../shared/share-buttons';
 
-/** 優惠組合: every running 組合價 and 搭配優惠 (行銷活動 phase 5). */
+/** 優惠組合: every running 組合價. 搭配優惠 are listed in the 選購指南 instead, each with its own 選購頁 (/offers/:id). */
 @Component({
   selector: 'app-offers-page',
   imports: [ComboCard, RouterLink, ShareButtons],
@@ -18,22 +18,15 @@ import { ShareButtons } from '../shared/share-buttons';
       <header>
         <p class="eyebrow">SPECIAL SETS</p>
         <h1>優惠組合</h1>
-        <p class="lead">精選組合與任選優惠。商品放進購物車後，結帳時自動以優惠價計算，可與滿額優惠同時享有。</p>
+        <p class="lead">精選組合價，整組加入購物車，結帳時自動以組合價計算，可與滿額優惠同時享有。</p>
         <app-share-buttons class="center" path="offers" />
       </header>
       @if (combos() === null) {
         <p class="state" role="status">正在載入優惠…</p>
-      } @else if (!combos()!.length) {
+      } @else if (!bundles().length) {
         <p class="state">目前沒有進行中的優惠組合。<a routerLink="/products">逛逛全部商品 →</a></p>
       } @else {
-        @if (bundles().length) {
-          <h2>組合價</h2>
-          <div class="grid">@for (c of bundles(); track c.id) { <app-combo-card [combo]="c" [isMember]="isMember()" /> }</div>
-        }
-        @if (mixes().length) {
-          <h2>搭配優惠</h2>
-          <div class="grid">@for (c of mixes(); track c.id) { <app-combo-card [combo]="c" [isMember]="isMember()" /> }</div>
-        }
+        <div class="grid">@for (c of bundles(); track c.id) { <app-combo-card [combo]="c" [isMember]="isMember()" /> }</div>
       }
     </section>
   `,
@@ -58,14 +51,13 @@ export class OffersPage {
   /** The cart reads its settings once per page, like the product page (「整組加入購物車」 needs them). */
   ngOnInit() { this.injector.get(SkuCartStore).init(); }
   readonly bundles = computed(() => (this.combos() ?? []).filter((c) => c.kind === 'bundle'));
-  readonly mixes = computed(() => (this.combos() ?? []).filter((c) => c.kind === 'mix_match'));
   private readonly setMeta = pageMeta();
   constructor() {
     // 頁面標題與分享描述: the running combos by name (the first three), else the general line.
     effect(() => {
-      const names = (this.combos() ?? []).map((c) => c.name);
+      const names = this.bundles().map((c) => c.name);
       const lead = names.length ? `目前優惠：${names.slice(0, 3).join('、')}${names.length > 3 ? ' 等' : ''}。` : '';
-      this.setMeta({ title: '優惠組合', path: '/offers', description: lead + '組合價整組加入購物車，任選優惠湊滿件數，結帳時自動折抵。' });
+      this.setMeta({ title: '優惠組合', path: '/offers', description: lead + '組合價整組加入購物車，結帳時自動折抵。' });
     });
   }
 }

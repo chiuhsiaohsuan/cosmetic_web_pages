@@ -5,6 +5,7 @@
 // it. An order cancelled before payment releases it; after payment it stays used.
 const crypto = require('node:crypto');
 const V = require('./sku-validation');
+const T = require('./campaign-tags');
 
 const CODE = /^[A-Z0-9]{4,20}$/;
 const ID = /^[1-9]\d{0,18}$/;
@@ -290,7 +291,7 @@ function input(body = {}, kind) {
   const startsAt = when(body.startsAt, '開始時間'), endsAt = when(body.endsAt, '結束時間');
   if (endsAt <= startsAt) bad('結束時間須晚於開始時間');
   const out = {
-    name, kind, discountType: type, startsAt, endsAt, isEnabled: body.isEnabled !== false,
+    name, campaignTag: T.tag(body.campaignTag, bad), kind, discountType: type, startsAt, endsAt, isEnabled: body.isEnabled !== false,
     amountOff: type === 'amount' ? whole(body.amountOff, '折抵金額', 1, 1000000, true) : null,
     percentOffBps: type === 'percent' ? whole(body.percentOff, '折扣百分比', 1, 95, true) * 100 : null,
     maxDiscount: type === 'percent' ? whole(body.maxDiscount, '最高折抵金額', 1, 1000000, false) : null,
@@ -312,7 +313,7 @@ function input(body = {}, kind) {
 
 function adminRow(r) {
   return {
-    id: r.id, name: r.name, kind: r.kind, code: r.code, autoIssue: r.auto_issue, audience: r.audience, ...terms(r),
+    id: r.id, name: r.name, campaignTag: r.campaign_tag || '', kind: r.kind, code: r.code, autoIssue: r.auto_issue, audience: r.audience, ...terms(r),
     validDays: r.valid_days == null ? null : Number(r.valid_days), totalLimit: r.total_limit == null ? null : Number(r.total_limit),
     perBuyerLimit: r.per_buyer_limit == null ? null : Number(r.per_buyer_limit), startsAt: iso(r.starts_at), endsAt: iso(r.ends_at),
     isEnabled: !!Number(r.is_enabled), version: r.version, used: Number(r.used || 0), issued: Number(r.issued || 0),
@@ -321,7 +322,9 @@ function adminRow(r) {
 }
 
 async function adminList(pool) {
-  const [rows] = await pool.query(`SELECT ${COUPON_COLS},
+  // 064: deleted coupons are not listed; campaign_tag groups them in 後台.
+  const tagged = await T.has064(pool, 'coupons');
+  const [rows] = await pool.query(`SELECT ${COUPON_COLS},${tagged ? 'c.campaign_tag,' : ''}
 (SELECT COUNT(*) FROM coupon_redemptions x WHERE x.coupon_id=c.id AND x.status='active') AS used,
 (SELECT COUNT(*) FROM member_coupons m WHERE m.coupon_id=c.id) AS issued,
 s.orders,s.discount_total,s.sales_total
@@ -330,7 +333,7 @@ FROM coupons c LEFT JOIN (
   SELECT r.coupon_id,COUNT(*) AS orders,SUM(r.discount+r.shipping_waived) AS discount_total,SUM(o.total_amount) AS sales_total
   FROM coupon_redemptions r JOIN orders o ON o.id=r.order_id
   WHERE r.status='active' AND o.order_status<>'已取消' GROUP BY r.coupon_id
-) s ON s.coupon_id=c.id
+) s ON s.coupon_id=c.id${tagged ? '\nWHERE c.deleted_at IS NULL' : ''}
 ORDER BY c.is_enabled DESC,c.id DESC`);
   return { items: rows.map(adminRow) };
 }
@@ -344,7 +347,7 @@ async function transaction(pool, work) {
     return value;
   } catch (e) {
     await c.rollback().catch(() => {});
-    if (e.code === 'ER_DUP_ENTRY' && /uq_coupons_code/.test(e.message || '')) V.fail('COUPON_CODE_TAKEN', '這個優惠代碼已經有人用了，請換一個', 409);
+    if (e.code === 'ER_DUP_ENTRY' && /uq_coupons_code/.test(e.message || '')) V.fail('COUPON_CODE_TAKEN', '這個優惠代碼已經用過（包含已刪除的優惠券），請換一個', 409);
     throw e;
   } finally { c.release(); }
 }
@@ -364,8 +367,10 @@ async function create(pool, body = {}) {
   const v = input(body, body.kind);
   return transaction(pool, async (c) => {
     await assertSingleAuto(c, v, null);
-    const [r] = await c.query(`INSERT INTO coupons(name,code,auto_issue,audience,discount_type,amount_off,percent_off_bps,max_discount,min_amount,valid_days,
-total_limit,per_buyer_limit,starts_at,ends_at,is_enabled,kind,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [...VALUES(v), v.kind]);
+    const tagged = await tagColumns(c, v);
+    const [r] = await c.query(`INSERT INTO coupons(${tagged ? 'campaign_tag,' : ''}name,code,auto_issue,audience,discount_type,amount_off,percent_off_bps,max_discount,min_amount,valid_days,
+total_limit,per_buyer_limit,starts_at,ends_at,is_enabled,kind,created_at,updated_at) VALUES(${tagged ? '?,' : ''}?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    [...(tagged ? [v.campaignTag] : []), ...VALUES(v), v.kind]);
     return { id: String(r.insertId) };
   });
 }
@@ -374,20 +379,43 @@ async function update(pool, id, body = {}) {
   if (!ID.test(String(id))) bad('優惠券編號不正確');
   if (!ID.test(String(body.version ?? ''))) bad('版本不正確，請重新整理後再試');
   return transaction(pool, async (c) => {
-    const [[row]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.id=? FOR UPDATE`, [id]);
+    const live = (await T.has064(c, 'coupons')) ? ' AND c.deleted_at IS NULL' : '';
+    const [[row]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.id=?${live} FOR UPDATE`, [id]);
     if (!row) V.fail('COUPON_NOT_FOUND', '找不到這張優惠券', 404);
     const v = input(body, row.kind);
+    const tagged = await tagColumns(c, v);
     if (row.kind === 'code' && v.code !== row.code) {
       const [[n]] = await c.query('SELECT COUNT(*) AS n FROM coupon_redemptions WHERE coupon_id=?', [id]);
       if (Number(n.n)) V.fail('COUPON_CODE_LOCKED', '已有訂單使用過這個代碼，不能修改代碼；可以停用後另建一個', 409);
     }
     await assertSingleAuto(c, v, id);
-    const [r] = await c.query(`UPDATE coupons SET name=?,code=?,auto_issue=?,audience=?,discount_type=?,amount_off=?,percent_off_bps=?,max_discount=?,min_amount=?,
+    const [r] = await c.query(`UPDATE coupons SET ${tagged ? 'campaign_tag=?,' : ''}name=?,code=?,auto_issue=?,audience=?,discount_type=?,amount_off=?,percent_off_bps=?,max_discount=?,min_amount=?,
 valid_days=?,total_limit=?,per_buyer_limit=?,starts_at=?,ends_at=?,is_enabled=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=?`,
-    [...VALUES(v), id, String(body.version)]);
+    [...(tagged ? [v.campaignTag] : []), ...VALUES(v), id, String(body.version)]);
     if (r.affectedRows !== 1) V.fail('COUPON_VERSION', '優惠券已有變更，請重新整理後再試', 409);
     return { id: String(id) };
   });
+}
+
+/** Whether the tag can be written: before 064 only an untagged coupon can be saved. */
+async function tagColumns(c, v) {
+  if (await T.has064(c, 'coupons')) return true;
+  if (v.campaignTag) throw T.schemaMissing('COUPON_SCHEMA_MISSING');
+  return false;
+}
+
+/** Deletes a switched-off coupon from 後台 (064). Its row, given coupons and redemptions stay; a code is never reused. */
+async function remove(pool, id, version) {
+  if (!ID.test(String(id))) bad('優惠券編號不正確');
+  if (!ID.test(String(version ?? ''))) bad('版本不正確，請重新整理後再試');
+  if (!(await T.has064(pool, 'coupons'))) throw T.schemaMissing('COUPON_SCHEMA_MISSING');
+  const [r] = await pool.query('UPDATE coupons SET deleted_at=UTC_TIMESTAMP(3),version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=? AND is_enabled=0 AND deleted_at IS NULL',
+    [id, String(version)]);
+  if (r.affectedRows === 1) return { deleted: true };
+  const [[row]] = await pool.query('SELECT is_enabled,CAST(version AS CHAR) AS version FROM coupons WHERE id=? AND deleted_at IS NULL', [id]);
+  if (!row) V.fail('COUPON_NOT_FOUND', '找不到這張優惠券', 404);
+  if (row.version !== String(version)) V.fail('COUPON_VERSION', '優惠券已有變更，請重新整理後再試', 409);
+  V.fail('COUPON_ENABLED', '請先停用優惠券再刪除', 409);
 }
 
 /** 後台 gives a member coupon to the members with these e-mails. batchId makes a repeated click give nothing twice. */
@@ -433,4 +461,4 @@ ${utc('r.released_at')},u.role,u.email FROM coupon_redemptions r JOIN users u ON
   };
 }
 
-module.exports = { request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, issue, usage, taipei, buyerKey };
+module.exports = { request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, remove, issue, usage, taipei, buyerKey };

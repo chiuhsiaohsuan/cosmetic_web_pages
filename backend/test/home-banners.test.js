@@ -404,3 +404,18 @@ test('unknown reorder commit is never retried and remains queryable', async () =
     ['2', '1'],
   );
 });
+test('後台 flags a large picture uploaded before compression, so it can be uploaded again', async () => {
+  await fs.mkdir(path.join(root, 'home-banners'), { recursive: true });
+  await fs.writeFile(path.join(root, 'home-banners', 'old-big.png'), Buffer.alloc(1500 * 1024));
+  await fs.writeFile(path.join(root, 'home-banners', 'old-small.png'), Buffer.alloc(700 * 1024));
+  await fs.writeFile(path.join(root, 'home-banners', 'new.webp'), Buffer.alloc(1500 * 1024));
+  rows.push(
+    { id: '3', image_path: 'home-banners/old-big.png', alt_text: 'big', sort_order: 20, is_active: 1, version: 1 },
+    { id: '4', image_path: 'home-banners/old-small.png', alt_text: 'small', sort_order: 30, is_active: 1, version: 1 },
+    { id: '5', image_path: 'home-banners/new.webp', alt_text: 'webp', sort_order: 40, is_active: 1, version: 1 },
+  );
+  const items = (await request()).body.items;
+  assert.deepEqual(items.map((x) => [x.id, x.largeBytes]), [['2', null], ['1', null], ['3', 1500 * 1024], ['4', null], ['5', null]]);
+  const shown = (await request('GET', '/api/home-banners', null, { role: null })).body.items;
+  assert.ok(shown.every((x) => !('largeBytes' in x)), 'the public list says nothing about files');
+});

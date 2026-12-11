@@ -142,6 +142,16 @@
       - **驗證：** 900 為 tables 106、fk 207、checks 131；站台權限 107 表／75 可寫。
       - **自動發券：** 由 `cosmetic-commerce-worker` 每 10 分鐘檢查一次（會員打開「我的優惠券」時也會立即補發）。上線後先在後台建立並啟用生日券／首購券才會開始發；同一期間各只能啟用一張。**首購券一啟用就會發給所有還沒有訂單的現有會員**，請確認面額與期限後再啟用。
       - **回退：** 舊版後端不讀這三張表，不需要回退資料庫；舊版結帳不提供優惠券。若一定要回退：依序 `DROP TABLE cosmetic_v2.coupon_redemptions, cosmetic_v2.member_coupons, cosmetic_v2.coupons`（會刪除所有優惠券與使用紀錄；已成立訂單的金額與快照不受影響）。
+- [ ] **064 活動標籤與刪除（2026-12-11 新增，baseline-20，增量升級）：** `promotions` 與 `coupons` 各加 `campaign_tag`（後台用的活動標籤，例如「開幕慶」「聖誕優惠」，最多 20 字，前台不顯示、不影響價格）與 `deleted_at`（後台刪除：只能刪已停用的活動／優惠券；資料列保留給訂單與使用紀錄，只從後台清單隱藏），並各加一個 CHECK（`chk_promotions_deleted_off`、`chk_coupons_deleted_off`：已刪除的一定是停用，+2 CHECK）。已刪除的優惠代碼保留代碼，不能再用同一組代碼。無權限變更（站台帳號原本就有 UPDATE）。不涉及價格、庫存、訂單、點數資料。
+      - **時機：** 063 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：後台清單照常顯示（沒有標籤），儲存標籤或按「刪除」時會提示「資料庫尚未套用 064（活動標籤）」。
+      - **指令（root，socket）：** `echo "4ce7d3099a8017fb76fd630bbfc93a342a9c77b5be2de4ccd9baf5b8db601c2c  backend/schema/cosmetic_v2/064-campaign-tags.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/064-campaign-tags.sql`。
+      - **驗證：** 900 為 tables 106、fk 207、checks 133；站台權限 107 表／75 可寫。
+      - **回退：** 舊版後端不讀這兩個欄位，不需要回退（已刪除的列在舊版後台會重新出現，皆為停用）。若一定要回退：`ALTER TABLE cosmetic_v2.promotions DROP CHECK chk_promotions_deleted_off, DROP COLUMN deleted_at, DROP COLUMN campaign_tag;` 與 `ALTER TABLE cosmetic_v2.coupons DROP CHECK chk_coupons_deleted_off, DROP COLUMN deleted_at, DROP COLUMN campaign_tag;`。
+- [ ] **065 分區搭配（2026-12-11 新增，baseline-21，增量升級）：** 搭配優惠可分成 2～3 區（例如「精華 1 件 + 乳霜 1 件 NT$ 1,500」），每區各有適用範圍（事業部／分類／商品／商品標籤）與件數，每組須從各區挑滿件數；同時屬於多區的商品由系統安排，讓顧客湊到最多組。新增 `promotion_zones`（各區件數，+1 表、+1 FK、+1 CHECK）與 `promotion_zone_targets`（各區範圍，+1 表、+1 FK）；站台帳號 SELECT／INSERT／DELETE，商城帳號無。不改既有資料表，不涉及庫存、訂單、點數資料。後端會同時把各區範圍合併寫入 `promotion_targets`、件數合計寫入 `min_quantity`，所以只讀 058 的程式仍看得到一個有效的搭配優惠。另外 `storefront_catalog_sections.source` 增加 `mixes`：選購指南可加一個「進行中的搭配優惠」區塊，標題由管理員自訂（例如「活動專區」）；「優惠組合」頁改為只列組合價。
+      - **時機：** 064 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：既有搭配優惠照常計算，只有儲存「分區挑選」或新增「進行中的搭配優惠」目錄區塊時，會提示資料庫尚未套用 065。
+      - **指令（root，socket）：** `echo "771e6d0188f20116833cfa1edd025dd0fe222c6c56f5af9192628e59cb7fae55  backend/schema/cosmetic_v2/065-mix-zones.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/065-mix-zones.sql`。
+      - **驗證：** 900 為 tables 108、fk 209、checks 134；站台權限 109 表／77 可寫。
+      - **回退（注意價格）：** 舊版後端不讀分區，會把分區搭配當成「從各區合併範圍任選 N 件」，可能多折。**回退後端前，先到後台把所有分區搭配停用。** 資料表可保留；若一定要移除：`DROP TABLE cosmetic_v2.promotion_zone_targets; DROP TABLE cosmetic_v2.promotion_zones;`（先刪 targets）。選購指南若已有「進行中的搭配優惠」區塊，回退後端前也請先刪除該區塊（舊版後端不認得這種區塊）；欄位可保留。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 
@@ -226,7 +236,7 @@
       - 公司對外 IP 已確認為固定 IP（2026-12-01）。
       - 留待維護窗口正式驗收：正式維護模式與正式 LINE Webhook；新版 Express `trust proxy` 與本機可信代理邊界（本機程序仍可自行送出受信任的 `CF-Connecting-IP`，需靠主機存取控制）；主機實際重開機後的恢復。Nginx Port 80 重複站台的警告仍在，已有網路隔離保護，暫不處理。
       - 程式碼查證：登入、CSRF、會員與 LINE 的 Cookie 都依 `NODE_ENV=production` 加上 Secure，不依賴 `trust proxy` 或 `req.secure`，後端也沒有用 `req.protocol` 組網址，因此代理以 HTTP 連到後端不影響 HTTPS 與 Secure Cookie。正式網域的登入與圖片存取仍在 H 節第 6 步實測。
-      - 後端目前沒有設定 Express `trust proxy`，`req.ip` 一律是代理位址：療程預約的 IP 限流（每分鐘 240 次）與會員變更 Email 的 IP 限流（每小時 20 次）都會變成全站共用一個額度。首發流量下不易觸發；流量路徑確認後由開發者決定是否設定 `trust proxy`。
+      - **真實來源 IP（2026-12-11）：** 正式 Nginx 8081 以 `real_ip_header CF-Connecting-IP`（只信任本機 cloudflared）算出訪客 IP，再以 `proxy_set_header X-Real-IP $remote_addr` 傳給後端，並清空 `CF-Connecting-IP`（2026-12-11 以 `nginx -T` 確認）。後端不使用 Express `trust proxy`，改由 `middleware/client-ip.js`：只有來自本機（127.0.0.1／::1）的請求才採用 `X-Real-IP`，其他來源維持連線位址。訪客結帳（每小時 10 次）、療程預約（每分鐘 240 次）、會員變更 Email（每小時 20 次）的 IP 限流因此按訪客分開計算，不再全站共用。**主機上每個代理到後端的 Nginx server 區塊都必須以 `proxy_set_header X-Real-IP $remote_addr` 覆寫此標頭**（目前三個區塊皆有），新增區塊時也要設定，否則訪客可自行偽造。
 - [ ] 背景排程 worker（2026-11-26 盤點）：
       - **首發必須常駐：`workers/commerce.cjs`**（PM2 名稱 `cosmetic-commerce-worker`）。每 60 秒執行：逾期未付款訂單取消（實體商品回補庫存）、點數到期生效、點數失效、到期提醒。沒有它，逾期訂單會一直佔住庫存，會員點數也永遠不會生效。
       - 會員 Email 在請求當下直接寄出，不需要 worker。
@@ -365,4 +375,24 @@
       - [ ] **窗口內：** 第 3-10 步解除維護前手動執行一次，作為驗收後的基準。
       - [ ] **上線後：** 第一週內用含真實資料的備份再做一次 `restore-check`，之後每月一次；演練完刪除開發電腦與主機上的匯出副本。
       - [ ] **每天：** 確認 `LAST_OK` 是當天日期，`/var/log/cosmetic-v2-backup.log` 最後一行是 `OK`，與 worker 日誌一起看。
+- [ ] **異地加密備份（2026-12-11 新增；腳本 `backend/deploy/cosmetic-v2-offsite.sh`、排程 `backend/deploy/cosmetic-v2-offsite.cron`）：**
+      - **做法：** 每天 04:30（每日備份 03:30 之後）取最新一份完整備份，先核對 SHA256SUMS，再在主機上以 AES-256（PBKDF2 20 萬次）加密成 `cosmetic_v2-<時間>.tar.enc`，自我測試能解開且檔案數相同後，以 rclone 上傳到主機以外的儲存（Google Drive、OneDrive、Backblaze B2、S3 等皆可），並附 `.sha256`；確認遠端大小相同才記為完成（`OFFSITE_LAST_OK`）。遠端保留最近 `KEEP_REMOTE` 份（預設 30）。同一份不重送；核對不過的備份不送。副本含資料庫、上傳圖片與 secrets，所以只以加密形式離開主機；腳本不輸出金鑰與內容。
+      - **安裝（主機管理者，root）：**
+        1. `sudo apt install rclone`，以 `sudo rclone config` 建立遠端（名稱自訂，例如 `gdrive`；授權在本人電腦的瀏覽器完成）。
+        2. `sudo install -m 700 backend/deploy/cosmetic-v2-offsite.sh /usr/local/sbin/cosmetic-v2-offsite`
+        3. `sudo cosmetic-v2-offsite init-key` 建立金鑰（`/root/.cosmetic-v2-offsite.key`，600）。**立刻把金鑰另存到主機以外**（例如密碼管理器）：主機毀損時沒有金鑰就打不開任何副本。金鑰只在自己的終端機以 `sudo cat` 查看，不貼到對話、Email 或 repo。金鑰建立後不可更換（舊副本需要它）。
+        4. 以 root 建立 `/root/.cosmetic-v2-offsite.conf`（600），內容兩行：`OFFSITE_REMOTE=<遠端名稱>:cosmetic-v2-backups`、`KEEP_REMOTE=30`。
+        5. 手動執行一次 `sudo cosmetic-v2-offsite`，最後一行須為 `OK <時間> sent as cosmetic_v2-….tar.enc`；`sudo cosmetic-v2-offsite status` 會列出遠端副本。
+        6. `sudo install -m 644 backend/deploy/cosmetic-v2-offsite.cron /etc/cron.d/cosmetic-v2-offsite`
+      - **還原演練（每月，與 restore-check 一起）：** 從遠端下載一份 `.tar.enc` 與 `.sha256` 到開發電腦，在隔離的 Linux 容器內執行 `cosmetic-v2-offsite decrypt <檔案> <目錄>`（須有金鑰檔），結果 `OK decrypted and verified` 後，再對解開的目錄執行 `cosmetic-v2-backup restore-check`。演練完刪除解開的檔案。
+      - **Docker 演練（2026-12-11，node:24 容器，假的 rclone 以本機資料夾當遠端，`cosmetic-v2-offsite.test.sh`）：** 18 項 PASS：無金鑰／無遠端／無備份時停止、金鑰 600 且不會被覆蓋或印出、只送最新一份且不重送、遠端檔案為加密（非 tar）、解密後與原檔相同、錯誤金鑰拒絕、被竄改的備份不送、遠端保留份數與 `.sha256` 一起清理、status 列出副本。
+      - [ ] **每天：** `sudo cat /var/backups/cosmetic_v2/OFFSITE_LAST_OK` 是當天日期，`/var/log/cosmetic-v2-offsite.log` 最後一行是 `OK` 或 `SKIP`。
+- [ ] **Cloudflare 快取商品圖片（2026-12-11 新增，選用）：** 後端對公開商品圖回 `Cache-Control: public, max-age=3600`（同一圖片編號永遠是同一個檔案；找不到或未公開回 `no-store`），回應不帶 Cookie。網址沒有副檔名，Cloudflare 預設不快取，需加一條 Cache Rule：
+      1. Cloudflare 控制台 → 網域 → **Caching → Cache Rules → Create rule**，名稱例如「商品圖片」。
+      2. 條件選 **Custom filter expression → Edit expression**，貼上：
+         `(http.host eq "api.chengyi-group.com.tw" and (starts_with(http.request.uri.path, "/api/v2/catalog/assets/") or starts_with(http.request.uri.path, "/api/points-mall/assets/")))`
+      3. **Cache eligibility：Eligible for cache**；**Edge TTL：Use cache-control header if present, bypass cache if not**（依後端的 1 小時，`no-store` 的回應不會被快取）；**Browser TTL：Respect origin**。其他設定不動，Deploy。
+      4. 驗證：同一張商品圖連續 `curl -sI https://api.chengyi-group.com.tw/api/v2/catalog/assets/<編號> | grep -i cf-cache-status` 兩次，第二次應為 `HIT`；不存在的編號應為 `BYPASS` 或 `DYNAMIC`。
+      - **下架商品：** 圖片最多 1 小時後在 Cloudflare 失效。需要立刻移除時：**Caching → Configuration → Purge Cache → Custom Purge**，輸入該圖片網址。
+      - **回退：** 停用或刪除這條規則即可，後端不需變更。
 - [ ] 點數商城兌換**首發即開放**（2026-11-26 決定）。前提：D 節日曆已審查、管理員已建立、兌換商品與設定已上架、H 節第 6 步兌換流程驗收通過。任一未完成即不對外開放（不得在兌換關閉的狀態下對外上線）。

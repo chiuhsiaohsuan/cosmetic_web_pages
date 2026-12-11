@@ -5,7 +5,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of } from 'rxjs';
 import { CatalogSection, EMPTY_STOREFRONT, StorefrontBlock, StorefrontContentApi } from './storefront-content';
 import { CatalogApi, PublicDivision } from '../catalog/catalog-api';
-import { PromotionCombosApi } from './promotion-combos';
+import { PromotionEvent, PromotionEventsApi } from './promotion-events';
+import { ComboOffer, PromotionCombosApi } from './promotion-combos';
 
 /** One line of the guide: a site path (with query) or an outside https link. */
 interface GuideItem { key: string; label: string; path?: (string | number)[] | string; query?: Record<string, string>; href?: string; on?: boolean; }
@@ -112,7 +113,10 @@ export class QuickCatalog {
   readonly activeTag = input('');
   readonly content = toSignal(inject(StorefrontContentApi).content$, { initialValue: EMPTY_STOREFRONT });
   readonly divisions = toSignal(inject(CatalogApi).divisions().pipe(map((r) => r.items), catchError(() => of([] as PublicDivision[]))), { initialValue: [] as PublicDivision[] });
-  private readonly hasCombos = toSignal(inject(PromotionCombosApi).all$.pipe(map((x) => x.length > 0), catchError(() => of(false))), { initialValue: false });
+  private readonly events = toSignal(inject(PromotionEventsApi).items$, { initialValue: [] as PromotionEvent[] });
+  private readonly combos = toSignal(inject(PromotionCombosApi).all$.pipe(catchError(() => of([] as ComboOffer[]))), { initialValue: [] as ComboOffer[] });
+  /** The 優惠組合 page lists 組合價 only; 搭配優惠 each get their own entry (065). */
+  private readonly hasBundles = computed(() => this.combos().some((c) => c.kind === 'bundle'));
   categoriesOf = (d: PublicDivision) => d.groups.flatMap((g) => g.categories);
   /** Sections the visitor folded or opened (by key); the rest keep the admin's 預設展開. */
   private readonly folded = signal(new Map<string, boolean>());
@@ -123,12 +127,17 @@ export class QuickCatalog {
   private divisionItems(d: PublicDivision): GuideItem[] {
     return this.categoriesOf(d).map((c) => ({ key: 'cat-' + c.categoryId, label: c.name, path: ['/products', d.code], query: { categoryId: c.categoryId } }));
   }
-  /** Custom links; the 優惠組合 page is listed only while a combo runs. */
+  /** Custom links; the 優惠組合 page is listed only while a 組合價 runs. */
   private linkItems(links: StorefrontBlock[]): GuideItem[] {
-    return links.filter((l) => l.linkUrl !== '/offers' || this.hasCombos())
+    return links.filter((l) => l.linkUrl !== '/offers' || this.hasBundles())
       .map((l) => (l.linkUrl.startsWith('/') ? { key: 'link-' + l.id, label: l.title, path: l.linkUrl } : { key: 'link-' + l.id, label: l.title, href: l.linkUrl }));
   }
-  private readonly offersItem = (): GuideItem[] => (this.hasCombos() ? [{ key: 'offers', label: '優惠組合', path: '/offers' }] : []);
+  private readonly offersItem = (): GuideItem[] => (this.hasBundles() ? [{ key: 'offers', label: '優惠組合', path: '/offers' }] : []);
+  /** Each running 搭配優惠, to its 選購頁, then 「全部活動」 (活動專區) while any 搭配優惠, 滿額優惠 or 點數贈點 runs. */
+  private mixItems(): GuideItem[] {
+    const mixes: GuideItem[] = this.combos().filter((c) => c.kind === 'mix_match').map((c) => ({ key: 'mix-' + c.id, label: c.name, path: ['/offers', c.id] }));
+    return mixes.length || this.events().length ? [...mixes, { key: 'events', label: '全部活動', path: '/events' }] : [];
+  }
 
   readonly sections = computed<GuideSection[]>(() => {
     const c = this.content();
@@ -137,6 +146,7 @@ export class QuickCatalog {
     if (!custom) {
       out = [
         { key: 'featured', title: '精選', startOpen: true, items: [...this.offersItem(), ...this.tagItems()] },
+        { key: 'mixes', title: '搭配優惠', startOpen: true, items: this.mixItems() },
         ...this.divisions().map((d) => ({ key: 'div-' + d.code, title: d.name, startOpen: true, items: this.divisionItems(d) })),
         { key: 'more', title: '更多', startOpen: true, items: this.linkItems(c.links) },
       ];
@@ -144,7 +154,7 @@ export class QuickCatalog {
       const placed = new Set(custom.filter((x) => x.source === 'links').map((x) => x.id));
       out = custom.map((x: CatalogSection) => {
         const d = x.source === 'division' ? this.divisions().find((v) => v.divisionId === x.divisionId) : undefined;
-        const items = x.source === 'tags' ? this.tagItems() : x.source === 'division' ? (d ? this.divisionItems(d) : []) : this.linkItems(c.links.filter((l) => l.sectionId === x.id));
+        const items = x.source === 'tags' ? this.tagItems() : x.source === 'mixes' ? this.mixItems() : x.source === 'division' ? (d ? this.divisionItems(d) : []) : this.linkItems(c.links.filter((l) => l.sectionId === x.id));
         return { key: 's' + x.id, title: x.title, startOpen: x.startOpen, items };
       });
       // Links of no (shown) section close the guide under 「更多」.
@@ -155,7 +165,7 @@ export class QuickCatalog {
   /** Narrow screens: 「目錄」 (the whole guide in a drawer), then one row of the 精選 and link entries. */
   readonly rowItems = computed(() => {
     const custom = this.content().catalog;
-    const items = custom ? this.sections().filter((s) => !s.key.startsWith('div-') && !this.isDivision(s.key)).flatMap((s) => s.items) : [...this.offersItem(), ...this.tagItems(), ...this.linkItems(this.content().links)];
+    const items = custom ? this.sections().filter((s) => !s.key.startsWith('div-') && !this.isDivision(s.key)).flatMap((s) => s.items) : [...this.offersItem(), ...this.tagItems(), ...this.mixItems(), ...this.linkItems(this.content().links)];
     return items.filter((i, n, all) => all.findIndex((x) => x.key === i.key) === n);
   });
   private isDivision(key: string) { return (this.content().catalog ?? []).some((x) => 's' + x.id === key && x.source === 'division'); }

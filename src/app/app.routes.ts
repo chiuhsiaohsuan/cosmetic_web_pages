@@ -47,6 +47,8 @@ export const routes: Routes = [
       { path: 'cart', loadComponent: () => import('./catalog/sku-cart-page').then((m) => m.SkuCartEntry) },
       { path: 'offers', loadComponent: () => import('./catalog/offers-page').then((m) => m.OffersPage) },
       { path: 'offers/:id', loadComponent: () => import('./catalog/mix-match-page').then((m) => m.MixMatchPage) },
+      // 活動專區: 搭配優惠, 滿額優惠 and 點數贈點 running now (named after the 選購指南 section of 搭配優惠).
+      { path: 'events', loadComponent: () => import('./catalog/events-page').then((m) => m.EventsPage) },
       { path: '', loadComponent: () => import('./member/member-layout').then(m => m.MemberLayout), children: [
         { path: 'member/profile', canActivate: [memberGuard], canDeactivate: [memberChangesGuard], loadComponent: () => import('./member/member').then((m) => m.Member) },
         { path: 'member/commerce', pathMatch: 'full', redirectTo: '/orders' },

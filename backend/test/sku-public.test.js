@@ -240,7 +240,8 @@ test('HTTP public images require an attached public reference and retain no-stor
   );
   const image = await get('/catalog/assets/101');
   assert.equal(image.status, 200);
-  assert.equal(image.headers.get('cache-control'), 'no-store');
+  assert.equal(image.headers.get('cache-control'), 'public, max-age=3600'); // same id, same file
+  assert.equal((await get('/catalog/assets/102')).headers.get('cache-control'), 'no-store'); // a refusal is never cached
   assert.equal((await get('/catalog/assets/102')).status, 404);
   f.state.families[0].status = 'draft';
   assert.equal((await get('/catalog/assets/101')).status, 404);

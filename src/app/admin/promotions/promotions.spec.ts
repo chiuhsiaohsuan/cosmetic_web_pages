@@ -7,7 +7,7 @@ import { Promotion, bpsFromZhe, isoToTaipeiInput, summary, taipeiInputToIso, zhe
 import { dialogs } from '../../shared/dialog';
 
 const promo = (over: Partial<Promotion>): Promotion => ({
-  id: '1', name: '開幕慶', kind: 'percent_off', scope: 'all', audience: 'all', percentOffBps: 1500, minAmount: null, discountAmount: null, freeShipping: false,
+  id: '1', name: '開幕慶', campaignTag: '', kind: 'percent_off', scope: 'all', audience: 'all', percentOffBps: 1500, minAmount: null, discountAmount: null, freeShipping: false,
   bonusPoints: null, pointsMultiplier: null, badgeText: '', bannerText: '', sideTitle: '', sideText: '',
   startsAt: '2026-12-09T16:00:00.000Z', endsAt: '2026-12-31T15:59:00.000Z', enabled: true, status: 'scheduled', version: '3', updatedAt: '2026-12-06T00:00:00.000Z',
   minQuantity: null, setPrice: null, targets: [], prices: [], items: [], ...over,
@@ -56,6 +56,53 @@ describe('後台 › 行銷活動', () => {
     f.detectChanges();
     return f;
   }
+
+  it('「全部」 folds away promotions over 30 days past their end; their tabs and 顯示 list them, 50 rows at a time', () => {
+    const day = 86_400_000, at = (d: number) => new Date(Date.now() + d * day).toISOString();
+    const old = [1, 2, 3].map((n) => promo({ id: 'old' + n, name: '舊活動' + n, status: 'ended', enabled: true, startsAt: at(-90), endsAt: at(-31 - n) }));
+    const offOld = promo({ id: 'off', name: '停用舊活動', status: 'disabled', enabled: false, startsAt: at(-90), endsAt: at(-40) });
+    const recent = promo({ id: 'recent', name: '剛結束', status: 'ended', startsAt: at(-20), endsAt: at(-5) });
+    const running = Array.from({ length: 55 }, (_, n) => promo({ id: 'r' + n, name: '進行' + n, status: 'active', startsAt: at(-1), endsAt: at(10) }));
+    const f = open([...running, recent, ...old, offOld]);
+    const el: HTMLElement = f.nativeElement;
+    const names = () => [...el.querySelectorAll('.promo-table tbody strong')].map((s) => s.textContent);
+    const button = (text: string) => [...el.querySelectorAll<HTMLButtonElement>('.promo-table button')].find((b) => b.textContent!.includes(text))!;
+    expect(names().length).toBe(50);
+    expect(el.textContent).toContain('顯示更多（還有 6 個）');
+    expect(el.textContent).toContain('另有 4 個結束超過 30 天的活動已收起。');
+    button('顯示更多').click(); f.detectChanges();
+    expect(names()).toContain('剛結束');
+    expect(names()).not.toContain('舊活動1');
+    button('顯示').click(); f.detectChanges();
+    expect(names().length).toBe(50); // back to the first page
+    button('顯示更多').click(); f.detectChanges();
+    expect(names()).toEqual(expect.arrayContaining(['舊活動1', '舊活動3', '停用舊活動']));
+    button('收起結束超過 30 天的活動').click(); f.detectChanges();
+    [...el.querySelectorAll<HTMLButtonElement>('.filters button')].find((b) => b.textContent!.includes('已結束'))!.click(); f.detectChanges();
+    expect(names()).toEqual(['剛結束', '舊活動1', '舊活動2', '舊活動3']);
+    expect(el.textContent).not.toContain('已收起');
+  });
+
+  it('says when the storefront cannot show a live promotion because its products are not on sale', () => {
+    const f = open([promo({ id: '1', kind: 'sale_price', status: 'active', notShown: '特價的規格目前都沒有上架，前台不會顯示。' }), promo({ id: '2', status: 'active', notShown: null })]);
+    const hints = [...f.nativeElement.querySelectorAll('.not-shown')].map((x: Element) => x.textContent);
+    expect(hints).toEqual(['特價的規格目前都沒有上架，前台不會顯示。']);
+  });
+
+  it('searches by name, old ones included, and says when nothing matches', async () => {
+    const day = 86_400_000, at = (d: number) => new Date(Date.now() + d * day).toISOString();
+    const f = open([promo({ id: '1', name: '聖誕 85 折', status: 'active' }), promo({ id: '2', name: '去年聖誕特價', status: 'ended', startsAt: at(-400), endsAt: at(-360) }),
+      promo({ id: '3', name: '滿千免運', status: 'active' })]);
+    const el: HTMLElement = f.nativeElement;
+    const names = () => [...el.querySelectorAll('.promo-table tbody strong')].map((s) => s.textContent);
+    const search = el.querySelector<HTMLInputElement>('input.name-search')!;
+    expect(names()).toEqual(['聖誕 85 折', '滿千免運']);
+    search.value = '聖誕'; search.dispatchEvent(new Event('input')); f.detectChanges(); await f.whenStable(); f.detectChanges();
+    expect(names()).toEqual(['聖誕 85 折', '去年聖誕特價']);
+    expect(el.textContent).not.toContain('已收起');
+    search.value = '母親節'; search.dispatchEvent(new Event('input')); f.detectChanges(); await f.whenStable(); f.detectChanges();
+    expect(el.textContent).toContain('找不到名稱含「母親節」的活動。');
+  });
 
   it('lists promotions with status filters and says which kinds checkout applies so far', () => {
     const f = open([promo({}), promo({ id: '2', name: '停用活動', enabled: false, status: 'disabled' })]);
@@ -126,6 +173,43 @@ describe('後台 › 行銷活動', () => {
     confirm.mockResolvedValue(true);
     await c.toggleEnabled(promo({ status: 'active' }));
     expect(http.expectOne((r) => r.method === 'PATCH').request.body).toEqual({ enabled: false, expectedVersion: '3' });
+  });
+
+  it('活動標籤: rows show their tag, the tag filters the list, and the editor sends it', () => {
+    const f = open([promo({ campaignTag: '聖誕優惠' }), promo({ id: '2', name: '開幕', campaignTag: '開幕慶' }), promo({ id: '3', name: '無標籤' })]);
+    const c = f.componentInstance;
+    expect(c.campaignTags()).toEqual(['開幕慶', '聖誕優惠'].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
+    // The editor also suggests the tags used on 優惠券.
+    http.expectOne((r) => r.url.endsWith('/admin/promotions/campaign-tags')).flush({ items: ['會員禮', '聖誕優惠'] });
+    expect(c.suggestedTags()).toEqual(['開幕慶', '聖誕優惠', '會員禮'].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
+    (f.nativeElement.querySelector('.campaign-tag') as HTMLButtonElement).click(); f.detectChanges();
+    expect(c.tagFilter()).toBe('聖誕優惠');
+    expect(f.nativeElement.querySelectorAll('.promo-table tbody tr').length).toBe(1);
+    expect(c.count('all')).toBe(1);
+    c.startEdit(promo({ campaignTag: '聖誕優惠' }));
+    c.draft.campaignTag = '  開幕慶 ';
+    expect(c.payload().campaignTag).toBe('開幕慶');
+    c.startEdit(promo({ campaignTag: '聖誕優惠' }), true);
+    expect(c.draft.campaignTag).toBe('聖誕優惠'); // a copy keeps the tag
+  });
+
+  it('only a switched-off promotion can be deleted, after asking', async () => {
+    const confirm = vi.spyOn(dialogs, 'confirm').mockResolvedValue(false);
+    const f = open([promo({ status: 'active' }), promo({ id: '2', name: '停用活動', enabled: false, status: 'disabled' })]);
+    const rows = f.nativeElement.querySelectorAll('.promo-table tbody tr');
+    expect(rows[0].textContent).not.toContain('刪除');
+    expect(rows[1].textContent).toContain('刪除');
+    const c = f.componentInstance;
+    await c.remove(promo({ status: 'active' }));
+    expect(confirm).not.toHaveBeenCalled();
+    const off = promo({ id: '2', name: '停用活動', enabled: false, status: 'disabled' });
+    await c.remove(off);
+    http.expectNone((r) => r.method === 'DELETE');
+    confirm.mockResolvedValue(true);
+    await c.remove(off);
+    const req = http.expectOne((r) => r.method === 'DELETE');
+    expect(req.request.url).toMatch(/\/admin\/promotions\/2$/);
+    expect(req.request.params.get('version')).toBe('3');
   });
 
   it('a 會員限定 promotion is sent as members only, and guests are shown paying the regular price', () => {
@@ -215,5 +299,70 @@ describe('後台 › 行銷活動', () => {
     expect(http.expectOne((r) => r.method === 'POST').request.body).toEqual(expect.objectContaining({
       kind: 'bundle', setPrice: 3600, items: [{ skuId: '7', quantity: 2 }, { skuId: '8', quantity: 1 }],
     }));
+  });
+  it('lists every product when the picker opens, 40 at a time with 顯示更多商品', async () => {
+    const f = open(); const c = f.componentInstance;
+    const fam = (id: string) => ({ familyId: id, name: '商品' + id, skus: [{ skuId: id, pointsOnly: false }] });
+    c.browse();
+    const first = http.expectOne((r) => r.url.includes('/families'));
+    expect(first.request.params.get('q')).toBeNull();
+    expect(first.request.params.get('page')).toBe('1');
+    first.flush({ items: Array.from({ length: 40 }, (_, i) => fam(String(i + 1))), total: 45 });
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.searchResults().length).toBe(40);
+    expect(c.searchMore()).toBe(true);
+    c.browse(); // already listed: no second request
+    http.expectNone((r) => r.url.includes('/families'));
+    c.showMore();
+    const second = http.expectOne((r) => r.url.includes('/families'));
+    expect(second.request.params.get('page')).toBe('2');
+    second.flush({ items: Array.from({ length: 5 }, (_, i) => fam(String(i + 41))), total: 45 });
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.searchResults().length).toBe(45);
+    expect(c.searchMore()).toBe(false);
+  });
+
+  it('分區搭配: each 區 gets its own range and quantity, and the list names the 區', () => {
+    const f = open(); const c = f.componentInstance;
+    c.startCreate('mix_match');
+    http.match((r) => r.url.includes('/taxonomy')).forEach((r) => r.flush({ divisions: [], groups: [], categories: [] }));
+    c.draft.name = '精華配乳霜'; c.draft.zoned = true; c.draft.mixReward = 'set'; c.draft.setPrice = 1500;
+    c.save();
+    expect(c.formError()).toBe('請選擇 A 區的適用範圍。');
+    c.activeZone = 0; c.toggleTarget('category', '3');
+    c.activeZone = 1; c.toggleTarget('category', '4');
+    expect(c.draft.targets).toEqual([]); // the 區 hold the ranges
+    c.addZone(); expect([c.draft.zones.length, c.activeZone]).toEqual([3, 2]);
+    c.removeZone(2); expect(c.draft.zones.length).toBe(2);
+    c.draft.zones[1].quantity = 2;
+    expect(c.zonesText()).toBe('A 區 1 件 + B 區 2 件');
+    c.save();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/admin/promotions'));
+    expect(req.request.body).toEqual(expect.objectContaining({ kind: 'mix_match', scope: 'targets', targets: [], minQuantity: 3, setPrice: 1500,
+      zones: [{ quantity: 1, targets: [{ type: 'category', id: '3' }] }, { quantity: 2, targets: [{ type: 'category', id: '4' }] }] }));
+    req.flush({ item: promo({}) });
+    http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/admin/promotions')).flush({ items: [] });
+    expect(summary(promo({ kind: 'mix_match', percentOffBps: null, setPrice: 1500, minQuantity: 3,
+      zones: [{ quantity: 1, targets: [{ type: 'category', id: '3' }] }, { quantity: 2, targets: [{ type: 'category', id: '4' }] }] }))).toBe('A 區 1 件 + B 區 2 件 NT$ 1,500');
+  });
+
+  it('搭配優惠 範圍檢查: each 區 with its products, the ones on 打折 that do not count, and empty 區', () => {
+    const f = open(); const c = f.componentInstance;
+    c.startCreate('mix_match');
+    http.match((r) => r.url.includes('/taxonomy')).forEach((r) => r.flush({ divisions: [], groups: [], categories: [] }));
+    c.draft.name = '分區'; c.draft.zoned = true; c.draft.mixReward = 'set'; c.draft.setPrice = 2500;
+    c.activeZone = 0; c.toggleTarget('category', '3'); c.activeZone = 1; c.toggleTarget('category', '4');
+    c.runPreview();
+    const req = http.expectOne((r) => r.url.endsWith('/admin/promotions/preview'));
+    expect(req.request.body.zones.length).toBe(2);
+    req.flush({ rows: [], total: 0, overlaps: [], coverage: { zones: [
+      { count: 2, names: ['保濕露', '玫瑰精華'], discounted: 1, membersDiscounted: 2 }, { count: 0, names: [], discounted: 0, membersDiscounted: 0 }], overlap: [] } });
+    f.detectChanges();
+    const items = [...f.nativeElement.querySelectorAll('.coverage li')].map((x: any) => x.textContent.replace(/\s+/g, ' ').trim());
+    expect(items[0]).toContain('上架中 2 項：保濕露、玫瑰精華');
+    expect(items[0]).toContain('其中 1 項目前有打折或特價，不會計入。');
+    expect(items[0]).toContain('另有 1 項因會員限定的打折而不計入');
+    expect(items[1]).toContain('目前沒有上架中的商品');
+    c.addZone(); expect(c.preview()).toBeNull();
   });
 });

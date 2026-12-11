@@ -10,10 +10,15 @@ export interface PromotionPrice { skuId: string; price: number; }
 /** 組合價: one option of the set and how many of it. */
 export interface BundleItem { skuId: string; quantity: number; }
 /** As the admin API returns it: with the option's name and current prices. */
+/** 分區搭配 (065): one 區 of a 搭配優惠 (A, B, C in order), with its quantity per set and its own range. */
+export interface MixZone { quantity: number; targets: PromotionTarget[]; }
+export const ZONE_NAMES = ['A 區', 'B 區', 'C 區'];
 export interface BundleItemView extends BundleItem { familyName: string; label: string; regularPrice: number | null; memberPrice: number | null; }
 /** What the admin edits (and the API stores). Money is in whole NT$; times are ISO strings. */
 export interface PromotionInput {
   name: string;
+  /** 活動標籤 (064): a 後台-only label such as 開幕慶; empty for none. */
+  campaignTag?: string;
   kind: PromotionKind;
   scope?: 'all' | 'targets';
   /** 'members' = 會員限定 (guest buyers do not get it). Bonus points are always members only. */
@@ -38,21 +43,32 @@ export interface PromotionInput {
   targets?: PromotionTarget[];
   prices?: PromotionPrice[];
   items?: BundleItem[];
+  /** 搭配優惠 分區搭配 (065): 2-3 區; empty = one range (targets). */
+  zones?: MixZone[];
 }
-export interface Promotion extends Required<Omit<PromotionInput, 'targets' | 'prices' | 'items'>> {
+export interface Promotion extends Required<Omit<PromotionInput, 'targets' | 'prices' | 'items' | 'zones'>> {
   id: string;
   status: PromotionStatus;
+  /** 後台 hint: why the storefront cannot show or use this live promotion today (products not on sale); null = fine. */
+  notShown?: string | null;
   version: string;
   updatedAt: string;
   targets: PromotionTarget[];
   prices: PromotionPrice[];
   items: BundleItemView[];
+  /** Missing before 065. */
+  zones?: MixZone[];
 }
 export interface PreviewRow {
   familyId: string; familyName: string; skuId: string; code: string; label: string;
   regularPrice: string; memberPrice: string | null; promotionPrice: string;
 }
-export interface PromotionPreview { total: number; rows: PreviewRow[]; overlaps: { id: string; name: string }[]; }
+/** 搭配優惠 range check (065): per 區 (or the one range) the products on sale now. */
+export interface MixCoverage {
+  zones: { count: number; names: string[]; discounted: number; membersDiscounted: number }[];
+  overlap: string[];
+}
+export interface PromotionPreview { total: number; rows: PreviewRow[]; overlaps: { id: string; name: string }[]; coverage?: MixCoverage; }
 
 /** 後台 › 行銷活動 API. */
 @Injectable({ providedIn: 'root' })
@@ -65,6 +81,10 @@ export class PromotionsAdminApi {
   setEnabled(id: string, enabled: boolean, expectedVersion: string) {
     return this.http.patch<{ item: Promotion }>(`${this.base}/${encodeURIComponent(id)}/enabled`, { enabled, expectedVersion });
   }
+  /** 活動標籤 in use on 行銷活動 and 優惠券 (064), suggested in both editors. */
+  campaignTags() { return this.http.get<{ items: string[] }>(`${this.base}/campaign-tags`); }
+  /** Deletes a switched-off promotion (064); the record stays for orders and is no longer listed. */
+  remove(id: string, version: string) { return this.http.delete<{ deleted: true }>(`${this.base}/${encodeURIComponent(id)}`, { params: { version } }); }
   preview(body: Partial<PromotionInput> & { id?: string }) { return this.http.post<PromotionPreview>(`${this.base}/preview`, body); }
 }
 
@@ -105,6 +125,7 @@ function body(p: Promotion): string {
     case 'bonus_points':
       return `${p.minAmount ? `滿 ${money(p.minAmount)} ` : ''}${p.bonusPoints ? `加贈 ${p.bonusPoints.toLocaleString('en-US')} 點` : `點數 ${p.pointsMultiplier} 倍`}`;
     case 'mix_match':
+      if (p.zones?.length) return p.zones.map((z, k) => `${ZONE_NAMES[k]} ${z.quantity} 件`).join(' + ') + mixReward(p);
       return `${p.scope === 'all' ? '全館' : `指定 ${p.targets.length} 個範圍`}任選 ${p.minQuantity} 件` + mixReward(p);
     case 'bundle':
       return `${p.items.reduce((n, x) => n + x.quantity, 0)} 件組合價 ${money(p.setPrice ?? 0)}`;

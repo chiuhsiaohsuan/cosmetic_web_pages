@@ -136,6 +136,25 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
     ],
   },
 ];
+/**
+ * The sidebar groups the same pages into fewer, task-shaped sections that fold open (the 工作總覽 page keeps the finer
+ * ADMIN_GROUPS above). Every page appears in exactly one section; the breadcrumb names this section too.
+ */
+export const SIDEBAR_SECTIONS: ReadonlyArray<{ label: string; paths: string[] }> = [
+  { label: '訂單', paths: ['/admin/orders', '/admin/payments', '/admin/refunds'] },
+  { label: '商品', paths: ['/admin/products', '/admin/reviews', '/admin/product-categories'] },
+  { label: '療程預約', paths: ['/admin/service-schedule'] },
+  { label: '會員與點數', paths: ['/admin/members', '/admin/points', '/admin/points-mall'] },
+  { label: '行銷', paths: ['/admin/promotions', '/admin/coupons'] },
+  { label: '網站內容', paths: ['/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news'] },
+  { label: '設定', paths: ['/admin/shipping-methods', '/admin/notifications'] },
+];
+const ENTRY = new Map(ADMIN_GROUPS.flatMap((g) => g.items.map((i) => [i.path, i] as const)));
+/** Sidebar sections with their entries (label, path, description from ADMIN_GROUPS). */
+export const SIDEBAR = SIDEBAR_SECTIONS.map((s) => ({ label: s.label, items: s.paths.map((p) => ENTRY.get(p)!) }));
+/** The sidebar section a page belongs to. */
+export function sidebarSection(path: string) { return SIDEBAR_SECTIONS.find((s) => s.paths.includes(path))?.label; }
+
 const PREPARATION_ROUTES = [
   '/admin/products/variants',
 ];
@@ -155,12 +174,12 @@ export function adminContext(url: string): AdminContext {
     for (const group of ADMIN_GROUPS)
       for (const item of group.items)
         if (item.path === sub.parent)
-          return { group: group.label, label: sub.label, activePath: item.path, preparation: false, parent: { label: item.label, path: item.path } };
+          return { group: sidebarSection(item.path) ?? group.label, label: sub.label, activePath: item.path, preparation: false, parent: { label: item.label, path: item.path } };
   for (const group of ADMIN_GROUPS)
     for (const item of group.items)
       if (path === item.path || path.startsWith(item.path + '/'))
         return {
-          group: group.label,
+          group: sidebarSection(item.path) ?? group.label,
           label: item.label,
           activePath: item.path,
           preparation: item.path === '/admin/readiness',

@@ -15,17 +15,33 @@ const plain = (s, max = 110) => {
 };
 const nt = (money) => 'NT$ ' + Math.round(Number(money)).toLocaleString('en-US');
 /** The same wording as the storefront's 優惠組合 cards (src/app/shared/promotion-combos.ts). */
+const ZONE_LETTERS = ['A 區', 'B 區', 'C 區'];
+const zoneName = (c, k) => (c.zones[k].targets || []).map((t) => t.name).join('、') || ZONE_LETTERS[k];
+/** 「任選 3 件」 or, 分區搭配 (065), 「「精華」1 件 + 「乳霜」1 件」. */
+const picks = (c) => (c.zones && c.zones.length ? c.zones.map((z, k) => `「${zoneName(c, k)}」${z.quantity} 件`).join(' + ') : `任選 ${c.minQuantity} 件`);
 function comboHeadline(c) {
   if (c.kind === 'bundle') return `組合價 ${nt(c.setPrice)}`;
   const r = c.reward;
-  if (r.type === 'percent') { const zhe = 100 - r.percentOffBps / 100; return `任選 ${c.minQuantity} 件 ${zhe % 10 === 0 ? zhe / 10 : zhe} 折`; }
-  if (r.type === 'amount') return `任選 ${c.minQuantity} 件折 ${nt(r.amount)}`;
-  return `任選 ${c.minQuantity} 件 ${nt(r.setPrice)}`;
+  if (r.type === 'percent') { const zhe = 100 - r.percentOffBps / 100; return `${picks(c)} ${zhe % 10 === 0 ? zhe / 10 : zhe} 折`; }
+  if (r.type === 'amount') return `${picks(c)}折 ${nt(r.amount)}`;
+  return `${picks(c)} ${nt(r.setPrice)}`;
 }
 function comboRange(c) {
+  if (c.zones && c.zones.length) return c.zones.map((_, k) => zoneName(c, k)).join(' + ');
   return c.scope === 'all' ? '全館一般商品' : (c.targets || []).map((t) => t.name).join('、') || '指定商品';
 }
 
+/** 活動專區 is named after the 選購指南 section listing 搭配優惠 (後台 › 前台展示), as on the storefront. */
+const EVENTS_TITLE = '活動專區';
+async function eventsTitleOf(pool) {
+  try {
+    const [[row]] = await pool.query("SELECT title FROM storefront_catalog_sections WHERE source='mixes' AND is_active=1 ORDER BY sort_order,id LIMIT 1");
+    return row ? row.title : null;
+  } catch (e) {
+    if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR', 'ER_TRUNCATED_WRONG_VALUE', 'WARN_DATA_TRUNCATED'].includes(e.code)) return null;
+    throw e;
+  }
+}
 /** One share page: preview tags for the crawlers, then straight on to the website for people. */
 function page({ title, fullTitle, description, image, shareUrl, target, type = 'website' }) {
   const full = fullTitle || `${title}｜承檍`;
@@ -54,7 +70,9 @@ function page({ title, fullTitle, description, image, shareUrl, target, type = '
 }
 
 function createShareRouter({ pool, env = process.env, readEnabled = () => false,
-  combos = () => require('../services/promotion-engine').publicCombos(pool), card = (c, id) => Catalog.shareCard(c, id) }) {
+  combos = () => require('../services/promotion-engine').cachedPublicCombos(pool), card = (c, id) => Catalog.shareCard(c, id),
+  events = () => require('../services/promotion-engine').cachedPublicEvents(pool),
+  eventsTitle = () => eventsTitleOf(pool) }) {
   const router = express.Router();
   const site = () => (/^https?:\/\/[^/\s]+$/.test(String(env.FRONTEND_URL || '')) ? env.FRONTEND_URL : DEFAULT_SITE);
   /** Pictures and the share link itself are served by this API host (https except on the local machine). */
@@ -91,10 +109,25 @@ function createShareRouter({ pool, env = process.env, readEnabled = () => false,
   router.get('/offers', async (req, res) => {
     const target = `${site()}/offers`;
     try {
-      const running = await combos();
-      const names = running.map((c) => c.name);
+      // The 優惠組合 page lists 組合價 only (搭配優惠 are in the 選購指南).
+      const names = (await combos()).filter((c) => c.kind === 'bundle').map((c) => c.name);
       const lead = names.length ? `目前優惠：${names.slice(0, 3).join('、')}${names.length > 3 ? ' 等' : ''}。` : '';
-      send(req, res, 200, { title: '優惠組合', description: lead + '組合價整組加入購物車，任選優惠湊滿件數，結帳時自動折抵。', target });
+      send(req, res, 200, { title: '優惠組合', description: lead + '組合價整組加入購物車，結帳時自動折抵。', target });
+    } catch (e) {
+      console.error('share page failed:', e.code || e.message);
+      send(req, res, 200, { ...fallback, target });
+    }
+  });
+
+  router.get('/events', async (req, res) => {
+    const target = `${site()}/events`;
+    try {
+      // 活動專區: 打折 / 特價, 搭配優惠, 滿額優惠 and 點數贈點, in the page's order (src/app/catalog/events-page.ts).
+      const [all, more, title] = await Promise.all([combos(), events(), eventsTitle()]);
+      const priced = (x) => x.kind === 'percent_off' || x.kind === 'sale_price';
+      const names = [...more.filter(priced), ...all.filter((c) => c.kind === 'mix_match'), ...more.filter((x) => !priced(x))].map((x) => x.name);
+      const lead = names.length ? `目前活動：${names.slice(0, 3).join('、')}${names.length > 3 ? ' 等' : ''}。` : '';
+      send(req, res, 200, { title: title || EVENTS_TITLE, description: lead + '符合條件時結帳自動套用。', target });
     } catch (e) {
       console.error('share page failed:', e.code || e.message);
       send(req, res, 200, { ...fallback, target });
@@ -114,7 +147,7 @@ function createShareRouter({ pool, env = process.env, readEnabled = () => false,
           if (f) { assetId = f.main_asset_id; break; }
         }
       send(req, res, 200, { title: combo.name, assetId, target,
-        description: `${comboHeadline(combo)}（${comboRange(combo)}）。挑選符合的商品，每 ${combo.minQuantity} 件自動成一組，結帳時折抵。` });
+        description: `${comboHeadline(combo)}（${comboRange(combo)}）。挑選符合的商品，${combo.zones && combo.zones.length ? '每組' + picks(combo) : '每 ' + combo.minQuantity + ' 件'}自動成一組，結帳時折抵。` });
     } catch (e) {
       console.error('share page failed:', e.code || e.message);
       send(req, res, 200, { ...fallback, target });
@@ -123,4 +156,4 @@ function createShareRouter({ pool, env = process.env, readEnabled = () => false,
   return router;
 }
 
-module.exports = { createShareRouter, page, comboHeadline };
+module.exports = { createShareRouter, page, comboHeadline, comboRange };

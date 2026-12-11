@@ -27,17 +27,18 @@ describe('admin overview to-do counts', () => {
     return { f: TestBed.createComponent(AdminOverview), h: TestBed.inject(HttpTestingController) };
   }
 
-  it('counts reported payments, paid physical orders, redemptions to ship, refund requests and booking requests', async () => {
+  it('counts reported payments, paid physical orders, redemptions to ship, refund requests, booking requests and reviews to check', async () => {
     const { f, h } = setup();
     f.detectChanges();
     await flush();
+    h.expectOne((r) => r.url.endsWith('/admin/reviews') && r.params.get('status') === 'pending').flush({ counts: { pending: 2, approved: 9, rejected: 0, hidden: 0 }, page: 1, pages: 1, items: [] });
     h.expectOne((r) => r.url.endsWith('/booking/capabilities')).flush({ enabled: true, requestsEnabled: true });
     await flush();
     h.expectOne((r) => r.url.endsWith('/booking/requests')).flush({ items: [{ status: 'pending' }, { status: 'confirmed' }] });
     await flush(); f.detectChanges();
     const counts = Object.fromEntries(f.componentInstance.todos().map((t) => [t.key, t.count]));
-    expect(counts).toEqual({ payments: 1, shipping: 1, mall: 3, refunds: 1, bookings: 1 });
-    expect(f.nativeElement.querySelectorAll('.todo-card.has-work').length).toBe(5);
+    expect(counts).toEqual({ payments: 1, shipping: 1, mall: 3, refunds: 1, bookings: 1, reviews: 2 });
+    expect(f.nativeElement.querySelectorAll('.todo-card.has-work').length).toBe(6);
   });
 
   it('shows a dash for a count it cannot read and hides bookings when booking requests are off', async () => {
@@ -48,6 +49,9 @@ describe('admin overview to-do counts', () => {
     await flush(); f.detectChanges();
     const counts = Object.fromEntries(f.componentInstance.todos().map((t) => [t.key, t.count]));
     expect(counts['mall']).toBe('—');
+    h.expectOne((r) => r.url.endsWith('/admin/reviews')).flush({ message: '資料庫尚未套用 062' }, { status: 503, statusText: 'Unavailable' });
+    await flush();
+    expect(Object.fromEntries(f.componentInstance.todos().map((t) => [t.key, t.count]))['reviews']).toBe('—');
     expect('bookings' in counts).toBe(false);
   });
 

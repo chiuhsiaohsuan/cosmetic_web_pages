@@ -110,6 +110,7 @@ function createSkuPointsRouter({
         path = files.resolveStored(stored, files.skuPrivateRoot);
       if (!path) return res.status(404).json({ code: 'SKU_ASSET_NOT_PUBLIC' });
       res.set('X-Content-Type-Options', 'nosniff');
+      res.set('Cache-Control', files.PUBLIC_ASSET_CACHE);
       res.sendFile(path, (e) => {
         if (e && !res.headersSent) res.status(404).json({ code: 'SKU_ASSET_NOT_PUBLIC' });
       });

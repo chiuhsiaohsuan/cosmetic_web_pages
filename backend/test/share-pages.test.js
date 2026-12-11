@@ -61,7 +61,7 @@ test('offer share pages describe the running 優惠組合 in the storefront word
   const get = await serve(t);
   const all = await get('/api/share/offers');
   assert.equal(tag(all.html, 'og:title'), '優惠組合｜承檍');
-  assert.equal(tag(all.html, 'og:description'), '目前優惠：精華任選 2 件、保濕組。組合價整組加入購物車，任選優惠湊滿件數，結帳時自動折抵。');
+  assert.equal(tag(all.html, 'og:description'), '目前優惠：保濕組。組合價整組加入購物車，結帳時自動折抵。'); // 組合價 only (065)
   const one = await get('/api/share/offers/12');
   assert.equal(tag(one.html, 'og:title'), '精華任選 2 件｜承檍');
   assert.equal(tag(one.html, 'og:description'), '任選 2 件 85 折（精華液）。挑選符合的商品，每 2 件自動成一組，結帳時折抵。');
@@ -71,6 +71,18 @@ test('offer share pages describe the running 優惠組合 in the storefront word
   const ended = await get('/api/share/offers/13');
   assert.equal(ended.status, 404);
   assert.ok(ended.html.includes('location.replace("https://shop.example.test/offers")'));
+});
+
+test('活動專區 share page: named as on the storefront, lists the running 搭配優惠, 滿額優惠 and 點數贈點', async (t) => {
+  const get = await serve(t, { events: async () => [{ id: '3', name: '滿千免運' }], eventsTitle: async () => '本月活動' });
+  const r = await get('/api/share/events');
+  assert.equal(r.status, 200);
+  assert.equal(tag(r.html, 'og:title'), '本月活動｜承檍');
+  assert.equal(tag(r.html, 'og:description'), '目前活動：精華任選 2 件、滿千免運。符合條件時結帳自動套用。'); // 組合價 stay on 優惠組合
+  assert.ok(r.html.includes('location.replace("https://shop.example.test/events")'));
+  const plain = await (await serve(t, { events: async () => [], eventsTitle: async () => null, combos: async () => [] }))('/api/share/events');
+  assert.equal(tag(plain.html, 'og:title'), '活動專區｜承檍');
+  assert.equal(tag(plain.html, 'og:description'), '符合條件時結帳自動套用。');
 });
 
 test('a failing lookup still serves a page that redirects', async (t) => {

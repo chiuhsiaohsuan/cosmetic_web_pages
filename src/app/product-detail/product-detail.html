@@ -6,7 +6,7 @@
 @if (product()) {
   <article class="product-summary" aria-label="商品選購資訊">
   <div class="product-detail">
-    <figure class="product-media"><img [src]="productService.getImageUrl(product().image)" [alt]="product().name+' '+(product().variant_label||'')" (error)="imageFailed($event)" />
+    <figure class="product-media"><img [src]="productService.getImageUrl(product().image)" [alt]="product().name+' '+(product().variant_label||'')" fetchpriority="high" (error)="imageFailed($event)" />
     </figure>
 
     <div class="info">
@@ -90,6 +90,8 @@
             [src]="productService.getImageUrl(img.image)"
             class="feature-image"
             alt="商品介紹圖片"
+            loading="lazy"
+            decoding="async"
           />
         }
       } @else {

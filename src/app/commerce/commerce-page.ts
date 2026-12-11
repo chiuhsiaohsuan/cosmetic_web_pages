@@ -84,7 +84,7 @@ export class CommercePage {
   addService(s: any) { if (this.serviceCart.add(this.serviceItem(s))) this.serviceAdded.set(true); }
   buyNow(s: any) { if (this.serviceCart.add(this.serviceItem(s))) void this.router.navigate(['/cart'], { fragment: 'cart-treatments' }); }
   name = ''; phone = ''; email = ''; amount = ''; payerName = ''; accountLast5 = '';
-  bankReceivedAt = ''; appointmentStart = ''; appointmentEnd = ''; refundGoods = 0; refundShipping = 0; refundReason = ''; refundReference = ''; cancelReason = ''; paymentRejectReason = '';
+  bankReceivedAt = ''; appointmentStart = ''; appointmentEnd = ''; refundGoods = 0; refundShipping = 0; refundReason = ''; refundReasonOther = ''; refundReference = ''; cancelReason = ''; paymentRejectReason = '';
   refundQuantities: Record<string, number> = {};
   serviceForm = { name: '', description: '', code: '', categoryId: '', mainAssetId: '', price: '', memberPrice: '' };
   familyId = ''; familyVersion = '';
@@ -180,7 +180,7 @@ export class CommercePage {
   }
   refundStatusLabel(status: string) { return ({ requested: '審核中', approved: '已核准', rejected: '未核准' } as Record<string, string>)[status] ?? status; }
   refundLabel(state: string) { return ({ none: '無', requested: '退款申請審核中', processing: '退款處理中', partial: '已部分退款', full: '已全額退款' } as Record<string, string>)[state] ?? state; }
-  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);this.loadShipping(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount)));this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason=''; } catch (e) { this.showError(e); } }
+  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);this.loadShipping(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount)));this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason='';this.refundReasonOther=''; } catch (e) { this.showError(e); } }
   async getQuote(id: string) { this.error.set('');try { this.quote.set(await firstValueFrom(this.http.post<any>(this.base + '/services/' + encodeURIComponent(id) + '/quote', {})));setTimeout(()=>this.document.getElementById('service-quote')?.scrollIntoView({behavior:'smooth',block:'start'}),0); } catch (e) { this.showError(e); } }
   async mutate(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST') {
     if (this.busy() || this.unknown()) return; this.busy.set(true); this.error.set('');this.notice.set('');
@@ -241,6 +241,19 @@ export class CommercePage {
     const quantity=Number(item.quantity),refunded=Number(item.refunded_quantity||0);
     return Number.isSafeInteger(quantity)&&Number.isSafeInteger(refunded)?Math.max(0,quantity-refunded):0;
   }
+  /** 退款原因 choices; 其他 asks the customer to write the reason. */
+  refundReasonOptions(order: any) {
+    return order?.kind === 'service'
+      ? ['時間無法配合', '身體狀況不適合', '不需要了', '其他']
+      : ['商品破損或有瑕疵', '寄錯商品或數量不符', '商品與描述不符', '使用後不適合（如過敏）', '不想要了', '其他'];
+  }
+  /** 退回數量 choices: 不退, 1 … what is left to refund. */
+  refundOptions(item: any) { return Array.from({ length: this.maximumRefundable(item) + 1 }, (_, n) => n); }
+  /** Shipping still refundable on the order (whole NT$). */
+  shippingRefundable(order: any) {
+    const left = Number(order.shipping_paid) - Number(order.refunded_shipping || 0);
+    return Number.isFinite(left) && left > 0 ? Math.floor(left) : 0;
+  }
   canRequestRefund(detail: any) {
     const order=detail.order;
     const shippingRemaining=Number(order.shipping_paid)-Number(order.refunded_shipping);
@@ -251,16 +264,18 @@ export class CommercePage {
   }
   async requestRefund(detail: any) {
     const order=detail.order;
-    const shipping=Number(this.refundShipping),reason=this.refundReason.trim();
+    const shipping=Number(this.refundShipping),picked=this.refundReason.trim(),other=this.refundReasonOther.trim();
+    if(picked==='其他'&&!other){this.error.set('請說明退款原因。');return;}
+    const reason=picked==='其他'?'其他：'+other:picked;
     if(!Number.isSafeInteger(shipping)||shipping<0){this.error.set('運費退款金額必須為非負整數。');return;}
-    if(!reason){this.error.set('請填寫退款原因。');return;}
+    if(!reason){this.error.set('請選擇退款原因。');return;}
     let body: Record<string,unknown>;
     if(order.kind==='physical'){
       const orderItems=new Map((detail.items||[]).map((item:any)=>[String(item.id),item]));
       const quantities=Object.entries(this.refundQuantities).map(([orderItemId,value])=>({orderItemId,quantity:Number(value)}));
       if(quantities.some(item=>!Number.isSafeInteger(item.quantity)||item.quantity<0||!orderItems.has(item.orderItemId)||item.quantity>this.maximumRefundable(orderItems.get(item.orderItemId)))){this.error.set('商品退款數量不可超過各商品列尚可退款數量。');return;}
       const items=quantities.filter(item=>item.quantity>0);
-      if(!items.length&&shipping===0){this.error.set('請選擇退款商品數量或填寫運費退款金額。');return;}
+      if(!items.length&&shipping===0){this.error.set('請選擇要退回的商品數量。');return;}
       body={items,shippingAmount:shipping,reason};
     }else{
       const goods=Number(this.refundGoods);

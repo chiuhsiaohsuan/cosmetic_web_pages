@@ -24,10 +24,14 @@ function createPromotionAdminRouter({ pool, verifyToken, verifyAdmin }) {
   admin.use(verifyToken, verifyAdmin, (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   admin.get('/', run(async () => ({ items: await S.list(pool) })));
   admin.post('/preview', run((req) => S.preview(pool, req.body)));
+  // 064: tags used by 行銷活動 and 優惠券, suggested in both editors.
+  admin.get('/campaign-tags', run(async () => ({ items: await require('../services/campaign-tags').inUse(pool) })));
   admin.get('/:id', run(async (req) => ({ item: await S.get(pool, req.params.id) })));
   admin.post('/', run(async (req) => ({ item: await S.create(pool, req.body) })));
   admin.put('/:id', run(async (req) => ({ item: await S.update(pool, req.params.id, req.body) })));
   admin.patch('/:id/enabled', run(async (req) => ({ item: await S.setEnabled(pool, req.params.id, req.body) })));
+  // 064: only a switched-off promotion can be deleted; the row is kept for orders.
+  admin.delete('/:id', run((req) => S.remove(pool, req.params.id, req.query.version)));
   return admin;
 }
 
@@ -44,12 +48,23 @@ function createPromotionPublicRouter({ pool }) {
       res.json({ items: [] }); // announcements are decoration: never break a page over them
     }
   });
+  /** 活動專區: the 滿額優惠 and 點數贈點 running now (搭配優惠 come from /combos). */
+  router.get('/events', async (_req, res) => {
+    try {
+      res.set('Cache-Control', 'public, max-age=60');
+      res.json({ items: await require('../services/promotion-engine').cachedPublicEvents(pool) });
+    } catch (e) {
+      console.error('promotion events failed:', e.code || e.message);
+      res.set('Cache-Control', 'no-store');
+      res.json({ items: [] }); // decoration: checkout decides on the server
+    }
+  });
   /** 優惠組合 running now (組合價 with their options, 搭配優惠 with their range); ?familyId= narrows to one product. */
   router.get('/combos', async (req, res) => {
     try {
       const familyId = typeof req.query.familyId === 'string' && /^[1-9]\d{0,18}$/.test(req.query.familyId) ? req.query.familyId : null;
       res.set('Cache-Control', 'public, max-age=60');
-      res.json({ items: await require('../services/promotion-engine').publicCombos(pool, { familyId }) });
+      res.json({ items: await require('../services/promotion-engine').cachedPublicCombos(pool, { familyId }) });
     } catch (e) {
       console.error('promotion combos failed:', e.code || e.message);
       res.set('Cache-Control', 'no-store');

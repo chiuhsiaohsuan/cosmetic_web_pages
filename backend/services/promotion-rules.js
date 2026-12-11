@@ -42,20 +42,51 @@ function spreadDollars(dollars, weights) {
   return shares.map((x) => x.d);
 }
 
-/** Does a 搭配優惠 cover this line? Whole site, or one of its 事業部 / 分類 / 商品 targets. */
-const covers = (deal, line) => deal.scope === 'all' || deal.targets.has(`family:${line.familyId}`) || deal.targets.has(`category:${line.categoryId}`)
-  || deal.targets.has(`division:${line.divisionId}`) || (line.tagIds || []).some((t) => deal.targets.has(`tag:${t}`)); // tag: 059
+/** Is the line in one of these 事業部 / 分類 / 商品 / 商品標籤 targets ('family:1'…)? */
+const inTargets = (targets, line) => targets.has(`family:${line.familyId}`) || targets.has(`category:${line.categoryId}`)
+  || targets.has(`division:${line.divisionId}`) || (line.tagIds || []).some((t) => targets.has(`tag:${t}`)); // tag: 059
+/** Does a 搭配優惠 cover this line? Whole site, or one of its targets (a 分區 one: any 區's). */
+const covers = (deal, line) => deal.scope === 'all' || inTargets(deal.targets, line);
+
+/**
+ * 分區搭配 (065): units [{ mask }] (bit k = the unit may fill 區 k), 區 quantities [q…]. Returns how many full sets the
+ * units make and which units to take: the most expensive first (units must come sorted), as long as every set can still
+ * be completed. A unit fills one 區 of one set only; a unit in several 區 fills whichever makes the most sets.
+ * Both use Hall's condition, exact for 1-3 區: for every group S of 區, the units able to fill S must cover S's demand.
+ */
+function zoneSets(units, quantities) {
+  const all = (1 << quantities.length) - 1;
+  const demand = (S, sets) => quantities.reduce((n, q, k) => (S & (1 << k) ? n + q * sets : n), 0);
+  let sets = Infinity;
+  for (let S = 1; S <= all; S++) sets = Math.min(sets, Math.floor(units.filter((u) => u.mask & S).length / demand(S, 1)));
+  if (!Number.isFinite(sets) || sets < 1) return { sets: 0, chosen: [] };
+  // Units taken so far, by mask: a set of units fits when, for every S, those that can only fill 區 in S are no more than S needs.
+  const taken = new Array(all + 1).fill(0), chosen = [], total = demand(all, sets);
+  const fits = (mask) => {
+    for (let S = 1; S <= all; S++) {
+      let only = (mask & ~S) === 0 ? 1 : 0;
+      for (let m = 1; m <= all; m++) if ((m & ~S) === 0) only += taken[m];
+      if (only > demand(S, sets)) return false;
+    }
+    return true;
+  };
+  for (const u of units) {
+    if (chosen.length === total) break;
+    if (fits(u.mask)) { taken[u.mask]++; chosen.push(u); }
+  }
+  return { sets, chosen };
+}
 
 /**
  * The 優惠組合 an order gets, and how much comes off each line (whole NT$, in cents).
  * deals: { id, name, kind 'bundle' | 'mix_match', membersOnly, minQuantity, percentOffBps, discountCents, setPriceCents,
- *          scope, targets: Set('family:1'…), items: [{ skuId, quantity }] }
+ *          scope, targets: Set('family:1'…), items: [{ skuId, quantity }], zones?: [{ quantity, targets: Set }] (分區, 065) }
  * lines: { skuId, familyId, categoryId, divisionId, tagIds?, unitCents, quantity, eligible }
  *   eligible = false for a line priced by 打折 / 特價 (no stacking) or not available.
  * Rules, applied in this order so the result is the same every time:
  *   1. 組合價 first (lower id first): as many full sets as the cart holds; a set is worth it only if the buyer's unit prices
  *      add up to more than the set price.
- *   2. 搭配優惠 next, on the items left: the most expensive items first, in sets of min_quantity.
+ *   2. 搭配優惠 next, on the items left: the most expensive items first, in sets of min_quantity (分區: each 區's quantity).
  *   An item unit counts for one combo only. 會員限定 combos are skipped for guests.
  * Returns { applied: [{ promotionId, name, kind, sets, discountCents }], lineCents: bigint[] }.
  */
@@ -80,12 +111,21 @@ function comboDiscounts(deals, lines, { isMember = false } = {}) {
       value = setValue * BigInt(sets);
       discount = (setValue - deal.setPriceCents) * BigInt(sets);
     } else {
+      const zones = deal.zones || [];
       const units = [];
-      lines.forEach((l, index) => { if (left[index] > 0 && covers(deal, l)) for (let i = 0; i < left[index]; i++) units.push({ index, cents: BigInt(l.unitCents) }); });
+      lines.forEach((l, index) => {
+        if (left[index] <= 0) return;
+        const mask = zones.length ? zones.reduce((m, z, k) => (inTargets(z.targets, l) ? m | (1 << k) : m), 0) : covers(deal, l) ? 1 : 0;
+        if (mask) for (let i = 0; i < left[index]; i++) units.push({ index, cents: BigInt(l.unitCents), mask });
+      });
       units.sort((a, b) => (a.cents === b.cents ? a.index - b.index : a.cents > b.cents ? -1 : 1));
-      sets = Math.floor(units.length / deal.minQuantity);
+      let chosen;
+      if (zones.length) ({ sets, chosen } = zoneSets(units, zones.map((z) => z.quantity)));
+      else {
+        sets = Math.floor(units.length / deal.minQuantity);
+        chosen = units.slice(0, sets * deal.minQuantity);
+      }
       if (sets < 1) continue;
-      const chosen = units.slice(0, sets * deal.minQuantity);
       for (const u of chosen) used[u.index]++;
       value = chosen.reduce((n, u) => n + u.cents, 0n);
       if (deal.percentOffBps) discount = ((value * BigInt(deal.percentOffBps)) / 1000000n) * 100n; // whole NT$, rounded down
@@ -101,4 +141,4 @@ function comboDiscounts(deals, lines, { isMember = false } = {}) {
   return { applied, lineCents };
 }
 
-module.exports = { covers, percentPriceCents, lowestUnit, cents, formatCents: M.formatCents, spreadDollars, comboDiscounts };
+module.exports = { covers, inTargets, zoneSets, percentPriceCents, lowestUnit, cents, formatCents: M.formatCents, spreadDollars, comboDiscounts };

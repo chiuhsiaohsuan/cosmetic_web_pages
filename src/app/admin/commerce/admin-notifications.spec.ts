@@ -7,7 +7,7 @@ const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve()
 
 describe('admin notifications: LINE push state and quota', () => {
   function setup(items: unknown[], health: unknown) {
-    TestBed.configureTestingModule({ providers: [{ provide: CommerceAdminApi, useValue: { notifications: async () => items, health: async () => health } }] });
+    TestBed.configureTestingModule({ providers: [{ provide: CommerceAdminApi, useValue: { notifications: async () => ({ items, nextBefore: null }), health: async () => health } }] });
     return TestBed.createComponent(AdminNotifications);
   }
   const row = (kind: string, status: string, lineKind: boolean) => ({ id: kind, kind, status, not_before: '2026-12-09T01:00:00Z', user_id: '1', inAppDelivered: true, lineEnabled: true, lineKind });
@@ -20,6 +20,29 @@ describe('admin notifications: LINE push state and quota', () => {
     expect(text).toContain('LINE 推播已啟用（本月已用 12 / 200 則）');
     const states = [...f.nativeElement.querySelectorAll('tbody tr td:last-child')].map((td: Element) => td.textContent?.trim());
     expect(states).toEqual(['不推播', '已寄出', '不需寄送']);
+  });
+
+  it('pages with 載入更多 and searches with filters; a member or order in a row narrows the list', async () => {
+    const calls: Record<string, string>[] = [];
+    const page = (from: number, n: number, next: string | null) => ({ items: Array.from({ length: n }, (_, i) => ({ ...row('order_created', 'sent', true), id: String(from - i), user_id: '4', order_id: '12' })), nextBefore: next });
+    TestBed.configureTestingModule({ providers: [{ provide: CommerceAdminApi, useValue: {
+      notifications: async (f: Record<string, string>) => { calls.push({ ...f }); return f['before'] ? page(50, 2, null) : page(100, 50, '51'); },
+      health: async () => ({ worker: { state: 'ok' }, line: { enabled: true, used: 1, limit: 200 } }) } }] });
+    const f = TestBed.createComponent(AdminNotifications), c = f.componentInstance;
+    f.detectChanges(); await flush(); f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('tbody tr').length).toBe(50);
+    expect(f.nativeElement.textContent).toContain('已顯示 50 筆，還有更早的紀錄');
+    (f.nativeElement.querySelector('.more button') as HTMLButtonElement).click(); await flush(); f.detectChanges();
+    expect(calls[1]['before']).toBe('51');
+    expect(f.nativeElement.querySelectorAll('tbody tr').length).toBe(52);
+    expect(f.nativeElement.querySelector('.more')).toBeNull(); // nothing older
+    c.draft = { ...c.draft, line: 'problem', from: '2026-12-01' };
+    await c.search(); f.detectChanges();
+    expect(calls.at(-1)).toEqual(expect.objectContaining({ line: 'problem', from: '2026-12-01' }));
+    expect(calls.at(-1)!['before']).toBeUndefined(); // a new search starts from the newest
+    (f.nativeElement.querySelector('tbody tr .pick button') as HTMLButtonElement).click(); await flush(); f.detectChanges();
+    expect(calls.at(-1)).toEqual(expect.objectContaining({ member: '4', line: '' }));
+    expect(f.nativeElement.textContent).toContain('清除條件');
   });
 
   it('says LINE push is off when it is off', async () => {

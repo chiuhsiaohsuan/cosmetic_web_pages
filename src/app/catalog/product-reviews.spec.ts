@@ -30,12 +30,13 @@ describe('商品評論', () => {
     expect(f.nativeElement.querySelector('.stars').getAttribute('aria-label')).toBe('4.3 顆星（滿分 5 顆），12 則評論');
   });
 
-  it('商品頁: nothing before the first rating; then the score of every rating, the written reviews, and a rating for search engines', async () => {
+  it('商品頁: an empty section before the first rating; then the score of every rating, the written reviews, and a rating for search engines', async () => {
     const f = TestBed.createComponent(ProductReviews);
     f.componentRef.setInput('familyId', '7'); f.componentRef.setInput('name', 'PDRN 精華'); f.detectChanges();
     http.expectOne(`${api}/reviews/family/7?sort=new&page=1`).flush({ summary: { count: 0, average: null, stars: [0, 0, 0, 0, 0], texts: 0 }, page: 1, pages: 1, items: [] });
     f.detectChanges();
-    expect(f.nativeElement.querySelector('.reviews')).toBeNull();
+    expect(f.nativeElement.querySelector('.reviews.empty')?.textContent).toContain('目前還沒有評論');
+    expect(f.nativeElement.querySelector('.overview')).toBeNull();
     expect(document.getElementById('product-review-ld')).toBeNull();
 
     f.componentInstance.resort('high');
@@ -93,7 +94,7 @@ describe('商品評論', () => {
     const el: HTMLElement = f.nativeElement, c = f.componentInstance;
     expect(el.querySelector('.reason')!.textContent).toBe('未通過原因：含醫療效能或療效用語：請改寫「美白淡斑」');
     expect([...el.querySelectorAll('.status')].map((x) => x.textContent)).toEqual(['心得未通過', '評分已計入']);
-    expect(el.querySelectorAll('.mine .link').length).toBe(2); // every review can be changed
+    expect(el.querySelectorAll('button.edit-icon[aria-label="修改評論"]').length).toBe(2); // every review can be changed (pencil icon)
     (el.querySelector('.write') as HTMLButtonElement).click(); f.detectChanges();
     const d = c.draft()!;
     c.save();

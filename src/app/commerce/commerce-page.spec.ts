@@ -166,6 +166,15 @@ describe('release commerce UI', () => {
     expect(mutate).toHaveBeenCalledWith('/orders/43/refunds',{
       goodsAmount:50,shippingAmount:0,reason:'商品瑕疵',
     });
+
+    // 其他 needs the customer's own words, sent after 其他：
+    mutate.mockClear();page.refundReason='其他';page.refundReasonOther='';
+    await page.requestRefund({order:{order_id:'43',kind:'service'},items:[]});
+    expect(page.error()).toBe('請說明退款原因。');
+    expect(mutate).not.toHaveBeenCalled();
+    page.refundReasonOther='搬家了無法前往';
+    await page.requestRefund({order:{order_id:'43',kind:'service'},items:[]});
+    expect(mutate).toHaveBeenCalledWith('/orders/43/refunds',{goodsAmount:50,shippingAmount:0,reason:'其他：搬家了無法前往'});
   });
   it('not_found lookup never clears UNKNOWN or authorizes another write', async () => {
     const pending = page.mutate('/service-orders', { quoteToken: 'synthetic' });

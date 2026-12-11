@@ -90,3 +90,36 @@
 .tag-targets { display: grid; gap: 8px; margin: 4px 0 14px; padding: 12px 14px; border: 1px solid #e2e6dc; border-radius: 10px; background: #fafbf7; }
 .tag-targets .hint { margin: 0; }
 .tag-targets small { margin-left: 4px; color: #6f7a6b; font-size: 12px; }
+
+/* 活動標籤 (064) */
+.tag-filter { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 14px; color: #3b4a3e; }
+.tag-filter select { min-height: 36px; padding: 4px 10px; border: 1px solid #d6ddd1; border-radius: 999px; background: #fff; font-size: 14px; }
+/* A small chip above the name (beats the admin-wide button look). */
+.promo-table .tag-line { display: block; margin-bottom: 4px; }
+.promo-table button.campaign-tag { display: inline-block; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 9px !important; border: 1px solid #d9c9a3 !important; border-radius: 999px !important; background: #fbf5e6 !important; box-shadow: none !important; color: #6b5420 !important; font-size: 12px !important; font-weight: 500 !important; line-height: 1.7 !important; cursor: pointer; }
+.promo-table button.campaign-tag:hover { background: #f3e8c8 !important; }
+.field-label .optional { margin-left: 4px; color: #8a948a; font-size: 12px; font-weight: 400; }
+.results li.more-row { justify-content: center; }
+
+/* 分區搭配 (065): each 區 with its quantity; the selected 區's range is edited in 適用範圍 below. */
+.zones { display: grid; gap: 8px; }
+.zone { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid #d6ddd1; border-radius: 12px; background: #fff; }
+.zone.on { border-color: #405e48; box-shadow: inset 0 0 0 1px #405e48; background: #f3f6f0; }
+.zone button.zone-pick { flex: 1; min-width: 0; display: grid; gap: 2px; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 4px 6px !important; border: 0 !important; border-radius: 8px !important; background: transparent !important; box-shadow: none !important; color: inherit !important; font-weight: 400 !important; text-align: left; cursor: pointer; }
+.zone button.zone-pick:hover { background: rgba(64, 94, 72, .06) !important; }
+.zone button.zone-pick:focus-visible { outline: 2px solid #31533c; outline-offset: 2px; }
+.zone button.zone-pick strong { color: #24372b; font-size: 14px; }
+.zone button.zone-pick small { overflow: hidden; color: #6f7a6b; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.zone .zhe input { width: 70px; }
+.zones > .secondary { justify-self: start; }
+
+/* 搭配優惠 範圍檢查 */
+.coverage { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.coverage li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid #e2e6dc; border-radius: 10px; background: #fff; font-size: 13px; line-height: 1.6; }
+.coverage li.empty { border-color: #e7c48a; background: #fff9ee; }
+.coverage strong { color: #24372b; font-size: 14px; }
+.coverage .warn-text { color: #8a5a12; }
+.promo-table tr.list-more td { text-align: center; }
+.promo-table tr.list-more .icon-text { margin-left: 8px; }
+.name-search { min-height: 36px; padding: 4px 14px; border: 1px solid #d6ddd1; border-radius: 999px; background: #fff; font-size: 14px; min-width: 180px; }
+.promo-table .not-shown { display: block; max-width: 180px; margin: 6px auto 0; color: #9a5b13; font-size: 12px; line-height: 1.5; }

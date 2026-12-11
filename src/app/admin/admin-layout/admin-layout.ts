@@ -13,7 +13,8 @@ import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } fro
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AdminIcon } from '../admin-icon';
-import { ADMIN_GROUPS, adminContext } from '../admin-navigation';
+import { SIDEBAR, adminContext, sidebarSection } from '../admin-navigation';
+import { AdminTodos } from '../admin-todos';
 import { POINTS_MALL_SHIPPING_UI } from '../../services/points-mall-shipping';
 import { COMMERCE_RELEASE_UI } from '../../commerce/commerce-features';
 import { POINTS_MALL_REFUND_CASES_UI } from '../../services/points-mall-refund-cases';
@@ -25,8 +26,31 @@ import { POINTS_MALL_REFUND_CASES_UI } from '../../services/points-mall-refund-c
   styleUrl: './admin-layout.css',
 })
 export class AdminLayout {
-  // Sidebar sections come from the same list as the overview page and breadcrumbs.
-  readonly navGroups = ADMIN_GROUPS.slice(1);
+  // Sidebar: fewer sections that fold open (the overview page keeps the finer list). The current page's section is open.
+  readonly navSections = SIDEBAR;
+  /** Waiting work (待核對匯款, 待出貨, 待審核退款 / 評論, 預約申請) as small numbers beside the pages and sections. */
+  private readonly todoCounts = inject(AdminTodos);
+  pending(path: string) { return this.todoCounts.byPath().get(path) ?? 0; }
+  sectionPending(label: string) {
+    const section = SIDEBAR.find((s) => s.label === label);
+    let n = 0;
+    for (const [path, count] of this.todoCounts.byPath()) if (section?.items.some((i) => path === i.path || path.startsWith(i.path + '/'))) n += count;
+    return n;
+  }
+  private readonly opened = signal(new Set<string>());
+  isOpen(label: string) { return this.opened().has(label); }
+  toggleSection(label: string) {
+    const next = new Set(this.opened());
+    if (!next.delete(label)) next.add(label);
+    this.opened.set(next);
+  }
+  /** The section holds the page shown now (its title stays highlighted while folded). */
+  current(label: string) { return sidebarSection(this.context().activePath) === label; }
+  /** Opening a page opens its section (others stay as the admin left them). */
+  private openCurrent() {
+    const label = sidebarSection(this.context().activePath);
+    if (label && !this.opened().has(label)) this.opened.set(new Set([...this.opened(), label]));
+  }
   // Redemption orders: the legacy shipping UI, or the checkout-v2 admin orders page in the release build.
   readonly mallShipping = inject(POINTS_MALL_SHIPPING_UI) || inject(COMMERCE_RELEASE_UI);
   readonly refundCasesUI = inject(POINTS_MALL_REFUND_CASES_UI);
@@ -48,9 +72,13 @@ export class AdminLayout {
       .subscribe((event) => {
         const wasOpen = this.mobileNavOpen();
         this.url.set(event.urlAfterRedirects);
+        this.openCurrent();
+        void this.todoCounts.refresh();
         this.closeMenu(false);
         if (wasOpen) queueMicrotask(() => this.document.getElementById('admin-main')?.focus());
       });
+    this.openCurrent();
+    void this.todoCounts.refresh();
     this.destroy.onDestroy(() => this.closeMenu(false));
   }
   openMenu() {
@@ -87,7 +115,7 @@ export class AdminLayout {
         this.sidebar?.nativeElement.querySelectorAll<HTMLElement>(
           'a[href],button:not([disabled]),input',
         ) ?? [],
-      );
+      ).filter((e) => !e.closest('[hidden]')); // links of a folded section cannot take focus
       const first = elements[0],
         last = elements.at(-1);
       if (

@@ -13,7 +13,7 @@ export interface StorefrontBlock {
   icon?: string; image?: string; sectionId?: string | null;
 }
 /** A 選購指南 section set by hand (059): the 精選 tags, one 事業部's 分類, or links. */
-export interface CatalogSection { id: string; title: string; source: 'tags' | 'division' | 'links'; divisionId: string | null; startOpen: boolean; }
+export interface CatalogSection { id: string; title: string; source: 'tags' | 'division' | 'links' | 'mixes'; divisionId: string | null; startOpen: boolean; }
 export interface StorefrontContent {
   tags: ProductTag[]; links: StorefrontBlock[]; banners: StorefrontBlock[]; sideCards: StorefrontBlock[];
   /** null = the guide is built automatically. */
@@ -38,7 +38,7 @@ const block = (b: StorefrontBlock): StorefrontBlock | null =>
     ? { ...b, linkUrl: safeLink(b.linkUrl) ?? '', icon: typeof b.icon === 'string' ? b.icon : '', image: safeImage(b.image), sectionId: typeof b.sectionId === 'string' ? b.sectionId : null }
     : null;
 const section = (x: CatalogSection): CatalogSection | null =>
-  x && typeof x.id === 'string' && typeof x.title === 'string' && ['tags', 'division', 'links'].includes(x.source)
+  x && typeof x.id === 'string' && typeof x.title === 'string' && ['tags', 'division', 'links', 'mixes'].includes(x.source)
     ? { id: x.id, title: x.title, source: x.source, divisionId: typeof x.divisionId === 'string' ? x.divisionId : null, startOpen: x.startOpen !== false }
     : null;
 

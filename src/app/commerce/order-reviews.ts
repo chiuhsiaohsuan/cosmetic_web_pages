@@ -26,7 +26,14 @@ interface Draft { familyId: string; reviewId: string | null; version: string | n
               <div class="row">
                 <a class="product" [routerLink]="['/products/family', it.familyId]">{{ it.name }}</a>
                 @if (it.review; as r) {
-                  <span class="status" [attr.data-status]="r.body ? r.status : 'stars'">{{ statusText(r) }}</span>
+                  <span class="row-end">
+                    <span class="status" [attr.data-status]="r.body ? r.status : 'stars'">{{ statusText(r) }}</span>
+                    @if (draft()?.familyId !== it.familyId) {
+                      <button type="button" class="edit-icon member-plain" (click)="start(it)" aria-label="修改評論" data-tip="修改評論">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                      </button>
+                    }
+                  </span>
                 } @else if (draft()?.familyId !== it.familyId) {
                   <button type="button" class="write" (click)="start(it)">寫評論</button>
                 }
@@ -39,7 +46,6 @@ interface Draft { familyId: string; reviewId: string | null; version: string | n
                     @if (r.body) { <p>{{ r.body }}</p> }
                     @if (r.reason) { <p class="reason">{{ r.status === 'hidden' ? '隱藏原因' : '未通過原因' }}：{{ r.reason }}</p> }
                     @if (r.reply) { <p class="reply"><strong>品牌回覆</strong>{{ r.reply }}</p> }
-                    <button type="button" class="link" (click)="start(it)">修改評論</button>
                   </div>
                 }
               }

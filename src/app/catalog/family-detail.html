@@ -21,7 +21,7 @@
       @if (selected(); as s) {
         <div class="sf-main">
           <figure class="sf-media">
-            <img [src]="api.image(s.imageUrl || f.imageUrl)" [alt]="f.name + ' ' + s.label" (error)="failed($event)" />
+            <img [src]="api.image(s.imageUrl || f.imageUrl)" [alt]="f.name + ' ' + s.label" fetchpriority="high" (error)="failed($event)" />
             @if (f.tag; as t) { <span class="tag-ribbon large" [attr.data-tone]="t.tone" [attr.data-shape]="t.shape || 'ribbon'">{{ t.name }}</span> }
           </figure>
           <div class="sf-info">
@@ -101,14 +101,24 @@
             </div>
           </div>
         </div>
-        @if (combos().length) {
-          <section class="sf-combos" aria-labelledby="combo-title">
+        @if (bundles().length) {
+          <section class="sf-combos" aria-labelledby="combo-bundle-title">
             <div class="sf-combos-head">
-              <h2 id="combo-title">優惠組合</h2>
+              <h2 id="combo-bundle-title">組合價</h2>
               <a routerLink="/offers">全部優惠組合 →</a>
             </div>
             <div class="sf-combos-grid">
-              @for (c of combos(); track c.id) { <app-combo-card [combo]="c" [isMember]="memberPricing()" /> }
+              @for (c of bundles(); track c.id) { <app-combo-card [combo]="c" [isMember]="memberPricing()" /> }
+            </div>
+          </section>
+        }
+        @if (mixes().length) {
+          <section class="sf-combos" aria-labelledby="combo-mix-title">
+            <div class="sf-combos-head">
+              <h2 id="combo-mix-title">搭配優惠</h2>
+            </div>
+            <div class="sf-combos-grid">
+              @for (c of mixes(); track c.id) { <app-combo-card [combo]="c" [isMember]="memberPricing()" /> }
             </div>
           </section>
         }

@@ -3,6 +3,8 @@ require("dotenv").config({ path: process.env.COSMETIC_ENV_FILE || '.env' });
 const express = require("express");
 const cors = require("cors");
 const app = express();
+// The visitor's real IP from the local Nginx (X-Real-IP; rate limits, audit): see middleware/client-ip.js.
+app.use(require('./middleware/client-ip').clientIpMiddleware);
 const verifyToken = require("./middleware/verifyToken");
 const verifyAdmin = require("./middleware/verifyAdmin");
 const db = require("./db");
@@ -109,6 +111,7 @@ app.use('/api/admin', (req,res,next) => {
 app.use(express.urlencoded({extended: true}));
 app.use(express.static("public"));
 app.use('/uploads',express.static(require('./services/uploads').root, {
+  maxAge: require('./services/uploads').UPLOADS_MAX_AGE_MS, // random, never reused file names
   setHeaders(res) { res.set('X-Content-Type-Options','nosniff'); }
 }));
 app.use('/api', userRouter);

@@ -228,3 +228,9 @@ td.media img { display: block; width: 80px; aspect-ratio: 16 / 9; margin: 0 auto
 .pin-add { padding: 16px 24px 8px; }
 .sf-admin .pin-results button.icon-text { min-height: 30px !important; padding: 2px 14px !important; border: 1px solid #b3c4a7 !important; border-radius: 999px !important; background: #fff !important; color: #2f5a3c !important; font-size: 13px !important; }
 .sf-admin .pin-results button.icon-text:hover:not(:disabled) { background: #eef3ec !important; }
+
+/* 行銷活動 texts shown on the storefront (edited in 行銷活動) */
+.promo-notices { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #d6ddd1; }
+.promo-notices h3 { margin: 0 22px 10px; font-size: 15px; }
+.promo-notices h3 a { color: #2f5a3c; font-weight: 600; }
+.promo-notices h3 small { color: #6f7a6b; font-size: 13px; font-weight: 400; }

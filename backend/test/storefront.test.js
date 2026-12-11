@@ -193,3 +193,31 @@ test('060 置頂商品: the whole list is saved at once, in order; bad input and
   assert.deepEqual(await S.listPins(old), { ready: false, items: [] });
   await assert.rejects(S.setPins(old, { familyIds: [] }), { code: 'STOREFRONT_SCHEMA_PENDING', status: 503 });
 });
+
+test('065: a 選購指南 section may list the running 搭配優惠; before 065 it says the database is old', async () => {
+  const body = { title: '活動專區', source: 'mixes', sortOrder: 20, startOpen: true, active: true };
+  const db = (type) => ({ sql: [], async query(q, args) {
+    this.sql.push(q);
+    if (q.includes('information_schema.COLUMNS')) return [[{ t: type }]];
+    if (q.includes('COUNT(*)')) return [[{ n: 0 }]];
+    if (q.startsWith('INSERT')) return [{ insertId: 9 }];
+    return [[{ id: '9', title: '活動專區', source: 'mixes', division_id: null, sort_order: 20, start_open: 1, is_active: 1, version: '1' }]];
+  } });
+  S._reset();
+  await assert.rejects(S.createSection(db("enum('tags','division','links')"), body), { code: 'STOREFRONT_SCHEMA_MISSING', status: 503 });
+  const ok = db("enum('tags','division','links','mixes')");
+  await S.createSection(ok, body);
+  assert.ok(ok.sql.some((q) => q.startsWith('INSERT INTO storefront_catalog_sections')));
+  // 改為自訂目錄 adds a 「搭配優惠」 section after 精選.
+  const inserts = [];
+  const c = { async query(q, args) {
+    if (q.includes('COUNT(*)')) return [[{ n: 0 }]];
+    if (q.includes('FROM business_divisions')) return [[{ id: '2', name: '美妝' }]];
+    if (q.includes("source='links' ORDER BY")) return [[{ id: '4' }]];
+    if (q.startsWith('INSERT INTO storefront_catalog_sections')) { inserts.push(args.slice(0, 2)); return [{ insertId: inserts.length }]; }
+    return [[]];
+  } };
+  await S.customizeCatalog(c);
+  assert.deepEqual(inserts, [['精選', 'tags'], ['搭配優惠', 'mixes'], ['美妝', 'division'], ['更多', 'links']]);
+  S._reset();
+});

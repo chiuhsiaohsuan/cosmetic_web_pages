@@ -1,5 +1,5 @@
 import { fadingNotice } from '../admin-notice';
-import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -8,7 +8,7 @@ import { dialogs } from '../../shared/dialog';
 import { MoneyPipe } from '../../shared/money.pipe';
 import { AdminFamily, SkuAdminApi, TaxonomyData } from '../../services/sku-admin';
 import {
-  KIND_LABEL, Promotion, PromotionInput, PromotionKind, PromotionPreview, PromotionStatus, PromotionTarget, PromotionsAdminApi, STATUS_LABEL,
+  KIND_LABEL, Promotion, PromotionInput, PromotionKind, PromotionPreview, PromotionStatus, PromotionTarget, PromotionsAdminApi, STATUS_LABEL, ZONE_NAMES,
   bpsFromZhe, isoToTaipeiInput, summary, taipeiInputToIso, taipeiText, zheFromBps,
 } from '../../services/promotions-admin';
 import { AdminSku } from '../../services/sku-admin';
@@ -19,32 +19,43 @@ interface PriceLine { skuId: string; familyName: string; label: string; regularP
 /** A 組合價 line: one option of the set and how many of it. */
 interface BundleLine { skuId: string; familyName: string; label: string; regularPrice: number; memberPrice: number | null; quantity: number | null; }
 type MixReward = 'percent' | 'amount' | 'set';
+/** 分區搭配 (065): one 區 being edited. */
+interface ZoneDraft { quantity: number | null; targets: PromotionTarget[]; }
+const MAX_ZONES = 3;
 interface Draft {
-  id: string | null; version: string | null; name: string; kind: PromotionKind; enabled: boolean; audience: 'all' | 'members';
+  id: string | null; version: string | null; name: string; campaignTag: string; kind: PromotionKind; enabled: boolean; audience: 'all' | 'members';
   starts: string; ends: string;
   zhe: number | null; scope: 'all' | 'targets'; targets: PromotionTarget[];
   prices: PriceLine[];
   minAmount: number | null; discountAmount: number | null; freeShipping: boolean;
   bonusMode: 'points' | 'times'; bonusPoints: number | null; pointsMultiplier: number | null;
   minQuantity: number | null; mixReward: MixReward; setPrice: number | null; items: BundleLine[];
+  /** 搭配優惠: 分區挑選 (each 區 its own range and quantity) instead of one range. */
+  zoned: boolean; zones: ZoneDraft[];
   badgeText: string; bannerText: string; sideTitle: string; sideText: string;
 }
 type Filter = 'all' | PromotionStatus;
+/** 「全部」 folds away promotions that ended (or were switched off) this many days ago; their own tabs still list them. */
+const OLD_DAYS = 30;
+/** Rows listed at once; 「顯示更多」 adds as many again. */
+const LIST_PAGE = 50;
 
 const DAY = 86400e3;
+const SEARCH_PAGE = 40;
 function blank(kind: PromotionKind = 'percent_off'): Draft {
   const today = isoToTaipeiInput(new Date().toISOString()).slice(0, 10);
   const inAWeek = isoToTaipeiInput(new Date(Date.now() + 7 * DAY).toISOString()).slice(0, 10);
   return {
-    id: null, version: null, name: '', kind, enabled: true, audience: 'all', starts: `${today}T00:00`, ends: `${inAWeek}T23:59`,
+    id: null, version: null, name: '', campaignTag: '', kind, enabled: true, audience: 'all', starts: `${today}T00:00`, ends: `${inAWeek}T23:59`,
     zhe: 90, scope: 'all', targets: [], prices: [], minAmount: null, discountAmount: null, freeShipping: false,
-    bonusMode: 'times', bonusPoints: null, pointsMultiplier: 2, minQuantity: 2, mixReward: 'percent', setPrice: null, items: [], badgeText: '', bannerText: '', sideTitle: '', sideText: '',
+    bonusMode: 'times', bonusPoints: null, pointsMultiplier: 2, minQuantity: 2, mixReward: 'percent', setPrice: null, items: [],
+    zoned: false, zones: [{ quantity: 1, targets: [] }, { quantity: 1, targets: [] }], badgeText: '', bannerText: '', sideTitle: '', sideText: '',
   };
 }
 
 /**
  * 後台 › 行銷活動. Phase 1: promotions are stored and previewed here; checkout does not apply them yet.
- * Promotions are switched off, never deleted, so orders can always name the promotion they used.
+ * Only a switched-off promotion can be deleted; the record stays (064) so orders can always name the promotion they used.
  */
 @Component({
   selector: 'app-admin-promotions',
@@ -71,6 +82,8 @@ export class Promotions {
   readonly summary = summary;
   readonly when = taipeiText;
   readonly kinds = Object.keys(KIND_LABEL) as PromotionKind[];
+  readonly zoneNames = ZONE_NAMES;
+  readonly maxZones = MAX_ZONES;
   readonly filters: { id: Filter; label: string }[] = [
     { id: 'all', label: '全部' }, { id: 'active', label: '進行中' }, { id: 'scheduled', label: '排程中' }, { id: 'ended', label: '已結束' }, { id: 'disabled', label: '已停用' },
   ];
@@ -82,11 +95,36 @@ export class Promotions {
   message = fadingNotice();
   formError = signal('');
   filter = signal<Filter>('all');
-  shown = computed(() => this.filter() === 'all' ? this.rows() : this.rows().filter((p) => p.status === this.filter()));
-  filterLabel() { const f = this.filter(); return f === 'all' ? '' : STATUS_LABEL[f]; }
-  count = (f: Filter) => (f === 'all' ? this.rows().length : this.rows().filter((p) => p.status === f).length);
+  /** 活動標籤 filter: '' = every tag. */
+  tagFilter = signal('');
+  /** The tags in use, for the filter and the editor's suggestions. */
+  campaignTags = computed(() => [...new Set(this.rows().map((p) => p.campaignTag).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
+  /** Editor suggestions: this page's tags plus those used on 優惠券. */
+  private readonly sharedTags = signal<string[]>([]);
+  suggestedTags = computed(() => [...new Set([...this.campaignTags(), ...this.sharedTags()])].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
+  /** Name search; while searching nothing is folded away. */
+  nameQuery = signal('');
+  private named = computed(() => { const q = this.nameQuery().trim().toLowerCase(); return q ? this.rows().filter((p) => p.name.toLowerCase().includes(q)) : this.rows(); });
+  private tagged = computed(() => (this.tagFilter() ? this.named().filter((p) => p.campaignTag === this.tagFilter()) : this.named()));
+  private filtered = computed(() => this.filter() === 'all' ? this.tagged() : this.tagged().filter((p) => p.status === this.filter()));
+  readonly oldDays = OLD_DAYS;
+  /** 「全部」 shows promotions over OLD_DAYS days past their end only when asked. */
+  showOld = signal(false);
+  private isOld = (p: Promotion) => (p.status === 'ended' || p.status === 'disabled') && Date.parse(p.endsAt) < Date.now() - OLD_DAYS * 86_400_000;
+  private folding = computed(() => this.filter() === 'all' && !this.showOld() && !this.nameQuery().trim());
+  hiddenOld = computed(() => (this.folding() ? this.filtered().filter(this.isOld).length : 0));
+  private listed = computed(() => (this.folding() ? this.filtered().filter((p) => !this.isOld(p)) : this.filtered()));
+  /** Back to the first page whenever the tab, the tag or the folding changes. */
+  limit = linkedSignal({ source: () => [this.filter(), this.tagFilter(), this.showOld(), this.nameQuery()], computation: () => LIST_PAGE });
+  shown = computed(() => this.listed().slice(0, this.limit()));
+  moreCount = computed(() => this.listed().length - this.shown().length);
+  showMoreRows() { this.limit.update((n) => n + LIST_PAGE); }
+  filterLabel() { const f = this.filter(); return (this.tagFilter() ? `「${this.tagFilter()}」` : '') + (f === 'all' ? '' : STATUS_LABEL[f]); }
+  count = (f: Filter) => (f === 'all' ? this.tagged().length : this.tagged().filter((p) => p.status === f).length);
 
   draft: Draft = blank();
+  /** 分區搭配: the 區 whose range the picker edits. */
+  activeZone = 0;
   editing = signal(false);
   preview = signal<PromotionPreview | null>(null);
   previewing = signal(false);
@@ -97,15 +135,22 @@ export class Promotions {
   searchText = '';
   searchResults = signal<AdminFamily[]>([]);
   searching = signal(false);
+  searchMore = signal(false);
+  private searchPage = 1;
   private searchSeq = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;
 
   ngOnInit() { this.load(); }
   load() {
+    this.api.campaignTags().subscribe({ next: (r) => this.sharedTags.set(r.items ?? []), error: () => this.sharedTags.set([]) });
     this.loading.set(true);
     this.error.set('');
     this.api.list().subscribe({
-      next: (r) => { this.rows.set(r.items ?? []); this.loading.set(false); },
+      next: (r) => {
+        this.rows.set(r.items ?? []);
+        if (this.tagFilter() && !this.campaignTags().includes(this.tagFilter())) this.tagFilter.set('');
+        this.loading.set(false);
+      },
       error: (e: HttpErrorResponse) => { this.loading.set(false); this.error.set(e.error?.message || '行銷活動載入失敗'); },
     });
   }
@@ -121,7 +166,7 @@ export class Promotions {
   startEdit(p: Promotion, copy = false) {
     const d: Draft = {
       ...blank(p.kind),
-      id: copy ? null : p.id, version: copy ? null : p.version, name: copy ? `${p.name}（複製）` : p.name, enabled: copy ? false : p.enabled,
+      id: copy ? null : p.id, version: copy ? null : p.version, name: copy ? `${p.name}（複製）` : p.name, campaignTag: p.campaignTag ?? '', enabled: copy ? false : p.enabled,
       audience: p.audience, starts: isoToTaipeiInput(p.startsAt), ends: isoToTaipeiInput(p.endsAt),
       zhe: p.percentOffBps ? zheFromBps(p.percentOffBps) : 90, scope: p.scope, targets: p.targets.map((t) => ({ ...t })),
       minAmount: p.minAmount, discountAmount: p.discountAmount, freeShipping: p.freeShipping,
@@ -132,12 +177,14 @@ export class Promotions {
       items: (p.items ?? []).map((x) => ({ skuId: x.skuId, familyName: x.familyName || `規格 #${x.skuId}`, label: x.label, regularPrice: x.regularPrice ?? 0, memberPrice: x.memberPrice, quantity: x.quantity })),
       prices: p.prices.map((x) => ({ skuId: x.skuId, familyName: '', label: '', regularPrice: 0, memberPrice: null, price: x.price })),
     };
+    if (p.zones?.length) { d.zoned = true; d.zones = p.zones.map((z) => ({ quantity: z.quantity, targets: z.targets.map((t) => ({ ...t })) })); }
     this.openEditor(d);
     if (p.kind === 'sale_price' && p.prices.length) this.hydratePrices(p);
-    for (const t of p.targets) if (t.type === 'family' && !this.familyNames().has(t.id)) this.loadFamilyName(t.id);
+    for (const t of [...p.targets, ...(p.zones ?? []).flatMap((z) => z.targets)]) if (t.type === 'family' && !this.familyNames().has(t.id)) this.loadFamilyName(t.id);
   }
   private openEditor(d: Draft) {
     this.draft = d;
+    this.activeZone = 0;
     this.ensureTags();
     this.formError.set('');
     this.message.set('');
@@ -182,13 +229,37 @@ export class Promotions {
     this.catalog.family(id).subscribe({ next: (f) => this.familyNames.update((m) => new Map(m).set(id, f.name)), error: () => undefined });
   }
 
-  // Targets
-  hasTarget(type: PromotionTarget['type'], id: string) { return this.draft.targets.some((t) => t.type === type && t.id === id); }
+  // Targets: the promotion's range, or (分區搭配) the range of the 區 being edited.
+  zonedMix() { return this.draft.kind === 'mix_match' && this.draft.zoned; }
+  private targetList(): PromotionTarget[] { return this.zonedMix() ? this.draft.zones[this.activeZone]?.targets ?? [] : this.draft.targets; }
+  hasTarget(type: PromotionTarget['type'], id: string) { return this.targetList().some((t) => t.type === type && t.id === id); }
   toggleTarget(type: PromotionTarget['type'], id: string) {
-    this.draft.targets = this.hasTarget(type, id) ? this.draft.targets.filter((t) => !(t.type === type && t.id === id)) : [...this.draft.targets, { type, id }];
+    const list = this.hasTarget(type, id) ? this.targetList().filter((t) => !(t.type === type && t.id === id)) : [...this.targetList(), { type, id }];
+    if (this.zonedMix()) this.draft.zones[this.activeZone].targets = list;
+    else this.draft.targets = list;
     this.preview.set(null);
   }
-  familyTargets() { return this.draft.targets.filter((t) => t.type === 'family'); }
+  familyTargets() { return this.targetList().filter((t) => t.type === 'family'); }
+
+  // 分區搭配
+  addZone() { if (this.draft.zones.length < MAX_ZONES) { this.draft.zones = [...this.draft.zones, { quantity: 1, targets: [] }]; this.activeZone = this.draft.zones.length - 1; this.preview.set(null); } }
+  removeZone(k: number) {
+    if (this.draft.zones.length <= 2) return;
+    this.draft.zones = this.draft.zones.filter((_, i) => i !== k);
+    this.activeZone = Math.min(this.activeZone, this.draft.zones.length - 1);
+    this.preview.set(null);
+  }
+  /** A 區's range in words: 「精華、乳霜」, or a prompt while empty. */
+  zoneRange(z: ZoneDraft) { return z.targets.length ? z.targets.map((t) => this.targetName(t)).join('、') : '尚未選擇範圍'; }
+  private targetName(t: PromotionTarget) {
+    const tax = this.taxonomy();
+    if (t.type === 'division') return tax?.divisions.find((d) => d.id === t.id)?.name ?? `事業部 #${t.id}`;
+    if (t.type === 'category') return tax?.categories.find((c) => c.id === t.id)?.name ?? `分類 #${t.id}`;
+    if (t.type === 'tag') return (this.tags() ?? []).find((x) => x.id === t.id)?.name ?? `標籤 #${t.id}`;
+    return this.familyName(t.id);
+  }
+  /** 「A 區 1 件 + B 區 2 件」 */
+  zonesText() { return this.draft.zones.map((z, k) => `${ZONE_NAMES[k]} ${z.quantity ?? '?'} 件`).join(' + '); }
   familyName(id: string) { return this.familyNames().get(id) || `商品 #${id}`; }
 
   // Product search (targets and sale prices)
@@ -196,17 +267,23 @@ export class Promotions {
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => this.search(), 300);
   }
-  async search() {
+  /** An empty box lists every general product (40 at a time), so the admin can pick without knowing the name. */
+  async search(page = 1) {
     const q = this.searchText.trim(), seq = ++this.searchSeq;
-    if (!q) { this.searchResults.set([]); return; }
     this.searching.set(true);
     try {
-      const r = await firstValueFrom(this.catalog.families({ productKind: 'fixed_physical', channel: 'public', q, limit: 20 }));
+      const r = await firstValueFrom(this.catalog.families({ productKind: 'fixed_physical', channel: 'public', ...(q ? { q } : {}), page, limit: SEARCH_PAGE }));
       if (seq !== this.searchSeq) return;
-      this.searchResults.set(r.items.filter((f) => f.skus.some((s) => !s.pointsOnly)));
+      const found = r.items.filter((f) => f.skus.some((s) => !s.pointsOnly));
+      this.searchResults.set(page === 1 ? found : [...this.searchResults(), ...found]);
+      this.searchPage = page;
+      this.searchMore.set(page * SEARCH_PAGE < Number(r.total));
     } catch { if (seq === this.searchSeq) this.formError.set('商品搜尋失敗，請稍後再試'); }
     finally { if (seq === this.searchSeq) this.searching.set(false); }
   }
+  /** Opening the picker shows the product list at once. */
+  browse() { if (!this.searchResults().length && !this.searching()) void this.search(); }
+  showMore() { void this.search(this.searchPage + 1); }
   addFamilyTarget(f: AdminFamily) {
     this.familyNames.update((m) => new Map(m).set(f.familyId, f.name));
     if (!this.hasTarget('family', f.familyId)) this.toggleTarget('family', f.familyId);
@@ -242,12 +319,12 @@ export class Promotions {
   }
   /** 搭配優惠 example: what a set of the cheapest NT$ 1,000 items costs with this reward. */
   mixExample() {
-    const d = this.draft, n = d.minQuantity ?? 0;
+    const d = this.draft, n = d.zoned ? d.zones.reduce((s, z) => s + (z.quantity ?? 0), 0) : d.minQuantity ?? 0;
     if (!n || n < 2) return '';
-    const value = 1000 * n;
-    if (d.mixReward === 'percent') return d.zhe && d.zhe >= 5 && d.zhe <= 99 ? `例：任選 ${n} 件、每件 NT$ 1,000 → NT$ ${Math.ceil((value * d.zhe) / 100).toLocaleString('en-US')}` : '';
-    if (d.mixReward === 'amount') return d.discountAmount ? `例：任選 ${n} 件、每件 NT$ 1,000 → NT$ ${Math.max(0, value - d.discountAmount).toLocaleString('en-US')}` : '';
-    return d.setPrice ? `例：任選 ${n} 件、每件 NT$ 1,000（合計 NT$ ${value.toLocaleString('en-US')}）→ NT$ ${Math.min(value, d.setPrice).toLocaleString('en-US')}` : '';
+    const value = 1000 * n, pick = d.zoned ? this.zonesText() : `任選 ${n} 件`;
+    if (d.mixReward === 'percent') return d.zhe && d.zhe >= 5 && d.zhe <= 99 ? `例：${pick}、每件 NT$ 1,000 → NT$ ${Math.ceil((value * d.zhe) / 100).toLocaleString('en-US')}` : '';
+    if (d.mixReward === 'amount') return d.discountAmount ? `例：${pick}、每件 NT$ 1,000 → NT$ ${Math.max(0, value - d.discountAmount).toLocaleString('en-US')}` : '';
+    return d.setPrice ? `例：${pick}、每件 NT$ 1,000（合計 NT$ ${value.toLocaleString('en-US')}）→ NT$ ${Math.min(value, d.setPrice).toLocaleString('en-US')}` : '';
   }
 
   // ---------- validation + payload ----------
@@ -275,11 +352,17 @@ export class Promotions {
         if (d.discountAmount && d.discountAmount >= d.minAmount!) return '折抵金額須小於滿額門檻。';
         return '';
       case 'mix_match':
-        if (!whole(d.minQuantity, 2, 20)) return '件數請填 2～20 的整數。';
+        if (d.zoned) {
+          for (const [k, z] of d.zones.entries()) {
+            if (!whole(z.quantity, 1, 20)) return `${ZONE_NAMES[k]}的件數請填 1～20 的整數。`;
+            if (!z.targets.length) return `請選擇 ${ZONE_NAMES[k]}的適用範圍。`;
+          }
+          if (d.zones.reduce((s, z) => s + z.quantity!, 0) > 20) return '各區件數合計不能超過 20 件。';
+        } else if (!whole(d.minQuantity, 2, 20)) return '件數請填 2～20 的整數。';
         if (d.mixReward === 'percent' && !whole(d.zhe, 5, 99)) return '折數請填 5～99 的整數（85 折填 85，9 折填 90）。';
         if (d.mixReward === 'amount' && !whole(d.discountAmount, 1, 1000000)) return '請填寫每組折抵金額（整數）。';
         if (d.mixReward === 'set' && !whole(d.setPrice, 1, 10000000)) return '請填寫每組價格（整數）。';
-        if (d.scope === 'targets' && !d.targets.length) return '請選擇至少一個適用的事業部、分類、商品或標籤。';
+        if (!d.zoned && d.scope === 'targets' && !d.targets.length) return '請選擇至少一個適用的事業部、分類、商品或標籤。';
         return '';
       case 'bundle': {
         if (!d.items.length) return '請加入組合內容。';
@@ -298,7 +381,7 @@ export class Promotions {
   }
   payload(d: Draft = this.draft): PromotionInput {
     const base: PromotionInput = {
-      name: d.name.trim(), kind: d.kind, enabled: d.enabled, audience: d.kind === 'bonus_points' ? 'members' : d.audience, startsAt: taipeiInputToIso(d.starts), endsAt: taipeiInputToIso(d.ends),
+      name: d.name.trim(), campaignTag: d.campaignTag.trim(), kind: d.kind, enabled: d.enabled, audience: d.kind === 'bonus_points' ? 'members' : d.audience, startsAt: taipeiInputToIso(d.starts), endsAt: taipeiInputToIso(d.ends),
       bannerText: d.bannerText.trim(), sideTitle: d.sideTitle.trim(), sideText: d.sideText.trim(),
     };
     switch (d.kind) {
@@ -309,7 +392,10 @@ export class Promotions {
       case 'threshold':
         return { ...base, minAmount: d.minAmount, discountAmount: d.discountAmount || null, freeShipping: d.freeShipping };
       case 'mix_match':
-        return { ...base, badgeText: d.badgeText.trim(), scope: d.scope, targets: d.scope === 'targets' ? d.targets : [], minQuantity: d.minQuantity,
+        return { ...base, badgeText: d.badgeText.trim(),
+          ...(d.zoned
+            ? { scope: 'targets' as const, targets: [], minQuantity: d.zones.reduce((s, z) => s + z.quantity!, 0), zones: d.zones.map((z) => ({ quantity: z.quantity!, targets: z.targets })) }
+            : { scope: d.scope, targets: d.scope === 'targets' ? d.targets : [], minQuantity: d.minQuantity }),
           ...(d.mixReward === 'percent' ? { percentOffBps: bpsFromZhe(d.zhe!) } : d.mixReward === 'amount' ? { discountAmount: d.discountAmount } : { setPrice: d.setPrice }) };
       case 'bundle':
         return { ...base, badgeText: d.badgeText.trim(), setPrice: d.setPrice, items: d.items.map((x) => ({ skuId: x.skuId, quantity: x.quantity! })) };
@@ -326,7 +412,7 @@ export class Promotions {
     if (problem) { this.formError.set(problem); return; }
     this.formError.set('');
     this.previewing.set(true);
-    const { enabled, name, ...body } = this.payload();
+    const { enabled, name, campaignTag, ...body } = this.payload();
     this.api.preview({ ...body, ...(this.draft.id ? { id: this.draft.id } : {}) }).subscribe({
       next: (r) => { this.preview.set(r); this.previewing.set(false); },
       error: (e: HttpErrorResponse) => { this.previewing.set(false); this.formError.set(e.error?.message || '預覽失敗，請稍後再試'); },
@@ -369,6 +455,16 @@ export class Promotions {
     this.api.setEnabled(p.id, !turnOff, p.version).subscribe({
       next: (r) => { this.saving.set(false); this.message.set(`「${r.item.name}」已${turnOff ? '停用' : '啟用'}（${STATUS_LABEL[r.item.status]}）。`); this.load(); },
       error: (e: HttpErrorResponse) => { this.saving.set(false); this.error.set(e.error?.message || '更新失敗，請稍後再試'); this.load(); },
+    });
+  }
+  /** Deletes a switched-off promotion: it leaves this list; orders that used it keep its name. */
+  async remove(p: Promotion) {
+    if (p.enabled) return;
+    if (!(await dialogs.confirm(`確定刪除「${p.name}」？刪除後不再顯示於此列表，也無法復原；已使用這個活動的訂單紀錄不受影響。`, { okText: '刪除', danger: true }))) return;
+    this.saving.set(true);
+    this.api.remove(p.id, p.version).subscribe({
+      next: () => { this.saving.set(false); this.message.set(`已刪除「${p.name}」。`); this.load(); },
+      error: (e: HttpErrorResponse) => { this.saving.set(false); this.error.set(e.error?.message || '刪除失敗，請稍後再試'); this.load(); },
     });
   }
 }
