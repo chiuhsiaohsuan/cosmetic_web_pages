@@ -4,7 +4,7 @@
     <nav class="sf-crumbs" aria-label="麵包屑"><a routerLink="/services">療程與預約</a><span aria-hidden="true">/</span><span aria-current="page">{{selectedService()?.name || '療程詳情'}}</span></nav>
     @if(selectedService();as service){
       <div class="sf-main">
-        <figure class="sf-media">@if(service.imageUrl){<img [src]="img(service.imageUrl)" [alt]="service.name" />}@else{<div class="sf-placeholder" aria-hidden="true">✧</div>}</figure>
+        <figure class="sf-media">@if(service.imageUrl){<img [src]="img(service.imageUrl)" [alt]="service.name" loading="lazy" decoding="async" />}@else{<div class="sf-placeholder" aria-hidden="true">✧</div>}</figure>
         <div class="sf-info">
           <p class="sf-eyebrow">療程服務・到店體驗</p>
           <h1 class="sf-title">{{service.name}}</h1>

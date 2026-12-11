@@ -51,7 +51,7 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   return {items:rows.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]}))};
  }));
  router.get('/admin/health',async(_req,res)=>{try{res.json(await health.status());}catch{res.status(503).json({code:'HEALTH_UNAVAILABLE'});}});
- router.get('/admin/notifications',work(async c=>({items:(await require('../services/commerce-notification-log').list(c,env)).map(serialize)})));
+ router.get('/admin/notifications',work(async(c,req)=>{const r=await require('../services/commerce-notification-log').page(c,env,req.query);return {items:r.items.map(serialize),nextBefore:r.nextBefore};}));
  router.post('/admin/orders/:id/confirm-payment',work((c,req)=>{V.fields(req.body,['bankReceivedAt']);return S.idempotent(c,actor(req),'confirm-payment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>O.confirmPayment(c,actor(req),req.params.id,req.body,now()));}));
  router.post('/admin/orders/:id/reject-payment',work((c,req)=>{V.fields(req.body,['reason']);return S.idempotent(c,actor(req),'reject-payment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>O.rejectReport(c,actor(req),req.params.id,req.body.reason,now()));}));
  router.post('/admin/payment-groups/:id/confirm-payment',work((c,req)=>{V.fields(req.body,['bankReceivedAt']);return S.idempotent(c,actor(req),'confirm-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.confirmPayment(c,actor(req),req.params.id,req.body,now()));}));

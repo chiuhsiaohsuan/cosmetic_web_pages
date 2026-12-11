@@ -2,7 +2,7 @@
   <header class="page-header">
     <div>
       <h1>優惠券</h1>
-      <p class="lead">優惠代碼由顧客在結帳時輸入；會員優惠券發到會員的「我的優惠券」，生日券與首購券由系統自動發放。停用後保留紀錄，不會刪除。</p>
+      <p class="lead">優惠代碼由顧客在結帳時輸入；會員優惠券發到會員的「我的優惠券」，生日券與首購券由系統自動發放。停用的優惠券可以刪除，已使用的訂單紀錄會保留。</p>
     </div>
     <div class="create-actions">
       <button class="admin-action-create" type="button" (click)="startCreate('code')" [disabled]="saving()">＋ 優惠代碼</button>
@@ -20,6 +20,14 @@
   <nav class="filters" aria-label="優惠券狀態">
     @for (f of filters; track f.id) {
       <button type="button" [class.secondary]="filter() !== f.id" [attr.aria-pressed]="filter() === f.id" (click)="filter.set(f.id)">{{ f.label }} <span>{{ count(f.id) }}</span></button>
+    }
+    @if (campaignTags().length) {
+      <label class="tag-filter">活動標籤
+        <select [ngModel]="tagFilter()" (ngModelChange)="tagFilter.set($event)" name="tagFilter">
+          <option value="">全部標籤</option>
+          @for (t of campaignTags(); track t) { <option [value]="t">{{ t }}</option> }
+        </select>
+      </label>
     }
   </nav>
 
@@ -41,7 +49,7 @@
           <tbody>
             @for (c of shown(); track c.id) {
               <tr [class.inactive]="status(c) === 'disabled' || status(c) === 'ended'">
-                <td><strong>{{ c.name }}</strong><small>@if (c.code) {<code>{{ c.code }}</code>} @else {會員優惠券}</small></td>
+                <td>@if (c.campaignTag) { <span class="tag-line"><button type="button" class="campaign-tag" (click)="tagFilter.set(c.campaignTag)" title="只看這個標籤的優惠券">{{ c.campaignTag }}</button></span> }<strong>{{ c.name }}</strong><small>@if (c.code) {<code>{{ c.code }}</code>} @else {會員優惠券}</small></td>
                 <td>{{ terms(c) }}</td>
                 <td>{{ rules(c) }}</td>
                 <td class="when">{{ when(c.startsAt) }}<br />～ {{ when(c.endsAt) }}</td>
@@ -53,6 +61,7 @@
                   @if (c.kind === 'member') { <button type="button" class="icon-text" (click)="startIssue(c)" [disabled]="saving() || !c.isEnabled">發放</button> }
                   <button type="button" class="icon-text" (click)="showUsage(c)" [disabled]="saving()">紀錄</button>
                   <button type="button" class="icon-text" [class.danger]="c.isEnabled" (click)="toggle(c)" [disabled]="saving()">{{ c.isEnabled ? '停用' : '啟用' }}</button>
+                  @if (!c.isEnabled) { <button type="button" class="icon-text danger" (click)="remove(c)" [disabled]="saving()">刪除</button> }
                 </td>
               </tr>
             } @empty {
@@ -76,6 +85,10 @@
         <div class="grid">
           <label class="wide"><span class="field-label">名稱（顧客會看到）<span class="req" aria-hidden="true">*</span></span>
             <input name="name" [(ngModel)]="draft.name" maxlength="60" required [placeholder]="draft.kind === 'code' ? '例如：聖誕節折 100' : '例如：生日禮 NT$200'" />
+          </label>
+          <label class="wide"><span class="field-label">活動標籤<small class="optional">（選填，只在後台顯示）</small></span>
+            <input name="campaignTag" [(ngModel)]="draft.campaignTag" maxlength="20" list="coupon-campaign-tags" placeholder="例如：開幕慶、聖誕優惠" />
+            <datalist id="coupon-campaign-tags">@for (t of suggestedTags(); track t) { <option [value]="t"></option> }</datalist>
           </label>
           @if (draft.kind === 'code') {
             <label><span class="field-label">優惠代碼<span class="req" aria-hidden="true">*</span></span>

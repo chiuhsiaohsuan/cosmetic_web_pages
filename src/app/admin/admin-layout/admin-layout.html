@@ -23,18 +23,28 @@
 
 
     <nav class="admin-nav" aria-label="後台功能選單">
-      @for (group of navGroups; track group.label) {
-        <p class="nav-group">{{ group.label }}</p>
-        @for (item of group.items; track item.path) {
-          <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.path === '/admin/points-mall' }" ariaCurrentWhenActive="page">{{ item.label }}</a>
-          @if (item.path === '/admin/points-mall') {
-            @if (mallShipping) {
-              <a class="sub" routerLink="/admin/points-mall/orders" routerLinkActive="active" ariaCurrentWhenActive="page">兌換訂單</a>
+      @for (section of navSections; track section.label; let i = $index) {
+        @if (section.items.length === 1) {
+          <!-- A section with one page is a plain link. -->
+          <a class="nav-single" [routerLink]="section.items[0].path" routerLinkActive="active" ariaCurrentWhenActive="page"><span>{{ section.label }}</span>@if (sectionPending(section.label); as n) {<span class="nav-count" [attr.aria-label]="n + ' 項待處理'">{{ n }}</span>}</a>
+        } @else {
+          <button type="button" class="nav-section" [class.current]="current(section.label)" [attr.aria-expanded]="isOpen(section.label)"
+            [attr.aria-controls]="'nav-section-' + i" (click)="toggleSection(section.label)">
+            <span>{{ section.label }}</span>@if (!isOpen(section.label) && sectionPending(section.label); as n) {<span class="nav-count" [attr.aria-label]="n + ' 項待處理'">{{ n }}</span>}<app-admin-icon name="chevron" />
+          </button>
+          <div class="nav-items" [id]="'nav-section-' + i" [hidden]="!isOpen(section.label)">
+            @for (item of section.items; track item.path) {
+              <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.path === '/admin/points-mall' }" ariaCurrentWhenActive="page"><span>{{ item.label }}</span>@if (pending(item.path); as n) {<span class="nav-count" [attr.aria-label]="n + ' 項待處理'">{{ n }}</span>}</a>
+              @if (item.path === '/admin/points-mall') {
+                @if (mallShipping) {
+                  <a class="sub" routerLink="/admin/points-mall/orders" routerLinkActive="active" ariaCurrentWhenActive="page"><span>兌換訂單</span>@if (pending('/admin/points-mall/orders'); as n) {<span class="nav-count" [attr.aria-label]="n + ' 項待處理'">{{ n }}</span>}</a>
+                }
+                @if (refundCasesUI) {
+                  <a class="sub" routerLink="/admin/points-mall/refund-cases" routerLinkActive="active" ariaCurrentWhenActive="page">退款欠點案件</a>
+                }
+              }
             }
-            @if (refundCasesUI) {
-              <a class="sub" routerLink="/admin/points-mall/refund-cases" routerLinkActive="active" ariaCurrentWhenActive="page">退款欠點案件</a>
-            }
-          }
+          </div>
         }
       }
     </nav>

@@ -57,6 +57,11 @@
       "changefreq": "daily"
     },
     {
+      "path": "/events",
+      "priority": "0.8",
+      "changefreq": "daily"
+    },
+    {
       "path": "/services",
       "priority": "0.9",
       "changefreq": "weekly"

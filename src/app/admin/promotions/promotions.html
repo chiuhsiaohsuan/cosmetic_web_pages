@@ -2,7 +2,7 @@
   <header class="page-header">
     <div>
       <h1>行銷活動</h1>
-      <p class="lead">打折、特價、滿額優惠、點數贈點與優惠組合。活動停用後保留紀錄，不會刪除。</p>
+      <p class="lead">打折、特價、滿額優惠、點數贈點與優惠組合。停用的活動可以刪除，已使用的訂單紀錄會保留。</p>
     </div>
     <button class="admin-action-create" type="button" (click)="startCreate()" [disabled]="saving()">＋ 新增活動</button>
   </header>
@@ -21,6 +21,15 @@
   <nav class="filters" aria-label="活動狀態">
     @for (f of filters; track f.id) {
       <button type="button" [class.secondary]="filter() !== f.id" [attr.aria-pressed]="filter() === f.id" (click)="filter.set(f.id)">{{ f.label }} <span>{{ count(f.id) }}</span></button>
+    }
+    <input class="name-search" type="search" [ngModel]="nameQuery()" (ngModelChange)="nameQuery.set($event)" name="nameQuery" placeholder="搜尋活動名稱" aria-label="搜尋活動名稱" />
+    @if (campaignTags().length) {
+      <label class="tag-filter">活動標籤
+        <select [ngModel]="tagFilter()" (ngModelChange)="tagFilter.set($event)" name="tagFilter">
+          <option value="">全部標籤</option>
+          @for (t of campaignTags(); track t) { <option [value]="t">{{ t }}</option> }
+        </select>
+      </label>
     }
   </nav>
 
@@ -41,7 +50,7 @@
           <tbody>
             @for (p of shown(); track p.id) {
               <tr [class.inactive]="p.status === 'disabled' || p.status === 'ended'">
-                <td><strong>{{ p.name }}</strong><small>{{ kindLabel[p.kind] }}</small></td>
+                <td>@if (p.campaignTag) { <span class="tag-line"><button type="button" class="campaign-tag" (click)="tagFilter.set(p.campaignTag)" title="只看這個標籤的活動">{{ p.campaignTag }}</button></span> }<strong>{{ p.name }}</strong><small>{{ kindLabel[p.kind] }}</small></td>
                 <td>{{ summary(p) }}</td>
                 <td class="when">{{ when(p.startsAt) }}<br />～ {{ when(p.endsAt) }}</td>
                 <td><span class="admin-status" [attr.data-state]="p.status === 'active' ? 'active' : p.status === 'scheduled' ? 'draft' : 'inactive'">{{ statusLabel[p.status] }}</span></td>
@@ -49,10 +58,20 @@
                   <button type="button" class="icon-text" (click)="startEdit(p)" [disabled]="saving()">編輯</button>
                   <button type="button" class="icon-text" (click)="startEdit(p, true)" [disabled]="saving()" title="以這個活動為範本建立新活動">複製</button>
                   <button type="button" class="icon-text" [class.danger]="p.enabled" (click)="toggleEnabled(p)" [disabled]="saving()">{{ p.enabled ? '停用' : '啟用' }}</button>
+                  @if (!p.enabled) { <button type="button" class="icon-text danger" (click)="remove(p)" [disabled]="saving()">刪除</button> }
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="5" class="muted">沒有{{ filterLabel() }}的活動。</td></tr>
+              @if (nameQuery().trim()) { <tr><td colspan="5" class="muted">找不到名稱含「{{ nameQuery().trim() }}」的{{ filterLabel() }}活動。</td></tr> }
+              @else if (!hiddenOld()) { <tr><td colspan="5" class="muted">沒有{{ filterLabel() }}的活動。</td></tr> }
+            }
+            @if (moreCount() > 0) {
+              <tr class="list-more"><td colspan="5"><button type="button" class="secondary" (click)="showMoreRows()">顯示更多（還有 {{ moreCount() }} 個）</button></td></tr>
+            }
+            @if (hiddenOld() > 0) {
+              <tr class="list-more"><td colspan="5" class="muted">另有 {{ hiddenOld() }} 個結束超過 {{ oldDays }} 天的活動已收起。<button type="button" class="icon-text" (click)="showOld.set(true)">顯示</button></td></tr>
+            } @else if (showOld() && filter() === 'all') {
+              <tr class="list-more"><td colspan="5"><button type="button" class="icon-text" (click)="showOld.set(false)">收起結束超過 {{ oldDays }} 天的活動</button></td></tr>
             }
           </tbody>
         </table>
@@ -65,12 +84,16 @@
   <dialog #editor class="promo-dialog" (cancel)="$event.preventDefault(); requestClose()" aria-labelledby="promo-editor-title">
     <form (ngSubmit)="save()">
       <ng-template #rangePicker>
-        <h3>適用範圍</h3>
-        <div class="inline">
-          <label class="radio"><input type="radio" name="scope" value="all" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 全館一般商品</label>
-          <label class="radio"><input type="radio" name="scope" value="targets" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 指定事業部、分類、商品或標籤</label>
-        </div>
-        @if (draft.scope === 'targets') {
+        @if (zonedMix()) {
+          <h3>{{ zoneNames[activeZone] }}的適用範圍</h3>
+        } @else {
+          <h3>適用範圍</h3>
+          <div class="inline">
+            <label class="radio"><input type="radio" name="scope" value="all" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 全館一般商品</label>
+            <label class="radio"><input type="radio" name="scope" value="targets" [(ngModel)]="draft.scope" (ngModelChange)="preview.set(null)" /> 指定事業部、分類、商品或標籤</label>
+          </div>
+        }
+        @if (draft.scope === 'targets' || zonedMix()) {
           @if (draft.kind === 'mix_match' || draft.kind === 'percent_off') {
             <div class="tag-targets">
               <span class="field-label">商品標籤（帶有這些標籤的商品）</span>
@@ -99,7 +122,7 @@
           </div>
           <div class="picker">
             <label><span class="field-label">指定商品（選填）</span>
-              <input type="search" name="familySearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱搜尋" autocomplete="off" />
+              <input type="search" name="familySearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" (focus)="browse()" placeholder="點一下列出所有商品，或輸入名稱搜尋" autocomplete="off" />
             </label>
             @if (searching()) { <p class="hint" role="status">搜尋中…</p> }
             @if (searchResults().length) {
@@ -107,6 +130,7 @@
                 @for (f of searchResults(); track f.familyId) {
                   <li><span>{{ f.name }}</span><button type="button" class="secondary small" (click)="addFamilyTarget(f)" [disabled]="hasTarget('family', f.familyId)">{{ hasTarget('family', f.familyId) ? '已加入' : '加入' }}</button></li>
                 }
+                @if (searchMore()) { <li class="more-row"><button type="button" class="secondary small" (click)="showMore()" [disabled]="searching()">顯示更多商品</button></li> }
               </ul>
             }
             @if (familyTargets().length) {
@@ -150,6 +174,10 @@
           <label class="wide"><span class="field-label">活動名稱<span class="req" aria-hidden="true">*</span></span>
             <input name="name" [(ngModel)]="draft.name" maxlength="60" placeholder="例如：開幕慶全館 9 折" required />
           </label>
+          <label class="wide"><span class="field-label">活動標籤<small class="optional">（選填，只在後台顯示）</small></span>
+            <input name="campaignTag" [(ngModel)]="draft.campaignTag" maxlength="20" list="promotion-campaign-tags" placeholder="例如：開幕慶、聖誕優惠" />
+            <datalist id="promotion-campaign-tags">@for (t of suggestedTags(); track t) { <option [value]="t"></option> }</datalist>
+          </label>
           @if (draft.kind !== 'bonus_points') {
             <fieldset class="audience wide">
               <legend>適用對象</legend>
@@ -180,7 +208,7 @@
             <section class="block">
               <h3>特價商品</h3>
               <label><span class="field-label">加入商品</span>
-                <input type="search" name="priceSearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱搜尋，加入後逐一填寫各規格特價" autocomplete="off" />
+                <input type="search" name="priceSearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" (focus)="browse()" placeholder="點一下列出所有商品，或輸入名稱搜尋；加入後逐一填寫各規格特價" autocomplete="off" />
               </label>
               @if (searching()) { <p class="hint" role="status">搜尋中…</p> }
               @if (searchResults().length) {
@@ -188,6 +216,7 @@
                   @for (f of searchResults(); track f.familyId) {
                     <li><span>{{ f.name }} <small>{{ f.skus.length }} 個規格</small></span><button type="button" class="secondary small" (click)="addFamilyPrices(f)">加入</button></li>
                   }
+                  @if (searchMore()) { <li class="more-row"><button type="button" class="secondary small" (click)="showMore()" [disabled]="searching()">顯示更多商品</button></li> }
                 </ul>
               }
               @if (draft.prices.length) {
@@ -214,8 +243,28 @@
             <section class="block">
               <h3>任選條件</h3>
               <div class="inline">
-                <label class="zhe">任選 <input name="minQuantity" type="number" min="2" max="20" step="1" [(ngModel)]="draft.minQuantity" /> 件為一組</label>
+                <label class="radio"><input type="radio" name="mixMode" [value]="false" [(ngModel)]="draft.zoned" (ngModelChange)="preview.set(null)" /> 從一個範圍任選</label>
+                <label class="radio"><input type="radio" name="mixMode" [value]="true" [(ngModel)]="draft.zoned" (ngModelChange)="preview.set(null)" /> 分區挑選（例如 A 區 1 件 + B 區 1 件）</label>
               </div>
+              @if (draft.zoned) {
+                <div class="zones" role="group" aria-label="分區">
+                  @for (z of draft.zones; track $index; let k = $index) {
+                    <div class="zone" [class.on]="activeZone === k">
+                      <button type="button" class="zone-pick" (click)="activeZone = k" [attr.aria-pressed]="activeZone === k">
+                        <strong>{{ zoneNames[k] }}</strong><small>{{ zoneRange(z) }}</small>
+                      </button>
+                      <label class="zhe">挑 <input type="number" min="1" max="20" step="1" [name]="'zoneQuantity' + k" [(ngModel)]="z.quantity" [attr.aria-label]="zoneNames[k] + '件數'" /> 件</label>
+                      @if (draft.zones.length > 2) { <button type="button" class="icon" (click)="removeZone(k)" [attr.aria-label]="'移除 ' + zoneNames[k]">✕</button> }
+                    </div>
+                  }
+                  @if (draft.zones.length < maxZones) { <button type="button" class="secondary small" (click)="addZone()">＋ 新增 {{ zoneNames[draft.zones.length] }}</button> }
+                </div>
+                <p class="hint">{{ zonesText() }}為一組。點選各區後，在下方「適用範圍」勾選該區的事業部、分類、標籤或商品。</p>
+              } @else {
+                <div class="inline">
+                  <label class="zhe">任選 <input name="minQuantity" type="number" min="2" max="20" step="1" [(ngModel)]="draft.minQuantity" /> 件為一組</label>
+                </div>
+              }
               <div class="inline">
                 <label class="radio"><input type="radio" name="mixReward" value="percent" [(ngModel)]="draft.mixReward" /> 打折</label>
                 <label class="radio"><input type="radio" name="mixReward" value="amount" [(ngModel)]="draft.mixReward" /> 每組折抵金額</label>
@@ -230,14 +279,18 @@
                 @if (mixExample(); as ex) { <span class="hint">{{ ex }}</span> }
               </div>
               <ng-container [ngTemplateOutlet]="rangePicker" />
-              <p class="hint">購物車中符合範圍的商品，由單價高的開始每 N 件算一組，可重複成組；不足一組的不折扣。特價或打折中的商品不計入。</p>
+              @if (draft.zoned) {
+                <p class="hint">每組須從各區挑滿指定件數，由單價高的開始計算，可重複成組；同時屬於多區的商品由系統安排，讓顧客湊到最多組。特價或打折中的商品不計入。</p>
+              } @else {
+                <p class="hint">購物車中符合範圍的商品，由單價高的開始每 N 件算一組，可重複成組；不足一組的不折扣。特價或打折中的商品不計入。</p>
+              }
             </section>
           }
           @case ('bundle') {
             <section class="block">
               <h3>組合內容</h3>
               <label><span class="field-label">加入商品</span>
-                <input type="search" name="bundleSearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" placeholder="輸入商品名稱搜尋，選擇要放進組合的規格" autocomplete="off" />
+                <input type="search" name="bundleSearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" (focus)="browse()" placeholder="點一下列出所有商品，或輸入名稱搜尋，選擇要放進組合的規格" autocomplete="off" />
               </label>
               @if (searching()) { <p class="hint" role="status">搜尋中…</p> }
               @if (searchResults().length) {
@@ -252,6 +305,7 @@
                       </span>
                     </li>
                   }
+                  @if (searchMore()) { <li class="more-row"><button type="button" class="secondary small" (click)="showMore()" [disabled]="searching()">顯示更多商品</button></li> }
                 </ul>
               }
               @if (draft.items.length) {
@@ -342,6 +396,33 @@
             <p class="hint">商品卡片與商品頁會自動顯示「xx%OFF」與活動價。卡片右上角的商品標籤（開幕首選、聖誕送禮…）請到「前台展示」設定。</p>
           }
         </section>
+
+        @if (draft.kind === 'mix_match') {
+          <section class="block preview">
+            <div class="inline between">
+              <h3>範圍檢查</h3>
+              <button type="button" class="secondary" (click)="runPreview()" [disabled]="previewing()">{{ previewing() ? '檢查中…' : '檢查範圍' }}</button>
+            </div>
+            @if (preview()?.coverage; as cv) {
+              <ul class="coverage">
+                @for (z of cv.zones; track $index; let k = $index) {
+                  <li [class.empty]="!z.count">
+                    <strong>{{ draft.zoned ? zoneNames[k] + '（每組 ' + (draft.zones[k]?.quantity ?? '') + ' 件）' : '適用範圍' }}</strong>
+                    @if (z.count) {
+                      <span>上架中 {{ z.count }} 項：{{ z.names.join('、') }}{{ z.count > z.names.length ? ' 等' : '' }}</span>
+                      @if (z.discounted) { <span class="warn-text">其中 {{ z.discounted }} 項目前有打折或特價，不會計入。</span> }
+                      @if (z.membersDiscounted > z.discounted) { <span class="warn-text">會員購買時，另有 {{ z.membersDiscounted - z.discounted }} 項因會員限定的打折而不計入。</span> }
+                    } @else {
+                      <span class="warn-text">目前沒有上架中的商品，顧客無法湊成一組。</span>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (cv.overlap.length) { <p class="hint">同時屬於多區的商品：{{ cv.overlap.join('、') }}。結帳時系統會自動安排，讓顧客湊到最多組。</p> }
+              <p class="hint">只計算目前上架中的商品；打折與特價依目前進行中的活動計算。</p>
+            }
+          </section>
+        }
 
         @if (draft.kind === 'percent_off' || draft.kind === 'sale_price') {
           <section class="block preview">

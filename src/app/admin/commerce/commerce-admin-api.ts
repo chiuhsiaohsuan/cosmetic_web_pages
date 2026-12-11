@@ -49,6 +49,9 @@ export interface CommerceHealth {
 /** Thrown when the server may or may not have applied a change; the page must reload instead of retrying. */
 export class OutcomeUnknownError extends Error {}
 
+/** 通知紀錄 filters (all optional): member e-mail or number, order number, kind, Taipei days, LINE state, paging. */
+export interface NotificationFilter { member?: string; order?: string; kind?: string; from?: string; to?: string; line?: '' | 'problem' | 'waiting' | 'sent' | 'suppressed'; before?: string; }
+
 /** Admin side of the commerce API (payments, refunds, treatments, notifications). */
 @Injectable({ providedIn: 'root' })
 export class CommerceAdminApi {
@@ -60,7 +63,11 @@ export class CommerceAdminApi {
   refunds() { return firstValueFrom(this.http.get<{ items: CommerceRefund[] }>(this.base + '/admin/refunds')).then((r) => r.items); }
   services() { return firstValueFrom(this.http.get<{ items: CommerceService[] }>(this.base + '/admin/services')).then((r) => r.items); }
   health() { return firstValueFrom(this.http.get<CommerceHealth>(this.base + '/admin/health')); }
-  notifications() { return firstValueFrom(this.http.get<{ items: CommerceNotification[] }>(this.base + '/admin/notifications')).then((r) => r.items); }
+  /** 通知紀錄: 50 at a time, newest first; nextBefore asks for the older page (null at the end). */
+  notifications(filter: NotificationFilter = {}) {
+    const params = Object.fromEntries(Object.entries(filter).filter(([, v]) => typeof v === 'string' && v.trim() !== '')) as Record<string, string>;
+    return firstValueFrom(this.http.get<{ items: CommerceNotification[]; nextBefore: string | null }>(this.base + '/admin/notifications', { params }));
+  }
 
   confirmPayment(id: string | number, bankReceivedAt: string) { return this.send('POST', `/admin/orders/${id}/confirm-payment`, { bankReceivedAt }); }
   rejectPayment(id: string | number, reason: string) { return this.send('POST', `/admin/orders/${id}/reject-payment`, { reason }); }

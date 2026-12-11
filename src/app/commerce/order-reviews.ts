@@ -29,7 +29,7 @@ interface Draft { familyId: string; reviewId: string | null; version: string | n
                   <span class="row-end">
                     <span class="status" [attr.data-status]="r.body ? r.status : 'stars'">{{ statusText(r) }}</span>
                     @if (draft()?.familyId !== it.familyId) {
-                      <button type="button" class="edit-icon" (click)="start(it)" aria-label="修改評論" data-tip="修改評論">
+                      <button type="button" class="edit-icon member-plain" (click)="start(it)" aria-label="修改評論" data-tip="修改評論">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
                       </button>
                     }

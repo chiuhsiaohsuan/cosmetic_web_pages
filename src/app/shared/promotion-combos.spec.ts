@@ -1,4 +1,4 @@
-import { ComboOffer, comboBadge, comboHeadline, comboHints, familyCombos, mixEstimate, validCombo } from './promotion-combos';
+import { ComboOffer, comboBadge, comboHeadline, comboHints, comboRange, comboSetText, familyCombos, mixEstimate, validCombo, zoneSets } from './promotion-combos';
 import { SkuQuote, validateReleasePricing } from '../catalog/sku-cart';
 
 const bundle: ComboOffer = {
@@ -73,5 +73,34 @@ describe('優惠組合 on the storefront', () => {
     const amt = { ...mix, minQuantity: 2, reward: { type: 'amount' as const, amount: '200.00' } };
     expect(mixEstimate(amt, [100, 120, 300, 300]).saving).toBe(400);
     expect(mixEstimate({ ...mix, reward: { type: 'set_price', setPrice: '2000.00' } }, [500, 500, 500]).saving).toBe(0); // set price above the items
+  });
+
+  // 分區搭配 (065): A 區 = 精華 (products 10, 12), B 區 = 乳霜 (product 11); product 12 is in both.
+  const zoned: ComboOffer = { ...mix, id: '9', name: '精華配乳霜', minQuantity: 2, familyIds: ['10', '11', '12'], reward: { type: 'set_price', setPrice: '1500.00' },
+    zones: [
+      { quantity: 1, targets: [{ type: 'category', id: '3', name: '精華' }], familyIds: ['10', '12'] },
+      { quantity: 1, targets: [{ type: 'category', id: '4', name: '乳霜' }], familyIds: ['11', '12'] },
+    ] };
+  it('分區搭配: headline, range and set text name each 區', () => {
+    expect(validCombo(zoned)).toBe(true);
+    expect(validCombo({ ...zoned, zones: [{ quantity: 0, targets: [], familyIds: [] }] })).toBe(false);
+    expect(comboHeadline(zoned)).toBe('「精華」1 件 + 「乳霜」1 件 NT$ 1,500');
+    expect(comboRange(zoned)).toBe('精華 + 乳霜');
+    expect(comboSetText(zoned)).toBe('每組「精華」1 件 + 「乳霜」1 件');
+    expect(comboSetText(mix)).toBe('每 3 件');
+  });
+  it('分區搭配: sets need every 區; a product in both 區 fills the one that makes a set', () => {
+    expect(zoneSets([1, 1], [1, 1]).sets).toBe(0);
+    expect(zoneSets([3, 1], [1, 1])).toEqual({ sets: 1, chosen: [0, 1] });
+    // Two 精華 alone: no set; the hint asks for one 乳霜.
+    let h = comboHints([zoned], [line('1', '10', 2)], false);
+    expect(h.reached).toEqual([]);
+    expect(h.next).toBe('再選「乳霜」1 件，即享「精華配乳霜」「精華」1 件 + 「乳霜」1 件 NT$ 1,500');
+    // 精華 + the both-區 product: a set.
+    h = comboHints([zoned], [line('1', '10', 1), line('2', '12', 1)], false);
+    expect(h.reached.length).toBe(1);
+    // Estimate: 1200 精華 + 800 乳霜 = 2000 → saves 500; the extra 900 精華 waits for another 乳霜.
+    const e = mixEstimate(zoned, [1200, 900, 800], ['10', '10', '11']);
+    expect([e.sets, e.saving, e.missing]).toEqual([1, 500, 1]);
   });
 });

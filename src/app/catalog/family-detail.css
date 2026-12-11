@@ -68,16 +68,10 @@ a:focus-visible {
 
 /* 優惠組合 on the product page */
 .sf-combos { margin: 40px 0 8px; }
+.sf-combos + .sf-combos { margin-top: 28px; }
 .sf-combos-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e6e1d4; }
 .sf-combos-head h2 { margin: 0; font-size: 20px; }
 .sf-combos-head a { color: var(--color-brand-strong); font-size: 14px; }
 .sf-combos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
 @media (max-width: 600px) { .sf-combos-grid { grid-template-columns: 1fr; } }
 
-/* 優惠組合 on the product page */
-.sf-combos { margin: 40px 0 8px; }
-.sf-combos-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e6e1d4; }
-.sf-combos-head h2 { margin: 0; font-size: 20px; }
-.sf-combos-head a { color: var(--color-brand-strong); font-size: 14px; }
-.sf-combos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
-@media (max-width: 600px) { .sf-combos-grid { grid-template-columns: 1fr; } }

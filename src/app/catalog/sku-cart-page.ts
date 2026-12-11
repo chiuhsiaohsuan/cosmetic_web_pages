@@ -219,6 +219,8 @@ export class SkuCartPage {
     };
   });
   private combos = toSignal(inject(PromotionCombosApi).all$, { initialValue: [] as ComboOffer[] });
+  /** The 優惠組合 page lists 組合價 only: link it only while one runs. */
+  readonly hasBundles = computed(() => this.combos().some((c) => c.kind === 'bundle'));
   /** 優惠組合 hint under the cart (display only; the order summary shows what checkout applies). */
   readonly comboHint = computed(() => {
     const lines = this.store.lines();

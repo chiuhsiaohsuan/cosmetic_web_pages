@@ -1,0 +1,42 @@
+{
+  "about": "搭配優惠 / 分區搭配 cases read by BOTH backend/test/combo-parity.test.js (checkout, share pages) and src/app/shared/combo-parity.spec.ts (storefront estimate, cards). Change a rule on one side and these fail on the other until both agree. Prices are whole NT$; units are listed most expensive first.",
+  "zoneSets": [
+    { "name": "A 1 + B 1, one item each", "masks": [2, 1], "quantities": [1, 1], "sets": 1, "chosen": [0, 1] },
+    { "name": "only A items: no set", "masks": [1, 1, 1], "quantities": [1, 1], "sets": 0, "chosen": [] },
+    { "name": "an item in both 區 goes where it completes a set", "masks": [3, 1], "quantities": [1, 1], "sets": 1, "chosen": [0, 1] },
+    { "name": "two B-only first: one is skipped so A can be filled", "masks": [2, 2, 3, 3], "quantities": [2, 1], "sets": 1, "chosen": [0, 2, 3] },
+    { "name": "A 2 + B 1 twice", "masks": [1, 2, 1, 1, 2, 1], "quantities": [2, 1], "sets": 2, "chosen": [0, 1, 2, 3, 4, 5] },
+    { "name": "three 區, everything in every 區", "masks": [7, 7, 7, 7, 7, 7, 7], "quantities": [1, 1, 1], "sets": 2, "chosen": [0, 1, 2, 3, 4, 5] },
+    { "name": "three 區, C short", "masks": [1, 2, 4, 1, 2], "quantities": [1, 1, 1], "sets": 1, "chosen": [0, 1, 2] }
+  ],
+  "mix": [
+    { "name": "分區 set price (rehearsal order 40)", "combo": { "minQuantity": 2, "scope": "targets", "familyIds": ["14", "20", "21"], "reward": { "type": "set_price", "setPrice": "2500.00" },
+      "zones": [{ "quantity": 1, "familyIds": ["14"] }, { "quantity": 1, "familyIds": ["20", "21"] }] },
+      "units": [[2980, "21"], [1680, "20"], [1200, "14"], [1200, "14"]], "sets": 2, "saving": 2060 },
+    { "name": "分區 percent, one 區 short", "combo": { "minQuantity": 3, "scope": "targets", "familyIds": ["1", "2"], "reward": { "type": "percent", "percentOffBps": 1500 },
+      "zones": [{ "quantity": 2, "familyIds": ["1"] }, { "quantity": 1, "familyIds": ["2"] }] },
+      "units": [[999, "1"], [801, "2"], [777, "1"], [555, "1"]], "sets": 1, "saving": 386 },
+    { "name": "分區 amount, overlap", "combo": { "minQuantity": 2, "scope": "targets", "familyIds": ["1", "2", "3"], "reward": { "type": "amount", "amount": "100.00" },
+      "zones": [{ "quantity": 1, "familyIds": ["1", "3"] }, { "quantity": 1, "familyIds": ["2", "3"] }] },
+      "units": [[2000, "3"], [1500, "1"], [500, "1"]], "sets": 1, "saving": 100 },
+    { "name": "任選 3 件 set price above the items", "combo": { "minQuantity": 3, "scope": "all", "familyIds": null, "reward": { "type": "set_price", "setPrice": "2000.00" } },
+      "units": [[500, "1"], [500, "2"], [500, "3"]], "sets": 1, "saving": 0 },
+    { "name": "任選 2 件 9 折, odd item left", "combo": { "minQuantity": 2, "scope": "targets", "familyIds": ["1", "2"], "reward": { "type": "percent", "percentOffBps": 1000 } },
+      "units": [[1000, "1"], [800, "2"], [500, "1"], [9999, "7"]], "sets": 1, "saving": 180 }
+  ],
+  "headlines": [
+    { "combo": { "kind": "mix_match", "minQuantity": 2, "scope": "targets", "reward": { "type": "set_price", "setPrice": "1500.00" },
+      "targets": [{ "type": "category", "id": "3", "name": "精華" }, { "type": "category", "id": "4", "name": "乳霜" }],
+      "zones": [{ "quantity": 1, "targets": [{ "type": "category", "id": "3", "name": "精華" }], "familyIds": [] }, { "quantity": 1, "targets": [{ "type": "category", "id": "4", "name": "乳霜" }], "familyIds": [] }] },
+      "headline": "「精華」1 件 + 「乳霜」1 件 NT$ 1,500", "range": "精華 + 乳霜" },
+    { "combo": { "kind": "mix_match", "minQuantity": 3, "scope": "targets", "reward": { "type": "percent", "percentOffBps": 1500 },
+      "targets": [{ "type": "tag", "id": "5", "name": "開幕首選" }],
+      "zones": [{ "quantity": 2, "targets": [{ "type": "tag", "id": "5", "name": "開幕首選" }], "familyIds": [] }, { "quantity": 1, "targets": [], "familyIds": [] }] },
+      "headline": "「開幕首選」2 件 + 「B 區」1 件 85 折", "range": "開幕首選 + B 區" },
+    { "combo": { "kind": "mix_match", "minQuantity": 2, "scope": "all", "reward": { "type": "amount", "amount": "200.00" }, "targets": [] },
+      "headline": "任選 2 件折 NT$ 200", "range": "全館一般商品" },
+    { "combo": { "kind": "mix_match", "minQuantity": 3, "scope": "targets", "reward": { "type": "percent", "percentOffBps": 1000 }, "targets": [{ "type": "category", "id": "1", "name": "精華液" }], "zones": [] },
+      "headline": "任選 3 件 9 折", "range": "精華液" },
+    { "combo": { "kind": "bundle", "setPrice": "1900.00" }, "headline": "組合價 NT$ 1,900", "range": null }
+  ]
+}

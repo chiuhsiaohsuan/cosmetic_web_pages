@@ -48,7 +48,7 @@
     <section class="items" aria-label="一般商品">
       @for (line of store.lines(); track line.skuId) {
         <article class="line" [attr.data-sku]="line.skuId">
-          <img [src]="api.image(line.imageUrl)" [alt]="line.name + ' ' + line.label" />
+          <img [src]="api.image(line.imageUrl)" [alt]="line.name + ' ' + line.label" loading="lazy" decoding="async" />
           <div class="description">
             <a [routerLink]="['/product', line.skuId]">{{ line.name }}</a>
             <p class="spec">{{ line.label || '規格暫不可用' }}</p>
@@ -106,7 +106,7 @@
       <section class="items mall-items" aria-label="點數兌換商品">
         @for (m of mall.items(); track m.skuId) {
           <article class="line" [attr.data-mall-sku]="m.skuId">
-            <img [src]="mallApi.publicImage(m.imageId)" [alt]="m.name" />
+            <img [src]="mallApi.publicImage(m.imageId)" [alt]="m.name" loading="lazy" decoding="async" />
             <div class="description">
               <a [routerLink]="['/points-mall/item', m.skuId]">{{ m.name }}</a>
               @if (m.label && m.label !== '標準') { <p class="spec">{{ m.label }}</p> }
@@ -138,7 +138,7 @@
       <section class="items service-items" aria-label="療程">
         @for (t of services.items(); track t.serviceId) {
           <article class="line">
-            <img [src]="api.image(t.imageUrl)" [alt]="t.name" />
+            <img [src]="api.image(t.imageUrl)" [alt]="t.name" loading="lazy" decoding="async" />
             <div class="description">
               <a [routerLink]="['/services', t.serviceId]">{{ t.name }}</a>
               <p class="spec">療程服務・付款核對後預約時段</p>
@@ -199,7 +199,7 @@
           @case ('mix') { <a class="go" [routerLink]="['/offers', h.action!.comboId]">去挑選 →</a> }
           @case ('bundle') { <button type="button" class="fill" (click)="fillCombo()" [disabled]="filling() || store.busy() || store.loading()">{{ filling() ? '加入中…' : '一鍵補齊' }}</button> }
         }
-        <a routerLink="/offers">看所有優惠組合 →</a>
+        @if (hasBundles()) { <a routerLink="/offers">看所有優惠組合 →</a> }
         @if (fillError()) { <span class="fill-error" role="alert">{{ fillError() }}</span> }
       </p>
     }

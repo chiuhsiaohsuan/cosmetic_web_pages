@@ -3,7 +3,8 @@ import { provideRouter } from '@angular/router';
 import { AdminLayout } from './admin-layout/admin-layout';
 import { AdminOverview } from './admin-overview';
 import { AdminReadiness } from './admin-readiness';
-import { ADMIN_GROUPS, adminContext } from './admin-navigation';
+import { ADMIN_GROUPS, SIDEBAR_SECTIONS, adminContext } from './admin-navigation';
+import { AdminTodos } from './admin-todos';
 import { POINTS_MALL_SHIPPING_UI } from '../services/points-mall-shipping';
 import { POINTS_MALL_REFUND_CASES_UI } from '../services/points-mall-refund-cases';
 import { COMMERCE_RELEASE_UI } from '../commerce/commerce-features';
@@ -140,7 +141,7 @@ describe('admin information architecture and navigation', () => {
     expect(adminContext('/admin/products/variants/7').activePath).toBe('/admin/readiness');
     expect(adminContext('/admin/products/edit/7?mode=variants').activePath).toBe('/admin/products');
     expect(adminContext('/admin/orders/add').activePath).toBe('/admin/orders');
-    expect(adminContext('/admin/points-mall/orders')).toEqual(expect.objectContaining({ group: '日常營運', label: '兌換訂單', parent: { label: '點數商城', path: '/admin/points-mall' } }));
+    expect(adminContext('/admin/points-mall/orders')).toEqual(expect.objectContaining({ group: '會員與點數', label: '兌換訂單', parent: { label: '點數商城', path: '/admin/points-mall' } }));
     expect(adminContext('/admin/products/families/7')).toEqual(expect.objectContaining({ label: '編輯商品', parent: { label: '商品與庫存', path: '/admin/products' } }));
     expect(adminContext('/admin/services/new').parent?.path).toBe('/admin/products');
     expect(adminContext('/admin/points-mall').parent).toBeUndefined();
@@ -155,16 +156,69 @@ describe('admin information architecture and navigation', () => {
       expect(await refundCaseRouteUrl(true)).toBe('/admin/points-mall/refund-cases');
     });
   });
-  it('lists every admin page in the sidebar, grouped like the overview', () => {
+  it('lists every admin page once in the sidebar, in fewer sections that fold open', () => {
+    // Every page of the overview is in exactly one sidebar section.
+    const overview = ADMIN_GROUPS.slice(1).flatMap((g) => g.items.map((i) => i.path)).sort();
+    expect(SIDEBAR_SECTIONS.flatMap((s) => s.paths).sort()).toEqual(overview);
     const f = TestBed.createComponent(AdminLayout);
     f.detectChanges();
     const links = Array.from(f.nativeElement.querySelectorAll('.admin-nav a')) as HTMLAnchorElement[];
     expect(links.map(a => a.getAttribute('href'))).toEqual([
-      '/admin/products', '/admin/orders', '/admin/payments', '/admin/refunds', '/admin/service-schedule',
-      '/admin/members', '/admin/points', '/admin/points-mall', '/admin/promotions', '/admin/coupons', '/admin/reviews',
-      '/admin/home-banners', '/admin/articles', '/admin/news', '/admin/storefront',
-      '/admin/product-categories', '/admin/shipping-methods', '/admin/notifications',
+      '/admin/orders', '/admin/payments', '/admin/refunds',
+      '/admin/products', '/admin/reviews', '/admin/product-categories',
+      '/admin/service-schedule',
+      '/admin/members', '/admin/points', '/admin/points-mall',
+      '/admin/promotions', '/admin/coupons',
+      '/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news',
+      '/admin/shipping-methods', '/admin/notifications',
     ]);
+    const titles = Array.from(f.nativeElement.querySelectorAll('.nav-section, .nav-single')).map((e) => (e as HTMLElement).textContent!.trim());
+    expect(titles).toEqual(['訂單', '商品', '療程預約', '會員與點數', '行銷', '網站內容', '設定']);
+  });
+  it('the sidebar opens the section of the page shown and folds on a click', () => {
+    const f = TestBed.createComponent(AdminLayout);
+    const c = f.componentInstance;
+    c.url.set('/admin/coupons');
+    (c as unknown as { openCurrent(): void }).openCurrent();
+    f.detectChanges();
+    const section = (label: string) => Array.from(f.nativeElement.querySelectorAll('.nav-section')).find((b) => (b as HTMLElement).textContent!.includes(label)) as HTMLButtonElement;
+    expect(section('行銷').getAttribute('aria-expanded')).toBe('true');
+    expect(section('行銷').classList).toContain('current');
+    expect(section('訂單').getAttribute('aria-expanded')).toBe('false');
+    expect((section('訂單').nextElementSibling as HTMLElement).hidden).toBe(true);
+    section('訂單').click(); f.detectChanges();
+    expect(section('訂單').getAttribute('aria-expanded')).toBe('true');
+    section('行銷').click(); f.detectChanges();
+    expect(section('行銷').getAttribute('aria-expanded')).toBe('false');
+    expect(c.context().group).toBe('行銷');
+  });
+  it('the sidebar shows waiting work beside its pages, and on a section while it is folded', () => {
+    const f = TestBed.createComponent(AdminLayout);
+    const c = f.componentInstance;
+    c.url.set('/admin/coupons');
+    (c as unknown as { openCurrent(): void }).openCurrent();
+    const todos = TestBed.inject(AdminTodos);
+    todos.todos.set([
+      { key: 'payments', label: '', path: '/admin/payments', count: 2, hint: '' },
+      { key: 'refunds', label: '', path: '/admin/refunds', count: 1, hint: '' },
+      { key: 'shipping', label: '', path: '/admin/orders', count: 0, hint: '' },
+      { key: 'reviews', label: '', path: '/admin/reviews', count: '—', hint: '' },
+      { key: 'bookings', label: '', path: '/admin/service-schedule', count: 4, hint: '' },
+    ]);
+    f.detectChanges();
+    const title = (label: string) => Array.from(f.nativeElement.querySelectorAll('.nav-section, .nav-single')).find((b) => (b as HTMLElement).textContent!.includes(label)) as HTMLElement;
+    expect(title('訂單').querySelector('.nav-count')?.textContent).toBe('3'); // folded: 2 + 1
+    expect(title('商品').querySelector('.nav-count')).toBeNull(); // '—' is not a number
+    expect(title('療程預約').querySelector('.nav-count')?.textContent).toBe('4');
+    (title('訂單') as HTMLButtonElement).click(); f.detectChanges();
+    expect(title('訂單').querySelector('.nav-count')).toBeNull(); // open: the pages carry the numbers
+    const link = f.nativeElement.querySelector('a[href="/admin/payments"]') as HTMLElement;
+    expect(link.querySelector('.nav-count')?.textContent).toBe('2');
+    expect(f.nativeElement.querySelector('a[href="/admin/orders"] .nav-count')).toBeNull(); // nothing waiting
+  });
+  it('keeps the sidebar home link and title', () => {
+    const f = TestBed.createComponent(AdminLayout);
+    f.detectChanges();
     expect(f.nativeElement.querySelector('.admin-home-link').getAttribute('href')).toBe('/admin/overview');
     expect(f.nativeElement.querySelector('.admin-sidebar h2').textContent).toContain('後台管理');
     expect(f.nativeElement.querySelector('.nav-search')).toBeNull();
@@ -185,7 +239,8 @@ describe('admin information architecture and navigation', () => {
     const side = f.nativeElement.querySelector('.admin-sidebar');
     expect(side.getAttribute('aria-modal')).toBe('true');
     const first = side.querySelector('button'),
-      last = Array.from(side.querySelectorAll('a,button,input')).at(-1) as HTMLElement;
+      // The last control that can take focus (links of a folded section are hidden).
+      last = (Array.from(side.querySelectorAll('a,button,input')) as HTMLElement[]).filter((e) => !e.closest('[hidden]')).at(-1) as HTMLElement;
     last.focus();
     const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
     last.dispatchEvent(tab);

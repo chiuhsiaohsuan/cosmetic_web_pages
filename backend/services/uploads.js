@@ -37,7 +37,10 @@ const RESIZED_OUTPUT = { jpeg: { quality: 82, mozjpeg: true }, webp: { quality: 
  * resize { width, height }: crop to that shape from the centre and shrink to at most that size (never enlarged), for
  * pictures shown at one fixed shape (小卡片 16:9). Without it the picture keeps its size, as before.
  * shrink { maxEdge }: keep the shape, shrink the longest side to at most maxEdge and save as WebP (首頁輪播大圖).
+ * Otherwise a picture wider than MAX_WIDTH is narrowed to it (same shape and format; long 商品詳情 pictures keep their
+ * full height), so a phone photo does not slow the shop down. Narrower pictures are only re-encoded, as before.
  */
+const MAX_WIDTH = 1600;
 const SHRUNK_OUTPUT = { quality: 82, effort: 5 };
 function uploader(directory, field, multiple = false, { storageRoot = root, resize = null, shrink = null } = {}) {
   const parser = multer({
@@ -95,7 +98,9 @@ function uploader(directory, field, multiple = false, { storageRoot = root, resi
               : shrink
                 ? await oriented.resize({ width: shrink.maxEdge, height: shrink.maxEdge, fit: 'inside', withoutEnlargement: true })
                     .webp(SHRUNK_OUTPUT).toBuffer()
-                : await oriented.toFormat(metadata.format).toBuffer();
+                : metadata.width > MAX_WIDTH
+                  ? await oriented.resize({ width: MAX_WIDTH, withoutEnlargement: true }).toFormat(metadata.format, RESIZED_OUTPUT[metadata.format]).toBuffer()
+                  : await oriented.toFormat(metadata.format).toBuffer();
           } catch {
             throw invalid('圖片內容無效，請使用靜態 PNG、JPEG 或 WebP（最多 1600 萬像素）');
           }
@@ -166,4 +171,12 @@ function operation(work) {
     res.status(outcome.status || 200).json(outcome.body || { message: '儲存成功' });
   };
 }
-module.exports = { root, skuPrivateRoot, resolveStored, maxBytes, uploader, operation, remove };
+/**
+ * Browser cache for a public product picture (/api/v2/catalog/assets/:id, /api/points-mall/assets/:id). An asset id
+ * always names the same file, so pages need not download it again; an hour keeps a picture of a product that was
+ * taken off sale from lingering long.
+ */
+const PUBLIC_ASSET_CACHE = 'public, max-age=3600';
+/** Uploaded files (/uploads) have random, never reused names: cached for a week. */
+const UPLOADS_MAX_AGE_MS = 7 * 86400 * 1000;
+module.exports = { root, skuPrivateRoot, resolveStored, maxBytes, uploader, operation, remove, PUBLIC_ASSET_CACHE, UPLOADS_MAX_AGE_MS };

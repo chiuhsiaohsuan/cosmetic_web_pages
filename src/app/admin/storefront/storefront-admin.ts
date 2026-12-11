@@ -11,7 +11,7 @@ import {
 } from '../../services/storefront-admin';
 import { SkuAdminApi, TaxonomyDivision } from '../../services/sku-admin';
 import { STOREFRONT_ICONS, STOREFRONT_ICON_NAMES, StorefrontIcon } from '../../shared/storefront-icons';
-import { isoToTaipeiInput, taipeiInputToIso, taipeiText } from '../../services/promotions-admin';
+import { Promotion, PromotionsAdminApi, isoToTaipeiInput, taipeiInputToIso, taipeiText } from '../../services/promotions-admin';
 import { DragOrder, moved } from '../drag-order';
 
 type Tab = 'tags' | 'catalog' | 'notices' | 'pins';
@@ -43,6 +43,7 @@ const errorText = (e: unknown, fallback: string) => (e as HttpErrorResponse)?.er
 export class StorefrontAdmin {
   private readonly api = inject(StorefrontAdminApi);
   private readonly skuAdmin = inject(SkuAdminApi);
+  private readonly promotionsApi = inject(PromotionsAdminApi);
   readonly icons = STOREFRONT_ICONS;
   readonly iconNames = STOREFRONT_ICON_NAMES;
   readonly sourceLabel = SOURCE_LABEL;
@@ -110,7 +111,7 @@ export class StorefrontAdmin {
   linksIn = (sectionId: string | null) => this.blocksOf('quick_link').filter((b) => (b.sectionId ?? null) === sectionId
     || (sectionId === null && !!b.sectionId && !this.linkSections().some((x) => x.id === b.sectionId)));
 
-  ngOnInit() { this.loadTags(); this.loadRows(); this.loadBlocks(); this.loadSections(); }
+  ngOnInit() { this.loadTags(); this.loadRows(); this.loadBlocks(); this.loadSections(); this.loadPromotionNotices(); }
   private fail(e: unknown, fallback: string) { this.error.set(errorText(e, fallback)); }
 
   // ---------- tags ----------
@@ -218,6 +219,21 @@ export class StorefrontAdmin {
       this.loadTags();
     } catch (e) { this.fail(e, '批次套用失敗'); }
     finally { this.busy.set(false); }
+  }
+
+  // ---------- 行銷活動 texts ----------
+  /**
+   * 公告列 / 側邊提示卡 texts set in 行銷活動 are shown on the storefront too (while the promotion runs). They are edited
+   * there; this page lists the running and upcoming ones so the admin sees everything the storefront shows.
+   */
+  private readonly promotions = signal<Promotion[]>([]);
+  readonly promotionBanners = computed(() => this.promotions().filter((p) => p.bannerText));
+  readonly promotionCards = computed(() => this.promotions().filter((p) => p.sideTitle || p.sideText));
+  loadPromotionNotices() {
+    this.promotionsApi.list().subscribe({
+      next: (r) => this.promotions.set((r.items ?? []).filter((p) => p.status === 'active' || p.status === 'scheduled')),
+      error: () => this.promotions.set([]),
+    });
   }
 
   // ---------- blocks ----------

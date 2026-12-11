@@ -23,6 +23,7 @@ function version(value) {
   if (!/^[1-9]\d{0,9}$/.test(String(value))) fail('請重新讀取輪播版本');
   return Number(value);
 }
+const LARGE_BYTES = 1024 * 1024;
 function present(row) {
   return {
     id: String(row.id),
@@ -47,13 +48,30 @@ function createHomeBannerRouters({ pool, verifyToken, verifyAdmin }) {
           : '輪播操作失敗，請重新讀取',
     });
   }
+  /**
+   * 後台 only: the file size of an uploaded picture saved before uploads were compressed (not WebP and over
+   * LARGE_BYTES), so the page can suggest uploading it again. Missing files are left alone.
+   */
+  async function largeBytes(image) {
+    if (/\.webp$/i.test(image)) return null;
+    const target = files.resolveStored(image);
+    if (!target) return null;
+    try {
+      const { size } = await require('node:fs/promises').stat(target);
+      return size > LARGE_BYTES ? size : null;
+    } catch {
+      return null;
+    }
+  }
   const read = (onlyActive) => async (req, res) => {
     try {
       const [rows] = await pool.query(
         `SELECT CAST(id AS CHAR) AS id,image_path,alt_text,sort_order,is_active,version FROM home_banners${onlyActive ? ' WHERE is_active=1' : ''} ORDER BY sort_order,id`,
       );
+      const items = rows.map(present);
+      if (!onlyActive) for (const item of items) item.largeBytes = await largeBytes(item.image);
       res.set('Cache-Control', 'no-store');
-      res.json({ items: rows.map(present) });
+      res.json({ items });
     } catch (e) {
       error(res, e);
     }

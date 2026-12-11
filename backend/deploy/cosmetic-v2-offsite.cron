@@ -1,0 +1,5 @@
+# /etc/cron.d/cosmetic-v2-offsite  (root:root 0644; cron.d file names must not contain a dot)
+# Daily off-site copy at 04:30, one hour after cosmetic-v2-backup (03:30). Result: tail /var/log/cosmetic-v2-offsite.log
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 4 * * * root /usr/local/sbin/cosmetic-v2-offsite >> /var/log/cosmetic-v2-offsite.log 2>&1

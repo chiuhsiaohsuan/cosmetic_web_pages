@@ -22,10 +22,10 @@ export interface BlockInput {
 /** 選購指南 section (059). */
 /** 商品排序 (060): a pinned product as the admin list shows it. */
 export interface PinRow { familyId: string; name: string; status: string; }
-export type SectionSource = 'tags' | 'division' | 'links';
+export type SectionSource = 'tags' | 'division' | 'links' | 'mixes';
 export interface CatalogSectionRow { id: string; title: string; source: SectionSource; divisionId: string | null; sortOrder: number; startOpen: boolean; active: boolean; version: string; }
 export interface SectionInput { title: string; source: SectionSource; divisionId: string | null; sortOrder: number; startOpen: boolean; active: boolean; }
-export const SOURCE_LABEL: Record<SectionSource, string> = { tags: '精選商品標籤', division: '事業部的商品分類', links: '自訂連結' };
+export const SOURCE_LABEL: Record<SectionSource, string> = { tags: '精選商品標籤', division: '事業部的商品分類', links: '自訂連結', mixes: '進行中的搭配優惠' };
 
 /** Colours in the order the admin sees them (schema 057). */
 export const TONE_LABEL: Record<TagTone, string> = {

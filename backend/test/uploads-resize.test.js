@@ -44,3 +44,12 @@ test('a small picture is not enlarged, and uploads without resize keep their siz
   const plain = await upload({}, await picture(1200, 1200));
   assert.deepEqual([plain.width, plain.height], [1200, 1200]);
 });
+
+test('a photo wider than 1600px is narrowed to 1600, keeping its shape and format; a long 詳情 picture keeps its height', async () => {
+  const photo = await upload({}, await picture(4000, 3000, 'jpeg'), 'image/jpeg');
+  assert.deepEqual([photo.width, photo.height, photo.format], [1600, 1200, 'jpeg']);
+  const long = await upload({}, await picture(800, 6000));
+  assert.deepEqual([long.width, long.height, long.format], [800, 6000, 'png'], 'narrow pictures are not shrunk by height');
+  const wideLong = await upload({}, await picture(2000, 7000));
+  assert.deepEqual([wideLong.width, wideLong.height], [1600, 5600]);
+});

@@ -24,12 +24,31 @@ describe('後台 › 前台展示', () => {
     http.expectOne((r) => r.url.endsWith('/storefront/product-tags')).flush({ total: 1, items: [{ familyId: '7', name: 'PDRN 精華', status: 'active', tagIds: ['1'], displayTagId: '1' }] });
     http.expectOne((r) => r.url.endsWith('/storefront/blocks')).flush({ items: [] });
     http.expectOne((r) => r.url.endsWith('/storefront/catalog-sections')).flush({ items: sections });
+    http.expectOne((r) => r.url.endsWith('/admin/promotions')).flush({ items: promotions });
     http.expectOne((r) => r.url.endsWith('/taxonomy')).flush({ divisions: [{ id: '2', code: 'beauty', name: '美妝', sort_order: 1, is_active: true, show_in_nav: true, version: '1' }], groups: [], categories: [] });
     f.detectChanges();
     return f;
   }
   let sections: object[] = [];
-  beforeEach(() => { sections = []; });
+  let promotions: object[] = [];
+  beforeEach(() => { sections = []; promotions = []; });
+
+  it('公告列與小卡片 also lists the texts set in 行銷活動 (running or upcoming), edited there', () => {
+    const p = (over: object) => ({ id: '1', name: '開幕慶', campaignTag: '開幕慶', bannerText: '', sideTitle: '', sideText: '', status: 'active', startsAt: '2026-12-09T16:00:00.000Z', endsAt: '2026-12-31T15:59:00.000Z', ...over });
+    promotions = [p({ bannerText: '開幕慶全館 9 折' }), p({ id: '2', name: '聖誕', sideTitle: '聖誕滿額禮', sideText: '滿 NT$ 2,000 送小樣', status: 'scheduled' }),
+      p({ id: '3', name: '舊活動', bannerText: '已結束的公告', status: 'ended' }), p({ id: '4', name: '停用', sideTitle: '停用的卡', status: 'disabled' })];
+    const f = open();
+    f.componentInstance.tab.set('notices'); f.detectChanges();
+    const boxes = f.nativeElement.querySelectorAll('.promo-notices');
+    expect(boxes.length).toBe(2);
+    expect(boxes[0].textContent).toContain('開幕慶全館 9 折');
+    expect(boxes[0].textContent).toContain('顯示中');
+    expect(boxes[1].textContent).toContain('聖誕滿額禮');
+    expect(boxes[1].textContent).toContain('未開始');
+    expect(f.nativeElement.textContent).not.toContain('已結束的公告');
+    expect(f.nativeElement.textContent).not.toContain('停用的卡');
+    expect(boxes[0].querySelector('a').getAttribute('href')).toBe('/admin/promotions');
+  });
 
   it('商品排序: pinned products move by drag or ↑↓ and are added or removed; every change saves the whole list, one save at a time', async () => {
     const f = open(), c = f.componentInstance;
@@ -274,11 +293,13 @@ describe('快速選購 and storefront links', () => {
     expect(titles(f.nativeElement)).toEqual(['精選', '美妝', '更多']);
   });
 
-  it('自動目錄 lists 優惠組合 first while a combo runs; a section folds when its title is clicked', async () => {
+  it('自動目錄 lists 優惠組合 first while a 組合價 runs, 搭配優惠 in their own section; a section folds when its title is clicked', async () => {
     const f = guide({ tags: [{ id: '1', name: '開幕首選', tone: 'gold' }], banners: [], sideCards: [], links: [] },
-      [{ id: '7', name: '精華任選', kind: 'mix_match', membersOnly: false, badgeText: '', endsAt: '2026-12-31T15:59:00.000Z', minQuantity: 2, scope: 'all', familyIds: null, reward: { type: 'set_price', setPrice: '1500.00' }, targets: [] }]);
+      [{ id: '7', name: '精華任選', kind: 'mix_match', membersOnly: false, badgeText: '', endsAt: '2026-12-31T15:59:00.000Z', minQuantity: 2, scope: 'all', familyIds: null, reward: { type: 'set_price', setPrice: '1500.00' }, targets: [] },
+        { id: '8', name: '玫瑰雙入組', kind: 'bundle', membersOnly: false, badgeText: '', endsAt: '2026-12-31T15:59:00.000Z', setPrice: '1900.00', regularTotal: '2160.00',
+          items: [{ skuId: '1', familyId: '1', familyName: '玫瑰精華', slug: '', label: '', quantity: 2, regularPrice: '1080.00', memberPrice: null }] }]);
     await f.whenStable(); f.detectChanges();
-    expect(links(f.nativeElement).slice(0, 2)).toEqual([['優惠組合', '/offers'], ['開幕首選', '/products?tag=1']]);
+    expect(links(f.nativeElement).slice(0, 3)).toEqual([['優惠組合', '/offers'], ['開幕首選', '/products?tag=1'], ['精華任選', '/offers/7']]);
     const fold: HTMLButtonElement = f.nativeElement.querySelector('.guide .fold');
     expect(fold.getAttribute('aria-expanded')).toBe('true');
     fold.click(); f.detectChanges();

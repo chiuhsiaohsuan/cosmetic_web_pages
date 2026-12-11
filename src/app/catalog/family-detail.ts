@@ -40,6 +40,9 @@ export class FamilyDetail {
   /** 優惠組合 this product belongs to (組合價 sets and 搭配優惠 covering it); read once per product. */
   private readonly combosApi = inject(PromotionCombosApi);
   readonly combos = signal<ComboOffer[]>([]);
+  /** Shown in two sections, like the 優惠組合 page: 組合價 first, then 搭配優惠. */
+  readonly bundles = computed(() => this.combos().filter((c) => c.kind === 'bundle'));
+  readonly mixes = computed(() => this.combos().filter((c) => c.kind === 'mix_match'));
   private combosFor = '';
   private readonly loadCombos = effect(() => {
     const id = this.family()?.familyId ?? '';

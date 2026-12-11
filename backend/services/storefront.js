@@ -10,7 +10,7 @@ const MAX_TAGS_PER_PRODUCT = 10;
 const ICONS = ['chat', 'truck', 'gift', 'leaf', 'flower', 'sparkle', 'drop', 'clock', 'calendar', 'phone', 'mail', 'pin', 'store', 'tag', 'percent',
   'heart', 'star', 'shield', 'box', 'cup'];
 const IMAGE = /^storefront\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
-const SOURCES = ['tags', 'division', 'links'];
+const SOURCES = ['tags', 'division', 'links', 'mixes']; // mixes: the running 搭配優惠 (065)
 const MAX_SECTIONS = 30;
 const fsp = require('node:fs/promises');
 const uploads = require('./uploads');
@@ -280,6 +280,14 @@ async function listSections(c) {
   const [rows] = await c.query(`SELECT ${SECTION_COLUMNS} FROM storefront_catalog_sections ORDER BY sort_order,id`);
   return rows.map(toSection);
 }
+/** 065 lets a section list the running 搭配優惠 (source 'mixes'). Probed once it is there. */
+let mixesReady = false;
+async function hasMixesSource(c) {
+  if (mixesReady) return true;
+  const [[r]] = await c.query("SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='storefront_catalog_sections' AND COLUMN_NAME='source'");
+  mixesReady = !!r && String(r.t).includes("'mixes'");
+  return mixesReady;
+}
 async function sectionInput(c, body, update) {
   fields(body, ['title', 'source', 'divisionId', 'sortOrder', 'startOpen', 'active', ...(update ? ['expectedVersion'] : [])]);
   if (!SOURCES.includes(body.source)) invalid('請選擇區塊內容');
@@ -291,6 +299,7 @@ async function sectionInput(c, body, update) {
     if (!d) invalid('找不到這個事業部');
     s.divisionId = body.divisionId;
   }
+  if (s.source === 'mixes' && !(await hasMixesSource(c))) fail('STOREFRONT_SCHEMA_MISSING', '資料庫尚未套用 065（選購指南的搭配優惠區塊）', 503);
   return s;
 }
 async function createSection(c, body) {
@@ -352,7 +361,7 @@ async function customizeCatalog(pool) {
     const [[{ n }]] = await c.query('SELECT COUNT(*) AS n FROM storefront_catalog_sections FOR UPDATE');
     if (Number(n) > 0) fail('STOREFRONT_CATALOG_CUSTOM', '選購指南已是自訂目錄，請重新整理', 409);
     const [divisions] = await c.query("SELECT CAST(id AS CHAR) AS id,name FROM business_divisions WHERE code<>'treatment' AND is_active=1 ORDER BY sort_order,id");
-    const rows = [['精選', 'tags', null], ...divisions.map((d) => [String(d.name).slice(0, 20), 'division', d.id]), ['更多', 'links', null]];
+    const rows = [['精選', 'tags', null], ...((await hasMixesSource(c)) ? [['搭配優惠', 'mixes', null]] : []), ...divisions.map((d) => [String(d.name).slice(0, 20), 'division', d.id]), ['更多', 'links', null]];
     for (const [i, [title, source, divisionId]] of rows.entries())
       await c.query(`INSERT INTO storefront_catalog_sections(title,source,division_id,sort_order,start_open,is_active,version,created_at,updated_at)
 VALUES(?,?,?,?,1,1,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [title, source, divisionId, (i + 1) * 10]);
@@ -467,5 +476,6 @@ async function sweepImages(c, { dir, remove, now = Date.now(), minAgeMs = SWEEP_
   return old;
 }
 
-module.exports = { listPins, setPins, MAX_PINS, sweepImages, SWEEP_MIN_AGE_MS, listTags, createTag, updateTag, listProductTags, setProductTags, bulkProductTag, listBlocks, createBlock, updateBlock, deleteBlock, publicContent, tagsForFamilies,
+const _reset = () => { mixesReady = false; };
+module.exports = { _reset, listPins, setPins, MAX_PINS, sweepImages, SWEEP_MIN_AGE_MS, listTags, createTag, updateTag, listProductTags, setProductTags, bulkProductTag, listBlocks, createBlock, updateBlock, deleteBlock, publicContent, tagsForFamilies,
   listSections, createSection, updateSection, deleteSection, orderSections, customizeCatalog, resetCatalog, TONES, SHAPES, PLACEMENTS, ICONS };

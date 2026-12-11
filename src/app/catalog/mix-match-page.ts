@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { CartService } from '../services/cart';
-import { PromotionCombosApi, comboHeadline, comboRange, mixEstimate } from '../shared/promotion-combos';
+import { PromotionCombosApi, comboHeadline, comboRange, comboSetText, mixEstimate, zoneName } from '../shared/promotion-combos';
 import { viewerPrice } from '../shared/promotion-price';
 import { CatalogApi, PublicFamily, PublicSku } from './catalog-api';
 import { SkuCartStore } from './sku-cart';
@@ -25,11 +25,11 @@ interface Pick { family: PublicFamily; sku: PublicSku; quantity: number; }
   imports: [RouterLink, DatePipe, ShareButtons],
   template: `
     <section class="mix">
-      <a class="back" routerLink="/offers">← 所有優惠組合</a>
+      <a class="back" routerLink="/products">← 回到商品列表</a>
       @if (combos() === null) {
         <p class="state" role="status">正在載入優惠…</p>
       } @else if (!combo()) {
-        <p class="state">這個優惠已結束或不存在。<a routerLink="/offers">看其他優惠組合 →</a></p>
+        <p class="state">這個優惠已結束或不存在。<a routerLink="/products">逛逛全部商品 →</a></p>
       } @else {
         @let c = combo()!;
         <header>
@@ -42,13 +42,18 @@ interface Pick { family: PublicFamily; sku: PublicSku; quantity: number; }
         </header>
 
         @if (error()) { <p class="state" role="alert">{{ error() }} <button type="button" class="link" (click)="load(1)">重新讀取</button></p> }
+        @for (g of groups(); track g.key) {
+        @if (g.title) {
+          <h2 class="group">{{ g.title }}<small>每組挑 {{ g.quantity }} 件・已選 {{ g.have }} 件</small></h2>
+        }
         <div class="grid">
-          @for (f of products(); track f.familyId) {
+          @for (f of g.items; track f.familyId) {
             @let s = chosen(f);
             <article class="item" [class.picked]="familyCount(f) > 0">
               <a class="pic" [routerLink]="['/products/family', f.familyId]"><img [src]="catalog.image(s?.imageUrl || f.imageUrl)" [alt]="f.name" loading="lazy" width="240" height="240" /></a>
               <div class="body">
                 <h2><a [routerLink]="['/products/family', f.familyId]">{{ f.name }}</a></h2>
+                @if (alsoIn(f.familyId, g.zone); as z) { <p class="zone">{{ z }}</p> }
                 @if (f.skus.length > 1) {
                   <div class="opts" role="group" [attr.aria-label]="f.name + ' 規格'">
                     @for (o of f.skus; track o.skuId) {
@@ -76,9 +81,10 @@ interface Pick { family: PublicFamily; sku: PublicSku; quantity: number; }
               </div>
             </article>
           } @empty {
-            @if (!loading() && !error()) { <p class="state">目前沒有可選購的商品。</p> }
+            @if (!loading() && !error()) { <p class="state">{{ g.title ? '這一區目前沒有可選購的商品。' : '目前沒有可選購的商品。' }}</p> }
           }
         </div>
+        }
         @if (loading()) { <p class="state" role="status">正在載入商品…</p> }
         @if (!loading() && products().length < total()) {
           <div class="more"><button type="button" class="ghost" (click)="load(page() + 1)">載入更多商品（{{ products().length }} / {{ total() }}）</button></div>
@@ -86,16 +92,22 @@ interface Pick { family: PublicFamily; sku: PublicSku; quantity: number; }
 
         <aside class="bar" aria-label="已選商品">
           <div class="progress">
-            <div class="dots" aria-hidden="true">
-              @for (d of dots(); track $index) { <span [class.on]="d"></span> }
-            </div>
+            @if (zoneProgress().length) {
+              <div class="zone-progress" aria-hidden="true">
+                @for (z of zoneProgress(); track $index) { <span [class.on]="z.have >= z.need">{{ z.name }} {{ z.have }}/{{ z.need }}</span> }
+              </div>
+            } @else {
+              <div class="dots" aria-hidden="true">
+                @for (d of dots(); track $index) { <span [class.on]="d"></span> }
+              </div>
+            }
             <p class="count" role="status">
               已選 <strong>{{ estimate().count }}</strong> 件@if (estimate().sets) {，可組成 <strong>{{ estimate().sets }}</strong> 組}
               @if (ineligible()) {<small>（另有 {{ ineligible() }} 件特價商品不計入）</small>}
             </p>
             <p class="hint">
               @if (estimate().sets) { 預估可省 <strong>{{ nt(estimate().saving) }}</strong>@if (estimate().missing < c.minQuantity!) {・再選 {{ estimate().missing }} 件可再成一組} }
-              @else { 再選 {{ estimate().missing }} 件即享{{ headline() }} }
+              @else { 再選{{ zoneLack() || ' ' + estimate().missing + ' 件' }}即享{{ headline() }} }
             </p>
           </div>
           <div class="actions">
@@ -141,6 +153,7 @@ interface Pick { family: PublicFamily; sku: PublicSku; quantity: number; }
     .price s { color: #8a8f86; font-size: 13px; }
     .price small { color: var(--color-brand-strong, #2f5a3c); font-size: 12px; }
     .off { margin: 0; color: #8a5a12; font-size: 13px; }
+    .zone { justify-self: start; margin: 0; padding: 1px 10px; border-radius: 999px; background: var(--promo-gold-soft, #f8efd9); color: var(--promo-gold-ink, #6b5213); font-size: 12px; }
     .stepper { display: inline-flex; align-items: center; justify-self: start; border: 1px solid #d6ddd1; border-radius: 999px; }
     .stepper button { width: 40px; height: 38px; border: 0; background: none; color: var(--color-brand-strong, #2f5a3c); font-size: 18px; cursor: pointer; }
     .stepper button:disabled { color: #c3c9bf; cursor: default; }
@@ -154,6 +167,12 @@ interface Pick { family: PublicFamily; sku: PublicSku; quantity: number; }
       box-shadow: 0 10px 32px rgba(40, 60, 45, .16); transform: translateX(-50%); }
     .progress { display: grid; gap: 4px; min-width: 0; }
     .dots { display: flex; gap: 6px; }
+    .zone-progress { display: flex; flex-wrap: wrap; gap: 6px; }
+    .zone-progress span { padding: 1px 10px; border: 1px solid var(--color-brand, #405e48); border-radius: 999px; color: var(--color-brand-strong, #2f5a3c); font-size: 12px; }
+    .zone-progress span.on { background: var(--color-brand, #405e48); color: #fff; }
+    h2.group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 28px 0 14px; padding-bottom: 8px; border-bottom: 1px solid #e6e1d4; color: var(--color-ink, #22302a); font-size: 19px; font-weight: 600; }
+    h2.group:first-of-type { margin-top: 0; }
+    h2.group small { color: #5f6b5c; font-size: 13px; font-weight: 400; }
     .dots span { width: 12px; height: 12px; border: 1.5px solid var(--color-brand, #405e48); border-radius: 50%; }
     .dots span.on { background: var(--color-brand, #405e48); }
     .count, .hint { margin: 0; color: #4a5547; font-size: 14px; }
@@ -192,6 +211,40 @@ export class MixMatchPage {
   readonly combo = computed(() => this.combos()?.find((c) => c.id === this.id() && c.kind === 'mix_match') ?? null);
   readonly headline = computed(() => (this.combo() ? comboHeadline(this.combo()!) : ''));
   readonly range = computed(() => (this.combo() ? comboRange(this.combo()!) : ''));
+  /**
+   * 分區搭配: the products 區 by 區 (a product in several 區 is listed under the first; its card names the others), with
+   * how many items each 區 needs per set and how many are picked. Not zoned: one group without a title.
+   */
+  readonly groups = computed(() => {
+    const c = this.combo(), list = this.products();
+    if (!c?.zones?.length) return [{ key: 'all', title: '', quantity: 0, have: 0, zone: -1, items: list }];
+    const placed = new Set<string>();
+    const out = c.zones.map((z, k) => {
+      const items = list.filter((f) => z.familyIds.includes(f.familyId) && !placed.has(f.familyId));
+      items.forEach((f) => placed.add(f.familyId));
+      return { key: 'z' + k, title: zoneName(c, k), quantity: z.quantity, have: this.counted().filter((u) => z.familyIds.includes(u.familyId)).length, zone: k, items };
+    });
+    const rest = list.filter((f) => !placed.has(f.familyId));
+    return rest.length ? [...out, { key: 'rest', title: '其他商品', quantity: 0, have: 0, zone: -1, items: rest }] : out;
+  });
+  /** 分區搭配: the other 區 a product also counts for, e.g. 「也可算在：乳霜」. */
+  alsoIn(familyId: string, zone: number) {
+    const c = this.combo();
+    const names = (c?.zones ?? []).flatMap((z, k) => (k !== zone && z.familyIds.includes(familyId) ? [zoneName(c!, k)] : []));
+    return names.length ? (zone < 0 ? '屬於：' : '也可算在：') + names.join('、') : '';
+  }
+  /**
+   * 分區搭配 progress: 「精華 1/1」「乳霜 0/1」 (an item in two 區 counts toward both). Whole sets show full; once a 區 has
+   * more than the sets use, it shows the way to the next set.
+   */
+  readonly zoneProgress = computed(() => {
+    const c = this.combo(), sets = this.estimate().sets;
+    const zones = (c?.zones ?? []).map((z, k) => ({ name: zoneName(c!, k), q: z.quantity, count: this.counted().filter((u) => z.familyIds.includes(u.familyId)).length }));
+    const target = !sets || zones.some((z) => z.count > z.q * sets) ? sets + 1 : sets;
+    return zones.map((z) => ({ name: z.name, need: z.q * target, have: Math.min(z.q * target, z.count) }));
+  });
+  /** What the next set still lacks, 區 by 區: 「「乳霜」1 件」. */
+  readonly zoneLack = computed(() => this.zoneProgress().filter((z) => z.have < z.need).map((z) => `「${z.name}」${z.need - z.have} 件`).join('、'));
 
   readonly products = signal<PublicFamily[]>([]);
   readonly total = signal(0);
@@ -214,7 +267,7 @@ export class MixMatchPage {
       if (!c) return;
       const image = first?.imageUrl && /^\/api\/v2\/catalog\/assets\/[1-9]\d{0,19}$/.test(first.imageUrl) ? this.catalog.image(first.imageUrl) : undefined;
       this.setMeta({ title: c.name, path: '/offers/' + c.id, image,
-        description: `${comboHeadline(c)}（${comboRange(c)}）。挑選符合的商品，每 ${c.minQuantity} 件自動成一組，結帳時折抵。` });
+        description: `${comboHeadline(c)}（${comboRange(c)}）。挑選符合的商品，${comboSetText(c)}自動成一組，結帳時折抵。` });
     });
     // A new promotion id (or the first) starts over.
     inject(ActivatedRoute).paramMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
@@ -252,17 +305,19 @@ export class MixMatchPage {
   }
 
   readonly pickCount = computed(() => [...this.picks().values()].reduce((n, p) => n + p.quantity, 0));
-  /** Unit prices of the picked items that count (特價 items do not). */
-  private readonly units = computed(() => [...this.picks().values()].flatMap((p) => {
+  /** Unit prices (and products, for 分區) of the picked items that count (特價 items do not). */
+  private readonly counted = computed(() => [...this.picks().values()].flatMap((p) => {
     const v = this.price(p.sku);
-    return v.source === 'promotion' ? [] : Array<number>(p.quantity).fill(v.unit);
+    return v.source === 'promotion' ? [] : Array.from({ length: p.quantity }, () => ({ unit: v.unit, familyId: p.family.familyId }));
   }));
-  readonly ineligible = computed(() => this.pickCount() - this.units().length);
-  readonly estimate = computed(() => (this.combo() ? mixEstimate(this.combo()!, this.units()) : { count: 0, sets: 0, missing: 0, saving: 0 }));
+  readonly ineligible = computed(() => this.pickCount() - this.counted().length);
+  readonly estimate = computed(() => (this.combo()
+    ? mixEstimate(this.combo()!, this.counted().map((x) => x.unit), this.counted().map((x) => x.familyId)) : { count: 0, sets: 0, missing: 0, saving: 0 }));
   /** One dot per item of the set being filled (all filled when the picks make whole sets). */
   readonly dots = computed(() => {
     const n = this.combo()?.minQuantity ?? 0, e = this.estimate();
-    const inSet = e.count && e.count % n === 0 ? n : e.count % n;
+    const inSet = this.combo()?.zones?.length ? (e.sets && e.missing >= n ? n : Math.max(0, n - e.missing))
+      : e.count && e.count % n === 0 ? n : e.count % n;
     return Array.from({ length: n }, (_, i) => i < inSet);
   });
 

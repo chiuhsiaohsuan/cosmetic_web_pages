@@ -87,7 +87,8 @@
                     <img
                         [src]="catalogImage(family.imageUrl)"
                         [alt]="family.name"
-                        loading="lazy">
+                        loading="lazy"
+                        decoding="async">
 
                     @if (promo(family); as pr) {
                         <span class="promo-off promo-stamp">{{ pr.membersOnly ? '會員 ' : '' }}{{ pr.percentOff }}%OFF</span>
@@ -132,7 +133,9 @@
 
                     <img
                         [src]="productService.getImageUrl(product.image)"
-                        [alt]="product.name">
+                        [alt]="product.name"
+                        loading="lazy"
+                        decoding="async">
 
                     <span class="product-view">
                         查看商品

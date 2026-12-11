@@ -101,6 +101,7 @@ function createPublicCatalogRouter({
       const stored = await snapshot((c) => R.publicAsset(c, req.params.assetId)),
         file = files.resolveStored(stored, files.skuPrivateRoot);
       if (!file) return res.status(404).json({ code: 'SKU_ASSET_NOT_PUBLIC' });
+      res.set('Cache-Control', files.PUBLIC_ASSET_CACHE);
       res.sendFile(file, (e) => {
         if (e && !res.headersSent) res.status(404).json({ code: 'SKU_ASSET_NOT_PUBLIC' });
       });

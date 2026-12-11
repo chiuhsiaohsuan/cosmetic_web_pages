@@ -19,14 +19,14 @@ export interface AppliedCoupon { couponId: string; memberCouponId: string | null
 export type CouponKind = 'code' | 'member';
 export type AutoIssue = 'none' | 'birthday' | 'first_order';
 export interface AdminCoupon extends CouponTerms {
-  id: string; name: string; kind: CouponKind; code: string | null; autoIssue: AutoIssue; audience: 'all' | 'members';
+  id: string; name: string; campaignTag: string; kind: CouponKind; code: string | null; autoIssue: AutoIssue; audience: 'all' | 'members';
   validDays: number | null; totalLimit: number | null; perBuyerLimit: number | null; startsAt: string; endsAt: string;
   isEnabled: boolean; version: string; used: number; issued: number;
   /** 未取消訂單的成效：筆數、折抵（含免運）與訂單金額，皆為整數元。 */
   orders: number; discountTotal: number; salesTotal: number;
 }
 export interface CouponInput {
-  kind: CouponKind; name: string; code?: string; audience?: 'all' | 'members'; autoIssue?: AutoIssue; discountType: DiscountType;
+  kind: CouponKind; name: string; campaignTag?: string; code?: string; audience?: 'all' | 'members'; autoIssue?: AutoIssue; discountType: DiscountType;
   amountOff?: number | null; percentOff?: number | null; maxDiscount?: number | null; minAmount?: number | null;
   validDays?: number | null; totalLimit?: number | null; perBuyerLimit?: number | null; startsAt: string; endsAt: string; isEnabled: boolean; version?: string;
 }
@@ -61,6 +61,8 @@ export class CouponsApi {
   adminList() { return this.http.get<{ items: AdminCoupon[] }>(`${this.base}/admin/coupons`); }
   create(v: CouponInput) { return this.http.post<{ id: string }>(`${this.base}/admin/coupons`, v); }
   update(id: string, v: CouponInput) { return this.http.put<{ id: string }>(`${this.base}/admin/coupons/${id}`, v); }
+  /** Deletes a switched-off coupon (064); its record stays for orders and given coupons, and is no longer listed. */
+  remove(id: string, version: string) { return this.http.delete<{ deleted: true }>(`${this.base}/admin/coupons/${id}`, { params: { version } }); }
   issue(id: string, emails: string, batchId: string) { return this.http.post<IssueResult>(`${this.base}/admin/coupons/${id}/issue`, { emails, batchId }); }
   usage(id: string, page: number) { return this.http.get<CouponUsage>(`${this.base}/admin/coupons/${id}/usage`, { params: { page } }); }
 }

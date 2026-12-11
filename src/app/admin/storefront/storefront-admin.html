@@ -166,7 +166,8 @@
             <button type="button" class="admin-action-create" (click)="customize()" [disabled]="busy()">改為自訂目錄</button>
           </header>
           <ol class="catalog-order">
-            <li><strong>精選</strong>：「優惠組合」（有進行中的組合時）與勾選「列入前台選購指南」且有上架商品的標籤 · 目前 {{ tags().filter(t => t.active && t.showInNav).length }} 個標籤</li>
+            <li><strong>精選</strong>：「優惠組合」（有進行中的組合價時）與勾選「列入前台選購指南」且有上架商品的標籤 · 目前 {{ tags().filter(t => t.active && t.showInNav).length }} 個標籤</li>
+            <li><strong>搭配優惠</strong>：每個進行中的搭配優惠一個連結，連到它的選購頁，最後是「全部活動」（活動專區頁）；都沒有時不顯示。想改成「活動專區」等名稱，請改為自訂目錄。</li>
             <li><strong>各事業部的商品分類</strong>：依 <a routerLink="/admin/product-categories">商品分類</a> 頁的「顯示於導覽」設定</li>
             <li><strong>更多</strong>：下方的自訂連結（例如 Blog、肌膚檢測、療程預約）</li>
           </ol>
@@ -185,7 +186,7 @@
           @if (sectionDraft; as d) {
             <form class="editor" (ngSubmit)="saveSection()">
               <div class="grid">
-                <label><span class="field-label">區塊標題（20 字內）<span class="req" aria-hidden="true">*</span></span><input name="sectionTitle" [(ngModel)]="d.title" maxlength="20" placeholder="例如：精選、送禮推薦" required /></label>
+                <label><span class="field-label">區塊標題（20 字內）<span class="req" aria-hidden="true">*</span></span><input name="sectionTitle" [(ngModel)]="d.title" maxlength="20" placeholder="例如：精選、送禮推薦、活動專區" required /></label>
                 <label><span class="field-label">內容</span>
                   <select name="sectionSource" [(ngModel)]="d.source">@for (x of sources; track x) { <option [value]="x">{{ sourceLabel[x] }}</option> }</select>
                 </label>
@@ -199,6 +200,7 @@
               <p class="hint">@switch (d.source) {
                 @case ('tags') { 列出「商品標籤」分頁中勾選「列入前台選購指南」且有上架商品的標籤。 }
                 @case ('division') { 列出該事業部在「商品分類」頁設為「顯示於導覽」的分類。 }
+                @case ('mixes') { 自動列出進行中的搭配優惠，每個活動一個連結，連到它的選購頁，最後是「全部活動」，連到集中顯示搭配優惠、滿額優惠和點數活動的頁面（/events）。這個標題也會是那一頁的名稱，例如「活動專區」。都沒有進行中的活動時不顯示。 }
                 @default { 存檔後，在下方「自訂連結」新增連結時選擇這個區塊。 }
               }</p>
               <div class="checks">
@@ -248,7 +250,7 @@
         @if (blockDraft?.placement === 'quick_link') { <ng-container *ngTemplateOutlet="blockForm" /> }
         <ng-container *ngTemplateOutlet="blockTable; context: { $implicit: 'quick_link' }" />
       </section>
-      <p class="hint padded">寬螢幕顯示為商品列表左側的「選購指南」（跟著捲動，區塊可收合）；較窄的螢幕在商品上方顯示一排文字連結。「優惠組合」連結只在有進行中的組合時顯示。</p>
+      <p class="hint padded">寬螢幕顯示為商品列表左側的「選購指南」（跟著捲動，區塊可收合）；較窄的螢幕在商品上方顯示一排文字連結。「優惠組合」連結只在有進行中的組合價時顯示。</p>
     }
 
     @case ('notices') {
@@ -260,6 +262,7 @@
         <p class="hint">顯示在每一頁導覽列下方的淡綠細條；多則會每 6 秒淡入切換。進行中的行銷活動若有設定公告文字，也會一起輪播。</p>
         @if (blockDraft?.placement === 'banner') { <ng-container *ngTemplateOutlet="blockForm" /> }
         <ng-container *ngTemplateOutlet="blockTable; context: { $implicit: 'banner' }" />
+        <ng-container *ngTemplateOutlet="promotionNotices; context: { $implicit: promotionBanners(), card: false }" />
       </section>
       <section class="admin-list-card">
         <header class="admin-list-header">
@@ -269,6 +272,7 @@
         <p class="hint">收在畫面右側邊緣的「活動・服務」書籤裡，訪客點開才會滑出，不會遮住頁面。例如：LINE 客服、配送說明、滿額免運。每張卡片可選一個圖示，或上傳一張圖片。</p>
         @if (blockDraft?.placement === 'side_card') { <ng-container *ngTemplateOutlet="blockForm" /> }
         <ng-container *ngTemplateOutlet="blockTable; context: { $implicit: 'side_card' }" />
+        <ng-container *ngTemplateOutlet="promotionNotices; context: { $implicit: promotionCards(), card: true }" />
       </section>
     }
     @case ('pins') {
@@ -331,6 +335,29 @@
     }
   }
 </section>
+
+<ng-template #promotionNotices let-items let-card="card">
+  @if (items.length) {
+    <div class="promo-notices">
+      <h3>來自行銷活動 <small>（活動進行期間自動顯示，請到 <a routerLink="/admin/promotions">行銷活動</a> 編輯）</small></h3>
+      <div class="admin-table-scroll">
+        <table>
+          <thead><tr><th>內容</th><th>活動</th><th>期間（台北）</th><th>狀態</th></tr></thead>
+          <tbody>
+            @for (p of items; track p.id) {
+              <tr>
+                <td>@if (card) { <strong>{{ p.sideTitle }}</strong>@if (p.sideText) {<small>{{ p.sideText }}</small>} } @else { {{ p.bannerText }} }</td>
+                <td>{{ p.name }}@if (p.campaignTag) {<small>{{ p.campaignTag }}</small>}</td>
+                <td class="when">{{ when(p.startsAt) }}<br />～ {{ when(p.endsAt) }}</td>
+                <td><span class="admin-status" [attr.data-state]="p.status === 'active' ? 'active' : 'draft'">{{ p.status === 'active' ? '顯示中' : '未開始' }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</ng-template>
 
 <ng-template #blockTable let-placement>
   <div class="admin-table-scroll">

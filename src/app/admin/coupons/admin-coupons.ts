@@ -1,9 +1,10 @@
+import { dialogs } from '../../shared/dialog';
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { fadingNotice } from '../admin-notice';
-import { isoToTaipeiInput, taipeiText } from '../../services/promotions-admin';
+import { PromotionsAdminApi, isoToTaipeiInput, taipeiText } from '../../services/promotions-admin';
 import {
   AUTO_LABEL, AdminCoupon, AutoIssue, CouponInput, CouponKind, CouponUsage, CouponsApi, DiscountType, IssueResult, couponTerms,
 } from '../../services/coupons';
@@ -11,7 +12,7 @@ import {
 type Status = 'active' | 'scheduled' | 'ended' | 'disabled';
 const STATUS_LABEL: Record<Status, string> = { active: '進行中', scheduled: '未開始', ended: '已結束', disabled: '已停用' };
 interface Draft {
-  id: string | null; version: string | null; kind: CouponKind; name: string; code: string; audience: 'all' | 'members'; autoIssue: AutoIssue;
+  id: string | null; version: string | null; kind: CouponKind; name: string; campaignTag: string; code: string; audience: 'all' | 'members'; autoIssue: AutoIssue;
   discountType: DiscountType; amountOff: number | null; zhe: number | null; maxDiscount: number | null; minAmount: number | null;
   validDays: number | null; totalLimit: number | null; perBuyerLimit: number | null; starts: string; ends: string; enabled: boolean;
 }
@@ -19,7 +20,7 @@ const DAY = 86400e3;
 const day = (offset: number) => isoToTaipeiInput(new Date(Date.now() + offset * DAY).toISOString()).slice(0, 10);
 function blank(kind: CouponKind): Draft {
   return {
-    id: null, version: null, kind, name: '', code: '', audience: 'all', autoIssue: 'none', discountType: 'amount', amountOff: 100, zhe: 90,
+    id: null, version: null, kind, name: '', campaignTag: '', code: '', audience: 'all', autoIssue: 'none', discountType: 'amount', amountOff: 100, zhe: 90,
     maxDiscount: null, minAmount: null, validDays: kind === 'member' ? 30 : null, totalLimit: null, perBuyerLimit: kind === 'code' ? 1 : null,
     starts: `${day(0)}T00:00`, ends: `${day(kind === 'member' ? 365 : 30)}T23:59`, enabled: true,
   };
@@ -30,7 +31,7 @@ const batch = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =
 
 /**
  * 後台 › 優惠券 (schema 063): 優惠代碼 the buyer types, and 會員優惠券 given to members (生日券 / 首購券 automatically,
- * or by hand here). Coupons are switched off, never deleted, so orders can always name the coupon they used.
+ * or by hand here). Only a switched-off coupon can be deleted; the record stays (064) so orders can always name it.
  */
 @Component({
   selector: 'app-admin-coupons',
@@ -40,6 +41,7 @@ const batch = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =
 })
 export class AdminCoupons {
   private readonly api = inject(CouponsApi);
+  private readonly promotionsApi = inject(PromotionsAdminApi);
   readonly rows = signal<AdminCoupon[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -62,19 +64,31 @@ export class AdminCoupons {
     if (Date.parse(c.endsAt) <= now) return 'ended';
     return 'active';
   }
-  readonly shown = computed(() => this.rows().filter((c) => this.filter() === 'all' || this.status(c) === this.filter()));
+  /** 活動標籤 filter: '' = every tag. */
+  readonly tagFilter = signal('');
+  readonly campaignTags = computed(() => [...new Set(this.rows().map((c) => c.campaignTag).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
+  /** Editor suggestions: this page's tags plus those used on 行銷活動. */
+  private readonly sharedTags = signal<string[]>([]);
+  readonly suggestedTags = computed(() => [...new Set([...this.campaignTags(), ...this.sharedTags()])].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
+  private readonly tagged = computed(() => (this.tagFilter() ? this.rows().filter((c) => c.campaignTag === this.tagFilter()) : this.rows()));
+  readonly shown = computed(() => this.tagged().filter((c) => this.filter() === 'all' || this.status(c) === this.filter()));
   nt(n: number) { return n.toLocaleString('en-US'); }
-  count(f: 'all' | Status) { return f === 'all' ? this.rows().length : this.rows().filter((c) => this.status(c) === f).length; }
-  filterLabel() { return this.filters.find((f) => f.id === this.filter())?.label ?? ''; }
+  count(f: 'all' | Status) { return f === 'all' ? this.tagged().length : this.tagged().filter((c) => this.status(c) === f).length; }
+  filterLabel() { return (this.tagFilter() ? `「${this.tagFilter()}」` : '') + (this.filter() === 'all' ? '' : this.filters.find((f) => f.id === this.filter())?.label ?? ''); }
   private fail(e: unknown, fallback: string) {
     const body = (e as HttpErrorResponse)?.error;
     return typeof body?.message === 'string' ? body.message : fallback;
   }
   load() {
+    this.promotionsApi.campaignTags().subscribe({ next: (r) => this.sharedTags.set(r.items ?? []), error: () => this.sharedTags.set([]) });
     this.loading.set(true);
     this.error.set('');
     this.api.adminList().subscribe({
-      next: (r) => { this.rows.set(r.items); this.loading.set(false); },
+      next: (r) => {
+        this.rows.set(r.items);
+        if (this.tagFilter() && !this.campaignTags().includes(this.tagFilter())) this.tagFilter.set('');
+        this.loading.set(false);
+      },
       error: (e) => { this.error.set(this.fail(e, '優惠券載入失敗')); this.loading.set(false); },
     });
   }
@@ -92,7 +106,7 @@ export class AdminCoupons {
   startCreate(kind: CouponKind) { this.draft = blank(kind); this.formError.set(''); this.editing.set(true); }
   startEdit(c: AdminCoupon) {
     this.draft = {
-      id: c.id, version: c.version, kind: c.kind, name: c.name, code: c.code ?? '', audience: c.audience, autoIssue: c.autoIssue,
+      id: c.id, version: c.version, kind: c.kind, name: c.name, campaignTag: c.campaignTag ?? '', code: c.code ?? '', audience: c.audience, autoIssue: c.autoIssue,
       discountType: c.discountType, amountOff: c.amountOff, zhe: c.percentOff == null ? 90 : 100 - c.percentOff, maxDiscount: c.maxDiscount,
       minAmount: c.minAmount, validDays: c.validDays, totalLimit: c.totalLimit, perBuyerLimit: c.perBuyerLimit,
       starts: isoToTaipeiInput(c.startsAt), ends: isoToTaipeiInput(c.endsAt), enabled: c.isEnabled,
@@ -104,7 +118,7 @@ export class AdminCoupons {
   private input(d: Draft): CouponInput {
     const n = (v: number | null) => (v === null || v === undefined || (v as unknown) === '' ? null : Number(v));
     return {
-      kind: d.kind, name: d.name, discountType: d.discountType, startsAt: toIso(d.starts), endsAt: toIso(d.ends), isEnabled: d.enabled,
+      kind: d.kind, name: d.name, campaignTag: d.campaignTag.trim(), discountType: d.discountType, startsAt: toIso(d.starts), endsAt: toIso(d.ends), isEnabled: d.enabled,
       ...(d.kind === 'code' ? { code: d.code.trim().toUpperCase(), audience: d.audience, totalLimit: n(d.totalLimit), perBuyerLimit: n(d.perBuyerLimit) }
         : { autoIssue: d.autoIssue, validDays: n(d.validDays) }),
       ...(d.discountType === 'amount' ? { amountOff: n(d.amountOff) } : {}),
@@ -140,6 +154,21 @@ export class AdminCoupons {
       this.load();
     } catch (e) {
       this.error.set(this.fail(e, '更新失敗，請稍後再試'));
+    } finally { this.saving.set(false); }
+  }
+  /** Deletes a switched-off coupon: it leaves this list; orders and given coupons keep it. */
+  async remove(c: AdminCoupon) {
+    if (c.isEnabled) return;
+    if (!(await dialogs.confirm(`確定刪除「${c.name}」？刪除後不再顯示於此列表，也無法復原；已使用的訂單紀錄不受影響${c.code ? `，代碼 ${c.code} 也不能再用於新的優惠券` : ''}。`, { okText: '刪除', danger: true }))) return;
+    this.saving.set(true);
+    this.error.set('');
+    try {
+      await firstValueFrom(this.api.remove(c.id, c.version));
+      this.message.set(`已刪除「${c.name}」`);
+      this.load();
+    } catch (e) {
+      this.error.set(this.fail(e, '刪除失敗，請稍後再試'));
+      this.load();
     } finally { this.saving.set(false); }
   }
 

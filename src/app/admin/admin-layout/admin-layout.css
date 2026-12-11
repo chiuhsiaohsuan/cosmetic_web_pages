@@ -260,3 +260,24 @@ button:focus-visible {
     transition: none;
   }
 }
+
+/* Folding sections: a title row opens its pages; the section of the current page opens by itself. */
+.admin-sidebar .nav-section, .admin-sidebar .admin-nav a.nav-single {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 4px; padding: 11px 14px;
+  border: 0; border-radius: 6px; background: transparent; color: #f1f1ea; font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .04em;
+  text-align: left; cursor: pointer; transition: background .3s;
+}
+.admin-sidebar .nav-section:hover { background: #3b5944; }
+.admin-sidebar .nav-section:focus-visible { outline: 2px solid #e2e2e2; outline-offset: 3px; }
+.admin-sidebar .nav-section.current { color: #d8c48f; }
+.admin-sidebar .nav-section app-admin-icon { width: 14px; height: 14px; opacity: .7; transform: rotate(90deg); transition: transform .2s; }
+.admin-sidebar .nav-section[aria-expanded='false'] app-admin-icon { transform: none; }
+.admin-sidebar .nav-items { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px 10px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .14); }
+.admin-sidebar .nav-items[hidden] { display: none; }
+.admin-sidebar .admin-nav a.nav-single.active { background: #eaeaea; color: #3e3e3e; }
+
+/* Waiting work beside a page (and beside a folded section): a small gold pill. */
+.admin-sidebar .nav-items a, .admin-sidebar .nav-items a.sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.admin-sidebar .nav-count { min-width: 20px; margin-left: auto; padding: 0 6px; border-radius: 999px; background: #d8c48f; color: #243d2e; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; letter-spacing: 0; }
+.admin-sidebar .nav-section .nav-count { margin-right: 8px; }
+.admin-sidebar a.active .nav-count { background: #243d2e; color: #fff; }

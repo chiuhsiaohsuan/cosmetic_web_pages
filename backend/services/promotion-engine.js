@@ -152,6 +152,78 @@ function bestBonus(bonuses, goodsCents) {
   return best;
 }
 
+// ---------- 活動專區 (storefront page of running promotions) ----------
+/**
+ * The 打折, 特價, 滿額優惠 and 點數贈點 running now, for the 活動專區 page (no login). 點數贈點 are always members only.
+ * 打折 carry their range by name; 特價 the products on sale at a special price (general goods only: treatments and the
+ * points mall are never promoted), and are left out when none is. Before 054: none. (搭配優惠 come from publicCombos.)
+ */
+async function publicEvents(c, now = new Date()) {
+  const [prices, others] = await Promise.all([publicPriceEvents(c, now), publicOtherEvents(c, now)]);
+  return [...prices, ...others];
+}
+const EVENT_SALE_FAMILIES = 8;
+async function publicPriceEvents(c, now) {
+  const promos = await activePricePromotions(c, now);
+  if (!promos.length) return [];
+  const names = new Map();
+  const want = (type) => [...new Set(promos.flatMap((p) => [...p.targets].filter((t) => t.startsWith(type + ':')).map((t) => t.slice(type.length + 1))))];
+  for (const [type, sql] of [
+    ['division', 'SELECT CAST(id AS CHAR) AS id,name FROM business_divisions WHERE id IN (?)'],
+    ['category', 'SELECT CAST(id AS CHAR) AS id,name FROM product_categories WHERE id IN (?)'],
+    ['family', "SELECT CAST(id AS CHAR) AS id,name FROM product_families WHERE id IN (?) AND status='active'"],
+    ['tag', 'SELECT CAST(id AS CHAR) AS id,name FROM product_tags WHERE id IN (?) AND is_active=1'],
+  ]) {
+    const ids = want(type);
+    if (!ids.length) continue;
+    const [rows] = await c.query(sql, [ids]);
+    for (const r of rows) names.set(`${type}:${r.id}`, r.name);
+  }
+  const skuIds = [...new Set(promos.flatMap((p) => [...p.prices.keys()]))];
+  let skus = [];
+  if (skuIds.length) {
+    [skus] = await c.query(`SELECT CAST(p.id AS CHAR) AS sku_id,CAST(f.id AS CHAR) AS family_id,f.name,p.price FROM products p JOIN product_families f ON f.id=p.family_id
+WHERE p.id IN (?) AND f.status='active' AND p.status='active' AND p.catalog_visibility='public' AND p.fulfillment_type='physical' AND f.product_kind='fixed_physical' ORDER BY f.id,p.id`, [skuIds]);
+  }
+  const out = [];
+  for (const p of promos) {
+    const base = { id: p.id, name: p.name, kind: p.kind, membersOnly: p.membersOnly, sideTitle: '', sideText: '', endsAt: p.endsAt };
+    if (p.kind === 'percent_off') {
+      const targets = [...p.targets].map((t) => { const [type, id] = t.split(':'); return { type, id, name: names.get(t) || '' }; }).filter((t) => t.name);
+      out.push({ ...base, percent: { percentOffBps: p.percentOffBps, scope: p.scope, targets } });
+    } else {
+      const families = [];
+      for (const s of skus) {
+        const cents = p.prices.get(s.sku_id);
+        if (cents === undefined || cents >= R.cents(s.price) || families.some((f) => f.id === s.family_id)) continue;
+        families.push({ id: s.family_id, name: s.name });
+      }
+      if (families.length) out.push({ ...base, sale: { count: families.length, families: families.slice(0, EVENT_SALE_FAMILIES) } });
+    }
+  }
+  return out;
+}
+async function publicOtherEvents(c, now) {
+  const at = now.toISOString().replace('T', ' ').replace('Z', '');
+  let rows;
+  try {
+    [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id,name,kind,audience,min_amount,discount_amount,free_shipping,bonus_points,points_multiplier,side_title,side_text,
+DATE_FORMAT(ends_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS ends_at FROM promotions
+WHERE is_enabled=1 AND kind IN ('threshold','bonus_points') AND starts_at<=? AND ends_at>? ORDER BY ends_at,id LIMIT 50`, [at, at]);
+  } catch (e) {
+    if (e.code === 'ER_NO_SUCH_TABLE') return [];
+    throw e;
+  }
+  const n = (v) => (v === null || v === undefined ? null : Number(v));
+  return rows.map((r) => ({
+    id: r.id, name: r.name, kind: r.kind, membersOnly: r.kind === 'bonus_points' || r.audience === 'members',
+    sideTitle: r.side_title || '', sideText: r.side_text || '', endsAt: new Date(r.ends_at).toISOString(),
+    ...(r.kind === 'threshold'
+      ? { threshold: { minAmount: n(r.min_amount) ?? 0, discountAmount: n(r.discount_amount) ?? 0, freeShipping: Number(r.free_shipping) === 1 } }
+      : { bonus: { minAmount: n(r.min_amount) ?? 0, bonusPoints: n(r.bonus_points), pointsMultiplier: n(r.points_multiplier) } }),
+  }));
+}
+
 // ---------- 優惠組合 (phase 5: 組合價 bundle, 搭配優惠 mix_match) ----------
 /** Before 058 the kinds, columns or the bundle table do not exist: that means "no combos", never an error. */
 const notYet = (e) => e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_FIELD_ERROR';
@@ -171,6 +243,17 @@ WHERE is_enabled=1 AND kind IN ('mix_match','bundle') AND starts_at<=? AND ends_
     if (notYet(e)) return [];
     throw e;
   }
+  // 分區搭配 (065). Before 065 no 搭配優惠 is zoned: each works on its whole range, as before.
+  let zones = [], zoneTargets = [];
+  const mixIds = rows.filter((r) => r.kind === 'mix_match').map((r) => r.id);
+  if (mixIds.length) {
+    try {
+      [zones] = await c.query('SELECT CAST(promotion_id AS CHAR) AS promotion_id,zone,quantity FROM promotion_zones WHERE promotion_id IN (?) ORDER BY promotion_id,zone', [mixIds]);
+      if (zones.length) [zoneTargets] = await c.query('SELECT CAST(promotion_id AS CHAR) AS promotion_id,zone,target_type,CAST(target_id AS CHAR) AS target_id FROM promotion_zone_targets WHERE promotion_id IN (?)', [mixIds]);
+    } catch (e) {
+      if (!notYet(e)) throw e;
+    }
+  }
   const cents = (v) => (v === null || v === undefined ? null : BigInt(Number(v)) * 100n);
   return rows.map((r) => ({
     id: r.id, name: r.name, kind: r.kind, scope: r.scope, membersOnly: r.audience === 'members',
@@ -180,6 +263,8 @@ WHERE is_enabled=1 AND kind IN ('mix_match','bundle') AND starts_at<=? AND ends_
     badgeText: r.badge_text || '', endsAt: new Date(r.ends_at).toISOString(),
     targets: new Set(targets.filter((t) => t.promotion_id === r.id).map((t) => `${t.target_type}:${t.target_id}`)),
     items: items.filter((x) => x.promotion_id === r.id).map((x) => ({ skuId: x.sku_id, quantity: Number(x.quantity) })),
+    zones: zones.filter((z) => z.promotion_id === r.id).map((z) => ({ zone: Number(z.zone), quantity: Number(z.quantity),
+      targets: new Set(zoneTargets.filter((t) => t.promotion_id === r.id && Number(t.zone) === Number(z.zone)).map((t) => `${t.target_type}:${t.target_id}`)) })),
   }));
 }
 
@@ -225,8 +310,10 @@ async function publicCombos(c, { familyId = null, now = new Date() } = {}) {
   let skus = [];
   if (skuIds.length) {
     [skus] = await c.query(`SELECT CAST(p.id AS CHAR) AS sku_id,CAST(f.id AS CHAR) AS family_id,f.name AS family_name,f.slug,p.variant_label,p.price,p.member_price,
-CAST(f.category_id AS CHAR) AS category_id,CAST(f.division_id AS CHAR) AS division_id
+CAST(f.category_id AS CHAR) AS category_id,CAST(f.division_id AS CHAR) AS division_id,
+CAST(CASE WHEN img.status='attached' THEN img.id WHEN main.status='attached' THEN main.id END AS CHAR) AS asset_id
 FROM products p JOIN product_families f ON f.id=p.family_id
+LEFT JOIN product_media_assets img ON img.id=p.variant_asset_id LEFT JOIN product_media_assets main ON main.id=f.main_asset_id
 WHERE p.id IN (?) AND p.status='active' AND p.catalog_visibility='public' AND p.fulfillment_type='physical' AND f.status='active' AND f.product_kind='fixed_physical'`, [skuIds]);
   }
   const names = new Map();
@@ -264,24 +351,56 @@ WHERE p.id IN (?) AND p.status='active' AND p.catalog_visibility='public' AND p.
       if (regular <= d.setPriceCents) continue;
       out.push({ ...base, setPrice: money(d.setPriceCents), regularTotal: money(regular),
         items: parts.map((p) => ({ skuId: p.s.sku_id, familyId: p.s.family_id, familyName: p.s.family_name, slug: p.s.slug || '', label: p.s.variant_label || '',
-          quantity: p.i.quantity, regularPrice: money(R.cents(p.s.price)), memberPrice: p.s.member_price === null ? null : money(R.cents(p.s.member_price)) })) });
+          imageUrl: p.s.asset_id ? '/api/v2/catalog/assets/' + p.s.asset_id : null, quantity: p.i.quantity, regularPrice: money(R.cents(p.s.price)), memberPrice: p.s.member_price === null ? null : money(R.cents(p.s.member_price)) })) });
     } else {
       if (place && !R.covers(d, { familyId: place.id, categoryId: place.category_id, divisionId: place.division_id, tagIds: place.tagIds || [] })) continue;
       // The products a ranged 搭配優惠 covers (for the cart's hint and the 優惠組合 page); the whole site needs no list.
-      let familyIds = null;
-      if (d.scope !== 'all') {
-        const of = (type) => [...d.targets].filter((t) => t.startsWith(type + ':')).map((t) => t.slice(type.length + 1));
+      const familiesOf = async (targets) => {
+        const of = (type) => [...targets].filter((t) => t.startsWith(type + ':')).map((t) => t.slice(type.length + 1));
         const [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id FROM product_families WHERE status='active' AND product_kind='fixed_physical'
 AND (id IN (?) OR category_id IN (?) OR division_id IN (?) OR id IN (SELECT family_id FROM product_tag_items WHERE tag_id IN (?))) ORDER BY id LIMIT 500`,
           [[0, ...of('family')], [0, ...of('category')], [0, ...of('division')], [0, ...of('tag')]]);
-        familyIds = rows.map((r) => r.id);
-      }
-      out.push({ ...base, minQuantity: d.minQuantity, scope: d.scope, familyIds,
+        return rows.map((r) => r.id);
+      };
+      const named = (targets) => [...targets].map((t) => { const [type, id] = t.split(':'); return { type, id, name: names.get(t) || '' }; }).filter((t) => t.name);
+      const familyIds = d.scope === 'all' ? null : await familiesOf(d.targets);
+      // 分區搭配 (065): each 區 with its quantity, range and products, in 區 order (A, B, C).
+      const zones = [];
+      for (const z of d.zones || []) zones.push({ quantity: z.quantity, targets: named(z.targets), familyIds: await familiesOf(z.targets) });
+      out.push({ ...base, minQuantity: d.minQuantity, scope: d.scope, familyIds, zones,
         reward: d.percentOffBps ? { type: 'percent', percentOffBps: d.percentOffBps } : d.discountCents ? { type: 'amount', amount: money(d.discountCents) } : { type: 'set_price', setPrice: money(d.setPriceCents) },
-        targets: [...d.targets].map((t) => { const [type, id] = t.split(':'); return { type, id, name: names.get(t) || '' }; }).filter((t) => t.name) });
+        targets: named(d.targets) });
     }
   }
   return out;
 }
 
-module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, activeThresholds, bestThreshold, activeBonuses, bestBonus, pointsWithBonus, APPLIED_KINDS, activeCombos, combosFor, publicCombos };
+/**
+ * publicCombos for the storefront, kept in memory for COMBO_TTL_MS (one API process: pm2 fork, 1 instance). Saving a
+ * promotion in 後台 clears it at once; a product listed or taken off sale shows within the TTL. Checkout never reads
+ * this: combosFor always reads the database. An entry never outlives the earliest end of the combos it lists.
+ */
+const COMBO_TTL_MS = 30_000, COMBO_CACHE_MAX = 300;
+const comboCache = new Map(); // familyId|'' -> { until, promise }
+let comboGeneration = 0;
+function cachedPublicCombos(c, { familyId = null } = {}) {
+  const key = familyId === null ? '' : String(familyId), at = Date.now();
+  const hit = comboCache.get(key);
+  if (hit && hit.until > at) return hit.promise;
+  if (comboCache.size >= COMBO_CACHE_MAX) comboCache.clear();
+  const generation = comboGeneration;
+  const entry = { until: at + COMBO_TTL_MS, promise: null };
+  entry.promise = publicCombos(c, { familyId }).then((items) => {
+    const ends = items.map((x) => Date.parse(x.endsAt)).filter(Number.isFinite);
+    if (ends.length) entry.until = Math.min(entry.until, ...ends);
+    if (generation !== comboGeneration && comboCache.get(key) === entry) comboCache.delete(key); // saved while reading
+    return items;
+  }, (e) => { if (comboCache.get(key) === entry) comboCache.delete(key); throw e; });
+  comboCache.set(key, entry);
+  return entry.promise;
+}
+/** Called after any promotion is saved, switched or deleted. */
+function clearComboCache() { comboGeneration += 1; comboCache.clear(); }
+
+module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, activeThresholds, bestThreshold, activeBonuses, bestBonus, pointsWithBonus, APPLIED_KINDS, activeCombos, combosFor, publicCombos,
+  cachedPublicCombos, clearComboCache, COMBO_TTL_MS, publicEvents };

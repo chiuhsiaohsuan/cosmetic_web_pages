@@ -104,6 +104,9 @@
                     [alt]="row.alt"
                     draggable="false"
                   />
+                  @if (row.largeBytes) {
+                    <small class="large-file">檔案 {{ (row.largeBytes / 1048576).toFixed(1) }} MB，請重新上傳以自動壓縮</small>
+                  }
                 </td>
                 <td data-label="圖片說明">{{ row.alt }}</td>
                 <td data-label="狀態">

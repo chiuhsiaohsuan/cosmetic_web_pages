@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { CatalogApi } from '../catalog/catalog-api';
 import { SkuCartStore } from '../catalog/sku-cart';
-import { ComboOffer, comboHeadline, comboRange } from './promotion-combos';
+import { ComboOffer, comboHeadline, comboRange, comboSetText } from './promotion-combos';
 
 /**
  * One 優惠組合 on the storefront: a 組合價 set (with 「整組加入購物車」) or a 搭配優惠 (任選 N 件). Display only:
@@ -22,6 +22,12 @@ import { ComboOffer, comboHeadline, comboRange } from './promotion-combos';
         <p class="headline">{{ headline() }}</p>
       </header>
       @if (c.kind === 'bundle') {
+        <div class="pics" aria-hidden="true">
+          @for (i of c.items; track i.skuId; let last = $last) {
+            <a class="pic" [routerLink]="['/products/family', i.familyId]" tabindex="-1"><img [src]="image(i.imageUrl)" alt="" loading="lazy" decoding="async" />@if (i.quantity > 1) {<span class="times">×{{ i.quantity }}</span>}</a>
+            @if (!last) { <span class="plus">＋</span> }
+          }
+        </div>
         <ul class="items">
           @for (i of c.items; track i.skuId) {
             <li>
@@ -50,7 +56,7 @@ import { ComboOffer, comboHeadline, comboRange } from './promotion-combos';
         @if (familyLinks().length) {
           <p class="links">@for (t of familyLinks(); track t.id) {<a [routerLink]="['/products/family', t.id]">{{ t.name }}</a>}</p>
         }
-        <p class="note">把符合的商品放進購物車，每 {{ c.minQuantity }} 件自動成一組折抵（特價中的商品不計入）。</p>
+        <p class="note">把符合的商品放進購物車，{{ setText() }}自動成一組折抵（特價中的商品不計入）。</p>
         <div class="actions"><a class="add" [routerLink]="['/offers', c.id]">挑選商品</a></div>
       }
       <footer>活動至 {{ c.endsAt | date: 'yyyy/M/d HH:mm' : '+0800' }}</footer>
@@ -63,6 +69,11 @@ import { ComboOffer, comboHeadline, comboRange } from './promotion-combos';
     .kind { justify-self: start; padding: 2px 10px; border-radius: 999px; background: var(--promo-gold-soft, #f8efd9); color: var(--promo-gold-ink, #6b5213); font-size: 12px; letter-spacing: .08em; }
     h3 { margin: 4px 0 0; font-size: 18px; color: var(--color-ink, #22302a); }
     .headline { margin: 0; color: var(--color-brand-strong, #2f5a3c); font-weight: 700; font-size: 16px; }
+    .pics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0; }
+    .pic { position: relative; display: block; width: 84px; height: 84px; border-radius: 10px; overflow: hidden; background: #f3efe6; border: 1px solid #efe6d0; }
+    .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pic .times { position: absolute; right: 4px; bottom: 4px; padding: 0 6px; border-radius: 999px; background: rgba(34,48,42,.78); color: #fff; font-size: 11px; line-height: 18px; }
+    .plus { color: #b39a5e; font-size: 16px; }
     .items { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
     .items li { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1px dashed #eadfc4; }
     .items a { color: inherit; text-decoration: none; font-weight: 600; }
@@ -89,6 +100,8 @@ export class ComboCard {
   readonly combo = input.required<ComboOffer>();
   readonly isMember = input(false);
   private readonly api = inject(CatalogApi);
+  /** The product picture, or the placeholder. */
+  image(value: string | null | undefined) { return this.api.image(value ?? null); }
   private readonly injector = inject(Injector);
   get cart() { return this.injector.get(SkuCartStore); }
   readonly adding = signal(false);
@@ -96,6 +109,7 @@ export class ComboCard {
   readonly failure = signal('');
   readonly headline = computed(() => comboHeadline(this.combo()));
   readonly range = computed(() => comboRange(this.combo()));
+  readonly setText = computed(() => comboSetText(this.combo()));
   /** 指定商品 targets link straight to the product. */
   readonly familyLinks = computed(() => (this.combo().targets ?? []).filter((t) => t.type === 'family'));
   /** A member whose member prices already add up to less than the set price pays the member prices. */

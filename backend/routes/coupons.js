@@ -28,6 +28,7 @@ function createCouponRouters({ pool, verifyToken, verifyAdmin }) {
   admin.get('/', run(() => S.adminList(pool)));
   admin.post('/', run((req) => S.create(pool, req.body)));
   admin.put('/:id', run((req) => S.update(pool, req.params.id, req.body)));
+  admin.delete('/:id', run((req) => S.remove(pool, req.params.id, req.query.version)));
   admin.post('/:id/issue', run((req) => S.issue(pool, req.user.id, req.params.id, req.body)));
   admin.get('/:id/usage', run((req) => S.usage(pool, req.params.id, req.query.page)));
   return { member, admin };

@@ -8,6 +8,8 @@ export interface HomeBanner {
   sortOrder: number;
   active: boolean;
   version: number;
+  /** 後台: bytes of an uploaded picture saved before compression (null when fine). */
+  largeBytes?: number | null;
 }
 export const DEFAULT_HOME_BANNERS: HomeBanner[] = [
   ...[1, 2, 3, 4].map((n) => ({
