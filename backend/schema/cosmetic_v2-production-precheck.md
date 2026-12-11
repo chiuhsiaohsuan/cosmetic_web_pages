@@ -374,6 +374,8 @@
             - **2026-12-01 完成：** 主機安裝時雜湊 2/2 相符、時區 Asia/Taipei、可用 19 GB；第一次備份 `2026-12-01_20-15-40` 為 `OK tables=89 rows=0 rowsStable=yes uploads=0`，secrets 3 個檔名都在。匯出副本在開發電腦 Docker（MySQL 8.4.13）執行 `restore-check` 為 **PASS**：權限 174 行一致、結構 89／182／109／55、Trigger 雜湊與 baseline-7 相同、稽核 view 2 列。演練後已刪除容器與開發電腦上的副本。
       - [ ] **窗口內：** 第 3-10 步解除維護前手動執行一次，作為驗收後的基準。
       - [ ] **上線後：** 第一週內用含真實資料的備份再做一次 `restore-check`，之後每月一次；演練完刪除開發電腦與主機上的匯出副本。
+            - **2026-12-11 第一次（真實資料）：PASS。** 用異地加密副本 `cosmetic_v2-2026-12-11_21-01-54.tar.enc`（套用 064 前的手動備份）在開發電腦 Docker `mysql:8.4`（8.4.13）解密並還原：解密與 SHA256SUMS 相符；權限 3 帳號 192 行一致；結構 106／207／131／55、views 1、routines 1、wrongDefiner 0、triggerSha `9f611f8bf2bc4ade`；稽核 view 2 列；資料 106 表 930 列與備份相同（rowsStable=yes）；上傳 92 檔；secrets 列出 5 個檔名（未解開）。演練後已刪除容器（含資料卷）與下載的副本。
+            - 第一次執行時 `mysql:8.4` 映像缺 `cmp`／`diff`，權限比對中止；已補裝 diffutils、清除半途匯入的資料庫與帳號後重跑。`restore-check` 已改為開始前先檢查所需工具，缺少時直接停止，不會匯入一半。
       - [ ] **每天：** 確認 `LAST_OK` 是當天日期，`/var/log/cosmetic-v2-backup.log` 最後一行是 `OK`，與 worker 日誌一起看。
 - [ ] **異地加密備份（2026-12-11 新增；腳本 `backend/deploy/cosmetic-v2-offsite.sh`、排程 `backend/deploy/cosmetic-v2-offsite.cron`）：**
       - **做法：** 每天 04:30（每日備份 03:30 之後）取最新一份完整備份，先核對 SHA256SUMS，再在主機上以 AES-256（PBKDF2 20 萬次）加密成 `cosmetic_v2-<時間>.tar.enc`，自我測試能解開且檔案數相同後，以 rclone 上傳到主機以外的儲存（Google Drive、OneDrive、Backblaze B2、S3 等皆可），並附 `.sha256`；確認遠端大小相同才記為完成（`OFFSITE_LAST_OK`）。遠端保留最近 `KEEP_REMOTE` 份（預設 30）。同一份不重送；核對不過的備份不送。副本含資料庫、上傳圖片與 secrets，所以只以加密形式離開主機；腳本不輸出金鑰與內容。
@@ -384,7 +386,13 @@
         4. 以 root 建立 `/root/.cosmetic-v2-offsite.conf`（600），內容兩行：`OFFSITE_REMOTE=<遠端名稱>:cosmetic-v2-backups`、`KEEP_REMOTE=30`。
         5. 手動執行一次 `sudo cosmetic-v2-offsite`，最後一行須為 `OK <時間> sent as cosmetic_v2-….tar.enc`；`sudo cosmetic-v2-offsite status` 會列出遠端副本。
         6. `sudo install -m 644 backend/deploy/cosmetic-v2-offsite.cron /etc/cron.d/cosmetic-v2-offsite`
-      - **還原演練（每月，與 restore-check 一起）：** 從遠端下載一份 `.tar.enc` 與 `.sha256` 到開發電腦，在隔離的 Linux 容器內執行 `cosmetic-v2-offsite decrypt <檔案> <目錄>`（須有金鑰檔），結果 `OK decrypted and verified` 後，再對解開的目錄執行 `cosmetic-v2-backup restore-check`。演練完刪除解開的檔案。
+      - **還原演練（每月，與 restore-check 一起；開發電腦，全程在拋棄式容器內）：**
+        1. 從 Google Drive `cosmetic-v2-backups` 下載最新的 `.tar.enc` 與 `.tar.enc.sha256` 到空資料夾 `C:\drill`。
+        2. `docker run -d --name cv2-drill -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -v C:\drill:/drill -v <開發 repo>\backend\deploy:/scripts:ro mysql:8.4`，等 `docker logs cv2-drill` 出現 `ready for connections … port: 3306`。
+        3. `docker exec -it cv2-drill bash`，`microdnf install -y diffutils`；`cat > /root/.cosmetic-v2-offsite.key` 貼上密碼管理器中的金鑰（Enter、Ctrl+D），`chmod 600`。
+        4. `bash /scripts/cosmetic-v2-offsite.sh decrypt /drill/<檔名>.tar.enc /tmp/restore`，須為 `OK decrypted and verified`（`decrypt failed` 表示金鑰不對，立即確認保存的金鑰）。
+        5. `bash /scripts/cosmetic-v2-backup.sh restore-check /tmp/restore/<時間>`，最後一行須為 `RESTORE_CHECK PASS`。
+        6. `exit` 後 `docker rm -f -v cv2-drill` 並刪除 `C:\drill`（副本含會員資料與環境檔）。
       - **Docker 演練（2026-12-11，node:24 容器，假的 rclone 以本機資料夾當遠端，`cosmetic-v2-offsite.test.sh`）：** 18 項 PASS：無金鑰／無遠端／無備份時停止、金鑰 600 且不會被覆蓋或印出、只送最新一份且不重送、遠端檔案為加密（非 tar）、解密後與原檔相同、錯誤金鑰拒絕、被竄改的備份不送、遠端保留份數與 `.sha256` 一起清理、status 列出副本。
       - [ ] **每天：** `sudo cat /var/backups/cosmetic_v2/OFFSITE_LAST_OK` 是當天日期，`/var/log/cosmetic-v2-offsite.log` 最後一行是 `OK` 或 `SKIP`。
 - [ ] **Cloudflare 快取商品圖片（2026-12-11 新增，選用）：** 後端對公開商品圖回 `Cache-Control: public, max-age=3600`（同一圖片編號永遠是同一個檔案；找不到或未公開回 `no-store`），回應不帶 Cookie。網址沒有副檔名，Cloudflare 預設不快取，需加一條 Cache Rule：
