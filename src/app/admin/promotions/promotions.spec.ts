@@ -83,6 +83,12 @@ describe('後台 › 行銷活動', () => {
     expect(el.textContent).not.toContain('已收起');
   });
 
+  it('says when the storefront cannot show a live promotion because its products are not on sale', () => {
+    const f = open([promo({ id: '1', kind: 'sale_price', status: 'active', notShown: '特價的規格目前都沒有上架，前台不會顯示。' }), promo({ id: '2', status: 'active', notShown: null })]);
+    const hints = [...f.nativeElement.querySelectorAll('.not-shown')].map((x: Element) => x.textContent);
+    expect(hints).toEqual(['特價的規格目前都沒有上架，前台不會顯示。']);
+  });
+
   it('searches by name, old ones included, and says when nothing matches', async () => {
     const day = 86_400_000, at = (d: number) => new Date(Date.now() + d * day).toISOString();
     const f = open([promo({ id: '1', name: '聖誕 85 折', status: 'active' }), promo({ id: '2', name: '去年聖誕特價', status: 'ended', startsAt: at(-400), endsAt: at(-360) }),

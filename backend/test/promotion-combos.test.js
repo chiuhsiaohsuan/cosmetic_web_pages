@@ -409,6 +409,7 @@ test('GET /promotions/events lists them, and a database error shows nothing inst
   const express = require('express');
   const { createPromotionPublicRouter } = require('../routes/promotions');
   const run = async (pool) => {
+    E.clearComboCache(); // each run its own database
     const app = express(); app.use('/promotions', createPromotionPublicRouter({ pool }));
     const server = app.listen(0); await new Promise((r) => server.once('listening', r));
     try {
@@ -456,4 +457,60 @@ test('活動專區: 打折 with its range by name; 特價 with the products on s
     ['2', 'percent_off', false, { percentOffBps: 1500, scope: 'targets', targets: [{ type: 'category', id: '3', name: '精華液' }] }],
     ['5', 'sale_price', false, { count: 2, families: [{ id: '7', name: '玫瑰精華' }, { id: '9', name: '化妝水' }] }],
   ]);
+});
+
+test('活動專區 list is cached like 優惠組合: one read per 30 秒, cleared by a 後台 save', async () => {
+  E.clearComboCache();
+  let reads = 0;
+  const db = { query: async (q) => {
+    if (q.includes("'threshold','bonus_points'")) { reads += 1; return [[{ id: '3', name: '滿千', kind: 'threshold', audience: 'all', min_amount: 1000, discount_amount: 0, free_shipping: 1, ends_at: '2099-12-31T00:00:00.000000Z' }]]; }
+    return [[]];
+  } };
+  await Promise.all([E.cachedPublicEvents(db), E.cachedPublicEvents(db)]);
+  await E.cachedPublicEvents(db);
+  assert.equal(reads, 1);
+  await E.cachedPublicCombos(db); // a separate entry
+  E.clearComboCache();
+  const items = await E.cachedPublicEvents(db);
+  assert.equal(reads, 2);
+  assert.equal(items[0].name, '滿千');
+  E.clearComboCache();
+});
+
+test('後台 list hints: live promotions the storefront cannot show today, because their products are not on sale', async () => {
+  S._reset();
+  const future = '2099-01-01 00:00:00.000', past = '2026-01-01 00:00:00.000';
+  const row = (id, kind, extra = {}) => ({ id, name: 'p' + id, kind, scope: 'targets', audience: 'all', percent_off_bps: kind === 'percent_off' ? 1000 : null, min_amount: null, discount_amount: null,
+    free_shipping: 0, bonus_points: null, points_multiplier: null, min_quantity: kind === 'mix_match' ? 2 : null, set_price: kind === 'bundle' || kind === 'mix_match' ? 1000 : null,
+    badge_text: null, banner_text: null, side_title: null, side_text: null, starts_at: past, ends_at: future, is_enabled: 1, version: '1', updated_at: past, ...extra });
+  const db = { query: async (q) => {
+    if (q.includes('information_schema') || q.includes('LIMIT 0')) return [[]];
+    if (q.includes('FROM promotions')) return [[
+      row('1', 'sale_price'), row('2', 'sale_price'), row('3', 'bundle'), row('4', 'bundle'), row('5', 'percent_off'), row('6', 'percent_off'),
+      row('7', 'mix_match'), row('8', 'sale_price', { is_enabled: 0 }), row('9', 'percent_off', { scope: 'all' }), row('10', 'mix_match'),
+    ]];
+    if (q.includes('FROM promotion_targets')) return [[
+      { promotion_id: '5', target_type: 'category', target_id: '3' }, { promotion_id: '6', target_type: 'tag', target_id: '8' },
+      { promotion_id: '7', target_type: 'category', target_id: '4' }, { promotion_id: '10', target_type: 'category', target_id: '3' }]];
+    if (q.includes('FROM promotion_sku_prices')) return [[
+      { promotion_id: '1', sku_id: 70, price: '900.00' }, { promotion_id: '2', sku_id: 70, price: '1200.00' }, { promotion_id: '2', sku_id: 99, price: '100.00' }, { promotion_id: '8', sku_id: 99, price: '1.00' }]];
+    if (q.includes('FROM promotion_bundle_items')) return [[
+      { promotion_id: '3', sku_id: 70, quantity: 1, family_name: '精華', price: '1000.00' }, { promotion_id: '3', sku_id: 71, quantity: 1, family_name: '乳霜', price: '800.00' },
+      { promotion_id: '4', sku_id: 70, quantity: 1, family_name: '精華', price: '1000.00' }, { promotion_id: '4', sku_id: 99, quantity: 1, family_name: '草稿', price: '800.00' }]];
+    if (q.includes('FROM promotion_zones')) return [[]];
+    if (q.includes('FROM products p')) return [[{ sku_id: '70', family_id: '7', category_id: '3', division_id: '1', price: '1000.00' }, { sku_id: '71', family_id: '8', category_id: '3', division_id: '1', price: '800.00' }]];
+    if (q.includes('FROM product_tag_items')) return [[]];
+    return [[]];
+  } };
+  const list = await S.list(db);
+  assert.deepEqual(Object.fromEntries(list.map((p) => [p.id, p.notShown])), {
+    1: null, // 900 < 1000 on sale
+    2: '特價的規格目前都沒有上架，前台不會顯示。', // 1200 is not below 1000; 99 is not on sale
+    3: null, 4: '組合中有商品未上架，前台不會顯示這個組合。',
+    5: null, 6: '適用範圍內目前沒有上架商品。',
+    7: '適用範圍內目前沒有上架商品，顧客無法湊成一組。',
+    8: null, // switched off: no hint
+    9: null, // 全館
+    10: null,
+  });
 });

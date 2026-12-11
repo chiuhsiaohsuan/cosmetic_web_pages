@@ -71,7 +71,7 @@ function page({ title, fullTitle, description, image, shareUrl, target, type = '
 
 function createShareRouter({ pool, env = process.env, readEnabled = () => false,
   combos = () => require('../services/promotion-engine').cachedPublicCombos(pool), card = (c, id) => Catalog.shareCard(c, id),
-  events = () => require('../services/promotion-engine').publicEvents(pool),
+  events = () => require('../services/promotion-engine').cachedPublicEvents(pool),
   eventsTitle = () => eventsTitleOf(pool) }) {
   const router = express.Router();
   const site = () => (/^https?:\/\/[^/\s]+$/.test(String(env.FRONTEND_URL || '')) ? env.FRONTEND_URL : DEFAULT_SITE);

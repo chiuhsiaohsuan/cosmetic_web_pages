@@ -86,3 +86,16 @@ LINE／LIFF 不在演練站範圍。
 | `logs` | 後端與 worker 最近的日誌 |
 | `web` | 重新建置並啟動前端 |
 | `down` | 刪除演練站（資料全部清除） |
+
+## 優惠組合的結帳驗證
+
+- `node tools/rehearsal/seed-goods.cjs`：把幾個草稿商品上架（含庫存與配送核准），方便手動下單測試；`--undo` 還原。
+- `node tools/rehearsal/check-zoned-checkout.cjs`：分區搭配從報價、下單、付款到部分退款的自動核對，部署前跑一次。
+  它會暫停會影響價格的進行中活動、建立測試活動，結束時無論成功或失敗都會刪除測試活動、恢復暫停的活動並還原商品；
+  訂單與退款保留在演練站。帳號只從環境變數讀取：
+
+  ```bash
+  RH_ADMIN_EMAIL=… RH_ADMIN_PASSWORD=… RH_MEMBER_EMAIL=… RH_MEMBER_PASSWORD=… node tools/rehearsal/check-zoned-checkout.cjs
+  ```
+
+  每一項核對會顯示 ✓ 或 ✗；全部通過時結束代碼為 0。

@@ -53,7 +53,7 @@
                 <td>@if (p.campaignTag) { <span class="tag-line"><button type="button" class="campaign-tag" (click)="tagFilter.set(p.campaignTag)" title="只看這個標籤的活動">{{ p.campaignTag }}</button></span> }<strong>{{ p.name }}</strong><small>{{ kindLabel[p.kind] }}</small></td>
                 <td>{{ summary(p) }}</td>
                 <td class="when">{{ when(p.startsAt) }}<br />～ {{ when(p.endsAt) }}</td>
-                <td><span class="admin-status" [attr.data-state]="p.status === 'active' ? 'active' : p.status === 'scheduled' ? 'draft' : 'inactive'">{{ statusLabel[p.status] }}</span></td>
+                <td><span class="admin-status" [attr.data-state]="p.status === 'active' ? 'active' : p.status === 'scheduled' ? 'draft' : 'inactive'">{{ statusLabel[p.status] }}</span>@if (p.notShown) { <small class="not-shown">{{ p.notShown }}</small> }</td>
                 <td class="ops">
                   <button type="button" class="icon-text" (click)="startEdit(p)" [disabled]="saving()">編輯</button>
                   <button type="button" class="icon-text" (click)="startEdit(p, true)" [disabled]="saving()" title="以這個活動為範本建立新活動">複製</button>
@@ -70,7 +70,7 @@
             }
             @if (hiddenOld() > 0) {
               <tr class="list-more"><td colspan="5" class="muted">另有 {{ hiddenOld() }} 個結束超過 {{ oldDays }} 天的活動已收起。<button type="button" class="icon-text" (click)="showOld.set(true)">顯示</button></td></tr>
-            } @else if (showOld() && filter() === 'all') {
+            } @else if (showOld() && filter() === 'all' && !nameQuery().trim()) {
               <tr class="list-more"><td colspan="5"><button type="button" class="icon-text" (click)="showOld.set(false)">收起結束超過 {{ oldDays }} 天的活動</button></td></tr>
             }
           </tbody>

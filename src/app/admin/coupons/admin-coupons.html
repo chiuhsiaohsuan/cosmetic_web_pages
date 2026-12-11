@@ -21,6 +21,7 @@
     @for (f of filters; track f.id) {
       <button type="button" [class.secondary]="filter() !== f.id" [attr.aria-pressed]="filter() === f.id" (click)="filter.set(f.id)">{{ f.label }} <span>{{ count(f.id) }}</span></button>
     }
+    <input class="name-search" type="search" [ngModel]="nameQuery()" (ngModelChange)="nameQuery.set($event)" name="nameQuery" placeholder="搜尋名稱或代碼" aria-label="搜尋優惠券名稱或代碼" />
     @if (campaignTags().length) {
       <label class="tag-filter">活動標籤
         <select [ngModel]="tagFilter()" (ngModelChange)="tagFilter.set($event)" name="tagFilter">
@@ -65,7 +66,16 @@
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="8" class="muted">沒有{{ filterLabel() }}的優惠券。</td></tr>
+              @if (nameQuery().trim()) { <tr><td colspan="8" class="muted">找不到名稱或代碼含「{{ nameQuery().trim() }}」的{{ filterLabel() }}優惠券。</td></tr> }
+              @else if (!hiddenOld()) { <tr><td colspan="8" class="muted">沒有{{ filterLabel() }}的優惠券。</td></tr> }
+            }
+            @if (moreCount() > 0) {
+              <tr class="list-more"><td colspan="8"><button type="button" class="secondary" (click)="showMoreRows()">顯示更多（還有 {{ moreCount() }} 張）</button></td></tr>
+            }
+            @if (hiddenOld() > 0) {
+              <tr class="list-more"><td colspan="8" class="muted">另有 {{ hiddenOld() }} 張結束超過 {{ oldDays }} 天的優惠券已收起。<button type="button" class="icon-text" (click)="showOld.set(true)">顯示</button></td></tr>
+            } @else if (showOld() && filter() === 'all' && !nameQuery().trim()) {
+              <tr class="list-more"><td colspan="8"><button type="button" class="icon-text" (click)="showOld.set(false)">收起結束超過 {{ oldDays }} 天的優惠券</button></td></tr>
             }
           </tbody>
         </table>

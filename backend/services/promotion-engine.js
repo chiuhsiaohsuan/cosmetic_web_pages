@@ -376,31 +376,36 @@ AND (id IN (?) OR category_id IN (?) OR division_id IN (?) OR id IN (SELECT fami
 }
 
 /**
- * publicCombos for the storefront, kept in memory for COMBO_TTL_MS (one API process: pm2 fork, 1 instance). Saving a
- * promotion in 後台 clears it at once; a product listed or taken off sale shows within the TTL. Checkout never reads
- * this: combosFor always reads the database. An entry never outlives the earliest end of the combos it lists.
+ * Storefront lists kept in memory for COMBO_TTL_MS (one API process: pm2 fork, 1 instance): publicCombos (per product)
+ * and publicEvents (活動專區, 選購指南). Saving a promotion in 後台 clears them at once; a product listed or taken off
+ * sale shows within the TTL. Checkout never reads these: combosFor and the quote always read the database. An entry
+ * never outlives the earliest end of what it lists.
  */
 const COMBO_TTL_MS = 30_000, COMBO_CACHE_MAX = 300;
-const comboCache = new Map(); // familyId|'' -> { until, promise }
-let comboGeneration = 0;
-function cachedPublicCombos(c, { familyId = null } = {}) {
-  const key = familyId === null ? '' : String(familyId), at = Date.now();
-  const hit = comboCache.get(key);
+const storefrontCache = new Map(); // 'combos:'+familyId | 'events' -> { until, promise }
+let cacheGeneration = 0;
+function cached(key, read) {
+  const at = Date.now();
+  const hit = storefrontCache.get(key);
   if (hit && hit.until > at) return hit.promise;
-  if (comboCache.size >= COMBO_CACHE_MAX) comboCache.clear();
-  const generation = comboGeneration;
+  if (storefrontCache.size >= COMBO_CACHE_MAX) storefrontCache.clear();
+  const generation = cacheGeneration;
   const entry = { until: at + COMBO_TTL_MS, promise: null };
-  entry.promise = publicCombos(c, { familyId }).then((items) => {
+  entry.promise = read().then((items) => {
     const ends = items.map((x) => Date.parse(x.endsAt)).filter(Number.isFinite);
     if (ends.length) entry.until = Math.min(entry.until, ...ends);
-    if (generation !== comboGeneration && comboCache.get(key) === entry) comboCache.delete(key); // saved while reading
+    if (generation !== cacheGeneration && storefrontCache.get(key) === entry) storefrontCache.delete(key); // saved while reading
     return items;
-  }, (e) => { if (comboCache.get(key) === entry) comboCache.delete(key); throw e; });
-  comboCache.set(key, entry);
+  }, (e) => { if (storefrontCache.get(key) === entry) storefrontCache.delete(key); throw e; });
+  storefrontCache.set(key, entry);
   return entry.promise;
 }
+function cachedPublicCombos(c, { familyId = null } = {}) {
+  return cached('combos:' + (familyId === null ? '' : String(familyId)), () => publicCombos(c, { familyId }));
+}
+function cachedPublicEvents(c) { return cached('events', () => publicEvents(c)); }
 /** Called after any promotion is saved, switched or deleted. */
-function clearComboCache() { comboGeneration += 1; comboCache.clear(); }
+function clearComboCache() { cacheGeneration += 1; storefrontCache.clear(); }
 
 module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, activeThresholds, bestThreshold, activeBonuses, bestBonus, pointsWithBonus, APPLIED_KINDS, activeCombos, combosFor, publicCombos,
-  cachedPublicCombos, clearComboCache, COMBO_TTL_MS, publicEvents };
+  cachedPublicCombos, cachedPublicEvents, clearComboCache, COMBO_TTL_MS, publicEvents };

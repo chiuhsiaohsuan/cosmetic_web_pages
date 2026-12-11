@@ -62,8 +62,51 @@ async function list(c, { now = Date.now() } = {}) {
   const [items] = await c.query(`SELECT CAST(b.promotion_id AS CHAR) AS promotion_id,b.sku_id,b.quantity,f.name AS family_name,p.variant_label,p.price,p.member_price
 FROM promotion_bundle_items b JOIN products p ON p.id=b.sku_id JOIN product_families f ON f.id=p.family_id WHERE b.promotion_id IN (?) ORDER BY b.sku_id`, [ids]);
   const zones = await readZones(c, ids);
-  return rows.map((r) => toPromotion(r, targets.filter((t) => t.promotion_id === r.id), prices.filter((x) => x.promotion_id === r.id), now, items.filter((x) => x.promotion_id === r.id),
+  const out = rows.map((r) => toPromotion(r, targets.filter((t) => t.promotion_id === r.id), prices.filter((x) => x.promotion_id === r.id), now, items.filter((x) => x.promotion_id === r.id),
     zones.filter((z) => z.promotion_id === r.id)));
+  await markNotShown(c, out);
+  return out;
+}
+
+/**
+ * 後台 hint: a running or scheduled promotion the storefront cannot show or use today, because the products it needs
+ * are not on sale: 特價 with no option on sale below its price, 打折 / 搭配優惠 (or one 區) with no product on sale in
+ * range, 組合價 with an option off sale. Sets notShown to the reason (else null). Advice only: a failure adds none.
+ */
+async function markNotShown(c, promos) {
+  for (const p of promos) p.notShown = null;
+  const live = promos.filter((p) => (p.status === 'active' || p.status === 'scheduled') &&
+    (p.kind === 'sale_price' || p.kind === 'bundle' || p.kind === 'mix_match' || (p.kind === 'percent_off' && p.scope === 'targets')));
+  if (!live.length) return;
+  try {
+    const [skus] = await c.query(`SELECT CAST(p.id AS CHAR) AS sku_id,CAST(f.id AS CHAR) AS family_id,CAST(f.category_id AS CHAR) AS category_id,CAST(f.division_id AS CHAR) AS division_id,p.price
+FROM products p JOIN product_families f ON f.id=p.family_id
+WHERE ${GENERAL_SKU} AND NOT EXISTS (SELECT 1 FROM business_divisions d WHERE d.id=f.division_id AND d.code='treatment')`);
+    const onSale = new Map(skus.map((s) => [s.sku_id, s]));
+    const familyIds = [...new Set(skus.map((s) => s.family_id))];
+    const tags = new Map();
+    if (familyIds.length && live.some((p) => [...p.targets, ...p.zones.flatMap((z) => z.targets)].some((t) => t.type === 'tag'))) {
+      const [rows] = await c.query('SELECT CAST(family_id AS CHAR) AS family_id,CAST(tag_id AS CHAR) AS tag_id FROM product_tag_items WHERE family_id IN (?)', [familyIds]);
+      for (const r of rows) tags.set(r.family_id, [...(tags.get(r.family_id) || []), r.tag_id]);
+    }
+    const families = familyIds.map((id) => { const s = skus.find((x) => x.family_id === id); return { familyId: id, categoryId: s.category_id, divisionId: s.division_id, tagIds: tags.get(id) || [] }; });
+    const anyIn = (targets) => { const set = new Set(targets.map((t) => `${t.type}:${t.id}`)); return families.some((f) => R.inTargets(set, f)); };
+    for (const p of live) {
+      if (p.kind === 'sale_price') {
+        if (!p.prices.some((x) => onSale.has(x.skuId) && R.cents(x.price) < R.cents(onSale.get(x.skuId).price))) p.notShown = '特價的規格目前都沒有上架，前台不會顯示。';
+      } else if (p.kind === 'bundle') {
+        if (!p.items.length || p.items.some((x) => !onSale.has(x.skuId))) p.notShown = '組合中有商品未上架，前台不會顯示這個組合。';
+      } else if (p.kind === 'mix_match' && p.zones.length) {
+        const empty = p.zones.findIndex((z) => !anyIn(z.targets));
+        if (empty >= 0) p.notShown = `${'ABC'[empty]} 區目前沒有上架商品，顧客無法湊成一組。`;
+      } else if (p.kind === 'mix_match') {
+        if (p.scope === 'all' ? !families.length : !anyIn(p.targets)) p.notShown = '適用範圍內目前沒有上架商品，顧客無法湊成一組。';
+      } else if (!anyIn(p.targets)) p.notShown = '適用範圍內目前沒有上架商品。';
+    }
+  } catch (e) {
+    console.error('promotion hints skipped:', e.code || e.message);
+    for (const p of promos) p.notShown = null;
+  }
 }
 async function get(c, id, { now = Date.now() } = {}) {
   if (typeof id !== 'string' || !ID.test(id)) fail('PROMOTION_NOT_FOUND', '找不到活動', 404);

@@ -1,5 +1,5 @@
 import { dialogs } from '../../shared/dialog';
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -10,6 +10,10 @@ import {
 } from '../../services/coupons';
 
 type Status = 'active' | 'scheduled' | 'ended' | 'disabled';
+/** 「全部」 folds away coupons that ended (or were switched off) this many days ago; their own tabs still list them. */
+const OLD_DAYS = 30;
+/** Rows listed at once; 「顯示更多」 adds as many again. */
+const LIST_PAGE = 50;
 const STATUS_LABEL: Record<Status, string> = { active: '進行中', scheduled: '未開始', ended: '已結束', disabled: '已停用' };
 interface Draft {
   id: string | null; version: string | null; kind: CouponKind; name: string; campaignTag: string; code: string; audience: 'all' | 'members'; autoIssue: AutoIssue;
@@ -70,8 +74,25 @@ export class AdminCoupons {
   /** Editor suggestions: this page's tags plus those used on 行銷活動. */
   private readonly sharedTags = signal<string[]>([]);
   readonly suggestedTags = computed(() => [...new Set([...this.campaignTags(), ...this.sharedTags()])].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
-  private readonly tagged = computed(() => (this.tagFilter() ? this.rows().filter((c) => c.campaignTag === this.tagFilter()) : this.rows()));
-  readonly shown = computed(() => this.tagged().filter((c) => this.filter() === 'all' || this.status(c) === this.filter()));
+  /** Name or 優惠代碼 search; while searching nothing is folded away. */
+  readonly nameQuery = signal('');
+  private readonly named = computed(() => {
+    const q = this.nameQuery().trim().toLowerCase();
+    return q ? this.rows().filter((c) => c.name.toLowerCase().includes(q) || (c.code ?? '').toLowerCase().includes(q)) : this.rows();
+  });
+  private readonly tagged = computed(() => (this.tagFilter() ? this.named().filter((c) => c.campaignTag === this.tagFilter()) : this.named()));
+  private readonly filtered = computed(() => this.tagged().filter((c) => this.filter() === 'all' || this.status(c) === this.filter()));
+  readonly oldDays = OLD_DAYS;
+  readonly showOld = signal(false);
+  private isOld = (c: AdminCoupon) => { const s = this.status(c); return (s === 'ended' || s === 'disabled') && Date.parse(c.endsAt) < Date.now() - OLD_DAYS * 86_400_000; };
+  private readonly folding = computed(() => this.filter() === 'all' && !this.showOld() && !this.nameQuery().trim());
+  readonly hiddenOld = computed(() => (this.folding() ? this.filtered().filter(this.isOld).length : 0));
+  private readonly listed = computed(() => (this.folding() ? this.filtered().filter((c) => !this.isOld(c)) : this.filtered()));
+  /** Back to the first page whenever the tab, the tag, the search or the folding changes. */
+  readonly limit = linkedSignal({ source: () => [this.filter(), this.tagFilter(), this.showOld(), this.nameQuery()], computation: () => LIST_PAGE });
+  readonly shown = computed(() => this.listed().slice(0, this.limit()));
+  readonly moreCount = computed(() => this.listed().length - this.shown().length);
+  showMoreRows() { this.limit.update((n) => n + LIST_PAGE); }
   nt(n: number) { return n.toLocaleString('en-US'); }
   count(f: 'all' | Status) { return f === 'all' ? this.tagged().length : this.tagged().filter((c) => this.status(c) === f).length; }
   filterLabel() { return (this.tagFilter() ? `「${this.tagFilter()}」` : '') + (this.filter() === 'all' ? '' : this.filters.find((f) => f.id === this.filter())?.label ?? ''); }

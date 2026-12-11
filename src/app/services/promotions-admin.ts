@@ -49,6 +49,8 @@ export interface PromotionInput {
 export interface Promotion extends Required<Omit<PromotionInput, 'targets' | 'prices' | 'items' | 'zones'>> {
   id: string;
   status: PromotionStatus;
+  /** 後台 hint: why the storefront cannot show or use this live promotion today (products not on sale); null = fine. */
+  notShown?: string | null;
   version: string;
   updatedAt: string;
   targets: PromotionTarget[];

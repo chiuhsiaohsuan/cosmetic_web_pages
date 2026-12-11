@@ -52,7 +52,7 @@ function createPromotionPublicRouter({ pool }) {
   router.get('/events', async (_req, res) => {
     try {
       res.set('Cache-Control', 'public, max-age=60');
-      res.json({ items: await require('../services/promotion-engine').publicEvents(pool) });
+      res.json({ items: await require('../services/promotion-engine').cachedPublicEvents(pool) });
     } catch (e) {
       console.error('promotion events failed:', e.code || e.message);
       res.set('Cache-Control', 'no-store');

@@ -27,6 +27,26 @@ describe('後台 › 優惠券: 活動標籤與刪除', () => {
     return f;
   }
 
+  it('「全部」 folds away coupons over 30 days past their end, 50 rows at a time; search by name or code finds old ones too', () => {
+    const day = 86_400_000, at = (d: number) => new Date(Date.now() + d * day).toISOString();
+    const running = Array.from({ length: 52 }, (_, n) => coupon({ id: String(100 + n), name: '進行' + n, code: 'RUN' + n }));
+    const old = coupon({ id: '7', name: '去年聖誕', code: 'XMAS2025', startsAt: at(-400), endsAt: at(-360) });
+    const offOld = coupon({ id: '8', name: '停用舊券', code: 'OLD', isEnabled: false, startsAt: at(-90), endsAt: at(-40) });
+    const recent = coupon({ id: '9', name: '剛結束', code: 'RECENT', startsAt: at(-20), endsAt: at(-5) });
+    const f = open([...running, old, offOld, recent]);
+    const c = f.componentInstance, el: HTMLElement = f.nativeElement;
+    const names = () => [...el.querySelectorAll('.coupon-table tbody strong')].map((s) => s.textContent);
+    expect(names().length).toBe(50);
+    expect(el.textContent).toContain('顯示更多（還有 3 張）');
+    expect(el.textContent).toContain('另有 2 張結束超過 30 天的優惠券已收起。');
+    c.nameQuery.set('xmas'); f.detectChanges();
+    expect(names()).toEqual(['去年聖誕']); // by code, case ignored, old one included
+    c.nameQuery.set('沒有這張'); f.detectChanges();
+    expect(el.textContent).toContain('找不到名稱或代碼含「沒有這張」的優惠券。');
+    c.nameQuery.set(''); c.filter.set('disabled'); f.detectChanges();
+    expect(names()).toEqual(['停用舊券']);
+  });
+
   it('rows show their tag and the tag filters the list; the editor sends the tag', async () => {
     const f = open([coupon({ campaignTag: '聖誕優惠' }), coupon({ id: '2', name: '生日禮', kind: 'member', code: null, autoIssue: 'birthday', validDays: 30, campaignTag: '會員禮' }), coupon({ id: '3', code: 'OPEN2026' })]);
     const c = f.componentInstance;
