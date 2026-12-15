@@ -246,7 +246,7 @@
                   }
                 </td>
 
-                <td>{{ paymentMethodLabel(order) }}</td>
+                <td>{{ paymentMethodName(order) }}@if (paymentMethodNote(order); as note) { <small>{{ note }}</small> }</td>
 
                 <td>
                   <span
@@ -408,7 +408,10 @@
                   <h3>訂單資訊</h3>
                   <dl>
                     <div><dt>建立時間</dt><dd>{{ o.created_at | date: 'yyyy/MM/dd HH:mm' }}</dd></div>
-                    <div><dt>付款方式</dt><dd>{{ o.payment_method === 'points' ? '點數兌換' : o.payment_method === 'cash_on_delivery' ? '貨到付款（現金）' : '銀行匯款' }}</dd></div>
+                    <div><dt>付款方式</dt><dd>{{ o.payment_method === 'cash_on_delivery' ? '貨到付款（現金）' : paymentMethodLabel(o) }}</dd></div>
+                    @if (o.payment_group; as g) {
+                      <div><dt>合併付款</dt><dd>#{{ g.groupId }}，合計 NT$ {{ g.total | number: '1.0-0' }}，與 @for (p of groupOthers(o); track p.orderId) {<button type="button" class="link-btn" (click)="showOrder(p.orderId)">#{{ p.orderId }}</button>{{ p.kind === 'points_shipping' ? '（兌換單運費）' : '' }}{{ $last ? '' : '、' }}} 一次付款</dd></div>
+                    }
                     @if (o.payment_method !== 'points') {
                       <div><dt>確認收款</dt><dd>{{ o.paid_at ? (o.paid_at | date: 'yyyy/MM/dd HH:mm') : '尚未確認' }}</dd></div>
                     }

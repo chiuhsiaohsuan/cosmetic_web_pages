@@ -17,7 +17,8 @@ describe('admin commerce pages', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     h = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => h.verify());
+  // 綠界金流: an opened order's online payments, not part of these scenarios unless a test answers them.
+  afterEach(() => { h.match((r) => r.url.includes('/commerce/ecpay/')).forEach((r) => r.flush({ items: [] })); h.verify(); });
 
   it('payments: separates reported transfers from orders still waiting, and confirms with the bank time', async () => {
     const f = TestBed.createComponent(AdminPayments), c = f.componentInstance;
@@ -26,8 +27,8 @@ describe('admin commerce pages', () => {
       row({ order_id: 7, payment_status: '待確認', reported_at: iso(-1) }), row({ order_id: 8 }), row({ order_id: 9, payment_status: '已付款', order_status: '已成立' }),
     ] });
     await flush(); f.detectChanges();
-    expect(c.reported().map((o) => o.order_id)).toEqual([7]);
-    expect(c.waiting().map((o) => o.order_id)).toEqual([8]);
+    expect(c.reported().map((o) => o.lead.order_id)).toEqual([7]);
+    expect(c.waiting().map((o) => o.lead.order_id)).toEqual([8]);
     expect(f.nativeElement.textContent).toContain('待核對');
 
     const opening = c.open(c.reported()[0]);
@@ -58,6 +59,97 @@ describe('admin commerce pages', () => {
     c.bankReceivedAt = new Date(Date.now() - 3600_000 + 8 * 3600_000).toISOString().slice(0, 16);
     await c.confirm();
     expect(c.error()).toContain('超過付款期限');
+  });
+
+  it('payments: 綠界金流 — the order online payments, a warning while a number is open, and 向綠界查詢', async () => {
+    const f = TestBed.createComponent(AdminPayments), c = f.componentInstance;
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/commerce/orders')).flush({ items: [
+      row({ order_id: 8, online_payment: { method: 'ATM', methodName: 'ATM 轉帳', status: 'awaiting_payment', group: false } }),
+    ] });
+    await flush(); f.detectChanges();
+    c.choose('waiting'); f.detectChanges();
+    expect(f.nativeElement.querySelector('.row-head .kind').textContent.trim()).toBe('商品');
+    expect(f.nativeElement.querySelector('.row-head .pay-name').textContent).toBe('ATM 轉帳');
+    expect(f.nativeElement.querySelector('.row-head .pay-note').textContent).toBe('待繳費');
+    const opening = c.open(c.waiting()[0]);
+    h.expectOne((r) => r.url.endsWith('/commerce/orders/8')).flush({ order: row({ order_id: 8 }), items: [], refunds: [], payments: [] });
+    const atm = { id: '5', method: 'ATM', methodName: 'ATM 轉帳', amount: 1000, status: 'awaiting_payment', bankCode: '812', vAccount: '9103522175887271',
+      paymentNo: null, expireAt: iso(48), paidAt: null, cardLast4: null, createdAt: iso(-1), merchantTradeNo: 'CV8T1A2B3C', tradeNo: '2612151200001', simulated: false };
+    h.expectOne((r) => r.url.endsWith('/commerce/ecpay/orders/8')).flush({ items: [atm] });
+    await opening; await flush(); f.detectChanges();
+    const text = () => f.nativeElement.textContent as string;
+    expect(text()).toContain('9103522175887271'); expect(text()).toContain('CV8T1A2B3C'); expect(text()).toContain('待繳費');
+    expect(text()).toContain('會員已取得 ATM 繳費帳號');
+    const querying = c.queryOnline(c.online()[0]);
+    h.expectOne((r) => r.url.endsWith('/commerce/ecpay/admin/payments/5/query') && r.method === 'POST')
+      .flush({ item: { ...atm, status: 'paid', paidAt: iso(0), applied: true }, applied: true, reason: null });
+    await flush();
+    h.expectOne((r) => r.url.endsWith('/commerce/orders')).flush({ items: [] });
+    await querying;
+    expect(c.notice()).toBe('綠界回覆已付款，訂單已確認收款。');
+    expect(c.openId()).toBeNull();
+  });
+
+  it('payments: one row per 合併付款 group with its total and parts; search by 訂單編號 reads that order and its group', async () => {
+    const f = TestBed.createComponent(AdminPayments), c = f.componentInstance;
+    f.detectChanges();
+    const g = { groupId: '60', orderIds: ['60', '61', '62'], total: '2550.00',
+      parts: [{ orderId: '60', kind: 'cash', amount: '870.00' }, { orderId: '61', kind: 'cash', amount: '1600.00' }, { orderId: '62', kind: 'points_shipping', amount: '80.00' }] };
+    h.expectOne((r) => r.url.endsWith('/commerce/orders')).flush({ items: [
+      row({ order_id: 61, kind: 'service', total_amount: '1600.00', reported_at: iso(-1), payment_group: g }),
+      row({ order_id: 60, total_amount: '870.00', reported_at: iso(-1), payment_group: g }),
+      row({ order_id: 59, reported_at: iso(-2) }),
+    ] });
+    await flush(); f.detectChanges();
+    expect(c.reported().map((r) => r.key)).toEqual(['g60', '59']);
+    const head = f.nativeElement.querySelector('.row-head') as HTMLElement;
+    expect(head.querySelector('.group-id')!.textContent).toBe('合併 #60');
+    expect(head.querySelector('.ids')!.textContent).toBe('#60、#61、#62');
+    expect([...head.querySelectorAll('.kind-tag')].map((t) => t.textContent)).toEqual(['療程', '商品', '兌換']);
+    expect(head.querySelector('.amount')!.textContent).toContain('NT$ 2,550');
+
+    const opening = c.open(c.reported()[0]);
+    h.expectOne((r) => r.url.endsWith('/commerce/orders/60')).flush({ order: row({ order_id: 60, reported_at: iso(-1) }), payment_group: g,
+      items: [{ id: '1', product_name_snapshot: '玫瑰保濕精華液', quantity: 1 }], refunds: [], payments: [] });
+    h.expectOne((r) => r.url.endsWith('/commerce/orders/61')).flush({ order: row({ order_id: 61, kind: 'service', reported_at: iso(-1) }), payment_group: g,
+      items: [{ id: '2', product_name_snapshot: '臉部保養療程', quantity: 1 }], refunds: [], payments: [] });
+    await opening; f.detectChanges();
+    const body = f.nativeElement.querySelector('.row-body') as HTMLElement;
+    expect([...body.querySelectorAll('.group-parts li')].map((li) => li.textContent!.replace(/\s+/g, ''))).toEqual(['#60商品NT$870', '#61療程NT$1,600', '#62兌換單運費NT$80']);
+    expect(body.textContent).toContain('玫瑰保濕精華液'); expect(body.textContent).toContain('臉部保養療程');
+    expect(body.querySelector('button[type=submit]')!.textContent).toContain('確認整筆收款（3 張訂單）');
+
+    c.searchText = '#61';
+    const searching = c.search();
+    const req = h.expectOne((r) => r.url.endsWith('/commerce/orders') && r.params.get('orderId') === '61');
+    req.flush({ items: [row({ order_id: 61, kind: 'service', payment_status: '已付款', order_status: '已成立', payment_group: g }),
+      row({ order_id: 60, payment_status: '已付款', order_status: '已成立', payment_group: g })] });
+    await searching; f.detectChanges();
+    expect(c.rows().length).toBe(1);
+    expect(f.nativeElement.querySelector('.row-head .when').textContent.trim()).toBe('已收款');
+    c.clearSearch();
+    h.expectOne((r) => r.url.endsWith('/commerce/orders') && !r.params.has('orderId')).flush({ items: [] });
+  });
+
+  it('refunds: shows how the order was paid; a card payment of a group is refunded in part at ECPay', async () => {
+    const f = TestBed.createComponent(AdminRefunds), c = f.componentInstance;
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/commerce/admin/refunds')).flush({ items: [
+      { id: '3', order_id: '60', goods_amount: '870.00', shipping_amount: '0.00', reason: '不想要了', status: 'requested', created_at: iso(-1), items: [] }] });
+    await flush(); f.detectChanges();
+    c.toggle(c.pending()[0]);
+    const g = { groupId: '60', orderIds: ['60', '61'], total: '2470.00' };
+    h.expectOne((r) => r.url.endsWith('/commerce/orders/60')).flush({ order: row({ order_id: 60, total_amount: '870.00', payment_status: '已付款' }), payment_group: g, items: [], refunds: [], payments: [] });
+    h.expectOne((r) => r.url.endsWith('/commerce/ecpay/orders/60')).flush({ items: [
+      { id: '9', method: 'Credit', methodName: '信用卡', amount: 2470, status: 'paid', group: true, cardLast4: '2222', paidAt: iso(-20), tradeNo: '2612151455001', merchantTradeNo: 'G60T1' }] });
+    await flush(); f.detectChanges();
+    const text = (f.nativeElement.textContent as string).replace(/\s+/g, '');
+    expect(text).toContain('信用卡（卡號末四碼2222）');
+    expect(text).toContain('2612151455001');
+    expect(text).toContain('#60：這筆款項也包含#61，整筆NT$2,470；本訂單NT$870');
+    expect(text).toContain('部分退刷NT$870（不是整筆）');
+    expect(text).toContain('請先在綠界廠商後台完成退刷');
   });
 
   it('refunds: approving requires a refund reference', async () => {

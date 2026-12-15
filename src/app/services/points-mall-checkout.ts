@@ -20,6 +20,10 @@ export interface CheckoutOrder {
   payments: CheckoutPayment[]; shippedAt?: string | null; shipment?: CheckoutShipment | null;
   /** The 綠界物流 service this redemption ships with (booked on the admin order page). */
   ecpay?: string;
+  /** 合併付款 group number (its shipping fee is paid with the other orders of the checkout). */
+  groupId?: string | null;
+  /** 綠界金流 on the shipping fee: 'open' = a number to pay / a payment under way, 'paid' = received, being settled. */
+  onlinePayment?: 'open' | 'paid' | null;
 }
 export interface CheckoutQuote { request: Record<string, unknown>; totalPoints: number; shippingFee: string; paymentRequired: boolean; reservation: false; serverNow: string; }
 export interface CheckoutProduct { skuId: string; name: string; label: string; pointsEach: number; stock: number; perOrderLimit: number; }
@@ -44,6 +48,8 @@ const MESSAGES: Record<string, string> = {
   POINTS_MALL_PAYMENT_DETAILS_INVALID: '匯款金額、時間或帳號末五碼不正確。', POINTS_MALL_TIME_INVALID: '時間不正確，請確認匯款時間不晚於現在。',
   POINTS_MALL_TRANSFER_MANUAL_REVIEW_REQUIRED: '匯款時間須介於訂單成立與匯款期限之間，且不可晚於現在；請修正時間，若確實如此請聯絡客服。',
   POINTS_MALL_PAYMENT_MANUAL_REVIEW_REQUIRED: '此訂單需由管理員核帳，無法直接取消。',
+  POINTS_MALL_ONLINE_PAYMENT_OPEN: '已取得繳費資訊或付款正在處理中，繳費期限前不能取消；如不需要，不繳費即可，期限過後訂單會取消。',
+  POINTS_MALL_GROUP_CANCEL: '此兌換單與其他訂單合併付款，需整筆一起取消，請到「我的訂單」取消。',
   POINTS_MALL_IDEMPOTENCY_CONFLICT: '同一請求內容不一致，請重新讀取後再操作。',
   POINTS_REFUND_NOT_DEBITED: '此訂單尚未扣點，不能退款。',
   POINTS_REFUND_SOURCE_RECOVERY_REQUIRED: '此退款需要額外處理，目前不支援。', POINTS_HOLD_REFUND_CORRECTION_REQUIRED: '此退款需要額外處理，目前不支援。',
@@ -65,7 +71,7 @@ export function checkoutMessage(e: any): string {
 }
 // 4xx responses are definite: the server rolled the transaction back and the key can be discarded.
 export const definiteFailure = (e: any) => Number.isInteger(e?.status) && e.status >= 400 && e.status < 500;
-export const checkoutState = (s: string) => ({ awaiting_payment: '待匯款', awaiting_review: '待人工核帳', paid: '運費已核帳',
+export const checkoutState = (s: string) => ({ awaiting_payment: '待匯款', awaiting_review: '待人工核帳', paid: '運費已核帳', paid_online: '運費已線上付款',
   no_payment_required: '免運已成立', cancelled: '已取消', expired: '已逾期',
   linked_hold: '點數保留中・等待一般訂單付款', linked_released: '一般訂單取消・點數已退回' } as Record<string, string>)[s] || s;
 export function orderStatusLabel(o: Pick<CheckoutOrder, 'orderStatus' | 'paymentState'>): { text: string; tone: string } {
@@ -74,7 +80,7 @@ export function orderStatusLabel(o: Pick<CheckoutOrder, 'orderStatus' | 'payment
   if (o.paymentState === 'awaiting_payment') return { text: '待匯款', tone: 'warn' };
   if (o.paymentState === 'linked_hold') return { text: '等待一般訂單付款', tone: 'info' };
   if (o.paymentState === 'awaiting_review') return { text: '待人工核帳', tone: 'info' };
-  if (o.paymentState === 'paid' || o.paymentState === 'no_payment_required') return { text: checkoutState(o.paymentState) + '・待出貨', tone: 'ok' };
+  if (['paid', 'paid_online', 'no_payment_required'].includes(o.paymentState)) return { text: checkoutState(o.paymentState) + '・待出貨', tone: 'ok' };
   return { text: checkoutState(o.paymentState), tone: 'muted' };
 }
 export const actionLabel = (a: string) => ({ submit: '提交匯款資訊', cancel: '取消訂單', confirm: '確認核帳', reject: '退回報帳',

@@ -67,7 +67,7 @@ router.get(
       baseArgs,
     );
     return {
-      data: await Promise.all(rows.map((o) => s.detail(o.id))),
+      data: await withOnline(await Promise.all(rows.map((o) => s.detail(o.id)))),
       total: count.total,
       page,
       limit,
@@ -78,7 +78,7 @@ router.get(
 );
 router.get(
   '/:id',
-  s.run((req) => s.detail(req.params.id)),
+  s.run(async (req) => (await withOnline([await s.detail(req.params.id)]))[0]),
 );
 router.post(
   '/',
@@ -94,6 +94,18 @@ router.put(
   '/:id/shipment',
   s.run((req) => s.shipment(req.params.id, req.body)),
 );
+// 綠界金流 (066): how each order was paid online (paid, or an ATM account / 超商代碼 still waiting), and its 合併付款
+// group (052), for 付款方式.
+// Display only: if it cannot be read, the orders are listed without it.
+async function withOnline(orders) {
+  let online = new Map(), groups = new Map();
+  const ids = orders.map((o) => String(o.id));
+  try {
+    online = await require('../services/ecpay-payments').latestForOrders(s.pool, ids);
+    groups = await require('../services/payment-groups').forOrders(s.pool, ids);
+  } catch (e) { console.error({ event: 'admin_orders_online_payment_failed', code: e.code || 'UNKNOWN' }); }
+  return orders.map((o) => ({ ...o, online_payment: online.get(String(o.id)) || null, payment_group: groups.get(String(o.id)) || null }));
+}
 // 綠界物流: book the parcel, the label form (posted by the admin's browser to ECPay), the latest status.
 const L = require('../services/ecpay-orders');
 const orderId = (v) => { if (!/^[1-9]\d{0,9}$/.test(String(v))) s.fail('找不到訂單', 404); return Number(v); };

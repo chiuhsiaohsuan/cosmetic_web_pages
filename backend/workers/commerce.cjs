@@ -103,6 +103,9 @@ function createDaemon({ env, pool, log = (e) => console.log(JSON.stringify(e)), 
       const counts = { expiredOrders: m.expiredOrders?.length || 0, activatedLots: m.activated?.length || 0,
         expiredLots: m.expiredLots?.length || 0, reminders: m.reminders || 0 };
       if (Object.values(counts).some(Boolean)) report.maintenance = counts;
+      // 綠界金流 sweep (066): payments asked about, how many turned out paid, failed queries.
+      if (m.ecpay) report.ecpay = { checked: m.ecpay.checked, paid: m.ecpay.paid, errors: m.ecpay.errors };
+      if (m.ecpayError) report.ecpay = { error: m.ecpayError };
     } catch (e) {
       if (fatal(e)) return halted('maintenance', e);
       report.maintenanceError = errorSummary(e);

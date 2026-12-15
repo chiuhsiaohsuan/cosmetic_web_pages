@@ -99,7 +99,7 @@
             <article class="order-card" [id]="'order-card-' + o.order_id">
               <header class="order-header"><div><h2>訂單 #{{o.order_id}}</h2><p class="date">{{o.created_at | date:'yyyy/MM/dd HH:mm':'+0800'}}</p></div><span class="badge">{{o.order_status}}</span></header>
               <div class="order-body"><p class="product-summary">{{o.kind==='service'?'療程訂單':'商品訂單'}} · 商品內容請查看訂單明細</p>
-                <div class="summary-grid"><div><span>付款方式</span><strong>銀行匯款</strong></div><div><span>付款狀態</span><strong>{{o.payment_status}}</strong></div><div><span>訂單金額</span><strong>NT$ {{o.total_amount | number:'1.0-0'}}</strong></div></div>
+                <div class="summary-grid"><div><span>付款方式</span><strong>{{payLabel(o)}}</strong></div><div><span>付款狀態</span><strong>{{o.payment_status}}</strong></div><div><span>訂單金額</span><strong>NT$ {{o.total_amount | number:'1.0-0'}}</strong></div></div>
                 @if(o.payment_group; as g){<p class="hint group-hint">合併匯款 #{{g.groupId}}：與訂單 {{ otherOrders(g, o.order_id) }} 一起匯款，合計 NT$ {{ g.total | number:'1.0-0' }}</p>}
                 @if(canBookService(o)){<p class="hint">{{o.appointment_status==='scheduled'?'療程預約已確認，可查看時間與進度。':'收款已核對，請前往療程預約選擇時段；已送出申請者可查看確認進度。'}}</p>}
               </div>
@@ -135,6 +135,34 @@
               <h3 class="detail-title">付款紀錄</h3>
               <ul class="detail-list">@for (p of d.payments; track p.id) { <li><span>{{ p.payer_name }}・帳號末五碼 {{ p.account_last5 }}</span><span>NT$ {{ p.amount | money }}・{{ p.status }}</span></li> }</ul>
             }
+            @if (!admin() && onlineRecords().length) {
+              <h3 class="detail-title">線上付款</h3>
+              <ul class="detail-list">@for (p of onlineRecords(); track p.id) { <li><span>{{ p.methodName }}{{ p.cardLast4 ? '（卡號末四碼 ' + p.cardLast4 + '）' : '' }}</span><span>NT$ {{ p.amount | number:'1.0-0' }}・{{ p.status === 'paid' ? '已付款 ' + (p.paidAt | date:'yyyy/MM/dd HH:mm':'+0800') : '待繳費' }}</span></li> }</ul>
+            }
+            @if (!admin() && d.order.payment_status === '未付款' && d.order.order_status === '待付款') {
+              @if (pendingNumber(); as n) {
+                <div class="pay-info" role="group" [attr.aria-label]="n.method === 'ATM' ? 'ATM 轉帳繳費資訊' : '超商代碼繳費資訊'">
+                  <h3 class="detail-title">{{ n.method === 'ATM' ? 'ATM 轉帳繳費資訊' : '超商代碼繳費資訊' }}</h3>
+                  <dl class="detail-summary">
+                    @if (n.method === 'ATM') {
+                      <div><dt>銀行代碼</dt><dd class="pay-code">{{ n.bankCode }}</dd></div>
+                      <div><dt>轉帳帳號</dt><dd class="pay-code">{{ n.vAccount }}</dd></div>
+                    } @else {
+                      <div class="wide"><dt>繳費代碼</dt><dd class="pay-code">{{ n.paymentNo }}</dd></div>
+                    }
+                    <div><dt>繳費金額</dt><dd>NT$ {{ n.amount | number:'1.0-0' }}</dd></div>
+                    @if (n.expireAt) { <div><dt>繳費期限</dt><dd>{{ n.expireAt | date:'yyyy/MM/dd HH:mm':'+0800' }} 前</dd></div> }
+                  </dl>
+                  <p class="hint">{{ n.method === 'ATM' ? '請以網路銀行或 ATM 轉帳到上方帳號，金額須完全相同。' : '請到 ' + cvsStores + ' 的多媒體機輸入代碼列印繳費單，再到櫃檯繳費。' }}繳費後系統會自動確認，不需要回報。</p>
+                </div>
+              } @else if (canPayOnline(d)) {
+                <div class="pay-online">
+                  <h3 class="detail-title">線上付款</h3>
+                  <p class="hint">@if (d.payment_group; as g) {一次付清合併付款合計 NT$ {{ g.total | number:'1.0-0' }}（含訂單 {{ otherOrders(g, d.order.order_id) }}），}付款完成後自動確認訂單，不需要回報匯款。</p>
+                  <div class="pay-online-actions">@for (m of ecpay.methods(); track m.code) { <button type="button" (click)="payOnline(d.order.order_id, m.code)" [disabled]="busy() || unknown()">{{ ecpayAction[m.code] }}</button> }</div>
+                </div>
+              }
+            }
             @if (!admin() && d.order.kind === 'physical') {
               <h3 class="detail-title">配送資訊</h3>
               @if (shipping(); as sh) {
@@ -164,17 +192,20 @@
             }
             @if (!admin() && user() && d.order.kind === 'physical' && (d.order.order_status === '已出貨' || d.order.order_status === '已完成')) { <app-order-reviews [orderId]="'' + d.order.order_id" /> }
             @if (d.payment_group; as g) {
-              <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong><p>此訂單與訂單 {{ otherOrders(g, d.order.order_id) }} 是同一次結帳建立的，請<strong>一次匯款合計 NT$ {{ g.total | number:'1.0-0' }}</strong>，回報一次即可；確認收款後所有訂單會一起更新。</p>@if (g.parts) {<ul class="group-parts">@for (p of g.parts; track p.orderId) {<li>#{{ p.orderId }} {{ p.kind === 'points_shipping' ? '點數兌換運費' : '訂單金額' }} NT$ {{ p.amount | number:'1.0-0' }}</li>}</ul>}</div>
+              <div class="group-box"><strong>合併{{ canPayOnline(d) || pendingNumber() ? '付款' : '匯款' }} #{{ g.groupId }}</strong>@if (pendingNumber()) {<p>此訂單與訂單 {{ otherOrders(g, d.order.order_id) }} 是同一次結帳建立的，上方{{ pendingNumber()!.method === 'CVS' ? '超商代碼' : '繳費帳號' }}的金額 <strong>NT$ {{ g.total | number:'1.0-0' }}</strong> 已包含全部訂單，繳費後所有訂單會一起更新。</p>} @else {<p>此訂單與訂單 {{ otherOrders(g, d.order.order_id) }} 是同一次結帳建立的，請<strong>一次{{ canPayOnline(d) ? '付款' : '匯款' }}合計 NT$ {{ g.total | number:'1.0-0' }}</strong>，{{ canPayOnline(d) ? '線上付款或匯款回報' : '回報' }}一次即可；確認收款後所有訂單會一起更新。</p>}@if (g.parts) {<ul class="group-parts">@for (p of g.parts; track p.orderId) {<li>#{{ p.orderId }} {{ p.kind === 'points_shipping' ? '點數兌換運費' : '訂單金額' }} NT$ {{ p.amount | number:'1.0-0' }}</li>}</ul>}</div>
             }
-            @if (d.order.payment_status === '未付款' && d.order.order_status === '待付款' && !admin()) {
-              <h3>匯款回報{{ d.payment_group ? '（合併匯款）' : '' }}</h3><p style="white-space:pre-line">{{ cap.bankTransferInstructions || '匯款資訊尚未設定，請聯繫客服確認，勿自行匯款。' }}</p><form class="transfer-report-form" (ngSubmit)="d.payment_group ? reportGroup(d.payment_group.groupId) : report(d.order.order_id)"><p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p><label><span class="field-label">匯款金額<span class="req" aria-hidden="true">*</span></span><input name="amount" [(ngModel)]="amount" inputmode="numeric" required pattern="[1-9][0-9]*" title="請輸入整數金額，例如 1500" /></label><label><span class="field-label">匯款人<span class="req" aria-hidden="true">*</span></span><input name="payerName" [(ngModel)]="payerName" maxlength="50" required /></label><label><span class="field-label">帳號末五碼<span class="req" aria-hidden="true">*</span></span><input name="accountLast5" [(ngModel)]="accountLast5" maxlength="5" inputmode="numeric" required pattern="[0-9]{5}" title="請輸入 5 位數字" /></label>@if (mallParts(d.payment_group).length) {<label><span class="field-label">匯款時間（台北）<span class="req" aria-hidden="true">*</span></span><input name="transferredAt" type="datetime-local" [(ngModel)]="transferredAt" required /></label>}<button type="submit" [disabled]="busy() || unknown()">送出核對資料</button></form>
+            @if (d.order.payment_status === '未付款' && d.order.order_status === '待付款' && !admin() && !pendingNumber()) {
+              <h3>{{ canPayOnline(d) ? '或以銀行轉帳付款' : '匯款回報' }}{{ d.payment_group ? '（合併匯款）' : '' }}</h3><p style="white-space:pre-line">{{ cap.bankTransferInstructions || '匯款資訊尚未設定，請聯繫客服確認，勿自行匯款。' }}</p><form class="transfer-report-form" (ngSubmit)="d.payment_group ? reportGroup(d.payment_group.groupId) : report(d.order.order_id)"><p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p><label><span class="field-label">匯款金額<span class="req" aria-hidden="true">*</span></span><input name="amount" [(ngModel)]="amount" inputmode="numeric" required pattern="[1-9][0-9]*" title="請輸入整數金額，例如 1500" /></label><label><span class="field-label">匯款人<span class="req" aria-hidden="true">*</span></span><input name="payerName" [(ngModel)]="payerName" maxlength="50" required /></label><label><span class="field-label">帳號末五碼<span class="req" aria-hidden="true">*</span></span><input name="accountLast5" [(ngModel)]="accountLast5" maxlength="5" inputmode="numeric" required pattern="[0-9]{5}" title="請輸入 5 位數字" /></label>@if (mallParts(d.payment_group).length) {<label><span class="field-label">匯款時間（台北）<span class="req" aria-hidden="true">*</span></span><input name="transferredAt" type="datetime-local" [(ngModel)]="transferredAt" required /></label>}<button type="submit" [disabled]="busy() || unknown()">送出核對資料</button></form>
             }
             @if (admin() && d.order.payment_status !== '已付款' && d.order.order_status === '待付款') {
               <form class="inline-action-form" (ngSubmit)="confirm(d.order.order_id)"><label><span class="field-label">銀行實際入帳時間（台北時間，含秒，不是核帳時間）<span class="req" aria-hidden="true">*</span></span><input name="bankReceivedAt" type="datetime-local" step="1" [(ngModel)]="bankReceivedAt" required /></label><button type="submit" [disabled]="busy() || unknown()" aria-describedby="payment-confirm-feedback">確認已收款</button></form>
               <p id="payment-confirm-feedback" class="error">{{ error() }}</p>
               @if (d.order.payment_status === '待確認') { <form class="inline-action-form" (ngSubmit)="rejectPayment(d.order.order_id)"><label><span class="field-label">未核對成功原因<span class="req" aria-hidden="true">*</span></span><input name="paymentRejectReason" [(ngModel)]="paymentRejectReason" maxlength="255" required /></label><button type="submit" [disabled]="busy() || unknown()">拒絕此付款回報</button></form> }
             }
-            @if (d.order.payment_status === '未付款' && d.order.order_status === '待付款') { <form class="inline-action-form" (ngSubmit)="cancel(d.order.order_id)"><label><span class="field-label">取消原因<span class="req" aria-hidden="true">*</span></span><input name="cancelReason" [(ngModel)]="cancelReason" maxlength="200" required /></label><button type="submit" [disabled]="busy() || unknown()">取消未付款訂單</button></form> }
+            @if (d.order.payment_status === '未付款' && d.order.order_status === '待付款') {
+              @if (pendingNumber()) { <p class="hint cancel-hint">已取得繳費資訊，繳費期限前不能取消訂單；如不需要，不繳費即可，期限過後訂單會自動取消。</p> }
+              @else { <form class="inline-action-form" (ngSubmit)="cancel(d.order.order_id)">@if (d.payment_group; as g) {<p class="hint cancel-hint">此訂單與 {{ otherOrders(g, d.order.order_id) }} 合併付款，取消會一起取消這 {{ g.orderIds.length }} 張訂單。</p>}<label><span class="field-label">取消原因<span class="req" aria-hidden="true">*</span></span><input name="cancelReason" [(ngModel)]="cancelReason" maxlength="200" required /></label><button type="submit" [disabled]="busy() || unknown()">{{ d.payment_group ? '取消整筆合併付款（' + d.payment_group.orderIds.length + ' 張訂單）' : '取消未付款訂單' }}</button></form> }
+            }
             @if (canRequestRefund(d)) {
               <div class="refund-entry">
                 <div><h3 class="detail-title">申請退款</h3><p class="hint">送出後由客服確認，核准並完成退款後會通知您。</p></div>

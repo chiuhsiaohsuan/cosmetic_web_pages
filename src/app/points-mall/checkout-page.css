@@ -52,6 +52,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,su
 .pm-deadline{background:#f6efdc;color:#6a5216;border-radius:6px;padding:8px 12px;font-size:14px}.pm-deadline.late{background:#fbeceb;color:#8b2a32}
 .pm-ship{background:#eef4ec;border-radius:6px;padding:8px 12px;font-size:14px;margin:8px 0}
 .pm-payments{font-size:14px;margin:8px 0}.pm-payments summary{cursor:pointer;color:#496852;min-height:32px}.pm-payments ul{margin:4px 0;padding-left:18px}
+.pm-online-admin{font-size:14px;margin:8px 0}.pm-online-admin ul{list-style:none;margin:6px 0;padding:0}.pm-online-admin li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:6px 0;border-top:1px dashed #dfe5df}.pm-online-admin li:first-child{border-top:0}
 .pm-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .pm-panel{margin-top:12px;border-top:1px solid #e3e8e2;padding-top:12px}
 .pm-panel-actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -76,6 +77,11 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,su
 :host .pm-admin .pm-btn:disabled,:host .pm-admin .pm-chip:disabled{opacity:.5}
 .pm-bank{background:#eef4ec;border:1px solid #cfdccd;border-radius:8px;padding:10px 12px;margin:12px 0;font-size:14px}
 .pm-bank p{white-space:pre-line;margin:4px 0 0}
+/* 綠界金流: the shipping fee online, and the ATM account / 超商代碼 to pay */
+.pm-pay-info{background:#fffaf0;border-color:#ead9b0}
+.pm-pay-info .pm-facts{margin:8px 0}
+.pm-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.04em}
+.pm-pay-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .pm-expiry{border-color:#e4d9bd}.pm-batch-list{list-style:none;margin:8px 0;padding:0;font-size:14px}.pm-batch-list li{padding:4px 0;border-bottom:1px dashed #e3e8e2}
 .pm-check{display:flex;align-items:center;gap:8px;margin:0;font-size:14px}.pm-check input{width:18px;height:18px;flex:none}
 .pm-tag{display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:#fff;border:1px solid #e4d9bd}

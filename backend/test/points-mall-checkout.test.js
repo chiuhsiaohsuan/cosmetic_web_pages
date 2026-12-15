@@ -100,6 +100,42 @@ function fixture(shipping = { mode: 'fixed' }, extra = {}) {
         if (sql.startsWith('UPDATE order_requests')) {
           const r = rows('order_requests').find(r => r.scope === args[1] && r.request_key === args[2]); r.result_json = args[0]; return ok();
         }
+        // 綠界金流 (067): online payments (own or 合併付款 group) as the mall account reads them.
+        if (sql.startsWith('SELECT CAST(p.id AS CHAR) AS id,p.status')) {
+          const g = rows('order_payment_groups').find(r => r.order_id === args[1])?.group_id;
+          return [rows('ecpay_payments').filter(p => (p.scope === 'order' && p.order_id === args[0]) || (p.scope === 'group' && g && p.order_id === g))];
+        }
+        // 合併付款: cash orders of the redemption's group still waiting for payment (member cancel goes through 我的訂單).
+        if (sql.startsWith('SELECT COUNT(*) AS n FROM order_payment_groups g JOIN orders o')) {
+          const g = rows('order_payment_groups').find(r => r.order_id === args[0])?.group_id;
+          const open = g ? rows('order_payment_groups').filter(r => r.group_id === g).map(r => rows('orders').find(o => o.id === r.order_id))
+            .filter(o => o && o.payment_method !== 'points' && o.order_status === '待付款') : [];
+          return [[{ n: open.length }]];
+        }
+        if (sql.startsWith('SELECT CAST(group_id AS CHAR) AS groupId FROM order_payment_groups')) {
+          const g = rows('order_payment_groups').find(r => r.order_id === args[0]); return [[g && { groupId: g.group_id }]];
+        }
+        if (sql.startsWith('SELECT CAST(r.order_id AS CHAR) AS id FROM points_redemption_orders r')) {
+          const paid = (id) => { const g = rows('order_payment_groups').find(r => r.order_id === id)?.group_id;
+            return rows('ecpay_payments').some(p => p.status === 'paid' && ((p.scope === 'order' && p.order_id === id) || (p.scope === 'group' && g && p.order_id === g))); };
+          return [rows('points_redemption_orders').filter(r => r.payment_state === 'awaiting_payment' && paid(r.order_id)).map(r => ({ id: r.order_id }))];
+        }
+        if (sql.startsWith('SELECT payment_state FROM points_redemption_orders')) return [[rows('points_redemption_orders').find(r => r.order_id === args[0])]];
+        // The order view (inspect).
+        if (sql.startsWith('SELECT CAST(o.id AS CHAR) AS orderId,CAST(o.user_id AS CHAR) AS ownerId,\no.order_status')) {
+          const o = rows('orders').find(x => x.id === args[0]), p = rows('points_redemption_orders').find(x => x.order_id === args[0]);
+          return [[o && p && { orderId: o.id, ownerId: o.user_id, orderStatus: o.order_status, shipped_at: o.shipped_at ?? null, shippedAt: null,
+            paymentId: p.active_payment_id ?? null, debitTxnId: p.debit_txn_id ?? null, paymentState: p.payment_state, totalPoints: p.points_spent,
+            shippingFee: p.shipping_fee, paymentDueAt: iso(p.payment_due_at), createdAt: iso(p.created_at) }]];
+        }
+        if (sql.startsWith('SELECT CAST(id AS CHAR) AS paymentId,status')) return [rows('payments').filter(p => p.order_id === args[0])];
+        if (sql.startsWith('SELECT CAST(id AS CHAR) AS id,carrier_name') && !sql.includes('FOR UPDATE')) return [[rows('shipments').find(r => r.order_id === args[0])]];
+        if (sql.startsWith('SELECT CAST(cash_order_id AS CHAR) AS cashId')) return [[undefined]];
+        if (sql.startsWith('UPDATE points_redemption_orders') && sql.includes("payment_state='paid_online'")) {
+          const r = rows('points_redemption_orders').find(r => r.order_id === args[1] && r.payment_state === 'awaiting_payment');
+          if (!r) return [{ affectedRows: 0 }];
+          Object.assign(r, { debit_txn_id: args[0], payment_state: 'paid_online', shipping_payment_status: 'paid' }); return ok();
+        }
         if (sql.startsWith('UPDATE points_redemption_orders')) {
           if (sql.includes('debit_txn_id=?')) {
             const r = rows('points_redemption_orders').find(r => r.order_id === args[3]);
@@ -399,6 +435,70 @@ test('unpaid or under-review orders cannot receive delivery data or be shipped; 
   const d = await f.app.command(admin, 'delivery', { ...paid, carrierName: 'C', trackingNumber: 'T' }, key(6));
   await f.app.command(admin, 'ship', { ...paid, expectedDispatchVersion: d.dispatchVersion }, key(7));
   await assert.rejects(f.app.command(member, 'cancel', { ...paid, reason: 'late' }, key(8)), { code: 'POINTS_ORDER_TERMINAL' });
+});
+test('綠界金流 (067): a shipping fee paid online debits once; open numbers keep the redemption; refund and shipping as paid', async () => {
+  const f = fixture({ mode: 'fixed' }, { fulfillment: true }); const r = await f.app.redeem(member, body(), key(1));
+  const pay = (status, extra = {}) => f.rows('ecpay_payments').push({ id: String(f.rows('ecpay_payments').length + 1), scope: 'order', order_id: r.orderId, status,
+    expireAt: null, createdAt: '2026-11-18T00:10:00.000000Z', paidAt: null, ...extra });
+  // Nothing paid yet: nothing to settle.
+  assert.deepEqual(await f.app.syncOnline(), []);
+  assert.equal((await f.app.settleOnline(r.orderId)).status, 'waiting');
+  // An ATM number that can still be paid: no transfer report, no cancel, no expiry (even after the 24 hours).
+  pay('awaiting_payment', { expireAt: '2026-11-19T15:59:59.000000Z' });
+  f.time('2026-11-18T02:00:00.000Z');
+  assert.equal((await f.app.inspect(member, r.orderId)).onlinePayment, 'open');
+  assert.deepEqual((await f.app.inspect(member, r.orderId)).actions, []);
+  await assert.rejects(f.app.command(member, 'submit', { orderId: r.orderId, expectedState: 'awaiting_payment', amount: '80.00', transferredAt: '2026-11-18T01:00:00.000Z', accountLast5: '12345' }, key(2)), { code: 'POINTS_MALL_ONLINE_PAYMENT_OPEN' });
+  await assert.rejects(f.app.command(member, 'cancel', { orderId: r.orderId, expectedState: 'awaiting_payment', reason: 'cancel' }, key(3)), { code: 'POINTS_MALL_ONLINE_PAYMENT_OPEN' });
+  f.time('2026-11-19T01:00:00.000Z');
+  assert.deepEqual((await f.app.expirable(admin)).due, [], 'not listed for expiry while the number is open');
+  await assert.rejects(f.app.command(admin, 'expire', { orderId: r.orderId, expectedState: 'awaiting_payment' }, key(4)), { code: 'POINTS_MALL_ONLINE_PAYMENT_OPEN' });
+  // Paid at the convenience store after the 24 hours (the number was issued in time): settled once.
+  Object.assign(f.rows('ecpay_payments')[0], { status: 'paid', paidAt: '2026-11-19T00:30:00.000000Z' });
+  const settled = await f.app.syncOnline();
+  assert.deepEqual(settled.map(x => [x.orderId, x.status]), [[r.orderId, 'settled']]);
+  assert.equal(f.data().balance, 600); assert.deepEqual(f.data().calls.filter(c => c === 'points.consume' || c === 'stock.consume'), ['points.consume', 'stock.consume']);
+  const row = f.rows('points_redemption_orders')[0];
+  assert.equal(row.payment_state, 'paid_online'); assert.equal(row.shipping_payment_status, 'paid'); assert.equal(row.active_payment_id, null);
+  assert.equal(f.rows('orders')[0].payment_status, '已付款');
+  assert.equal(f.rows('payments').length, 0, 'no transfer report is written');
+  assert.deepEqual(await f.app.syncOnline(), [], 'repeating is harmless');
+  assert.equal((await f.app.settleOnline(r.orderId)).status, 'unchanged');
+  // Shipped and refunded like a transfer-paid redemption.
+  const view = await f.app.inspect(admin, r.orderId, true);
+  assert.equal(view.paymentState, 'paid_online'); assert.deepEqual(view.actions, ['delivery', 'refund']);
+  const refunded = await f.app.command(admin, 'refund', { orderId: r.orderId, expectedState: 'paid_online', reason: 'return' }, key(5));
+  assert.equal(refunded.shippingRefundRequired, true); assert.equal(f.data().balance, 1000);
+});
+test('綠界金流 (067): a 合併付款 group payment settles its redemption; a started card payment holds expiry 30 minutes', async () => {
+  const f = fixture(); const r = await f.app.redeem(member, body(), key(1));
+  f.rows('order_payment_groups').push({ order_id: r.orderId, group_id: r.orderId }, { order_id: '99', group_id: r.orderId });
+  f.rows('ecpay_payments').push({ id: '1', scope: 'group', order_id: r.orderId, status: 'started', expireAt: null, createdAt: '2026-11-18T23:50:00.000000Z', paidAt: null });
+  f.time('2026-11-19T00:10:00.000Z');
+  await assert.rejects(f.app.command(admin, 'expire', { orderId: r.orderId, expectedState: 'awaiting_payment' }, key(2)), { code: 'POINTS_MALL_ONLINE_PAYMENT_OPEN' });
+  assert.equal((await f.app.inspect(member, r.orderId)).groupId, r.orderId);
+  f.time('2026-11-19T00:30:00.000Z');
+  assert.equal((await f.app.expirable(admin)).due.length, 1, 'the card payment was abandoned: due again');
+  Object.assign(f.rows('ecpay_payments')[0], { status: 'paid', paidAt: '2026-11-19T00:05:00.000000Z' });
+  assert.equal((await f.app.settleOnline(r.orderId)).status, 'settled');
+  assert.equal(f.rows('points_redemption_orders')[0].payment_state, 'paid_online');
+  // Settling never touches a redemption that is no longer awaiting its fee.
+  const g = fixture(); const s = await g.app.redeem(member, body(), key(1));
+  g.rows('ecpay_payments').push({ id: '1', scope: 'order', order_id: s.orderId, status: 'paid', expireAt: null, createdAt: '2026-11-18T00:10:00.000000Z', paidAt: '2026-11-18T00:20:00.000000Z' });
+  g.time('2026-11-19T00:00:00.000Z');
+  g.rows('ecpay_payments')[0].status = 'failed';
+  await g.app.command(admin, 'expire', { orderId: s.orderId, expectedState: 'awaiting_payment' }, key(2));
+  g.rows('ecpay_payments')[0].status = 'paid';
+  assert.deepEqual(await g.app.syncOnline(), [], 'an expired redemption is left for the admin');
+});
+test('合併付款: a member cannot cancel a grouped redemption alone while the group\'s cash orders are unpaid; once they are cancelled it can', async () => {
+  const f = fixture(); const r = await f.app.redeem(member, body(), key(1));
+  f.rows('order_payment_groups').push({ order_id: '99', group_id: '99' }, { order_id: r.orderId, group_id: '99' });
+  f.rows('orders').push({ id: '99', payment_method: 'bank_transfer', order_status: '待付款', payment_status: '未付款' });
+  await assert.rejects(f.app.command(member, 'cancel', { orderId: r.orderId, expectedState: 'awaiting_payment', reason: 'x' }, key(2)), { code: 'POINTS_MALL_GROUP_CANCEL' });
+  f.rows('orders').find(o => o.id === '99').order_status = '已取消';
+  const done = await f.app.command(member, 'cancel', { orderId: r.orderId, expectedState: 'awaiting_payment', reason: 'x' }, key(3));
+  assert.equal(done.paymentState, 'cancelled');
 });
 test('admin batch expiry: only due unpaid orders expire, each via the expire command; review-overdue is remind-only; replay is safe', async () => {
   const f = fixture(); const one = () => ({ ...body(), items: body().items.map(i => ({ ...i, quantity: 1 })) });

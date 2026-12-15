@@ -7,6 +7,8 @@ import { environment } from '../../../enviroments/enviroment';
 export interface PaymentGroup { groupId: string; orderIds: string[]; total: string; parts?: { orderId: string; kind: 'cash' | 'points_shipping'; amount: string }[] }
 export interface CommerceOrderRow {
   payment_group?: PaymentGroup | null;
+  /** 綠界金流: paid online, or an ATM account / 超商代碼 still waiting (a 合併付款 group shares one payment). */
+  online_payment?: { method: string; methodName: string; status: 'paid' | 'awaiting_payment'; group: boolean } | null;
   id: number | string;
   order_id: number | string;
   kind: 'physical' | 'service';
@@ -58,7 +60,10 @@ export class CommerceAdminApi {
   private readonly http = inject(HttpClient);
   readonly base = environment.apiUrl + '/commerce';
 
-  orders() { return firstValueFrom(this.http.get<{ items: CommerceOrderRow[] }>(this.base + '/orders')).then((r) => r.items); }
+  /** The latest 100 orders; with orderId (admin): that order and the rest of its 合併付款 group. */
+  orders(orderId?: string) {
+    return firstValueFrom(this.http.get<{ items: CommerceOrderRow[] }>(this.base + '/orders', orderId ? { params: { orderId } } : {})).then((r) => r.items);
+  }
   order(id: string | number) { return firstValueFrom(this.http.get<CommerceOrderDetail>(this.base + '/orders/' + encodeURIComponent(String(id)))); }
   refunds() { return firstValueFrom(this.http.get<{ items: CommerceRefund[] }>(this.base + '/admin/refunds')).then((r) => r.items); }
   services() { return firstValueFrom(this.http.get<{ items: CommerceService[] }>(this.base + '/admin/services')).then((r) => r.items); }

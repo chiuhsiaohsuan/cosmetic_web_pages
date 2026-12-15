@@ -100,7 +100,7 @@ async function lockOrder(c, orderId) {
 async function pointsShippable(c, o) {
   const [[r]] = await c.query('SELECT payment_state,debit_txn_id FROM points_redemption_orders WHERE order_id=?', [o.id]);
   const [[h]] = await c.query("SELECT COUNT(*) AS n,SUM(state='consumed') AS done FROM points_mall_stock_holds WHERE order_id=?", [o.id]);
-  return !!r && ['paid', 'no_payment_required'].includes(r.payment_state) && r.debit_txn_id != null &&
+  return !!r && ['paid', 'paid_online', 'no_payment_required'].includes(r.payment_state) && r.debit_txn_id != null &&
     Number(h?.n) > 0 && Number(h.n) === Number(h.done);
 }
 // What ECPay is told the parcel is worth: the order total, or for a redemption (paid with points) the goods' list prices.

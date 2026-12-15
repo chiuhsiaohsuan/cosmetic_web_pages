@@ -45,6 +45,8 @@ structure() {
 restore_check() {
   local set=${1:?usage: cosmetic-v2-backup restore-check <backup-set-dir>} fail=0 got bad files sec want restored_total
   set=${set%/}
+  # Checked before anything is restored: a slim image (e.g. mysql:8.4) has no cmp/diff; install diffutils first.
+  local tool; for tool in cmp diff zcat tar sha256sum mysql; do command -v "$tool" >/dev/null || die "$tool not found (mysql:8.4 image: microdnf install -y diffutils)"; done
   # secrets.tar.gz may be left on the server when the set is copied off-host for the drill; every other file is required.
   for want in meta.txt SHA256SUMS db.sql.gz uploads.tar.gz grants.sql counts-before.tsv counts-after.tsv; do
     [[ -f $set/$want ]] || die "not a complete backup set: $set (missing $want)"

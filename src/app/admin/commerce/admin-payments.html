@@ -4,11 +4,19 @@
     <a class="admin-secondary-link admin-action-link" routerLink="/admin/orders">前往訂單與出貨</a>
   </header>
 
-  <nav class="segmented" aria-label="付款狀態">
-    <button type="button" [class.on]="filter() === 'reported'" [attr.aria-pressed]="filter() === 'reported'" (click)="choose('reported')">待核對 <span class="count">{{ reported().length }}</span></button>
-    <button type="button" [class.on]="filter() === 'waiting'" [attr.aria-pressed]="filter() === 'waiting'" (click)="choose('waiting')">等待會員匯款 <span class="count">{{ waiting().length }}</span></button>
-    <button type="button" [class.on]="filter() === 'paid'" [attr.aria-pressed]="filter() === 'paid'" (click)="choose('paid')">已收款</button>
-  </nav>
+  <div class="pay-toolbar">
+    <nav class="segmented" aria-label="付款狀態">
+      <button type="button" [class.on]="!searchId() && filter() === 'reported'" [attr.aria-pressed]="!searchId() && filter() === 'reported'" (click)="choose('reported')">待核對 <span class="count">{{ reported().length }}</span></button>
+      <button type="button" [class.on]="!searchId() && filter() === 'waiting'" [attr.aria-pressed]="!searchId() && filter() === 'waiting'" (click)="choose('waiting')">等待會員匯款 <span class="count">{{ waiting().length }}</span></button>
+      <button type="button" [class.on]="!searchId() && filter() === 'paid'" [attr.aria-pressed]="!searchId() && filter() === 'paid'" (click)="choose('paid')">已收款</button>
+    </nav>
+    <form class="pay-search" role="search" (ngSubmit)="search()">
+      <input name="q" [(ngModel)]="searchText" inputmode="numeric" maxlength="11" placeholder="訂單編號，例如 #801" aria-label="以訂單編號搜尋" />
+      <button type="submit" class="secondary" [disabled]="loading()">搜尋</button>
+      @if (searchId()) { <button type="button" class="secondary" (click)="clearSearch()">清除</button> }
+    </form>
+  </div>
+  @if (searchId()) { <p class="muted search-note">訂單 #{{ searchId() }} 的搜尋結果（含同一筆合併付款的其他訂單）。已收款分頁只列最近 30 筆，較早的請用搜尋。</p> }
 
   @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
   @if (notice()) { <p class="admin-notice success" role="status">{{ notice() }}</p> }
@@ -17,38 +25,54 @@
     @if (loading()) {
       <p class="empty" role="status">正在載入…</p>
     } @else if (!rows().length) {
-      <p class="empty">{{ filter() === 'reported' ? '目前沒有待核對的匯款。' : filter() === 'waiting' ? '沒有等待匯款的訂單。' : '尚無已收款訂單。' }}</p>
+      <p class="empty">{{ searchId() ? '找不到訂單 #' + searchId() + '（只限一般與療程訂單）。' : filter() === 'reported' ? '目前沒有待核對的匯款。' : filter() === 'waiting' ? '沒有等待匯款的訂單。' : '尚無已收款訂單。' }}</p>
     } @else {
-      <div class="row-cols" aria-hidden="true"><span>訂單</span><span>類型</span><span>收件人</span><span>金額</span><span>{{ filter() === 'paid' ? '入帳時間' : '回報 / 期限' }}</span><span></span></div>
+      <div class="row-cols with-pay" aria-hidden="true"><span>訂單</span><span>類型</span><span>付款方式</span><span>收件人</span><span>金額</span><span>{{ searchId() ? '狀態' : filter() === 'paid' ? '入帳時間' : '回報 / 期限' }}</span><span></span></div>
       <ul class="rows">
-        @for (o of rows(); track o.order_id) {
-          <li [class.open]="openId() === '' + o.order_id">
-            <button type="button" class="row-head" (click)="open(o)" [attr.aria-expanded]="openId() === '' + o.order_id">
-              <span class="id">#{{ o.order_id }}</span>
-              <span class="kind"><span class="kind-tag">{{ kindLabel(o) }}</span>@if (o.payment_group; as g) { <span class="kind-tag group-tag" [title]="'與 ' + others(g, o.order_id) + ' 合併匯款'">合併 #{{ g.groupId }}</span> }</span>
+        @for (r of rows(); track r.key) {
+          @let o = r.lead;
+          <li [class.open]="openId() === r.key">
+            <button type="button" class="row-head with-pay" (click)="open(r)" [attr.aria-expanded]="openId() === r.key">
+              <span class="id">
+                @if (r.group; as g) { <span class="group-id">合併 #{{ g.groupId }}</span><small class="ids">{{ idList(g.orderIds) }}</small> }
+                @else { #{{ o.order_id }} }
+              </span>
+              <span class="kind">@for (k of kinds(r); track k) { <span class="kind-tag" [class.mall-tag]="k === '兌換'">{{ k }}</span> }</span>
+              <span class="pay"><span class="pay-name">{{ o.online_payment?.methodName || '銀行匯款' }}</span>@if (o.online_payment?.status === 'awaiting_payment') { <small class="pay-note">待繳費</small> }</span>
               <span class="who">{{ o.receiver_name }}</span>
-              <span class="amount">NT$ {{ o.total_amount | number:'1.0-0' }}</span>
+              <span class="amount">NT$ {{ amount(r) | number:'1.0-0' }}@if (r.group) { <small class="amount-note">合計</small> }</span>
               <span class="when">
-                @if (filter() === 'paid') { {{ o.bank_received_at | date:'MM/dd HH:mm':'+0800' }} }
+                @if (searchId()) { {{ stateLabel(o) }} }
+                @else if (filter() === 'paid') { {{ o.bank_received_at | date:'MM/dd HH:mm':'+0800' }} }
                 @else if (o.reported_at) { 回報 {{ o.reported_at | date:'MM/dd HH:mm':'+0800' }} }
                 @else { 期限 {{ o.payment_due_at | date:'MM/dd HH:mm':'+0800' }} }
-                @if (filter() !== 'paid' && overdue(o)) { <span class="tag warn">已逾期</span> }
+                @if (!searchId() && filter() !== 'paid' && overdue(o)) { <span class="tag warn">已逾期</span> }
               </span>
-              <span class="chev" aria-hidden="true">{{ openId() === '' + o.order_id ? '▲' : '▼' }}</span>
+              <span class="chev" aria-hidden="true">{{ openId() === r.key ? '▲' : '▼' }}</span>
             </button>
-            @if (openId() === '' + o.order_id) {
+            @if (openId() === r.key) {
               <div class="row-body">
                 @if (!detail()) { <p role="status">讀取明細中…</p> } @else {
-                  @if (detail()!.payment_group; as g) {
-                    <div class="group-box"><strong>合併匯款 #{{ g.groupId }}</strong>：此訂單與 {{ others(g, o.order_id) }} 由會員一次匯款，<strong>合計 NT$ {{ g.total | number:'1.0-0' }}</strong>。請核對銀行入帳是否為這個總額；確認或退回會同時套用到這 {{ g.orderIds.length }} 張訂單@if (mallParts(g).length) {（含點數兌換單 {{ others({ orderIds: mallPartIds(g) }, '') }} 的運費，會一併完成運費核帳並扣點）}。</div>
+                  @if (r.group; as g) {
+                    <div class="group-box">
+                      <p><strong>合併付款 #{{ g.groupId }}</strong>：以下 {{ g.orderIds.length }} 張訂單由會員一次付款，<strong>合計 NT$ {{ g.total | number:'1.0-0' }}</strong>。請核對入帳金額是否為這個總額；確認或退回會同時套用到全部訂單@if (mallParts(g).length) {，兌換單運費也會一併完成核帳並扣點}。</p>
+                      <ul class="group-parts">
+                        @for (p of g.parts ?? []; track p.orderId) {
+                          <li><span>#{{ p.orderId }}</span><span>{{ partLabel(p, r) }}</span><span>NT$ {{ p.amount | number:'1.0-0' }}</span></li>
+                        }
+                      </ul>
+                    </div>
                   }
                   <div class="detail-grid">
                     <div>
                       <h3>訂購內容</h3>
-                      <ul class="plain">
-                        @for (i of detail()!.items; track i.id) { <li>{{ i.product_name_snapshot }} × {{ i.quantity }}</li> }
-                      </ul>
-                      <p class="muted">訂單金額 NT$ {{ detail()!.order.total_amount | number:'1.0-0' }}，付款期限 {{ detail()!.order.payment_due_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</p>
+                      @for (m of memberDetails(); track m.orderId) {
+                        @if (r.group) { <p class="member-head">#{{ m.orderId }} {{ kindLabel(m) }}</p> }
+                        <ul class="plain">
+                          @for (i of m.items; track i.id) { <li>{{ i.product_name_snapshot }} × {{ i.quantity }}</li> }
+                        </ul>
+                      }
+                      <p class="muted">@if (!r.group) {訂單金額 NT$ {{ detail()!.order.total_amount | number:'1.0-0' }}，}付款期限 {{ detail()!.order.payment_due_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</p>
                     </div>
                     <div>
                       <h3>會員匯款回報</h3>
@@ -56,19 +80,46 @@
                         <dl class="facts">
                           <dt>匯款人</dt><dd>{{ p.payer_name }}</dd>
                           <dt>帳號末五碼</dt><dd>{{ p.account_last5 }}</dd>
-                          <dt>金額</dt><dd>NT$ {{ p.amount | number:'1.0-0' }}</dd>
+                          <dt>金額</dt><dd>NT$ {{ (r.group ? r.group.total : p.amount) | number:'1.0-0' }}</dd>
                           <dt>狀態</dt><dd>{{ p.status }}</dd>
                         </dl>
                       } @empty { <p class="muted">會員尚未回報匯款。</p> }
                     </div>
                   </div>
-                  @if (filter() !== 'paid') {
+                  @if (online().length) {
+                    <div class="online-box">
+                      <h3>線上付款（綠界）</h3>
+                      @for (p of online(); track p.id) {
+                        <div class="online-item">
+                          <dl class="facts">
+                            <dt>方式</dt><dd>{{ p.methodName }}@if (p.group) {（合併付款）}@if (p.cardLast4) {，卡號末四碼 {{ p.cardLast4 }}}</dd>
+                            <dt>金額</dt><dd>NT$ {{ p.amount | number:'1.0-0' }}</dd>
+                            <dt>狀態</dt><dd>{{ onlineState(p) }}@if (p.needsReview) { <span class="tag warn">請到綠界廠商後台人工退刷</span> }@if (p.simulated) { <span class="tag warn">模擬付款（非真實款項）</span> }</dd>
+                            @if (p.paidAt) { <dt>付款時間</dt><dd>{{ p.paidAt | date:'yyyy/MM/dd HH:mm':'+0800' }}</dd> }
+                            @if (p.vAccount) { <dt>繳費帳號</dt><dd>({{ p.bankCode }}) {{ p.vAccount }}</dd> }
+                            @if (p.paymentNo) { <dt>超商代碼</dt><dd>{{ p.paymentNo }}</dd> }
+                            @if (p.expireAt && p.status !== 'paid') { <dt>繳費期限</dt><dd>{{ p.expireAt | date:'yyyy/MM/dd HH:mm':'+0800' }}</dd> }
+                            <dt>特店訂單編號</dt><dd>{{ p.merchantTradeNo }}</dd>
+                            @if (p.tradeNo) { <dt>綠界交易編號</dt><dd>{{ p.tradeNo }}</dd> }
+                            @if (p.rtnMsg) { <dt>綠界訊息</dt><dd>{{ p.rtnMsg }}</dd> }
+                          </dl>
+                          <div class="online-actions">
+                            <button type="button" class="secondary" (click)="queryOnline(p)" [disabled]="busy() || !!querying()">{{ querying() === p.id ? '查詢中…' : '向綠界查詢' }}</button>
+                            @if (p.queriedAt) { <small class="muted">上次查詢 {{ p.queriedAt | date:'MM/dd HH:mm':'+0800' }}</small> }
+                          </div>
+                        </div>
+                      }
+                      <small class="muted">付款結果通常會自動送達；會員說已付款但訂單仍未確認時再查詢。綠界限制查詢頻率，請勿連續按。</small>
+                    </div>
+                  }
+                  @if (canDecide(o)) {
+                    @if (pendingNumber(); as n) { <p class="admin-notice">會員已取得{{ n.method === 'CVS' ? '超商代碼' : ' ATM 繳費帳號' }}，繳費後系統會自動確認收款。除非確認會員改用銀行匯款，否則不要在這裡手動確認，以免重複收款。</p> }
                     <div class="actions-grid">
                       <form class="action-box" (ngSubmit)="confirm()">
                         <h3>確認收款</h3>
                         <label><span class="field-label">銀行入帳時間（台北）<span class="req" aria-hidden="true">*</span></span><input type="datetime-local" name="received" [(ngModel)]="bankReceivedAt" required /></label>
                         <small>請以網銀明細上的入帳時間為準。</small>
-                        <button type="submit" [disabled]="busy()">{{ detail()!.payment_group ? '確認整筆收款（' + detail()!.payment_group!.orderIds.length + ' 張訂單）' : '確認已收款' }}</button>
+                        <button type="submit" [disabled]="busy()">{{ r.group ? '確認整筆收款（' + r.group.orderIds.length + ' 張訂單）' : '確認已收款' }}</button>
                       </form>
                       @if (o.reported_at) {
                         <form class="action-box" (ngSubmit)="reject()">

@@ -22,6 +22,11 @@ const Logistics = require('./ecpay-logistics');
 
 function fail(code, status = 409) { throw Object.assign(Error(code), { code, status }); }
 const json = x => typeof x === 'string' ? JSON.parse(x) : x;
+// Debited redemptions (points and stock consumed); the first two had a shipping fee paid (transfer or 綠界金流).
+const SHIPPING_PAID = ['paid', 'paid_online'];
+const DEBITED = [...SHIPPING_PAID, 'no_payment_required'];
+// 綠界金流 tables not there yet (066) or not readable by this account yet (067).
+const ONLINE_ABSENT = ['ER_NO_SUCH_TABLE', 'ER_TABLEACCESS_DENIED_ERROR'];
 const sqlTime = at => R.sqlUtc(new Date(at));
 const date = (alias, name, out = name) => `DATE_FORMAT(${alias}.${name},'%Y-%m-%dT%H:%i:%s.%fZ') AS ${out}`;
 async function insert(c, table, values) {
@@ -342,6 +347,71 @@ JOIN points_redemption_orders r ON r.order_id=l.redemption_order_id WHERE r.paym
       return { orderId, status: 'waiting' };
     });
   }
+  // 綠界金流 (066/067): the redemption's own online payment, or its 合併付款 group's. paid = the verified paid payment;
+  // open = a number that can still be paid, or a payment the buyer started in the last 30 minutes. Before 066/067
+  // (no table, or no SELECT for this account) there are none: the site offers online payment only once 067 is applied.
+  async function online(c, orderId, at) {
+    let rows;
+    try {
+      [rows] = await c.query(`SELECT CAST(p.id AS CHAR) AS id,p.status,${date('p', 'expire_at', 'expireAt')},${date('p', 'created_at', 'createdAt')},${date('p', 'paid_at', 'paidAt')}
+FROM ecpay_payments p WHERE (p.scope='order' AND p.order_id=?) OR (p.scope='group' AND p.order_id=(SELECT g.group_id FROM order_payment_groups g WHERE g.order_id=?))
+ORDER BY p.id`, [orderId, orderId]);
+    } catch (e) { if (ONLINE_ABSENT.includes(e.code)) return { paid: null, open: false }; throw e; }
+    const t = Date.parse(at);
+    const paid = rows.find(p => p.status === 'paid') || null;
+    const open = rows.some(p => (p.status === 'awaiting_payment' && (!p.expireAt || Date.parse(Read.instant(p.expireAt)) > t)) ||
+      (p.status === 'started' && t - Date.parse(Read.instant(p.createdAt)) < 30 * 60 * 1000));
+    return { paid: paid && { id: paid.id, paidAt: Read.instant(paid.paidAt) }, open };
+  }
+  /** A 合併付款 group with a cash order still waiting for payment (schema 067 grants the read; before it, no check). */
+  async function groupStillOpen(c, orderId) {
+    try {
+      const [[r]] = await c.query(`SELECT COUNT(*) AS n FROM order_payment_groups g JOIN orders o ON o.id=g.order_id
+        WHERE g.group_id=(SELECT x.group_id FROM order_payment_groups x WHERE x.order_id=?) AND o.payment_method<>'points' AND o.order_status='待付款'`, [orderId]);
+      return Number(r?.n || 0) > 0;
+    } catch (e) { if (ONLINE_ABSENT.includes(e.code)) return false; throw e; }
+  }
+  /** Redemptions still awaiting their shipping fee whose online payment (own or group) is paid: debit and mark paid_online. */
+  async function syncOnline({ limit = 20 } = {}) {
+    let ids;
+    try {
+      ids = await transaction(async c => (await c.query(`SELECT CAST(r.order_id AS CHAR) AS id FROM points_redemption_orders r
+WHERE r.payment_state='awaiting_payment' AND EXISTS (SELECT 1 FROM ecpay_payments p WHERE p.status='paid' AND ((p.scope='order' AND p.order_id=r.order_id)
+OR (p.scope='group' AND p.order_id=(SELECT g.group_id FROM order_payment_groups g WHERE g.order_id=r.order_id)))) ORDER BY r.order_id LIMIT ?`, [limit]))[0], true);
+    } catch (e) { if (ONLINE_ABSENT.includes(e.code)) return []; throw e; }
+    const results = [];
+    for (const { id } of ids) {
+      try { results.push(await settleOnline(id)); }
+      catch (e) { results.push({ orderId: id, status: 'failed', code: e.code || 'ERROR' }); if (halted) break; }
+    }
+    return results;
+  }
+  // The shipping fee was paid online: debit the held points and stock like a confirmed transfer (no payments row and
+  // no review calendar; the payment is the ecpay_payments row). The 24-hour deadline does not apply to money received
+  // for a number ECPay issued in time. Points debt still needs the admin (as with a transfer).
+  async function settleOnline(orderId) {
+    V.id(orderId, 'sku');
+    return transaction(async c => {
+      const [[order]] = await c.query('SELECT CAST(user_id AS CHAR) AS ownerId,payment_method,order_status,shipped_at FROM orders WHERE id=? FOR UPDATE', [orderId]);
+      if (!order || order.payment_method !== 'points') fail('POINTS_MALL_NOT_FOUND', 404);
+      const [[r]] = await c.query('SELECT payment_state FROM points_redemption_orders WHERE order_id=? FOR UPDATE', [orderId]);
+      if (r?.payment_state !== 'awaiting_payment') return { orderId, status: 'unchanged' };
+      if (order.order_status !== '已成立' || order.shipped_at !== null) return { orderId, status: 'review', code: 'POINTS_ORDER_TERMINAL' };
+      await R.lockAccount(c, Number(order.ownerId));
+      const { paid } = await online(c, orderId, now());
+      if (!paid) return { orderId, status: 'waiting' };
+      const totals = await R.ledgerTotals(c, Number(order.ownerId));
+      if (totals.debt > 0) return { orderId, status: 'review', code: 'POINTS_MALL_DEBT_MANUAL_REVIEW_REQUIRED' };
+      await U.stock.assertComplete(c, { userId: order.ownerId, orderId, state: 'active' });
+      const debit = await U.points.consume(c, { userId: order.ownerId, orderId }, { clock });
+      await change(c, `UPDATE points_redemption_orders SET debit_txn_id=?,payment_state='paid_online',shipping_payment_status='paid'
+WHERE order_id=? AND payment_state='awaiting_payment' AND debit_txn_id IS NULL AND active_payment_id IS NULL`, [debit.txnId, orderId]);
+      await U.stock.consume(c, { userId: order.ownerId, orderId }, { clock });
+      await change(c, "UPDATE orders SET payment_status='已付款',paid_at=? WHERE id=? AND payment_method='points' AND shipped_at IS NULL",
+        [sqlTime(paid.paidAt || now()), orderId]);
+      return { orderId, status: 'settled', pointsSpent: debit.points, onlinePaymentId: paid.id };
+    });
+  }
   async function locked(c, actor, orderId, admin) {
     V.id(orderId, 'sku');
     const [[order]] = await c.query('SELECT CAST(user_id AS CHAR) AS ownerId,payment_method,order_status,shipped_at FROM orders WHERE id=? FOR UPDATE', [orderId]);
@@ -389,7 +459,7 @@ FROM points_redemption_orders r WHERE r.order_id=? FOR UPDATE`, [orderId]);
         if (body.expectedState !== o.state.status || (body.paymentId ?? null) !== o.paymentId) fail('POINTS_CHECKOUT_CONFLICT');
         let at = now(), result;
         if (action === 'refund') {
-          if (!['paid', 'no_payment_required'].includes(o.state.status)) fail('POINTS_REFUND_NOT_DEBITED');
+          if (!DEBITED.includes(o.state.status)) fail('POINTS_REFUND_NOT_DEBITED');
           const reason = MV.text(body.reason, 1, 200, 'reason');
           await U.stock.assertComplete(c, { userId: o.ownerId, orderId: o.orderId, state: 'consumed' });
           const restored = await U.points.refund(c, { userId: o.ownerId, orderId: o.orderId, actorId: actor.ownerId }, { clock });
@@ -397,10 +467,10 @@ FROM points_redemption_orders r WHERE r.order_id=? FOR UPDATE`, [orderId]);
           await change(c, "UPDATE orders SET order_status='已取消',cancelled_at=?,cancel_reason=? WHERE id=? AND shipped_at IS NULL AND order_status='已成立'", [sqlTime(now()), reason, o.orderId]);
           // Keep sidecar paid/no_payment_required and consumed holds as original payment evidence.
           result = { ...restored, paymentState: o.state.status, orderStatus: 'cancelled',
-            shippingRefundRequired: o.state.status === 'paid', reason };
+            shippingRefundRequired: SHIPPING_PAID.includes(o.state.status), reason };
         } else if (action === 'delivery' || action === 'ship') {
           // Only fully debited orders: points consumed, stock consumed, shipping paid or not required.
-          if (!['paid', 'no_payment_required'].includes(o.state.status) || o.row.debit_txn_id == null) fail('POINTS_SHIPMENT_NOT_READY');
+          if (!DEBITED.includes(o.state.status) || o.row.debit_txn_id == null) fail('POINTS_SHIPMENT_NOT_READY');
           await U.stock.assertComplete(c, { userId: o.ownerId, orderId: o.orderId, state: 'consumed' });
           const [[s]] = await c.query(`SELECT CAST(id AS CHAR) AS id,carrier_name,carrier_code,tracking_number,tracking_url,logistics_status,shipped_at
 FROM shipments WHERE order_id=? ORDER BY id LIMIT 1 FOR UPDATE`, [o.orderId]);
@@ -427,6 +497,8 @@ WHERE id=? AND payment_method='points' AND order_status='已成立' AND shipped_
             result = { orderId: o.orderId, orderStatus: 'shipped', shipmentId: s.id, shippedAt: at, paymentState: o.state.status };
           }
         } else if (action === 'submit') {
+          const ol = await online(c, o.orderId, at);
+          if (ol.paid || ol.open) fail('POINTS_MALL_ONLINE_PAYMENT_OPEN');
           const submitted = await U.calendar.submit(c, o.state, { amount: body.amount, transferredAt: body.transferredAt, accountLast5: body.accountLast5 }, clock);
           const report = submitted.state.report; at = report.submittedAt;
           const paymentId = V.id(await insert(c, 'payments', { order_id: o.orderId, payer_name: null, account_last5: report.accountLast5,
@@ -473,7 +545,12 @@ ${date('p', 'mall_review_due_at', 'reviewDueAt')} FROM payments p WHERE p.id=? A
             result = { orderId: o.orderId, paymentState: 'awaiting_payment', paymentId: null, paymentDueAt: o.state.paymentDueAt };
           }
         } else {
-          if (['awaiting_review', 'paid'].includes(o.state.status)) fail('POINTS_MALL_PAYMENT_MANUAL_REVIEW_REQUIRED');
+          if (['awaiting_review', ...SHIPPING_PAID].includes(o.state.status)) fail('POINTS_MALL_PAYMENT_MANUAL_REVIEW_REQUIRED');
+          // A number the member can still pay (or a payment already received) keeps the redemption.
+          const ol = await online(c, o.orderId, at);
+          if (ol.paid || ol.open) fail('POINTS_MALL_ONLINE_PAYMENT_OPEN');
+          // 合併付款: the member cancels the whole group (its cash orders first, in 我的訂單 or through this page).
+          if (action === 'cancel' && await groupStillOpen(c, o.orderId)) fail('POINTS_MALL_GROUP_CANCEL');
           const next = Payment.cancelUnpaid(o.state, at, action === 'expire');
           const reason = action === 'cancel' ? MV.text(body.reason, 1, 200, 'reason') : null;
           await U.stock.release(c, { userId: o.ownerId, orderId: o.orderId, actorId: actor.ownerId, requestHash: hash }, { clock });
@@ -549,21 +626,25 @@ FROM payments WHERE order_id=? AND payment_kind='points_mall_shipping' ORDER BY 
 ${date('shipments','shipped_at','shippedAt')} FROM shipments WHERE order_id=? ORDER BY id LIMIT 1`, [orderId]);
     const at = now(), open = r.orderStatus === '已成立' && r.shipped_at === null;
     const due = Read.instant(r.paymentDueAt);
-    const debited = fulfillment && ['paid','no_payment_required'].includes(r.paymentState) && r.debitTxnId != null;
+    const debited = fulfillment && DEBITED.includes(r.paymentState) && r.debitTxnId != null;
+    const ol = r.paymentState === 'awaiting_payment' ? await online(c, orderId, now()) : { paid: null, open: false };
     const shippable = debited && s?.logistics_status === '待交寄' && !s.shippedAt && !!s.carrier_name?.trim() && !!s.tracking_number?.trim();
     const actions = !open ? [] : admin
       ? r.paymentState === 'awaiting_review' ? ['confirm','reject']
-        : ['paid','no_payment_required'].includes(r.paymentState) ? [...(debited ? ['delivery'] : []), ...(shippable ? ['ship'] : []), 'refund']
-        : r.paymentState === 'awaiting_payment' && due <= at ? ['expire'] : []
-      : r.paymentState === 'awaiting_payment' ? (due > at ? ['submit','cancel'] : ['cancel']) : [];
+        : DEBITED.includes(r.paymentState) ? [...(debited ? ['delivery'] : []), ...(shippable ? ['ship'] : []), 'refund']
+        : r.paymentState === 'awaiting_payment' && due <= at && !ol.paid && !ol.open ? ['expire'] : []
+      : r.paymentState === 'awaiting_payment' && !ol.paid && !ol.open ? (due > at ? ['submit','cancel'] : ['cancel']) : [];
     const [[link]] = await c.query('SELECT CAST(cash_order_id AS CHAR) AS cashId FROM points_mall_order_links WHERE redemption_order_id=?', [orderId]);
+    const [[group]] = await c.query('SELECT CAST(group_id AS CHAR) AS groupId FROM order_payment_groups WHERE order_id=?', [orderId]).catch(e => {
+      if (ONLINE_ABSENT.includes(e.code)) return [[]]; throw e; });
     return { orderId, orderStatus: r.orderStatus, paymentState: r.paymentState, paymentId: r.paymentId, linkedOrderId: link?.cashId ?? null,
+      groupId: group?.groupId ?? null, onlinePayment: ol.paid ? 'paid' : ol.open ? 'open' : null,
       totalPoints: Number(r.totalPoints), shippingFee: Number(r.shippingFee).toFixed(2),
       createdAt: Read.instant(r.createdAt), paymentDueAt: due, serverNow: at, actions,
       reviewDueAt: current ? Read.instant(current.reviewDueAt) : null,
       destination: items[0].recipient, items: items.map(i => ({ skuId: i.skuId, name: i.name, quantity: i.quantity, pointsEach: i.pointsEach })),
       payments: payments.map(p => ({ ...p, amount: String(p.amount), transferredAt: Read.instant(p.transferredAt), reviewDueAt: Read.instant(p.reviewDueAt) })),
-      shippingRefundRequired: r.orderStatus === '已取消' && r.paymentState === 'paid', cashRefundConfirmed: false,
+      shippingRefundRequired: r.orderStatus === '已取消' && SHIPPING_PAID.includes(r.paymentState), cashRefundConfirmed: false,
       shippedAt: Read.instant(r.shippedAt),
       // 綠界物流: the admin books the parcel on the order page (訂單與出貨).
       ...(items[0].delivery?.ecpay ? { ecpay: items[0].delivery.ecpay } : {}),
@@ -575,12 +656,12 @@ ${date('shipments','shipped_at','shippedAt')} FROM shipments WHERE order_id=? OR
   }
   async function list(actor, { before = null, state = null } = {}, admin = false) {
     if (before !== null) V.id(before, 'sku');
-    if (state !== null && !['awaiting_payment','awaiting_review','paid','no_payment_required','cancelled','expired','linked_hold','linked_released',...(admin ? ['awaiting_dispatch','linked'] : [])].includes(state)) fail('POINTS_STATE_INVALID', 400);
+    if (state !== null && !['awaiting_payment','awaiting_review','paid','paid_online','no_payment_required','cancelled','expired','linked_hold','linked_released',...(admin ? ['awaiting_dispatch','linked'] : [])].includes(state)) fail('POINTS_STATE_INVALID', 400);
     // Redemptions shipped together with a general order form their own group (合併寄送) for admins; they are not
     // listed under 免運已成立 even though no shipping payment is needed.
     const LINKED = 'EXISTS (SELECT 1 FROM points_mall_order_links l WHERE l.redemption_order_id=o.id)';
     const condition = state === 'awaiting_dispatch'
-      ? "(p.payment_state IN ('paid','no_payment_required') AND o.order_status='已成立' AND p.debit_txn_id IS NOT NULL)"
+      ? "(p.payment_state IN ('paid','paid_online','no_payment_required') AND o.order_status='已成立' AND p.debit_txn_id IS NOT NULL)"
       : state === 'linked' ? LINKED
       : state === 'no_payment_required' && admin ? `(p.payment_state='no_payment_required' AND NOT ${LINKED})`
       : '(? IS NULL OR p.payment_state=?)';
@@ -672,8 +753,10 @@ ${date('y', 'mall_review_due_at', 'reviewDueAt')} FROM orders o JOIN points_rede
 JOIN payments y ON y.id=p.active_payment_id AND y.order_id=o.id
 WHERE o.payment_method='points' AND p.product_id IS NULL AND o.order_status='已成立' AND p.payment_state='awaiting_review'
 AND y.mall_review_due_at<? ORDER BY y.mall_review_due_at,o.id LIMIT 50`, [sqlTime(at)]);
+      const blocked = new Set();
+      for (const r of due.slice(0, 50)) { const ol = await online(c, r.orderId, at); if (ol.paid || ol.open) blocked.add(r.orderId); }
       return { serverNow: at, nextBefore: due.length > 50 ? due[49].orderId : null,
-        due: due.slice(0, 50).map(r => ({ orderId: r.orderId, ownerId: r.ownerId, totalPoints: Number(r.totalPoints),
+        due: due.slice(0, 50).filter(r => !blocked.has(r.orderId)).map(r => ({ orderId: r.orderId, ownerId: r.ownerId, totalPoints: Number(r.totalPoints),
           shippingFee: Number(r.shippingFee).toFixed(2), paymentDueAt: Read.instant(r.paymentDueAt) })),
         reviewOverdue: review.map(r => ({ orderId: r.orderId, paymentId: r.paymentId, reviewDueAt: Read.instant(r.reviewDueAt) })) };
     }, true);
@@ -723,6 +806,6 @@ AND y.mall_review_due_at<? ORDER BY y.mall_review_due_at,o.id LIMIT 50`, [sqlTim
     } finally { c.release(); }
   }
   return Object.freeze({ redeem, command, lookup, quote, inspect, list, catalog, expirable, expireBatch, deliveryOptions,
-    publicCatalog, publicItem, publicAssetPath, syncLinked, settleLinked });
+    publicCatalog, publicItem, publicAssetPath, syncLinked, settleLinked, syncOnline, settleOnline });
 }
 module.exports = { create, shippingRule };

@@ -10,6 +10,7 @@ import { environment } from '../../enviroments/enviroment';
 import { MallCartStore } from '../points-mall/mall-cart';
 import { ServiceCartStore } from '../commerce/service-cart';
 import { GuestCheckoutService } from '../services/guest-checkout';
+import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-payment';
 @Component({
   selector: 'app-sku-order-preview',
   imports: [FormsModule, DecimalPipe, RouterLink],
@@ -30,13 +31,17 @@ import { GuestCheckoutService } from '../services/guest-checkout';
             @for (method of paymentMethods(); track method) {
               <option [value]="method">{{ method === 'bank_transfer' ? '銀行轉帳' : '貨到付款' }}</option>
             }
+            @if (onlineAllowed()) {
+              @for (m of ecpay.methods(); track m.code) { <option [value]="'ecpay:' + m.code">{{ ecpayAction[m.code] }}</option> }
+            }
           </select></label>
+          @if (online()) { <p class="field-hint">送出訂單後會前往付款頁面{{ online() === 'Credit' ? '完成刷卡' : '取得繳費資訊' }}；付款完成後自動確認，不需要回報。</p> }
           @if (services.items().length) {
-            <p class="group-note">購物車中的 {{ services.items().length }} 項療程會一起建立訂單（療程不收運費），與商品<strong>合併一次匯款</strong>：商品 NT$ {{ cart.quote()?.total | number: '1.0-0' }}＋療程 NT$ {{ services.total() | number: '1.0-0' }}＝<strong>NT$ {{ (+(cart.quote()?.total ?? 0) + services.total()) | number: '1.0-0' }}</strong>。</p>
+            <p class="group-note">購物車中的 {{ services.items().length }} 項療程會一起建立訂單（療程不收運費），與商品<strong>合併一次{{ online() ? '付款' : '匯款' }}</strong>：商品 NT$ {{ cart.quote()?.total | number: '1.0-0' }}＋療程 NT$ {{ services.total() | number: '1.0-0' }}＝<strong>NT$ {{ (+(cart.quote()?.total ?? 0) + services.total()) | number: '1.0-0' }}</strong>。</p>
           }
           <button
             (click)="submit()"
-            [disabled]="busy() || !cart.quote()?.quoteToken || cart.quote()?.quoteToken === rejectedQuoteToken || !!cart.quote()?.blockers?.length || !validEmail() || !paymentMethods().includes(paymentMethod)"
+            [disabled]="busy() || !cart.quote()?.quoteToken || cart.quote()?.quoteToken === rejectedQuoteToken || !!cart.quote()?.blockers?.length || !validEmail() || !methodAllowed()"
           >
             {{ demo ? '模擬建立 SKU 訂單' : '送出訂單' }}
           </button>
@@ -188,7 +193,7 @@ export class SkuOrderPreview {
       }
     }
     let groupId: string | null = null;
-    if (!this.demo && this.services.items().length && this.paymentMethod === 'bank_transfer') {
+    if (!this.demo && this.services.items().length && (this.paymentMethod === 'bank_transfer' || this.online())) {
       const who = this.recipient();
       const r = await this.services.checkout({ name: who?.name ?? '', phone: who?.phone ?? '', email: this.email });
       const ids = [orderId, ...r.created.map((c) => c.orderId).filter((x): x is string => !!x)];
@@ -205,7 +210,9 @@ export class SkuOrderPreview {
       try { guestMail = (await this.guest.mailOrder(orderId)).sent ? 'sent' : 'failed'; }
       catch { guestMail = 'failed'; }
     }
-    if (!this.demo) this.router.navigate(['/orders'], { queryParams: { orderId, created: '1', ...(guestMail ? { guest: guestMail } : {}), ...(groupId ? { group: groupId } : {}), ...(this.mallResult() ? { mallOrderId: this.mallResult()!.orderId } : {}) } });
+    // 綠界金流: the order page takes the buyer on to ECPay (?pay=Credit / ATM / CVS); a 合併付款 group is paid in one go.
+    const pay = this.online();
+    if (!this.demo) this.router.navigate(['/orders'], { queryParams: { orderId, created: '1', ...(guestMail ? { guest: guestMail } : {}), ...(groupId ? { group: groupId } : {}), ...(this.mallResult() ? { mallOrderId: this.mallResult()!.orderId } : {}), ...(pay ? { pay } : {}) } });
   }
   enabled = signal(false);
   busy = signal(false);
@@ -217,6 +224,13 @@ export class SkuOrderPreview {
   email = '';
   paymentMethods = signal<string[]>([]);
   paymentMethod = 'bank_transfer';
+  /** 綠界金流: 信用卡 / ATM / 超商代碼, wherever a bank transfer is offered (treatments in the cart are paid with it in one go). */
+  readonly ecpay = inject(EcpayPaymentApi);
+  readonly ecpayAction = ECPAY_ACTION;
+  onlineAllowed() { return !this.demo && this.paymentMethods().includes('bank_transfer'); }
+  /** The chosen online method, or null for a bank transfer / cash on delivery. */
+  online() { const m = this.paymentMethod.startsWith('ecpay:') ? this.paymentMethod.slice(6) : ''; return isEcpayMethod(m) && this.onlineAllowed() && this.ecpay.methods().some((x) => x.code === m) ? m : null; }
+  methodAllowed() { return this.paymentMethods().includes(this.paymentMethod) || !!this.online(); }
   validEmail() { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim()); }
   reason = '';
   key = crypto.randomUUID();
@@ -256,6 +270,7 @@ export class SkuOrderPreview {
       this.reason = memory.reason;
     }
     if (!this.email) this.email = this.memberEmail();
+    if (!this.demo) void this.ecpay.load();
     inject(DestroyRef).onDestroy(() => {
       this.save();
       this.epoch++;
@@ -265,7 +280,7 @@ export class SkuOrderPreview {
         this.enabled.set(c.checkoutEnabled === true && c.serviceCheckoutEnabled === false);
         const methods = Array.isArray(c.paymentMethods) ? c.paymentMethods : (this.demo ? ['bank_transfer'] : []);
         this.paymentMethods.set(methods.filter((x: string) => ['bank_transfer', 'cash_on_delivery'].includes(x)));
-        if (!this.paymentMethods().includes(this.paymentMethod)) this.paymentMethod = this.paymentMethods()[0] || '';
+        if (!this.methodAllowed()) this.paymentMethod = this.paymentMethods()[0] || '';
       },
       error: () => this.enabled.set(false),
     });
@@ -294,7 +309,7 @@ export class SkuOrderPreview {
       this.pending() ||
       this.result() ||
       !this.validEmail() ||
-      !this.paymentMethods().includes(this.paymentMethod) ||
+      !this.methodAllowed() ||
       !this.recipient() ||
       !this.cart.quote()?.quoteToken ||
       this.cart.quote()?.quoteToken === this.rejectedQuoteToken ||
@@ -306,7 +321,8 @@ export class SkuOrderPreview {
       quoteToken: this.cart.quote()!.quoteToken,
       recipient: this.recipient(),
       ...(this.deliveryCode() ? { deliveryCode: this.deliveryCode() } : {}),
-      paymentMethod: this.paymentMethod,
+      // An online payment is made on the order afterwards: the order itself is a prepaid (transfer-type) order.
+      paymentMethod: this.online() ? 'bank_transfer' : this.paymentMethod,
       receiverEmail: this.email.trim(),
     };
     this.send();

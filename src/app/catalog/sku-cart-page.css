@@ -457,3 +457,5 @@ a {
 .coupon-box .coupon-applied { color: var(--color-brand-strong); font-weight: 600; }
 .coupon-box .link-button { margin-left: 8px; padding: 0; border: 0; background: none; color: #476c55; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .quote-result .coupon-line dd { color: var(--color-brand-strong); }
+.service-pay { display: grid; gap: 6px; min-width: 220px; }
+.service-pay select { min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: 8px; font: inherit; background: #fff; }

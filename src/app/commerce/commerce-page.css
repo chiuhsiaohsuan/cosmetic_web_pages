@@ -76,3 +76,11 @@
 .refund-request-form label.refund-shipping{display:flex}
 .refund-request-form label.refund-qty{display:flex}
 .refund-request-form>label>select{box-sizing:border-box;width:100%}
+
+/* 綠界金流: online payment choices and the ATM account / 超商代碼 to pay */
+.pay-online, .pay-info { margin: 18px 0; padding: 16px 18px; border: 1px solid #dbe1d5; border-radius: 12px; background: #f8faf6; }
+.pay-online .detail-title, .pay-info .detail-title { margin-top: 0; }
+.pay-online-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.pay-online-actions button { min-height: 44px; }
+.pay-info { border-color: #ead9b0; background: #fffaf0; }
+.pay-code { font-size: 1.15em; font-weight: 600; letter-spacing: .06em; font-variant-numeric: tabular-nums; user-select: all; }

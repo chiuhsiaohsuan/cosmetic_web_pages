@@ -3,7 +3,11 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { dialogs } from '../../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { CommerceAdminApi, CommerceRefund, commerceMessage } from './commerce-admin-api';
+import { CommerceAdminApi, CommerceOrderDetail, CommerceRefund, commerceMessage } from './commerce-admin-api';
+import { EcpayPayment, EcpayPaymentApi } from '../../services/ecpay-payment';
+
+/** How the refunded order was paid: where the money goes back (綠界退刷 or a transfer) and, for 合併付款, how much of it. */
+export interface RefundSource { detail: CommerceOrderDetail; online: EcpayPayment | null }
 
 const STATUS: Record<string, string> = { requested: '待審核', approved: '已退款', rejected: '已拒絕', processing: '處理中' };
 
@@ -39,7 +43,28 @@ export class AdminRefunds {
     catch (e) { this.error.set(commerceMessage(e, '退款資料讀取失敗，請重新整理頁面。')); }
     finally { this.loading.set(false); }
   }
-  toggle(r: CommerceRefund) { this.openId.set(this.openId() === r.id ? null : r.id); this.reference = ''; this.error.set(''); }
+  toggle(r: CommerceRefund) {
+    this.openId.set(this.openId() === r.id ? null : r.id); this.reference = ''; this.error.set(''); this.source.set(null);
+    if (this.openId() === r.id && r.order_id) void this.loadSource(r.id, r.order_id);
+  }
+
+  // ---------- 付款來源 ----------
+  private readonly ecpay = inject(EcpayPaymentApi);
+  readonly source = signal<RefundSource | null>(null);
+  readonly sourceFailed = signal(false);
+  private async loadSource(refundId: string, orderId: string) {
+    this.sourceFailed.set(false);
+    try {
+      const [detail, online] = await Promise.all([this.api.order(orderId), this.ecpay.forOrder(orderId).catch(() => [] as EcpayPayment[])]);
+      if (this.openId() === refundId) this.source.set({ detail, online: online.find((p) => p.status === 'paid') ?? null });
+    } catch { if (this.openId() === refundId) this.sourceFailed.set(true); }
+  }
+  /** A card payment is refunded in ECPay's back office (partly when it covered other orders too). */
+  card(s: RefundSource | null) { return s?.online?.method === 'Credit'; }
+  groupOthers(s: RefundSource) {
+    const g = s.detail.payment_group;
+    return g ? g.orderIds.filter((x) => x !== String(s.detail.order.order_id)).map((x) => '#' + x).join('、') : '';
+  }
 
   async approve(r: CommerceRefund) {
     if (!this.reference.trim()) { this.error.set('請填寫退款憑證或轉帳參考號碼，方便日後查帳。'); return; }
