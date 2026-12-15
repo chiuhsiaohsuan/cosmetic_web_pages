@@ -101,6 +101,18 @@ describe('admin dispatch confirmation (synthetic service only; no HTTP provider)
     expect(component.dispatchBlocked()).toBe(true); expect(api.dispatch).not.toHaveBeenCalled();
     expect(component.selectedOrder()!.order_status).toBe('已出貨');
   });
+  it('付款方式: an order paid online (or waiting at an ATM / 超商) shows its method instead of 銀行匯款', () => {
+    const o = (over: object) => ({ payment_method: 'bank_transfer', ...over }) as any;
+    expect(component.paymentMethodLabel(o({}))).toBe('銀行匯款');
+    expect(component.paymentMethodLabel(o({ online_payment: { method: 'Credit', methodName: '信用卡', status: 'paid', group: false } }))).toBe('信用卡');
+    const group = { groupId: '60', orderIds: ['60', '61'], total: '2470.00' };
+    expect(component.paymentMethodLabel(o({ online_payment: { method: 'Credit', methodName: '信用卡', status: 'paid', group: true }, payment_group: group }))).toBe('信用卡（合併 #60）');
+    expect(component.paymentMethodLabel(o({ payment_group: group }))).toBe('銀行匯款（合併 #60）');
+    expect(component.paymentMethodNote(o({ online_payment: { method: 'ATM', methodName: 'ATM 轉帳', status: 'awaiting_payment', group: true }, payment_group: group }))).toBe('待繳費・合併 #60');
+    expect(component.paymentMethodLabel(o({ online_payment: { method: 'CVS', methodName: '超商代碼', status: 'awaiting_payment', group: false } }))).toBe('超商代碼（待繳費）');
+    expect(component.paymentMethodLabel(o({ payment_method: 'points', online_payment: { method: 'ATM', methodName: 'ATM 轉帳', status: 'paid', group: false } }))).toBe('點數兌換');
+  });
+
   it('rejects an already shipped selection before opening', () => {
     const order = shipped(server); component.selectedOrder.set(order); component.setShipmentForm(order); open();
     expect(dialog().open).toBe(false); expect(api.dispatch).not.toHaveBeenCalled();

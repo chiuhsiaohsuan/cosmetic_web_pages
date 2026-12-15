@@ -1,0 +1,110 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { DOCUMENT } from '@angular/common';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../enviroments/enviroment';
+
+/** 綠界金流 (schema 066): the online ways to pay an unpaid order, besides the bank transfer. */
+export type EcpayMethod = 'Credit' | 'ATM' | 'CVS';
+export interface EcpayMethodOption { code: EcpayMethod; name: string; }
+/** One online payment of an order, as the API shows it to the buyer. */
+export interface EcpayPayment {
+  id: string; method: EcpayMethod; methodName: string; amount: number;
+  status: 'started' | 'awaiting_payment' | 'paid' | 'failed';
+  bankCode: string | null; vAccount: string | null; paymentNo: string | null;
+  expireAt: string | null; paidAt: string | null; cardLast4: string | null; createdAt: string | null;
+  /** Paid together with the other orders of its 合併付款 group. */
+  group?: boolean;
+  // Admin only:
+  merchantTradeNo?: string; tradeNo?: string | null; paymentType?: string | null; simulated?: boolean; applied?: boolean;
+  /** Paid, but not applied to the order (cancelled meanwhile, or the amount did not match): refund it by hand. */
+  needsReview?: boolean; rtnCode?: number | null; rtnMsg?: string | null; queriedAt?: string | null;
+}
+/** The admin's word for a payment's state. */
+export function onlineStateLabel(p: EcpayPayment): string {
+  if (p.status === 'paid') return p.needsReview ? '已付款・未入帳到訂單' : '已付款';
+  return p.status === 'awaiting_payment' ? '待繳費' : p.status === 'started' ? '未完成付款' : '交易未完成';
+}
+/** What the admin is told after 向綠界查詢. */
+export function queryNotice(p: EcpayPayment, applied: boolean, mall = false): string {
+  if (p.status === 'paid') {
+    if (p.needsReview) return '綠界回覆已付款，但未能入帳到訂單（訂單可能已取消或金額不符），請到綠界廠商後台人工退刷。';
+    if (mall) return '綠界回覆已付款，系統會自動扣點並改為待出貨。';
+    return applied ? '綠界回覆已付款，訂單已確認收款。' : '綠界回覆已付款，訂單先前已確認收款。';
+  }
+  return p.status === 'awaiting_payment' ? '綠界回覆：會員尚未繳費。'
+    : p.status === 'started' ? '綠界回覆：尚未付款（會員可能還在付款頁面或已離開）。' : '綠界回覆：交易未完成。';
+}
+/** What the order page says when the buyer comes back from ECPay (?payment=…). */
+export type EcpayOutcome = 'paid' | 'issued' | 'failed' | 'pending' | 'error';
+
+export const ECPAY_METHODS: readonly EcpayMethod[] = ['Credit', 'ATM', 'CVS'];
+export const isEcpayMethod = (v: unknown): v is EcpayMethod => typeof v === 'string' && (ECPAY_METHODS as readonly string[]).includes(v);
+/** The button / option label of each method. */
+export const ECPAY_ACTION: Record<EcpayMethod, string> = { Credit: '信用卡付款', ATM: 'ATM 轉帳（取得專屬帳號）', CVS: '超商代碼繳費' };
+/** Where a 超商代碼 can be paid. */
+export const CVS_STORES = '7-ELEVEN ibon、全家 FamiPort、萊爾富 Life-ET、OK 超商 OK・go';
+/** What the order page says when the buyer comes back from 綠界 (?payment=…). */
+export const ONLINE_NOTICE: Record<EcpayOutcome, string> = {
+  paid: '付款成功，訂單已成立。',
+  issued: '已取得繳費資訊，請在期限內繳費；繳費後系統會自動確認，不需要回報。',
+  failed: '付款沒有完成，訂單仍保留到付款期限，可以重新選擇付款方式。',
+  pending: '正在確認付款結果，確認後訂單會自動更新，請稍後重新整理。',
+  error: '無法確認付款結果，請稍後重新整理「我的訂單」；如已扣款，系統確認後會自動更新。',
+};
+/** The same for a points-mall redemption's shipping fee. */
+export const MALL_ONLINE_NOTICE: Record<EcpayOutcome, string> = { ...ONLINE_NOTICE, paid: '運費付款成功，系統會自動扣點並安排出貨。' };
+
+@Injectable({ providedIn: 'root' })
+export class EcpayPaymentApi {
+  private http = inject(HttpClient);
+  private document = inject(DOCUMENT);
+  private base = environment.apiUrl + '/commerce/ecpay';
+  /** Open methods; empty when 綠界金流 is off (or not reachable). Loaded once. */
+  readonly methods = signal<EcpayMethodOption[]>([]);
+  readonly stage = signal(false);
+  private loading: Promise<void> | null = null;
+
+  load(): Promise<void> {
+    this.loading ??= firstValueFrom(this.http.get<{ enabled: boolean; stage?: boolean; methods: EcpayMethodOption[] }>(this.base + '/methods'))
+      .then((r) => { this.methods.set(r.enabled ? (r.methods || []).filter((m) => isEcpayMethod(m.code)) : []); this.stage.set(!!r.stage); })
+      .catch(() => { this.methods.set([]); this.loading = null; });
+    return this.loading;
+  }
+
+  forOrder(orderId: string) {
+    return firstValueFrom(this.http.get<{ items: EcpayPayment[] }>(this.base + '/orders/' + encodeURIComponent(orderId))).then((r) => r.items || []);
+  }
+
+  /** Ask ECPay about the order's newest unpaid payment (after coming back without a result). */
+  refresh(orderId: string) {
+    return firstValueFrom(this.http.post<{ checked: boolean; status?: string }>(this.base + '/orders/' + encodeURIComponent(orderId) + '/refresh', {}));
+  }
+
+  /** 向綠界查詢 (admin): ask ECPay about one payment and apply the answer. */
+  query(paymentId: string) {
+    return firstValueFrom(this.http.post<{ item: EcpayPayment; applied: boolean; reason: string | null }>(
+      this.base + '/admin/payments/' + encodeURIComponent(paymentId) + '/query', {}));
+  }
+
+  /** Start an online payment and take the browser to ECPay (the page is left; nothing runs after this). */
+  async start(orderId: string, method: EcpayMethod): Promise<void> {
+    const r = await firstValueFrom(this.http.post<{ action: string; fields: Record<string, string> }>(
+      this.base + '/orders/' + encodeURIComponent(orderId) + '/start', { method }));
+    if (!/^https:\/\/payment(-stage)?\.ecpay\.com\.tw\//.test(r.action)) throw Error('付款頁面位址不正確，請聯絡客服。');
+    this.post(r.action, r.fields);
+  }
+
+  /** A plain form post (ECPay takes the order as a browser form, not as JSON). */
+  private post(action: string, fields: Record<string, string>) {
+    const form = this.document.createElement('form');
+    form.method = 'POST'; form.action = action; form.style.display = 'none';
+    for (const [name, value] of Object.entries(fields)) {
+      const input = this.document.createElement('input');
+      input.type = 'hidden'; input.name = name; input.value = String(value);
+      form.appendChild(input);
+    }
+    this.document.body.appendChild(form);
+    form.submit();
+  }
+}

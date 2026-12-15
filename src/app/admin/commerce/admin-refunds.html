@@ -42,12 +42,38 @@
                       <dt>原因</dt><dd>{{ r.reason }}</dd>
                       @if (r.refund_reference) { <dt>退款憑證</dt><dd>{{ r.refund_reference }}</dd> }
                     </dl>
+                    <h3 class="source-head">付款來源</h3>
+                    @if (source(); as s) {
+                      <dl class="facts">
+                        @if (s.online; as p) {
+                          <dt>付款方式</dt><dd>{{ p.methodName }}@if (p.cardLast4) {（卡號末四碼 {{ p.cardLast4 }}）}</dd>
+                          <dt>綠界交易編號</dt><dd>{{ p.tradeNo || '—' }}</dd>
+                          <dt>特店訂單編號</dt><dd>{{ p.merchantTradeNo }}</dd>
+                          @if (p.paidAt) { <dt>付款時間</dt><dd>{{ p.paidAt | date:'yyyy/MM/dd HH:mm':'+0800' }}</dd> }
+                          <dt>交易金額</dt><dd>NT$ {{ p.amount | number:'1.0-0' }}</dd>
+                        } @else {
+                          <dt>付款方式</dt><dd>銀行匯款</dd>
+                          @for (p of s.detail.payments; track p.id) { <dt>匯款人</dt><dd>{{ p.payer_name }}（帳號末五碼 {{ p.account_last5 }}）</dd> }
+                        }
+                        @if (s.detail.payment_group; as g) {
+                          <dt>合併付款</dt><dd>#{{ g.groupId }}：這筆款項也包含 {{ groupOthers(s) }}，整筆 NT$ {{ g.total | number:'1.0-0' }}；本訂單 NT$ {{ s.detail.order.total_amount | number:'1.0-0' }}</dd>
+                        }
+                      </dl>
+                      @if (r.status === 'requested') {
+                        <p class="source-hint">
+                          @if (card(s)) { 請到綠界廠商後台，對上列交易<strong>{{ s.detail.payment_group ? '部分' : '' }}退刷 NT$ {{ total(r) | number:'1.0-0' }}</strong>{{ s.detail.payment_group ? '（不是整筆）' : '' }}。 }
+                          @else if (s.online) { {{ s.online.methodName }}付款無法刷退，請匯款 NT$ {{ total(r) | number:'1.0-0' }} 退還給會員。 }
+                          @else { 請匯款 NT$ {{ total(r) | number:'1.0-0' }} 退還給會員{{ s.detail.payment_group ? '（只退本訂單的部分，不是整筆合併匯款）' : '' }}。 }
+                        </p>
+                      }
+                    } @else if (sourceFailed()) { <p class="muted">付款資料讀取失敗，請到「付款核對」以訂單編號查詢。</p> }
+                    @else { <p class="muted" role="status">讀取付款資料中…</p> }
                   </div>
                   @if (r.status === 'requested') {
                     <div>
                       <form class="action-box" (ngSubmit)="approve(r)">
                         <h3>完成退款</h3>
-                        <small>請先實際匯款給會員，再登錄。登錄後會自動回收此訂單的點數。</small>
+                        <small>{{ card(source()) ? '請先在綠界廠商後台完成退刷，再登錄（可填綠界的退款紀錄或交易編號）。' : '請先實際匯款給會員，再登錄。' }}登錄後會自動回收此訂單的點數。</small>
                         <label><span class="field-label">退款憑證 / 轉帳參考號碼<span class="req" aria-hidden="true">*</span></span><input name="reference" [(ngModel)]="reference" maxlength="100" required /></label>
                         <button type="submit" [disabled]="busy()">已退款，登錄完成</button>
                       </form>

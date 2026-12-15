@@ -99,7 +99,21 @@ export class AdminOrders implements OnDestroy {
   }
   setLogisticsStatus(status: Shipment['logistics_status']) { this.shipmentForm = { ...this.shipmentForm, logistics_status: status }; }
   paymentMethodLabel(order: Order) {
-    return order.payment_method === 'points' ? '點數兌換' : order.payment_method === 'cash_on_delivery' ? '貨到付款' : '銀行匯款';
+    const note = this.paymentMethodNote(order);
+    return this.paymentMethodName(order) + (note ? '（' + note + '）' : '');
+  }
+  paymentMethodName(order: Order) {
+    if (order.payment_method === 'points') return '點數兌換';
+    if (order.payment_method === 'cash_on_delivery') return '貨到付款';
+    return order.online_payment?.methodName || '銀行匯款';
+  }
+  /** 待繳費 (an ATM account / 超商代碼 not paid yet) and 合併 #G (one payment for a 合併付款 group). */
+  paymentMethodNote(order: Order) {
+    if (order.payment_method === 'points' || order.payment_method === 'cash_on_delivery') return '';
+    const notes = [];
+    if (order.online_payment?.status === 'awaiting_payment') notes.push('待繳費');
+    if (order.payment_group) notes.push('合併 #' + order.payment_group.groupId);
+    return notes.join('・');
   }
   orderIdSearch=signal('');
   private queriedId = signal('');
@@ -111,6 +125,7 @@ export class AdminOrders implements OnDestroy {
     return !!this.orderIdSearch().trim() || this.orderType() !== 'all' || !!this.deliveryFilter();
   }
   scopeLabel() {
+    if (this.scope() === 'all') return '全部';
     return this.scope() === 'history' ? '已完成收貨' : this.scope() === 'cancelled' ? '已取消' : this.scope() === 'to_ship' ? '待出貨' : '進行中';
   }
   clearSearch() {
@@ -424,6 +439,8 @@ export class AdminOrders implements OnDestroy {
 
   ngOnInit() {
     const type=this.route.snapshot.queryParamMap.get('type');if(type==='points_redemption'||type==='cash')this.orderType.set(type);
+    // Links from other pages (兌換訂單, 付款核對): ?orderId= lists that order.
+    const id=this.route.snapshot.queryParamMap.get('orderId');if(id&&/^[1-9]\d{0,9}$/.test(id)){this.orderIdSearch.set(id);this.scope.set('all');}
     this.loadOrders();
   }
 
@@ -581,6 +598,12 @@ export class AdminOrders implements OnDestroy {
       },
       error: () => this.shipmentMessage.set('重新讀取訂單失敗，請重開明細確認。'),
     });
+  }
+  /** 合併付款: the other orders of the group (shown by searching for one). */
+  groupOthers(order: Order) { return (order.payment_group?.parts ?? []).filter((p) => p.orderId !== String(order.id)); }
+  showOrder(id: string) {
+    if (this.saving() || this.showDispatchModal()) return;
+    this.closeDetailModal(); this.scope.set('all'); this.orderType.set('all'); this.deliveryFilter.set(''); this.orderIdSearch.set(id); this.currentPage.set(1); this.loadOrders();
   }
   closeDetailModal() {
     if (this.saving() || this.showDispatchModal()) return;

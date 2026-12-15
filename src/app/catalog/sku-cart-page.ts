@@ -28,6 +28,7 @@ const emptyStore = () => ({ recipientName: '', phone: '', storeId: '', storeName
 import { SkuOrderPreview } from './sku-order-preview';
 import { Checkout } from '../checkout/checkout';
 import { CouponsApi, WalletCoupon, couponTerms } from '../services/coupons';
+import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-payment';
 @Component({
   selector: 'app-sku-cart-page',
   imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, AddressFields, SkuOrderPreview],
@@ -64,6 +65,15 @@ export class SkuCartPage {
   serviceContact = contactOf(this.auth.getUser());
   readonly serviceBusy = signal(false);
   readonly serviceResult = signal<ServiceCheckoutResult | null>(null);
+  /** 綠界金流 for the treatments ('bank_transfer' or 'ecpay:Credit' …); several treatments are paid together (合併付款). */
+  readonly ecpay = inject(EcpayPaymentApi);
+  readonly ecpayAction = ECPAY_ACTION;
+  servicePay = 'bank_transfer';
+  serviceOnline() { return this.onlineCode(this.servicePay); }
+  /** Points-only checkout: how a shipping fee (and treatments in the cart) is paid. */
+  mallPay = 'bank_transfer';
+  mallOnline() { return this.mallQuote()?.shippingFee !== '0.00' || this.services.items().length ? this.onlineCode(this.mallPay) : null; }
+  private onlineCode(choice: string) { const m = choice.startsWith('ecpay:') ? choice.slice(6) : ''; return isEcpayMethod(m) && this.ecpay.methods().some((x) => x.code === m) ? m : null; }
   async checkoutServices() {
     if (this.serviceBusy() || !this.services.items().length) return;
     this.serviceBusy.set(true); this.serviceResult.set(null);
@@ -71,13 +81,14 @@ export class SkuCartPage {
       const r = await this.services.checkout({ name: this.serviceContact.name.trim(), phone: this.serviceContact.phone.trim(), email: this.serviceContact.email.trim() });
       const ids = r.created.map((c) => c.orderId).filter((x): x is string => !!x);
       let groupId: string | null = null;
-      // Two or more treatments: one transfer for all of them (合併匯款).
+      // Two or more treatments: one payment for all of them (合併付款).
       if (ids.length > 1) {
         try { groupId = (await this.services.createGroup(ids)).groupId; }
         catch { r.failed.push({ serviceId: '', name: '合併匯款', unknown: false, message: '訂單已成立，但未能設定合併匯款，請到「我的訂單」分別匯款或聯絡客服。' }); }
       }
       this.serviceResult.set(r);
-      if (ids.length && !r.failed.length) void this.router.navigate(['/orders'], { queryParams: { orderId: ids[0], created: '1', ...(groupId ? { group: groupId } : {}) } });
+      const pay = ids.length === 1 || groupId ? this.serviceOnline() : null;
+      if (ids.length && !r.failed.length) void this.router.navigate(['/orders'], { queryParams: { orderId: ids[0], created: '1', ...(groupId ? { group: groupId } : {}), ...(pay ? { pay } : {}) } });
     }
     finally { this.serviceBusy.set(false); }
   }
@@ -350,7 +361,8 @@ export class SkuCartPage {
     this.mallBusy.set(true); this.mallError.set('');
     try {
       const r = await this.mall.redeem(this.deliveryCode, this.mallDestination());
-      if (!this.services.items().length) { void this.router.navigate(['/member/points/mall/orders', r.orderId]); return; }
+      const pay = this.mallOnline();
+      if (!this.services.items().length) { void this.router.navigate(['/member/points/mall/orders', r.orderId], { queryParams: pay ? { pay } : {} }); return; }
       // Treatments in the same cart: create them now and pay them with the redemption's shipping fee in ONE transfer.
       const dest = this.mallDestination() as { recipientName?: string; phone?: string };
       const s = await this.services.checkout({ name: String(dest.recipientName ?? '').trim(), phone: String(dest.phone ?? '').trim(),
@@ -364,7 +376,7 @@ export class SkuCartPage {
         catch { this.mallError.set('訂單都已成立，但未能設定合併匯款，請到「我的訂單」與「我的兌換訂單」分別匯款，或聯絡客服協助合併。'); return; }
       }
       if (s.failed.length) { this.mallError.set('兌換單已成立；以下療程未能一起建立：' + s.failed.map((x) => x.name + '（' + x.message + '）').join('、')); return; }
-      void this.router.navigate(['/orders'], { queryParams: { orderId: serviceIds[0], created: '1', ...(groupId ? { group: groupId } : {}) } });
+      void this.router.navigate(['/orders'], { queryParams: { orderId: serviceIds[0], created: '1', ...(groupId ? { group: groupId } : {}), ...(pay ? { pay } : {}) } });
     } catch (e) { this.mallError.set(this.mallMessage(e)); }
     finally { this.mallBusy.set(false); }
   }
@@ -382,6 +394,7 @@ export class SkuCartPage {
       this.pendingPick = { store: decodePickedStore(q.get('cvs')), draft: takeDraft(), error: q.has('cvsError') || !decodePickedStore(q.get('cvs')) };
     this.mall.sync();
     this.services.sync();
+    void this.ecpay.load();
     if (this.mall.items().length) {
       this.points.summary().subscribe({ next: (s) => this.available.set(s.available), error: () => this.available.set(null) });
       this.mallApi.capabilities().subscribe({ next: (c) => this.mallDelivery.set(c.enabled ? c.delivery as DeliveryOption[] : []), error: () => this.mallDelivery.set([]) });

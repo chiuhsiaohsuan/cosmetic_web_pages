@@ -35,6 +35,8 @@ describe('PointsCheckoutPage (checkout-v2)', () => {
   // 合併匯款 lookup on the member detail page: not part of these scenarios; answer "no group" before verifying.
   afterEach(() => {
     http.match((r) => r.url.includes('/commerce/payment-groups/of/')).forEach((r) => r.flush({ group: null }));
+    // 綠界金流 on a redemption that owes its shipping fee: closed unless a scenario opens it.
+    http.match((r) => r.url.includes('/commerce/ecpay/')).forEach((r) => r.flush(r.request.url.endsWith('/methods') ? { enabled: false, methods: [] } : { items: [] }));
     http.verify({ ignoreCancelled: true });
   });
   const text = (f: any) => f.nativeElement.textContent as string;
@@ -97,6 +99,75 @@ describe('PointsCheckoutPage (checkout-v2)', () => {
     http.expectOne(r => r.url.endsWith('/member/points/mall/orders/41')).flush(order({ paymentState: 'awaiting_review', actions: [], paymentId: '7', reviewDueAt: '2026-11-20T09:00:00.000Z' }));
     f.detectChanges(); expect(buttons()).toEqual([]); expect(text(f)).toContain('待人工核帳');
     c.select(c.orders()[0], 'cancel'); expect(c.selected()).toBeNull();
+  });
+
+  it('綠界金流: the shipping fee online; an ATM number replaces the choices and the transfer deadline; a group pays in 我的訂單', async () => {
+    const f = setup({}, { orderId: '41' }), c = f.componentInstance;
+    http.expectOne(r => r.url.endsWith('/member/points/mall/orders/41')).flush(order());
+    http.expectOne(r => r.url.endsWith('/commerce/ecpay/methods')).flush({ enabled: true, stage: true, methods: [{ code: 'Credit', name: '信用卡' }, { code: 'ATM', name: 'ATM 轉帳' }, { code: 'CVS', name: '超商代碼' }] });
+    await new Promise((r) => setTimeout(r));
+    http.expectOne(r => r.url.endsWith('/commerce/ecpay/orders/41')).flush({ items: [] });
+    await f.whenStable(); f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect([...el.querySelectorAll('.pm-pay-actions button')].map((b) => b.textContent!.trim())).toEqual(['信用卡付款', 'ATM 轉帳（取得專屬帳號）', '超商代碼繳費']);
+    expect(text(f)).toContain('或以銀行轉帳付款運費'); expect(text(f)).toContain('匯款期限');
+    c.orders.set([order({ onlinePayment: 'open', actions: [] })]);
+    c.online.set([{ id: '3', method: 'ATM', methodName: 'ATM 轉帳', amount: 80, status: 'awaiting_payment', bankCode: '812', vAccount: '9103522175887271', paymentNo: null,
+      expireAt: new Date(Date.now() + 86400e3).toISOString(), paidAt: null, cardLast4: null, createdAt: null }]);
+    f.detectChanges();
+    expect(el.querySelector('.pm-pay-online')).toBeNull();
+    expect(el.querySelector('.pm-pay-info')!.textContent).toContain('9103522175887271');
+    expect(text(f)).not.toContain('匯款期限'); expect(text(f)).not.toContain('或以銀行轉帳');
+    c.orders.set([order({ onlinePayment: 'paid', actions: [] })]); c.online.set([]); f.detectChanges();
+    expect(text(f)).toContain('已收到運費付款');
+    c.orders.set([order({ groupId: '40' })]); c.paymentGroup.set({ groupId: '40', orderIds: ['40', '41'], total: '1680', parts: [{ orderId: '40', kind: 'cash' }] }); f.detectChanges();
+    expect(el.querySelector('.pm-pay-online')).toBeNull();
+    expect(text(f)).toContain('合併付款 #40'); expect(text(f)).toContain('前往我的訂單付款');
+  });
+
+  it('綠界金流 (admin list): online payment records on demand, and 向綠界查詢 reloads the list once paid', async () => {
+    const f = setup({ checkoutAdmin: true }), c = f.componentInstance;
+    http.expectOne(r => r.url.endsWith('/admin/points/mall/orders')).flush({ data: [order({ actions: [] }), order({ orderId: '42', shippingFee: '0.00', paymentState: 'no_payment_required', actions: [] })], nextBefore: null });
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelectorAll('.pm-online-admin').length).toBe(1);
+    const opening = c.toggleOnline(c.orders()[0]);
+    const card = { id: '9', method: 'Credit', methodName: '信用卡', amount: 80, status: 'started', bankCode: null, vAccount: null, paymentNo: null,
+      expireAt: null, paidAt: null, cardLast4: null, createdAt: null, merchantTradeNo: 'CV41T9Z', tradeNo: null, simulated: false };
+    http.expectOne(r => r.url.endsWith('/commerce/ecpay/orders/41')).flush({ items: [card] });
+    await opening; f.detectChanges();
+    expect(el.querySelector('.pm-online-admin')!.textContent).toContain('CV41T9Z');
+    expect(el.querySelector('.pm-online-admin')!.textContent).toContain('未完成付款');
+    const querying = c.queryOnline(c.orders()[0], c.adminOnline()['41'][0]);
+    http.expectOne(r => r.url.endsWith('/commerce/ecpay/admin/payments/9/query')).flush({ item: { ...card, status: 'paid', cardLast4: '2222' }, applied: true, reason: null });
+    await new Promise((r) => setTimeout(r));
+    http.expectOne(r => r.url.endsWith('/commerce/ecpay/orders/41')).flush({ items: [{ ...card, status: 'paid' }] });
+    await querying;
+    expect(c.notice()).toBe('綠界回覆已付款，系統會自動扣點並改為待出貨。');
+    http.expectOne(r => r.url.endsWith('/admin/points/mall/orders')).flush({ data: [], nextBefore: null });
+  });
+
+  it('合併付款: cancelling a grouped redemption cancels the whole group (its cash order first, then this redemption)', async () => {
+    const f = setup({}, { orderId: '41' }), c = f.componentInstance;
+    http.expectOne(r => r.url.endsWith('/member/points/mall/orders/41')).flush(order({ groupId: '40' }));
+    http.expectOne(r => r.url.includes('/commerce/payment-groups/of/41')).flush({ group: { groupId: '40', orderIds: ['40', '41'], total: '950',
+      parts: [{ orderId: '40', kind: 'cash', amount: '870' }, { orderId: '41', kind: 'points_shipping', amount: '80' }] } });
+    await new Promise((r) => setTimeout(r));
+    c.select(c.orders()[0], 'cancel'); f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('此兌換單與其他訂單合併付款，取消會一起取消這 2 張訂單（#40、#41）。');
+    c.reason = '買錯了'; c.command(c.orders()[0]);
+    const cancel = http.expectOne(r => r.url.endsWith('/commerce/orders/40/cancel'));
+    expect(cancel.request.body).toEqual({ reason: '買錯了' }); expect(cancel.request.headers.has('Idempotency-Key')).toBe(true);
+    cancel.flush({ orderId: '40', cancelled: true, groupId: '40', cancelledOrderIds: ['40'], mallCancels: ['41'] });
+    await new Promise((r) => setTimeout(r));
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/member/points/mall/orders/41')).flush(order());
+    await new Promise((r) => setTimeout(r));
+    const mall = http.expectOne(r => r.method === 'POST' && r.url.includes('/member/points/mall/orders/41/cancel'));
+    expect(mall.request.body).toEqual({ expectedState: 'awaiting_payment', reason: '買錯了' });
+    mall.flush({ orderId: '41', paymentState: 'cancelled' });
+    await new Promise((r) => setTimeout(r));
+    expect(c.notice()).toBe('合併付款 #40 的訂單 #40、#41 已取消。');
+    http.match(r => r.url.endsWith('/member/points/mall/orders/41')).forEach(r => r.flush(order({ paymentState: 'cancelled', actions: [] })));
   });
 
   it('transfer time default has second precision and never precedes order creation in the same minute', () => {

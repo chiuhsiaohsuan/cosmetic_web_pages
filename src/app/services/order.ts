@@ -56,6 +56,10 @@ export interface PendingLogistics extends OrderLogistics {
   orderId: string; createdAt: string; redemption: boolean; ready: boolean; stage: 'to_book' | 'booked' | 'unpaid';
 }
 export interface Order {
+  /** 綠界金流: paid online (or an ATM account / 超商代碼 still waiting); a 合併付款 group shares one payment. */
+  online_payment?: { method: string; methodName: string; status: 'paid' | 'awaiting_payment'; group: boolean } | null;
+  /** 合併付款: orders of one checkout paid together (group number = smallest order id). */
+  payment_group?: { groupId: string; orderIds: string[]; total: string; parts?: { orderId: string; kind: 'cash' | 'points_shipping'; amount: string }[] } | null;
   logistics?: OrderLogistics | null;
   shipped_at_basis?: 'UTC' | null;
   dispatch_version?: string | null;

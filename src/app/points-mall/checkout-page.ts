@@ -6,13 +6,16 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { cancelMallParts, mallCancelLeft } from '../commerce/payment-group-mall';
 import { environment } from '../../enviroments/enviroment';
 import { AddressFields, emptyAddress } from '../member/address-fields';
 import { StoreRepick } from '../catalog/ecpay-store-repick';
 import { RecipientAddress } from '../member/member-api';
 import { AuthService } from '../services/auth';
 import { PointsService } from '../services/points';
+import { CVS_STORES, ECPAY_ACTION, EcpayMethod, EcpayOutcome, EcpayPayment, EcpayPaymentApi, MALL_ONLINE_NOTICE, isEcpayMethod, onlineStateLabel, queryNotice } from '../services/ecpay-payment';
 import {
   BatchResult, CHECKOUT_ACTIONS, CheckoutCapabilities, ExpirableList, CheckoutOrder, CheckoutProduct, CheckoutQuote, PointsMallCheckoutApi,
   actionLabel, checkoutMessage, definiteFailure, orderStatusLabel, safeTrackingUrl,
@@ -22,7 +25,7 @@ type Pending = { key: string; action: string; admin: boolean; orderId?: string }
 const taipeiLocal = (ms: number) => new Date(ms + 8 * 3_600_000).toISOString().slice(0, 19);
 type View = 'catalog' | 'list' | 'detail';
 const MEMBER_FILTERS = [['', '全部'], ['awaiting_payment', '待匯款'], ['awaiting_review', '待核帳'], ['cancelled', '已取消']] as const;
-const ADMIN_FILTERS = [['awaiting_dispatch', '待出貨'], ['awaiting_review', '待核帳'], ['paid', '運費已核帳'], ['no_payment_required', '免運已成立'], ['linked', '合併寄送'], ['awaiting_payment', '待匯款'],
+const ADMIN_FILTERS = [['awaiting_dispatch', '待出貨'], ['awaiting_review', '待核帳'], ['paid', '運費已核帳'], ['paid_online', '運費已線上付款'], ['no_payment_required', '免運已成立'], ['linked', '合併寄送'], ['awaiting_payment', '待匯款'],
   ['cancelled', '已取消'], ['expired', '已逾期'], ['', '全部']] as const;
 
 // One page for the checkout-v2 flows, reusing the member/admin layouts. It never computes
@@ -157,6 +160,31 @@ export class PointsCheckoutPage implements OnInit {
   private http = inject(HttpClient);
   readonly paymentGroup = signal<{ groupId: string; orderIds: string[]; total: string; parts?: { orderId: string; kind: string }[] } | null>(null);
   groupCashOrder() { return this.paymentGroup()?.parts?.find((p) => p.kind === 'cash')?.orderId ?? null; }
+  /** 合併付款 (member): a cash order of the group, through which the whole group is cancelled; null when none. */
+  readonly idTag = (x: string) => '#' + x;
+  groupCash(): string | null {
+    const g = this.paymentGroup();
+    return g?.parts?.find((p) => p.kind === 'cash')?.orderId ?? null;
+  }
+  private groupCancelKey: string | null = null;
+  /** Cancel the whole 合併付款 group: its cash orders (我的訂單's cancel), then its redemptions here. */
+  private async cancelGroup(cashId: string, reason: string) {
+    if (this.locked()) return;
+    this.busy.set(true); this.error.set(''); this.notice.set('');
+    this.groupCancelKey ??= crypto.randomUUID();
+    try {
+      const r = await firstValueFrom(this.http.post<{ groupId?: string; cancelledOrderIds?: string[]; mallCancels?: string[] }>(
+        environment.apiUrl + '/commerce/orders/' + encodeURIComponent(cashId) + '/cancel', { reason }, { headers: { 'Idempotency-Key': this.groupCancelKey } }));
+      this.groupCancelKey = null;
+      const left = await cancelMallParts(this.api, r.mallCancels ?? [], reason);
+      if (left.length) this.error.set(mallCancelLeft(left));
+      this.notice.set(`合併付款 #${r.groupId ?? cashId} 的訂單 ${[...(r.cancelledOrderIds ?? []), ...(r.mallCancels ?? [])].map((x) => '#' + x).join('、')} 已取消。`);
+      this.selected.set(null);
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && e.status >= 400 && e.status < 500) this.groupCancelKey = null;
+      this.error.set(e instanceof HttpErrorResponse && typeof e.error?.message === 'string' ? e.error.message : checkoutMessage(e));
+    } finally { this.busy.set(false); this.reload(); }
+  }
   visibleActions(o: CheckoutOrder) { return !this.admin && this.paymentGroup() ? o.actions.filter((a) => a !== 'submit') : o.actions; }
   reload(before: string | null = null) {
     if (this.orderId && !this.admin) this.http.get<{ group: any }>(environment.apiUrl + '/commerce/payment-groups/of/' + encodeURIComponent(this.orderId))
@@ -168,12 +196,80 @@ export class PointsCheckoutPage implements OnInit {
     };
     const fail = (e: any) => { this.loading.set(false); this.error.set(checkoutMessage(e)); };
     if (this.orderId) {
-      this.api.order(this.orderId, this.admin).pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: o => done([o], o.serverNow), error: fail });
+      this.api.order(this.orderId, this.admin).pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: o => { done([o], o.serverNow); void this.afterOrder(o); }, error: fail });
       return;
     }
     this.api.list(this.admin, this.filter() || null, before).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: r => { done(before ? [...this.orders(), ...r.data] : r.data, r.serverNow); this.nextOrders.set(r.nextBefore); }, error: fail,
     });
+  }
+  // ---------- 綠界金流: this redemption's shipping fee online (a 合併付款 group is paid in 我的訂單) ----------
+  readonly ecpay = inject(EcpayPaymentApi);
+  readonly ecpayAction = ECPAY_ACTION;
+  readonly cvsStores = CVS_STORES;
+  readonly online = signal<EcpayPayment[]>([]);
+  private onlineHandled = false;
+  /** An ATM account or 超商代碼 still waiting to be paid. */
+  pendingNumber(): EcpayPayment | null {
+    return this.online().find((p) => p.status === 'awaiting_payment' && (!p.expireAt || Date.parse(p.expireAt) > Date.now())) ?? null;
+  }
+  canPayOnline(o: CheckoutOrder) {
+    return !this.admin && this.view === 'detail' && !o.groupId && !this.paymentGroup() && !!this.ecpay.methods().length &&
+      o.paymentState === 'awaiting_payment' && o.orderStatus === '已成立' && o.actions.includes('submit');
+  }
+  /** Leave for ECPay's payment page (信用卡) or to take an ATM account / 超商代碼. */
+  async payOnline(orderId: string, method: EcpayMethod) {
+    if (this.locked()) return;
+    this.busy.set(true); this.error.set(''); this.notice.set('正在前往付款頁面…');
+    try { await this.ecpay.start(orderId, method); }
+    catch (e: any) { this.notice.set(''); this.error.set(e?.error?.message || '線上付款暫時無法使用，請稍後再試'); this.busy.set(false); }
+  }
+  /**
+   * A member's redemption that owes its shipping fee: read the online methods and payments; right after checkout
+   * (?pay=…) go on to ECPay; back from ECPay (?payment=…) say how it went (once per visit).
+   */
+  private async afterOrder(o: CheckoutOrder) {
+    if (this.admin || this.view !== 'detail') return;
+    const q = this.route.snapshot.queryParamMap, pay = q?.get('pay') ?? null, outcome = q?.get('payment') ?? null;
+    const owes = o.paymentState === 'awaiting_payment' && o.shippingFee !== '0.00';
+    if (!owes && !outcome) return;
+    const first = !this.onlineHandled; this.onlineHandled = true;
+    if (first && (pay || outcome)) void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    await this.ecpay.load();
+    this.online.set(await this.ecpay.forOrder(o.orderId).catch(() => []));
+    if (!first) return;
+    if (pay && isEcpayMethod(pay) && this.ecpay.methods().some((m) => m.code === pay) && this.canPayOnline(o)) { await this.payOnline(o.orderId, pay); return; }
+    if (!outcome || !(outcome in MALL_ONLINE_NOTICE)) return;
+    let result = outcome as EcpayOutcome;
+    if (result === 'pending') {
+      try { const r = await this.ecpay.refresh(o.orderId); result = r.status === 'paid' ? 'paid' : r.status === 'awaiting_payment' ? 'issued' : 'pending'; } catch { /* keep pending */ }
+    }
+    this.notice.set(MALL_ONLINE_NOTICE[result]);
+    if (result === 'paid' || result === 'issued') this.reload();
+  }
+  // ---------- 綠界金流 (admin list): a redemption's online payments on demand, and 向綠界查詢 ----------
+  readonly onlineState = onlineStateLabel;
+  readonly adminOnline = signal<Record<string, EcpayPayment[]>>({});
+  readonly querying = signal<string | null>(null);
+  /** Only a redemption that owes (or paid online) its shipping fee can have online payments. */
+  hasOnline(o: CheckoutOrder) { return this.admin && o.shippingFee !== '0.00' && ['awaiting_payment', 'paid_online'].includes(o.paymentState); }
+  async toggleOnline(o: CheckoutOrder) {
+    const id = o.orderId, all = { ...this.adminOnline() };
+    if (all[id]) { delete all[id]; this.adminOnline.set(all); return; }
+    const items = await this.ecpay.forOrder(id).catch(() => [] as EcpayPayment[]);
+    this.adminOnline.set({ ...this.adminOnline(), [id]: items });
+  }
+  async queryOnline(o: CheckoutOrder, p: EcpayPayment) {
+    if (this.querying() || this.locked()) return;
+    this.querying.set(p.id); this.error.set(''); this.notice.set('');
+    try {
+      const { item, applied } = await this.ecpay.query(p.id);
+      this.notice.set(queryNotice(item, applied, true));
+      const items = await this.ecpay.forOrder(o.orderId).catch(() => [] as EcpayPayment[]);
+      this.adminOnline.set({ ...this.adminOnline(), [o.orderId]: items });
+      if (item.status === 'paid') this.reload();
+    } catch (e) { this.error.set(checkoutMessage(e)); }
+    finally { this.querying.set(null); }
   }
   /** Recipient name and pickup store or city, for the admin list. */
   recipient(o: CheckoutOrder): string {
@@ -224,6 +320,8 @@ export class PointsCheckoutPage implements OnInit {
     if (s.action === 'submit') { if (!/^\d{5}$/.test(this.last5)) { this.error.set('請輸入匯款帳號末五碼。'); return; } b['accountLast5'] = this.last5; }
     if (s.action === 'confirm') { if (!this.reference.trim()) { this.error.set('請輸入核帳參考碼。'); return; } b['reference'] = this.reference.trim(); }
     if (['cancel', 'reject', 'refund'].includes(s.action)) { if (!this.reason.trim()) { this.error.set('請輸入原因。'); return; } b['reason'] = this.reason.trim(); }
+    const cash = this.groupCash();
+    if (s.action === 'cancel' && !this.admin && cash) { void this.cancelGroup(cash, this.reason.trim()); return; }
     if (s.action === 'delivery') {
       if (!this.carrierName.trim() || !this.trackingNumber.trim()) { this.error.set('請輸入物流公司與託運單號。'); return; }
       Object.assign(b, { carrierName: this.carrierName.trim(), trackingNumber: this.trackingNumber.trim(),

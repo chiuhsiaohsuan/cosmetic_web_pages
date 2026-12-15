@@ -170,7 +170,13 @@
           <label><span class="field-label">Email<span class="req" aria-hidden="true">*</span></span><input name="svcEmail" [(ngModel)]="serviceContact.email" type="email" maxlength="254" autocomplete="email" required /></label>
         </div>
         <div class="service-checkout-foot">
-          <p>療程合計 <strong>NT$ {{ services.total() | number: '1.0-0' }}</strong>・付款方式：銀行匯款</p>
+          @if (ecpay.methods().length) {
+            <label class="service-pay"><span class="field-label">付款方式</span><select name="svcPay" [(ngModel)]="servicePay">
+              <option value="bank_transfer">銀行轉帳</option>
+              @for (m of ecpay.methods(); track m.code) { <option [value]="'ecpay:' + m.code">{{ ecpayAction[m.code] }}</option> }
+            </select></label>
+          }
+          <p>療程合計 <strong>NT$ {{ services.total() | number: '1.0-0' }}</strong>{{ ecpay.methods().length ? '' : '・付款方式：銀行匯款' }}</p>
           <button type="submit" class="primary" [disabled]="serviceBusy() || !store.logged()">{{ serviceBusy() ? '建立訂單中…' : '確認療程訂單' }}</button>
         </div>
       </form>
@@ -342,9 +348,18 @@
                 <div><dt>兌換點數</dt><dd>{{ mq.totalPoints | number }} 點</dd></div>
                 <div><dt>運費{{ selectedDelivery() ? '（' + selectedDelivery()!.label + '）' : '' }}</dt><dd>{{ mq.shippingFee === '0.00' ? '免運' : 'NT$ ' + (mq.shippingFee | number: '1.0-0') }}</dd></div>
               </dl>
-              @if (mq.shippingFee !== '0.00') { <p>送出後點數會先保留，請於 24 小時內匯款運費；運費核對後扣點並出貨。</p> }
+              @if ((mq.shippingFee !== '0.00' || services.items().length) && ecpay.methods().length) {
+                <label class="service-pay"><span class="field-label">付款方式</span><select name="mallPay" [(ngModel)]="mallPay">
+                  <option value="bank_transfer">銀行轉帳</option>
+                  @for (m of ecpay.methods(); track m.code) { <option [value]="'ecpay:' + m.code">{{ ecpayAction[m.code] }}</option> }
+                </select></label>
+              }
+              @if (mq.shippingFee !== '0.00') {
+                @if (mallOnline(); as m) { <p>送出後點數會先保留，並前往付款頁面{{ m === 'Credit' ? '完成刷卡' : '取得繳費資訊' }}；付款完成後自動扣點並出貨。</p> }
+                @else { <p>送出後點數會先保留，請於 24 小時內匯款運費；運費核對後扣點並出貨。</p> }
+              }
               @if (services.items().length) {
-                <p class="group-note">購物車中的 {{ services.items().length }} 項療程會一起建立訂單{{ mq.shippingFee !== '0.00' ? '，與兌換運費' : '' }}合併一次匯款：{{ mq.shippingFee !== '0.00' ? '運費 NT$ ' + (mq.shippingFee | number: '1.0-0') + '＋' : '' }}療程 NT$ {{ services.total() | number: '1.0-0' }}＝<strong>NT$ {{ (+(mq.shippingFee) + services.total()) | number: '1.0-0' }}</strong>。</p>
+                <p class="group-note">購物車中的 {{ services.items().length }} 項療程會一起建立訂單{{ mq.shippingFee !== '0.00' ? '，與兌換運費' : '' }}合併一次{{ mallOnline() ? '付款' : '匯款' }}：{{ mq.shippingFee !== '0.00' ? '運費 NT$ ' + (mq.shippingFee | number: '1.0-0') + '＋' : '' }}療程 NT$ {{ services.total() | number: '1.0-0' }}＝<strong>NT$ {{ (+(mq.shippingFee) + services.total()) | number: '1.0-0' }}</strong>。</p>
               }
               <button class="primary" (click)="mallRedeem()" [disabled]="mallBusy() || pointsShort()">確認兌換</button>
             </div>

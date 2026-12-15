@@ -9,6 +9,7 @@
 //   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
 //   node tools/rehearsal/rehearsal.cjs ecpay-on               綠界物流 on ECPay's public stage merchant (applies 061 if missing)
+//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066 / 067 if missing)
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
 //   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
@@ -258,6 +259,36 @@ async function ecpayOn() {
   const state = asApp('cd ' + RELEASE + '/backend && node -e \'require("dotenv").config({path:"' + ENV_FILE + '",quiet:true});const c=require("./services/ecpay-logistics").config(process.env);console.log(c.enabled?"enabled "+c.mode:c.reason)\'', { allowFail: true }).stdout.trim();
   console.log('綠界物流:', state);
 }
+// ---------- 綠界金流 (ECPay's public stage merchant; test cards only, no money moves) ----------
+// ECPay cannot reach this laptop, so its server notices never arrive here: the buyer's return (OrderResultURL /
+// ClientRedirectURL, posted by the browser) and the API's own query settle each payment instead.
+async function ecpayPayOn() {
+  const has = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='ecpay_payments'\"").stdout.trim();
+  if (has !== '1') {
+    step('Apply 066-ecpay-payments.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '066-ecpay-payments.sql'), `${NAME.db}:/tmp/066-ecpay-payments.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/066-ecpay-payments.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
+    console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
+  }
+  const mall = exec(NAME.db, "mysql -N -B -e \"SELECT COLUMN_TYPE LIKE '%paid_online%' FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='points_redemption_orders' AND column_name='payment_state'\"").stdout.trim();
+  if (mall !== '1') {
+    step('Apply 067-ecpay-mall-shipping.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '067-ecpay-mall-shipping.sql'), `${NAME.db}:/tmp/067-ecpay-mall-shipping.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/067-ecpay-mall-shipping.sql');
+  }
+  // ECPay's published 金流 test merchant (developers.ecpay.com.tw 測試介接資訊); not a secret.
+  const values = { ECPAY_PAYMENT_ENABLED: 'true', ECPAY_PAYMENT_ENV: 'stage', ECPAY_PAYMENT_MERCHANT_ID: '3002607',
+    ECPAY_PAYMENT_HASH_KEY: 'pwFHCqoQZGmho4w6', ECPAY_PAYMENT_HASH_IV: 'EkRm7iFT261dpevs', ECPAY_PAYMENT_API_BASE: 'http://localhost:' + PORT.web };
+  const current = asApp('cat ' + ENV_FILE).stdout.split('\n').filter((l) => l && !Object.keys(values).some((k) => l.startsWith(k + '=')));
+  asApp('cat > ' + ENV_FILE + '.new && chmod 600 ' + ENV_FILE + '.new && mv ' + ENV_FILE + '.new ' + ENV_FILE,
+    { input: [...current, ...Object.entries(values).map(([k, v]) => k + '=' + v)].join('\n') + '\n' });
+  asApp('cd ' + RELEASE + '/backend && COSMETIC_ENV_FILE=' + ENV_FILE + ' pm2 restart ecosystem.config.cjs --update-env >/dev/null');
+  await sleep(2000);
+  await waitFor('API restarted', 60, async () => (await get('/api/commerce/capabilities').catch(() => null))?.status === 200);
+  const state = asApp('cd ' + RELEASE + '/backend && node -e \'require("dotenv").config({path:"' + ENV_FILE + '",quiet:true});const c=require("./services/ecpay-payments").config(process.env);console.log(c.enabled?"enabled "+c.mode+" "+c.methods.join(","):c.reason)\'', { allowFail: true }).stdout.trim();
+  console.log('綠界金流:', state);
+}
 // Rehearsal shortcut only: real points come from completed orders and mature after 8 days, and the schema pins
 // matures_at. This writes one already-effective admin_grant lot with its balance and ledger row in one transaction.
 function grantPoints(email, points) {
@@ -378,8 +409,8 @@ async function waitFor(label, seconds, check) {
 
 async function main([cmd, ...rest]) {
   const commands = { up: () => up(rest), 'promote-admin': () => promoteAdmin(rest[0]), calendar: () => calendar(rest[0]),
-    'mall-on': mallOn, 'ecpay-on': ecpayOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app: () => app(rest), status, logs, web, down };
-  if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(5, 15).join('\n')); process.exitCode = 1; return; }
+    'mall-on': mallOn, 'ecpay-on': ecpayOn, 'ecpay-pay': ecpayPayOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app: () => app(rest), status, logs, web, down };
+  if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(5, 16).join('\n')); process.exitCode = 1; return; }
   await commands[cmd]();
 }
 main(process.argv.slice(2)).catch((e) => { console.error('\nERROR: ' + e.message); process.exitCode = 1; });

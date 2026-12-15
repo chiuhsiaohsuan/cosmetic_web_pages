@@ -209,17 +209,48 @@
             @if (o.linkedOrderId && (!admin || o.paymentState === 'linked_hold')) {
               <p class="pm-linked">與一般訂單 <a [routerLink]="admin ? '/admin/orders' : '/orders'" [queryParams]="{ orderId: o.linkedOrderId }">#{{ o.linkedOrderId }}</a> 合併寄送，不另收運費。{{ o.paymentState === 'linked_hold' ? '一般訂單付款確認後才會扣點。' : '' }}</p>
             }
-            @if (o.paymentState === 'awaiting_payment' && o.orderStatus === '已成立' && o.paymentDueAt) {
+            @if (o.paymentState === 'awaiting_payment' && o.orderStatus === '已成立' && o.paymentDueAt && (admin || !o.onlinePayment)) {
               <p class="pm-deadline" [class.late]="remaining(o.paymentDueAt) === '已到期'">
                 匯款期限 {{ o.paymentDueAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}（台北時間）・{{ remaining(o.paymentDueAt) }}
               </p>
             }
             @if (!admin && view === 'detail' && paymentGroup(); as g) {
-              <div class="pm-msg pm-group"><p><strong>合併匯款 #{{ g.groupId }}</strong>：這張兌換單的運費已和同一次結帳的訂單合併，請一次匯款合計 NT$ {{ g.total | number: '1.0-0' }}，並到「我的訂單」回報一次即可，這裡不需另外回報。</p>
-                @if (groupCashOrder(); as cash) { <a class="pm-btn pm-primary" routerLink="/orders" [queryParams]="{ orderId: cash }">前往我的訂單回報</a> }</div>
+              @if (ecpay.methods().length) {
+                <div class="pm-msg pm-group"><p><strong>合併付款 #{{ g.groupId }}</strong>：這張兌換單的運費已和同一次結帳的訂單合併，請一次付款合計 NT$ {{ g.total | number: '1.0-0' }}，到「我的訂單」線上付款或回報匯款即可，這裡不需另外處理。</p>
+                  @if (groupCashOrder(); as cash) { <a class="pm-btn pm-primary" routerLink="/orders" [queryParams]="{ orderId: cash }">前往我的訂單付款</a> }</div>
+              } @else {
+                <div class="pm-msg pm-group"><p><strong>合併匯款 #{{ g.groupId }}</strong>：這張兌換單的運費已和同一次結帳的訂單合併，請一次匯款合計 NT$ {{ g.total | number: '1.0-0' }}，並到「我的訂單」回報一次即可，這裡不需另外回報。</p>
+                  @if (groupCashOrder(); as cash) { <a class="pm-btn pm-primary" routerLink="/orders" [queryParams]="{ orderId: cash }">前往我的訂單回報</a> }</div>
+              }
+            }
+            @if (!admin && view === 'detail' && o.paymentState === 'awaiting_payment' && !paymentGroup() && !o.groupId) {
+              @if (o.onlinePayment === 'paid') { <p class="pm-msg pm-ok">已收到運費付款，系統確認後會自動扣點並安排出貨。</p> }
+              @else if (pendingNumber(); as n) {
+                <div class="pm-bank pm-pay-info" role="group" [attr.aria-label]="n.method === 'ATM' ? 'ATM 轉帳繳費資訊' : '超商代碼繳費資訊'">
+                  <strong>{{ n.method === 'ATM' ? 'ATM 轉帳繳費資訊' : '超商代碼繳費資訊' }}</strong>
+                  <dl class="pm-facts">
+                    @if (n.method === 'ATM') {
+                      <div><dt>銀行代碼</dt><dd class="pm-code">{{ n.bankCode }}</dd></div>
+                      <div><dt>轉帳帳號</dt><dd class="pm-code">{{ n.vAccount }}</dd></div>
+                    } @else {
+                      <div><dt>繳費代碼</dt><dd class="pm-code">{{ n.paymentNo }}</dd></div>
+                    }
+                    <div><dt>繳費金額</dt><dd>NT$ {{ n.amount | number: '1.0-0' }}</dd></div>
+                    @if (n.expireAt) { <div><dt>繳費期限</dt><dd>{{ n.expireAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} 前</dd></div> }
+                  </dl>
+                  <p>{{ n.method === 'ATM' ? '請以網路銀行或 ATM 轉帳到上方帳號，金額須完全相同。' : '請到 ' + cvsStores + ' 的多媒體機輸入代碼列印繳費單，再到櫃檯繳費。' }}繳費後系統會自動確認，不需要回報。</p>
+                </div>
+              }
+              @else if (o.onlinePayment === 'open') { <p class="pm-meta">正在確認付款結果，確認後會自動更新，請稍後重新整理。</p> }
+              @else if (canPayOnline(o)) {
+                <div class="pm-bank pm-pay-online"><strong>線上付款運費（{{ o.shippingFee | money }} 元）</strong>
+                  <p>付款完成後自動扣點並安排出貨，不需要回報匯款。</p>
+                  <div class="pm-pay-actions">@for (m of ecpay.methods(); track m.code) { <button type="button" class="pm-btn" (click)="payOnline(o.orderId, m.code)" [disabled]="locked()">{{ ecpayAction[m.code] }}</button> }</div>
+                </div>
+              }
             }
             @if (!admin && view === 'detail' && o.actions.includes('submit') && !paymentGroup()) {
-              <div class="pm-bank"><strong>運費匯款資訊（{{ o.shippingFee | money }} 元）</strong>
+              <div class="pm-bank"><strong>{{ canPayOnline(o) ? '或以銀行轉帳付款運費' : '運費匯款資訊' }}（{{ o.shippingFee | money }} 元）</strong>
                 @if (cap()?.bankTransferInstructions; as b) { <p>{{ b }}</p> } @else { <p>匯款資訊尚未提供，請聯絡客服。</p> }
               </div>
             }
@@ -241,6 +272,21 @@
             }
             @if (admin && o.ecpay && o.orderStatus === '已成立') {
               <p class="pm-linked">此兌換單使用綠界物流：請到 <a routerLink="/admin/orders" [queryParams]="{ orderId: o.orderId }">訂單 #{{ o.orderId }}</a> 建立物流單、列印託運單；寄件後會自動改為已出貨。</p>
+            }
+            @if (hasOnline(o)) {
+              <div class="pm-online-admin">
+                <button type="button" class="pm-btn" [attr.aria-expanded]="!!adminOnline()[o.orderId]" (click)="toggleOnline(o)">{{ adminOnline()[o.orderId] ? '收合線上付款紀錄' : '線上付款紀錄' }}</button>
+                @if (adminOnline()[o.orderId]; as list) {
+                  <ul>
+                    @for (p of list; track p.id) {
+                      <li>
+                        <span>{{ p.methodName }}@if (p.group) {（合併付款）}・{{ p.amount | money }} 元・{{ onlineState(p) }}@if (p.paidAt) { ・付款 {{ p.paidAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} }@if (p.simulated) {・模擬付款}・{{ p.merchantTradeNo }}@if (p.tradeNo) {（綠界 {{ p.tradeNo }}）}</span>
+                        <button type="button" class="pm-btn" (click)="queryOnline(o, p)" [disabled]="locked() || !!querying()">{{ querying() === p.id ? '查詢中…' : '向綠界查詢' }}</button>
+                      </li>
+                    } @empty { <li>沒有線上付款紀錄。</li> }
+                  </ul>
+                }
+              </div>
             }
             @if (view === 'detail' || admin) {
               @if (o.payments.length) {
@@ -280,6 +326,7 @@
                     }
                     @if (s.action === 'submit') { <label><span class="field-label">匯款帳號末五碼<span class="req" aria-hidden="true">*</span></span><input name="last5" inputmode="numeric" maxlength="5" [(ngModel)]="last5" required /></label> }
                     @if (s.action === 'confirm') { <label><span class="field-label">核帳參考碼（銀行流水號等）<span class="req" aria-hidden="true">*</span></span><input name="reference" maxlength="100" [(ngModel)]="reference" required /></label> }
+                    @if (s.action === 'cancel' && !admin && groupCash() && paymentGroup(); as g) { <p class="pm-meta">此兌換單與其他訂單合併付款，取消會一起取消這 {{ g.orderIds.length }} 張訂單（{{ g.orderIds.map(idTag).join('、') }}）。</p> }
                     @if (s.action === 'cancel' || s.action === 'reject' || s.action === 'refund') { <label><span class="field-label">原因<span class="req" aria-hidden="true">*</span></span><input name="reason" maxlength="200" [(ngModel)]="reason" required /></label> }
                     @if (s.action === 'cancel') { <p class="pm-note">取消後保留的點數與庫存將釋放，無法復原。</p> }
                     @if (s.action === 'refund') { <p class="pm-note">僅退還未出貨訂單的全部點數與庫存。運費現金退款需另行處理，不會標示為已退款。</p> }

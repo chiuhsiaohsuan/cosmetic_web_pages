@@ -80,7 +80,8 @@ test('order exact ID is bound to both count and page query alongside scope/type'
   const r = await req('/orders?order_id=%239007199254740993&scope=history&type=points_redemption');
   assert.equal(r.status, 200);
   assert.equal(r.body.data[0].id, '9007199254740993');
-  assert.equal(calls.length, 4);
+  // count, page, delivery chips, then the display-only 付款方式 lookups (online payment, 合併付款 group).
+  assert.equal(calls.length, 5);
   assert.deepEqual(calls[0].args, ['9007199254740993']);
   assert.deepEqual(calls[1].args, ['9007199254740993', 10, 0]);
   assert.deepEqual(calls[2].args, ['9007199254740993']);

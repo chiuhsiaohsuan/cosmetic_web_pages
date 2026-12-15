@@ -10,19 +10,26 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  router.get('/capabilities',async(_req,res)=>{
   if(!P.enabled(env))return res.json({enabled:false,policyVersion:P.VERSION});
-  try{P.assertConfiguration(env,quoteKey);await S.transaction(pool,async()=>{});res.json({enabled:true,policyVersion:P.VERSION,integerPrices:true,maturityDays:Completion.POLICY.maturityDays,expiryMonths:Completion.POLICY.expiryMonths,paymentMethods:['bank_transfer'],emailChange:env.MEMBER_EMAIL_CHANGE_ENABLED==='true',profile:env.MEMBER_PROFILE_ENABLED==='true',addresses:env.MEMBER_ADDRESSES_ENABLED==='true',lineBookingUrl:lineBookingUrl(env.LINE_BOOKING_URL),bankTransferInstructions:P.transferInstructions(env)});}catch{res.status(503).json({enabled:false,code:'COMMERCE_NOT_READY'});}
+  try{P.assertConfiguration(env,quoteKey);await S.transaction(pool,async()=>{});res.json({enabled:true,policyVersion:P.VERSION,integerPrices:true,maturityDays:Completion.POLICY.maturityDays,expiryMonths:Completion.POLICY.expiryMonths,paymentMethods:['bank_transfer'],onlinePayment:require('../services/ecpay-payments').config(env).enabled,emailChange:env.MEMBER_EMAIL_CHANGE_ENABLED==='true',profile:env.MEMBER_PROFILE_ENABLED==='true',addresses:env.MEMBER_ADDRESSES_ENABLED==='true',lineBookingUrl:lineBookingUrl(env.LINE_BOOKING_URL),bankTransferInstructions:P.transferInstructions(env)});}catch{res.status(503).json({enabled:false,code:'COMMERCE_NOT_READY'});}
  });
  router.use((_req,res,next)=>P.enabled(env)?next():res.status(503).json({code:'COMMERCE_DISABLED'}));
  router.use((_req,res,next)=>{try{P.assertConfiguration(env,quoteKey);next();}catch(e){res.status(503).json({code:e.code||'COMMERCE_NOT_READY',message:'上線功能設定尚未完成'});}});
  router.get('/services',work(async c=>({items:await Services.publicCatalog(c)})));
  router.use(verifyToken);
+ // 綠界金流 (schema 066): start an online payment, read it, ask ECPay (admin: 向綠界查詢).
+ router.use('/ecpay',require('./ecpay-payments').createEcpayPaymentRouter({pool,verifyAdmin,env,now}));
  router.use('/booking-requests',require('./service-booking-requests').createRouter({pool,env,now}));
  router.use('/booking',require('./service-schedule').createRouter({pool,verifyAdmin,env,now}));
  router.get('/requests/:key',work(async(c,req)=>{const [rows]=await c.query('SELECT scope,result_json FROM order_requests WHERE request_key=? AND scope LIKE ? LIMIT 2',[P.key(req.params.key),'commerce:%:'+V.id(String(req.user.id),'actor')]);if(rows.length>1)P.fail('REQUEST_SCOPE_AMBIGUOUS','請求識別不唯一，請人工查核',409);const row=rows[0];return !row?{status:'not_found',retryAllowed:false}:!row.result_json?{status:'unresolved',retryAllowed:false}:{status:'committed',result:typeof row.result_json==='string'?JSON.parse(row.result_json):row.result_json,retryAllowed:false};}));
  router.get('/orders',work(async(c,req)=>{
-  const admin=req.user.role==='admin';const [rows]=await c.query('SELECT o.id,o.order_status,o.payment_status,o.total_amount,o.receiver_name,t.*,CAST(a.id AS CHAR) AS appointment_id,CAST(a.version AS CHAR) AS appointment_version,a.status AS appointment_status'+S.dateColumns('t',['created_at','payment_due_at','reported_at','bank_received_at','completed_at'])+S.dateColumns('a',['starts_at','ends_at'])+' FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id LEFT JOIN service_appointments a ON a.order_id=o.id'+(admin?'':' WHERE o.user_id=?')+' ORDER BY o.id DESC LIMIT 100',admin?[]:[req.user.id]);
+  // Admin 付款核對 search (?orderId=): that order and the rest of its 合併付款 group, however old.
+  const admin=req.user.role==='admin';let search=null;
+  if(admin&&req.query.orderId!==undefined){const id=V.id(String(req.query.orderId),'sku');search=[id,...((await Groups.forOrders(c,[id])).get(id)?.orderIds||[])];}
+  const [rows]=await c.query('SELECT o.id,o.order_status,o.payment_status,o.total_amount,o.receiver_name,t.*,CAST(a.id AS CHAR) AS appointment_id,CAST(a.version AS CHAR) AS appointment_version,a.status AS appointment_status'+S.dateColumns('t',['created_at','payment_due_at','reported_at','bank_received_at','completed_at'])+S.dateColumns('a',['starts_at','ends_at'])+' FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id LEFT JOIN service_appointments a ON a.order_id=o.id'+(admin?(search?' WHERE o.id IN (?)':''):' WHERE o.user_id=?')+' ORDER BY o.id DESC LIMIT 100',admin?(search?[search]:[]):[req.user.id]);
   const groups=await Groups.forOrders(c,rows.map(r=>String(r.order_id??r.id)));
-  return {items:rows.map(r=>({...serialize(r),payment_group:groups.get(String(r.order_id??r.id))||null}))};
+  // 綠界金流 (066): how the order is being paid online (paid, or a number waiting to be paid), for the 付款方式 column.
+  const online=await require('../services/ecpay-payments').latestForOrders(c,rows.map(r=>String(r.order_id??r.id)));
+  return {items:rows.map(r=>({...serialize(r),payment_group:groups.get(String(r.order_id??r.id))||null,online_payment:online.get(String(r.order_id??r.id))||null}))};
  }));
  router.get('/orders/:id',work(async(c,req)=>{
   const {order,terms}=await S.locked(c,req.params.id,actor(req));

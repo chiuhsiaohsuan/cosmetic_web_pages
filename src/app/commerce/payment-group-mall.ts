@@ -16,6 +16,26 @@ const keyFor = (step: string, orderId: string) => {
   return keys.get(k)!;
 };
 
+/**
+ * Member: a 合併付款 group is cancelled as a whole. After its cash orders were cancelled (POST /commerce/orders/:id/cancel
+ * returns the redemptions as mallCancels), cancel each redemption still awaiting its fee. Returns the ones that failed.
+ */
+export async function cancelMallParts(api: PointsMallCheckoutApi, orderIds: string[], reason: string) {
+  const failed: string[] = [];
+  for (const id of orderIds) {
+    try {
+      const o = await firstValueFrom(api.order(id));
+      if (o.paymentState !== 'awaiting_payment' || !o.actions.includes('cancel')) continue;
+      await firstValueFrom(api.write(false, 'cancel', { expectedState: 'awaiting_payment', reason }, keyFor('cancel', id), id));
+      keys.delete('cancel:' + id);
+    } catch { failed.push(id); }
+  }
+  return failed;
+}
+/** What the member is told when a redemption of the cancelled group could not be cancelled. */
+export const mallCancelLeft = (ids: string[]) =>
+  `訂單已取消，但兌換單 ${ids.map((x) => '#' + x).join('、')} 尚未取消，請到該兌換單頁面按「取消訂單」。`;
+
 /** Member: report the shipping part of the transfer for each grouped redemption still awaiting payment. */
 export async function submitMallShipping(api: PointsMallCheckoutApi, parts: MallPart[], transfer: { transferredAt: string; accountLast5: string }) {
   for (const p of parts) {

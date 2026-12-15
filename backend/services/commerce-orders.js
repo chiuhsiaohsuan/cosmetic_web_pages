@@ -20,12 +20,31 @@ async function confirmPayment(c,actor,id,body,now=new Date()){
  if(order.payment_status==='已付款')return {orderId:String(id),status:'paid',replayed:true};
  const received=P.utc(body.bankReceivedAt);if(received>now||received<new Date(P.fromSql(terms.created_at))||received>=new Date(P.fromSql(terms.payment_due_at)))P.fail('PAYMENT_MANUAL_REVIEW_REQUIRED','匯款逾期或時間不符，不能直接復原訂單，請人工處理',409);
  if(order.order_status!=='待付款'||!['未付款','待確認'].includes(order.payment_status))P.fail('PAYMENT_STATE_INVALID','訂單不可直接確認付款',409);
- await c.query("UPDATE orders SET payment_status='已付款',order_status='已成立',paid_at=? WHERE id=?",[P.sqlDate(received),id]);
  await c.query("UPDATE payments SET status='已確認',confirmed_at=? WHERE order_id=? AND status='待確認'",[P.sqlDate(now),id]);
+ await markPaid(c,order,terms,received);
+ await S.audit(c,actor,id,'confirm_payment',{bankReceivedAt:received.toISOString()});
+ return {orderId:String(id),status:'paid',bookingAllowed:terms.kind==='service'};
+}
+// What every confirmed payment does to a locked 待付款 order (bank transfer by the admin, or 綠界金流).
+async function markPaid(c,order,terms,received){
+ const id=order.id;
+ await c.query("UPDATE orders SET payment_status='已付款',order_status='已成立',paid_at=? WHERE id=?",[P.sqlDate(received),id]);
  await c.query('UPDATE commerce_order_terms SET bank_received_at=?,version=version+1 WHERE order_id=?',[P.sqlDate(received),id]);
  if(terms.kind==='service')await c.query("UPDATE service_entitlements SET status='available' WHERE order_id=? AND status='unpaid'",[id]);
- await S.audit(c,actor,id,'confirm_payment',{bankReceivedAt:received.toISOString()});await N.enqueue(c,{userId:order.user_id,kind:'payment_confirmed',details:{orderId:String(id)},eventKey:'order:'+id+':payment_confirmed'});
- return {orderId:String(id),status:'paid',bookingAllowed:terms.kind==='service'};
+ await N.enqueue(c,{userId:order.user_id,kind:'payment_confirmed',details:{orderId:String(id)},eventKey:'order:'+id+':payment_confirmed'});
+}
+// 綠界金流: ECPay says the money was received (CheckMacValue verified by the caller). No deadline check: the money is in;
+// an order that is no longer waiting (cancelled, or already paid another way) is left alone and reported back, so the
+// payment is kept for the admin to refund in ECPay's back office or settle by hand. A bank-transfer report still waiting
+// for review stays as it is (pendingBankReport) for the admin to look at.
+async function confirmOnlinePayment(c,id,{paidAt,tradeNo,actor=null},now=new Date()){
+ const {order,terms}=await S.locked(c,id);
+ if(order.payment_status==='已付款')return {applied:false,reason:'already_paid'};
+ if(order.order_status!=='待付款'||!['未付款','待確認'].includes(order.payment_status))return {applied:false,reason:'not_awaiting_payment'};
+ let received=P.utc(paidAt||now);if(received>now)received=now;const created=new Date(P.fromSql(terms.created_at));if(received<created)received=created;
+ await markPaid(c,order,terms,received);
+ if(actor&&actor.role==='admin')await S.audit(c,actor,id,'confirm_payment_ecpay',{tradeNo:tradeNo||null,receivedAt:received.toISOString()});
+ return {applied:true,pendingBankReport:order.payment_status==='待確認',kind:terms.kind};
 }
 async function complete(c,actor,id,now=new Date(),{service=false}={}){
  if(service&&actor.role!=='admin')P.fail('ADMIN_REQUIRED','療程須由管理員確認完成',403);
@@ -140,7 +159,26 @@ async function decideRefund(c,actor,id,body,now=new Date()){
  await S.audit(c,actor,order.id,'refund_'+status,{refundId:String(id),reference,...result});await N.enqueue(c,{userId:order.user_id,kind:status==='approved'?'refund_approved':'refund_rejected',details:{orderId:String(order.id)},eventKey:'refund:'+id+':'+status});
  return {refundId:String(id),status,...result};
 }
+/**
+ * Member cancels an unpaid order. A 合併付款 group is cancelled as a whole (its cash orders here, locked ascending; its
+ * redemptions are returned as mallCancels for the client to cancel through the points mall). Refused while an online
+ * payment can still arrive (ATM / 超商代碼 number open, or a payment started in the last 30 minutes).
+ */
 async function cancel(c,actor,id,body,key,now=new Date()){
+ id=String(id);
+ const group=(await require('./payment-groups').forOrders(c,[id])).get(id)||null;
+ const cash=group?group.parts.filter(p=>p.kind==='cash').map(p=>p.orderId):[id];
+ if(!cash.includes(id))P.fail('ORDER_NOT_FOUND','找不到訂單',404);
+ for(const x of cash)await S.locked(c,x,actor);
+ const {order}=await S.locked(c,id,actor);
+ if(order.order_status==='待付款'&&order.payment_status==='未付款')await require('./ecpay-payments').assertNoOpenPayment(c,id,now);
+ if(!group)return cancelOne(c,actor,id,body,key,now);
+ // One request key per order of the group, derived from the member's key (a retry replays every one of them).
+ const results=[];
+ for(const x of cash)results.push(await cancelOne(c,actor,x,body,x===id?key:String(key).slice(0,80)+'-g'+x,now));
+ return {...results[cash.indexOf(id)],groupId:group.groupId,cancelledOrderIds:cash,mallCancels:group.parts.filter(p=>p.kind==='points_shipping').map(p=>p.orderId)};
+}
+async function cancelOne(c,actor,id,body,key,now){
  const {order,terms}=await S.locked(c,id,actor);
  if(terms.kind==='physical')return require('./sku-orders').cancel(c,String(order.user_id),String(id),{reason:body.reason},{key,notificationEnv:{COMMERCE_RELEASE_ENABLED:'true',IN_APP_NOTIFICATIONS_ENABLED:'true'}});
  return S.idempotent(c,actor,'cancel-service',key,{orderId:String(id),reason:body.reason},async()=>{
@@ -160,4 +198,4 @@ async function assertPhysicalFulfillment(c,id){
  if(terms.kind!=='physical')P.fail('SERVICE_HAS_NO_SHIPMENT','療程應使用預約核銷，不可建立實體出貨',409);
  if(['full','requested','processing'].includes(terms.refund_state)||await Points.openRefunds(c,id))P.fail('REFUND_FULFILLMENT_HELD','退款中或已全額退款，不可出貨',409);
 }
-module.exports={record,reportPayment,confirmPayment,complete,requestRefund,decideRefund,cancel,rejectReport,assertPhysicalFulfillment};
+module.exports={record,reportPayment,confirmPayment,confirmOnlinePayment,complete,requestRefund,decideRefund,cancel,rejectReport,assertPhysicalFulfillment};

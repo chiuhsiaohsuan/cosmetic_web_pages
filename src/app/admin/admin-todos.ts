@@ -57,7 +57,9 @@ export class AdminTodos {
     const orders = Promise.resolve().then(() => this.commerce.orders());
     orders.catch(() => undefined);
     await Promise.all([
-      read('payments', async () => (await orders).filter((o) => o.order_status === '待付款' && o.payment_status !== '已付款' && !!o.reported_at).length),
+      // One 合併付款 group is one transfer to check, however many orders it covers.
+      read('payments', async () => new Set((await orders).filter((o) => o.order_status === '待付款' && o.payment_status !== '已付款' && !!o.reported_at)
+        .map((o) => (o.payment_group ? 'g' + o.payment_group.groupId : String(o.order_id)))).size),
       read('shipping', async () => (await orders).filter((o) => o.kind === 'physical' && o.order_status === '已成立' && o.payment_status === '已付款').length),
       read('mall', async () => (await firstValueFrom(this.injector.get(PointsMallCheckoutApi).list(true, 'awaiting_dispatch').pipe(timeout(15000)))).data.length),
       read('refunds', async () => (await this.commerce.refunds()).filter((r) => r.status === 'requested').length),

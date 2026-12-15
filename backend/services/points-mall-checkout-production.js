@@ -143,17 +143,24 @@ function createRouter({ env = process.env, verifyToken, verifyAdmin, csrf, clock
       bankTransferInstructions: cfg.bank, fulfillment: cfg.fulfillment });
     status.enabled = true;
     // Mixed checkout: settle or release linked redemptions as their cash orders are paid or cancelled.
+    // 綠界金流 (067): settle redemptions whose shipping fee (own or 合併付款 group) was paid online.
     // One process (PM2 fork); each order is its own transaction and repeating is harmless.
     let syncing = false;
-    const timer = setInterval(async () => {
+    const log = (name, r) => { const done = r.filter(x => !['waiting', 'unchanged'].includes(x.status));
+      if (done.length) logger.info?.(name, done.map(x => x.orderId + ':' + x.status + (x.code ? '(' + x.code + ')' : '')).join(' ')); };
+    const sync = async () => {
       if (syncing) return; syncing = true;
-      try { const r = await application.syncLinked(); const done = r.filter(x => x.status !== 'waiting');
-        if (done.length) logger.info?.('points mall linked sync:', done.map(x => x.orderId + ':' + x.status + (x.code ? '(' + x.code + ')' : '')).join(' ')); }
+      try { log('points mall linked sync:', await application.syncLinked()); }
       catch (e) { try { logger.error?.('points mall linked sync failed:', e.code || 'ERROR'); } catch { /* keep running */ } }
+      try { log('points mall online sync:', await application.syncOnline()); }
+      catch (e) { try { logger.error?.('points mall online sync failed:', e.code || 'ERROR'); } catch { /* keep running */ } }
       finally { syncing = false; }
-    }, Number(env.POINTS_MALL_LINK_SYNC_MS) || 60000);
+    };
+    const timer = setInterval(sync, Number(env.POINTS_MALL_LINK_SYNC_MS) || 60000);
     timer.unref?.();
-    outer.stopSync = () => clearInterval(timer);
+    // A verified online payment settles its redemptions at once (the timer is the fallback).
+    const stopPaid = require('./ecpay-payments').onPaid(() => { void sync(); });
+    outer.stopSync = () => { clearInterval(timer); stopPaid(); };
   }).catch(async e => {
     status.enabled = false;
     status.reasons.push(e.code || 'PREFLIGHT_FAILED');
