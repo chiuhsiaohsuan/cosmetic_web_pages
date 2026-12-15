@@ -93,10 +93,12 @@ export class CommercePage {
   private pendingKey: string | null = null;
   user() { return this.auth.getUser(); }
   admin() { return this.user()?.role === 'admin' && !this.catalogMode(); }
+  /** 訪客結帳 buyer: the account is named 訪客, so the transfer form starts from the order's recipient name instead. */
+  guest() { return this.user()?.role === 'guest'; }
   private route = inject(ActivatedRoute);
   async ngOnInit() {
     if(!this.user())try{await firstValueFrom(this.auth.restoreSession());}catch{}
-    if(!this.admin()){const me=contactOf(this.user());this.name||=me.name;this.phone||=me.phone;this.email||=me.email;this.payerName||=me.name;}
+    if(!this.admin()){const me=contactOf(this.user());this.name||=me.name;this.phone||=me.phone;this.email||=me.email;if(!this.guest())this.payerName||=me.name;}
     await this.load();
     // Right after checkout (/orders?orderId=…&created=1[&group=…]) open that order so the payment details are in view.
     const q=this.route.snapshot?.queryParamMap, id=q?.get('orderId');
@@ -206,7 +208,7 @@ export class CommercePage {
   canPayOnline(d: any): boolean {
     return !this.admin() && !!this.ecpay.methods().length && d.order.payment_status === '未付款' && d.order.order_status === '待付款' && !this.pendingNumber();
   }
-  payLabel(o: any): string { return o?.online_payment?.methodName || '銀行匯款'; }
+  payLabel(o: any): string { return o?.payment_method === 'cash_on_delivery' ? '超商取貨付款' : o?.online_payment?.methodName || '銀行匯款'; }
   /** Leave for ECPay's payment page (信用卡) or to take an ATM account / 超商代碼. */
   async payOnline(orderId: string, method: EcpayMethod) {
     if (this.busy() || this.unknown()) return;
@@ -239,7 +241,7 @@ export class CommercePage {
     this.notice.set(ONLINE_NOTICE[result]);
     return true;
   }
-  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);this.loadShipping(id);this.loadOnline(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount)));this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason='';this.refundReasonOther=''; } catch (e) { this.showError(e); } }
+  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);if(this.guest())this.payerName||=String(r?.order?.receiver_name||'').trim();this.loadShipping(id);this.loadOnline(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount)));this.refundQuantities=Object.fromEntries((r.items||[]).map((item:any)=>[String(item.id),0]));this.refundGoods=0;this.refundShipping=0;this.refundReason='';this.refundReasonOther=''; } catch (e) { this.showError(e); } }
   async getQuote(id: string) { this.error.set('');try { this.quote.set(await firstValueFrom(this.http.post<any>(this.base + '/services/' + encodeURIComponent(id) + '/quote', {})));setTimeout(()=>this.document.getElementById('service-quote')?.scrollIntoView({behavior:'smooth',block:'start'}),0); } catch (e) { this.showError(e); } }
   async mutate(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST') {
     if (this.busy() || this.unknown()) return; this.busy.set(true); this.error.set('');this.notice.set('');

@@ -127,11 +127,11 @@ async function create(
   if (r.result) return { ...r.result, replayed: true };
   Q.policy(policy);
   if (!codec) V.fail('SKU_ORDER_POLICY_NOT_READY', '報價驗證金鑰尚未核准', 503);
-  if (
-    !Array.isArray(policy?.paymentMethods) ||
-    !policy.paymentMethods.includes(input.paymentMethod)
-  )
-    V.fail('SKU_PAYMENT_NOT_APPROVED', '此付款方式尚未核准', 409);
+  // 超商取貨付款 (cash on delivery) is switched on in 後台 › 付款方式 (068); bank transfer by the checkout approval.
+  const cod = input.paymentMethod === 'cash_on_delivery';
+  if (cod ? !(await require('./payment-settings').effective(c)).cashOnDelivery
+    : !Array.isArray(policy?.paymentMethods) || !policy.paymentMethods.includes(input.paymentMethod))
+    V.fail('SKU_PAYMENT_NOT_APPROVED', cod ? '超商取貨付款目前未開放，請選擇其他付款方式' : '此付款方式尚未核准', 409);
   // Freeze the complete current cart under the same user lock as both cart writers.
   await c.query('SELECT id FROM cart_item WHERE user_id=? ORDER BY product_id,id FOR UPDATE', [
     owner,
@@ -150,6 +150,10 @@ async function create(
   const delivery = methods ? await Q.deliveryMethod(c, input.deliveryCode) : null;
   if (delivery && (delivery.destination === 'store') !== ('storeId' in input.recipient))
     V.fail('SKU_DELIVERY_RECIPIENT_MISMATCH', '收件資料與配送方式不符，請重新填寫', 409);
+  // 綠界物流 collects the money only at a C2C pickup store (not 黑貓 / 郵局), at most NT$20,000.
+  const codSubtype = cod && delivery && delivery.destination === 'store' ? Q.ecpaySubtype(delivery) : null;
+  if (cod && !(codSubtype && require('./ecpay-logistics').isStore(codSubtype)))
+    V.fail('SKU_COD_DELIVERY_INVALID', '超商取貨付款只能搭配超商取貨（7-11 / 全家 / 萊爾富）', 409);
   const original = codec.read(input.quoteToken);
   Q.assertCalculationVersion(original,policy);
   const q = await Q.quote(
@@ -244,6 +248,8 @@ async function create(
   if(policy.releaseVersion&&(!Array.isArray(pricingSnapshot.itemPaidAmounts)||pricingSnapshot.itemPaidAmounts.length!==snapshots.length))V.fail('SKU_ORDER_TOTAL_MISMATCH','商品折後金額快照不完整',503);
   if (expectedTotal !== Cart.money(q.result.total))
     V.fail('SKU_ORDER_TOTAL_MISMATCH', 'Order lines and shipping do not match the server quote', 503);
+  if (cod && Number(q.result.total) > require('./payment-settings').COD_MAX)
+    V.fail('SKU_COD_AMOUNT_TOO_HIGH', '超商取貨付款的金額上限為 NT$20,000，請改用其他付款方式', 409);
   // Decimal strings are bound to existing DECIMAL columns; no historical amounts are rewritten.
   const a = input.recipient;
   const [order] = await c.query(
@@ -375,13 +381,14 @@ async function detail(c, owner, id) {
     })),
   };
 }
-async function cancel(c, owner, id, body, { key, notificationEnv = {},systemExpiry=false,expiryAt=new Date() }) {
+async function cancel(c, owner, id, body, { key, notificationEnv = {},systemExpiry=false,expiryAt=new Date(),systemReturn=false }) {
   owner = V.id(String(owner), 'actor');
   id = V.id(id, 'sku');
   V.fields(body, ['reason']);
   const reason = V.text(body.reason, 200),
     r = await request(c, owner, key, { orderId: id, reason }, 'cancel');
-  if(!systemExpiry)await Cart.actor(c, owner);
+  if(systemReturn){}// 超商取貨付款 parcel returned unclaimed (綠界物流 status): no member action and no payment deadline.
+  else if(!systemExpiry)await Cart.actor(c, owner);
   else{const [[t]]=await c.query('SELECT t.reported_at'+require('./commerce-store').dateColumns('t',['payment_due_at'])+' FROM commerce_order_terms t WHERE order_id=? FOR UPDATE',[id]);if(!t||t.reported_at||new Date(require('./commerce-policy').fromSql(t.payment_due_at))>expiryAt)V.fail('EXPIRY_NOT_ALLOWED','訂單尚不可逾期取消',409);}
   if (r.result) return { ...r.result, replayed: true };
   const [[o]] = await c.query('SELECT * FROM orders WHERE id=? AND user_id=? FOR UPDATE', [
@@ -389,14 +396,19 @@ async function cancel(c, owner, id, body, { key, notificationEnv = {},systemExpi
     owner,
   ]);
   if (!o) V.fail('SKU_ORDER_NOT_FOUND', '找不到訂單', 404);
-  if (
-    o.payment_method === 'points' ||
+  if (systemReturn ? o.payment_method !== 'cash_on_delivery' || o.payment_status !== '未付款' || !['已出貨', '已取消'].includes(o.order_status)
+    : o.payment_method === 'points' ||
     o.payment_status !== '未付款' ||
     !['待付款', '已成立', '已取消'].includes(o.order_status)
   )
     V.fail('SKU_CANCEL_NOT_APPROVED', '已付款、出貨或特殊訂單請由客服處理，不提供退款', 409);
   if (o.order_status === '已取消')
     return finish(c, r, { orderId: id, cancelled: true, refunded: false });
+  // 超商取貨付款: once the parcel is booked the member cannot cancel here (the parcel would still travel).
+  if (!systemReturn && o.payment_method === 'cash_on_delivery') {
+    const [[l]] = await c.query('SELECT logistics_id FROM order_logistics WHERE order_id=? FOR UPDATE', [id]);
+    if (l?.logistics_id) V.fail('SKU_CANCEL_NOT_APPROVED', '包裹已建立物流單，請聯絡客服取消', 409);
+  }
   const [items] = await c.query(
     'SELECT * FROM order_items WHERE order_id=? ORDER BY product_id,id',
     [id],

@@ -48,9 +48,19 @@ const taipei = (iso) => {
   return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(d).replace(/\s/g, ' ');
 };
 
-/** The order e-mail for a guest: order number, amount, transfer instructions and the access link. */
+/** The order e-mail for a guest: order number, amount, transfer instructions (or 超商取貨付款) and the access link. */
 function orderMail({ order, items, dueAt, instructions, link }) {
   const lines = items.map((i) => `<li>${escapeHtml(i.name)}${i.label ? '（' + escapeHtml(i.label) + '）' : ''} × ${Number(i.quantity)}</li>`).join('');
+  if (order.payment_method === 'cash_on_delivery') return {
+    subject: `訂單 #${order.id} 已成立（超商取貨付款）`,
+    html: `<h2>感謝您的訂購</h2>
+<p>${escapeHtml(order.receiver_name)} 您好，您的訂單已成立：</p>
+<p>訂單編號：<strong>#${escapeHtml(order.id)}</strong><br>取件時付款：<strong>${money(order.total_amount)}</strong></p>
+<ul>${lines}</ul>
+<p>付款方式為超商取貨付款：包裹送達門市後，物流業者會以簡訊通知您，請於取件時在門市付款，包裹逾期未取會退回，訂單將自動取消。</p>
+<p><a href="${escapeHtml(link)}">查看訂單</a></p>
+<p style="color:#666;font-size:13px">此連結 ${ACCESS_DAYS} 天內有效，可隨時查詢訂單狀態，請勿轉寄給他人。若您沒有在本站訂購，請忽略此信。</p>`,
+  };
   const bank = instructions
     ? `<p style="white-space:pre-line;padding:12px;background:#f4f6f1;border-radius:8px">${escapeHtml(instructions)}</p>`
     : '<p>匯款資訊請洽客服確認，請勿自行匯款。</p>';

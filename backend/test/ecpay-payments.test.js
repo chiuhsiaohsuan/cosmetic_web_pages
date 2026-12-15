@@ -21,7 +21,7 @@ const iso = (d) => new Date(d).toISOString().replace(/Z$/, '000Z'); // as dateCo
 // ---------- a tiny database ----------
 // Order 41 (cash) by default; `cash` adds more cash orders, `mall` redemptions that owe a shipping fee, `group` the
 // 合併付款 group number for every order (52 groups 41 with the rest).
-function fakeDb({ order = {}, terms = {}, payments = [], cash = [], mall = [], group = null, mallReady = true } = {}) {
+function fakeDb({ order = {}, terms = {}, payments = [], cash = [], mall = [], group = null, mallReady = true, settings = [] } = {}) {
   const termsOf = (id, t = {}) => ({ order_id: id, policy_version: P.VERSION, kind: 'physical', version: '1', created_at: iso(NOW.getTime() - 3600e3), payment_due_at: iso(NOW.getTime() + 20 * 3600e3), reported_at: null, ...t });
   const orders = new Map([[41, { order: { id: 41, user_id: 7, payment_method: 'bank_transfer', order_status: '待付款', payment_status: '未付款', total_amount: '1280.00', ...order }, terms: termsOf(41, terms) }]]);
   for (const o of cash) orders.set(o.id, { order: { user_id: 7, payment_method: 'bank_transfer', order_status: '待付款', payment_status: '未付款', total_amount: '500.00', ...o }, terms: termsOf(o.id, o.terms) });
@@ -42,6 +42,7 @@ function fakeDb({ order = {}, terms = {}, payments = [], cash = [], mall = [], g
     async query(sql, args = []) {
       db.log.push(sql.replace(/\s+/g, ' ').slice(0, 80));
       const one = (id) => orders.get(Number(id));
+      if (/FROM payment_method_settings/.test(sql)) return [settings.map((s) => ({ version: '1', ...s }))];
       if (/^SELECT user_id FROM orders WHERE id=\?/.test(sql)) return [[one(args[0]) && { user_id: one(args[0]).order.user_id }]];
       if (/^SELECT \* FROM orders WHERE id=\? FOR UPDATE/.test(sql)) { db.locks.push(Number(args[0])); return [[one(args[0]) && { ...one(args[0]).order }]]; }
       if (/^SELECT id FROM orders WHERE id=\? FOR UPDATE/.test(sql)) { db.locks.push(Number(args[0])); return [[{ id: args[0] }]]; }
@@ -189,6 +190,12 @@ test('start: refused for orders that cannot be paid online', async () => {
   await assert.rejects(E.start(c, member, 41, { method: 'BARCODE' }, { cfg, now: NOW }), { code: 'ECPAY_METHOD_INVALID' });
   await assert.rejects(E.start(c, { id: 8, role: 'member' }, 41, { method: 'Credit' }, { cfg, now: NOW }), { code: 'ORDER_NOT_FOUND' }, 'another member\'s order');
   await assert.rejects(E.start(c, member, 41, { method: 'Credit' }, { cfg: { enabled: false }, now: NOW }), { code: 'ECPAY_PAYMENT_DISABLED' });
+});
+
+test('start: a method switched off in 後台 › 付款方式 is refused', async () => {
+  const { c } = fakeDb({ settings: [{ method: 'CVS', enabled: 0 }] });
+  await assert.rejects(E.start(c, member, 41, { method: 'CVS' }, { cfg, now: NOW }), { code: 'ECPAY_METHOD_INVALID', message: /目前未開放/ });
+  assert.ok(await E.start(c, member, 41, { method: 'Credit' }, { cfg, now: NOW }));
 });
 
 test('start: near the deadline ATM / 超商代碼 are refused and a card payment keeps the order 30 minutes', async () => {

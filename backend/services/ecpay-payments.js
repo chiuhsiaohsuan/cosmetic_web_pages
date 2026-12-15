@@ -163,6 +163,7 @@ const cents = (v) => Math.round(Number(v) * 100);
 async function start(c, actor, orderId, { method } = {}, { cfg, now = new Date() } = {}) {
   if (!cfg?.enabled) fail('ECPAY_PAYMENT_DISABLED', '線上付款目前無法使用，請改用銀行轉帳', 503);
   if (!cfg.methods.includes(method)) fail('ECPAY_METHOD_INVALID', '請選擇付款方式');
+  if (!(await require('./payment-settings').read(c)).enabled[method]) fail('ECPAY_METHOD_INVALID', '此付款方式目前未開放，請選擇其他付款方式', 409);
   await owned(c, orderId, actor);
   const t = await target(c, orderId);
   if (!t.cash.length && !t.mall.length) fail('ORDER_NOT_FOUND', '找不到訂單', 404);

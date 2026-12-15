@@ -69,6 +69,13 @@ export class SkuCartPage {
   readonly ecpay = inject(EcpayPaymentApi);
   readonly ecpayAction = ECPAY_ACTION;
   servicePay = 'bank_transfer';
+  // 銀行轉帳 switched off (後台 › 付款方式): start both selects on the first online method instead.
+  private readonly payDefault = effect(() => {
+    const first = this.ecpay.methods()[0];
+    if (this.ecpay.bankTransfer() || !first) return;
+    if (this.servicePay === 'bank_transfer') this.servicePay = 'ecpay:' + first.code;
+    if (this.mallPay === 'bank_transfer') this.mallPay = 'ecpay:' + first.code;
+  });
   serviceOnline() { return this.onlineCode(this.servicePay); }
   /** Points-only checkout: how a shipping fee (and treatments in the cart) is paid. */
   mallPay = 'bank_transfer';

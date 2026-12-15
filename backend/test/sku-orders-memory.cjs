@@ -14,6 +14,9 @@ function fixture() {
   async function query(sql, a = []) {
     calls.push({ sql, args: structuredClone(a) });
     if (sql.includes("FROM points_rules WHERE status='active'")) return [s.earnRules || []];
+    // 068 付款方式 switches: rows the test puts in s.paymentSettings ({ method, enabled }); none = the defaults.
+    if (sql.includes('FROM payment_method_settings')) return [(s.paymentSettings || []).map((x) => ({ version: '1', ...x }))];
+    if (sql.startsWith('SELECT logistics_id FROM order_logistics')) return [[s.logistics?.[a[0]]].filter(Boolean)];
     if (sql.startsWith('UPDATE orders SET points_earn_policy=')) { const o=s.orders.find(x=>String(x.id)===String(a[1])); if(!o || o.points_earn_policy != null) return [{affectedRows:0}]; o.points_earn_policy=JSON.parse(a[0]); return [{affectedRows:1}]; }
     if (fail && sql.includes(fail))
       throw Object.assign(Error('Injected failure ' + fail), { code: 'MOCK_FAULT' });

@@ -68,10 +68,17 @@ function createEcpayPaymentProviderRouter({ pool, env = process.env, fetchImpl, 
  * GET /api/commerce/ecpay/methods: which online methods are open. Public (mounted before the login check): the cart and
  * the product page ask it for visitors too, and a 401 there would send a visitor to the login page.
  */
-const methodsHandler = (env = process.env) => (_req, res) => {
+const methodsHandler = (env = process.env, pool = null) => async (_req, res) => {
   const cfg = E.config(env);
   res.set('Cache-Control', 'no-store');
-  res.json(cfg.enabled ? { enabled: true, stage: cfg.mode === 'stage', methods: cfg.methods.map((code) => ({ code, name: E.METHOD_NAME[code] })) } : { enabled: false, methods: [] });
+  // 後台 › 付款方式 (068) may switch single methods off.
+  // bankTransfer: whether 銀行轉帳 is offered next to them (the cart hides it when switched off and online payment is open).
+  let on = cfg.enabled ? cfg.methods : [], bankTransfer = true;
+  if (pool) {
+    try { const { enabled } = await S.transaction(pool, (c) => require('../services/payment-settings').read(c)); on = on.filter((m) => enabled[m]); bankTransfer = enabled.bank_transfer; }
+    catch { on = []; }
+  }
+  res.json(on.length ? { enabled: true, stage: cfg.mode === 'stage', methods: on.map((code) => ({ code, name: E.METHOD_NAME[code] })), bankTransfer } : { enabled: false, methods: [], bankTransfer: true });
 };
 
 function createEcpayPaymentRouter({ pool, verifyAdmin, env = process.env, fetchImpl, now = () => new Date() } = {}) {
@@ -80,7 +87,7 @@ function createEcpayPaymentRouter({ pool, verifyAdmin, env = process.env, fetchI
   const send = (res, e) => res.status(e.status || 503).json({ code: e.code || 'ECPAY_PAYMENT_UNAVAILABLE', message: e.status ? e.message : '線上付款暫時無法使用，請稍後再試' });
   const work = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { send(res, e); } };
 
-  router.get('/methods', methodsHandler(env));
+  router.get('/methods', methodsHandler(env, pool));
 
   router.post('/orders/:id/start', work(async (req) => {
     const cfg = E.requireConfig(env);

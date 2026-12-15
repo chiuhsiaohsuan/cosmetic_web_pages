@@ -446,7 +446,7 @@ function createAuthRouter({
     if (req.user?.role !== Guest.ROLE) return res.status(403).json({ code: 'GUEST_ONLY', message: '僅限訪客訂單' });
     if (!/^[1-9][0-9]{0,18}$/.test(String(req.params.id))) return res.status(404).json({ message: '找不到訂單' });
     if (!guestMails(String(req.user.id))) return res.status(429).json({ code: 'GUEST_RATE_LIMITED', message: '寄送過於頻繁，請稍後再試' });
-    db.query("SELECT o.id,o.receiver_name,o.receiver_email,o.total_amount,DATE_FORMAT(t.payment_due_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS due_at FROM orders o LEFT JOIN commerce_order_terms t ON t.order_id=o.id WHERE o.id=? AND o.user_id=?",
+    db.query("SELECT o.id,o.receiver_name,o.receiver_email,o.total_amount,o.payment_method,DATE_FORMAT(t.payment_due_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS due_at FROM orders o LEFT JOIN commerce_order_terms t ON t.order_id=o.id WHERE o.id=? AND o.user_id=?",
       [req.params.id, req.user.id], (err, rows) => {
         const order = rows?.[0];
         if (err) return res.status(503).json({ message: '寄送暫時無法完成' });

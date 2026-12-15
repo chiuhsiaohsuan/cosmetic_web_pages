@@ -76,13 +76,15 @@ export class EcpayPaymentApi {
   /** Open methods; empty when 綠界金流 is off (or not reachable). Loaded once. */
   readonly methods = signal<EcpayMethodOption[]>([]);
   readonly stage = signal(false);
+  /** 後台 › 付款方式: 銀行轉帳 offered next to the online methods (only ever false while some online method is open). */
+  readonly bankTransfer = signal(true);
   /** Shown beside the online payment choices inside LINE / Facebook / Instagram; null in a normal browser. */
   readonly inAppHint: string | null = ((app) => (app ? inAppHint(app) : null))(inAppBrowser(this.document.defaultView?.navigator?.userAgent || ''));
   private loading: Promise<void> | null = null;
 
   load(): Promise<void> {
-    this.loading ??= firstValueFrom(this.http.get<{ enabled: boolean; stage?: boolean; methods: EcpayMethodOption[] }>(this.base + '/methods'))
-      .then((r) => { this.methods.set(r.enabled ? (r.methods || []).filter((m) => isEcpayMethod(m.code)) : []); this.stage.set(!!r.stage); })
+    this.loading ??= firstValueFrom(this.http.get<{ enabled: boolean; stage?: boolean; methods: EcpayMethodOption[]; bankTransfer?: boolean }>(this.base + '/methods'))
+      .then((r) => { this.methods.set(r.enabled ? (r.methods || []).filter((m) => isEcpayMethod(m.code)) : []); this.stage.set(!!r.stage); this.bankTransfer.set(!this.methods().length || r.bankTransfer !== false); })
       .catch(() => { this.methods.set([]); this.loading = null; });
     return this.loading;
   }

@@ -21,15 +21,26 @@ function createSkuOrderRouter({
     res.set('Cache-Control', 'no-store');
     next();
   });
-  r.get('/orders/capabilities', (req, res) =>
+  r.get('/orders/capabilities', async (req, res) => {
+    // 後台 › 付款方式 (068): 超商取貨付款 when switched on (and 綠界物流 works); the approved methods otherwise.
+    let pay = { cashOnDelivery: false, bankTransfer: true };
+    if (enabled()) {
+      let c;
+      try { c = await pool.getConnection(); pay = await require('../services/payment-settings').effective(c); }
+      catch { pay = { cashOnDelivery: false, bankTransfer: true }; }
+      finally { c?.release(); }
+    }
+    const approved = enabled() ? (policy?.paymentMethods || []).filter(x => x === 'bank_transfer') : [];
     res.json({
       checkoutEnabled: enabled(),
       lookupEnabled: readable(),
       cancelEnabled: readable() && (cancelApproved === null ? enabled() : cancelApproved),
       serviceCheckoutEnabled: false,
-      paymentMethods: enabled() ? (policy?.paymentMethods || []).filter(x => ['bank_transfer', 'cash_on_delivery'].includes(x)) : [],
-    }),
-  );
+      paymentMethods: [...approved, ...(enabled() && pay.cashOnDelivery ? ['cash_on_delivery'] : [])],
+      bankTransfer: pay.bankTransfer,
+      codMax: require('../services/payment-settings').COD_MAX,
+    });
+  });
   const gate = (req, res, next) =>
     enabled()
       ? next()

@@ -1,8 +1,9 @@
 'use strict';
 /**
  * 綠界物流 (ECPay logistics, the form-post API with an MD5 CheckMacValue): C2C store pickup at 7-ELEVEN 交貨便,
- * 全家店到店 and 萊爾富店到店, and home delivery by 黑貓宅急便 or 中華郵政. Payment is unchanged: orders are paid by bank
- * transfer before the parcel is booked, so every parcel is created without cash on pickup (IsCollection=N).
+ * 全家店到店 and 萊爾富店到店, and home delivery by 黑貓宅急便 or 中華郵政. Orders paid before booking (bank transfer, online
+ * payment) are created without cash on pickup (IsCollection=N); a 超商取貨付款 order (payment_method cash_on_delivery,
+ * store pickup only) has the store collect the whole order total (IsCollection=Y, CollectionAmount = GoodsAmount).
  *
  * Configuration (all in the API's environment, never in the repository):
  *   ECPAY_LOGISTICS_ENABLED=true            closed unless exactly "true" and everything below is valid
@@ -151,7 +152,8 @@ async function post(cfg, path, params, fetchImpl = fetch) {
 const tradeNo = (orderId, now = Date.now()) => `CY${orderId}T${now.toString(36).toUpperCase()}`.slice(0, 20);
 
 /**
- * Book the parcel. `parcel`: { orderId, subtype, goodsAmount (whole NT$), receiverName, receiverCellphone,
+ * Book the parcel. `parcel`: { orderId, subtype, goodsAmount (whole NT$), collection (store pickup: the store collects
+ * goodsAmount from the shopper), receiverName, receiverCellphone,
  * storeId | (zip, address), weightKg (POST), specification (TCAT: '0001'…'0004'), distance (TCAT: '00'|'01'|'02') }.
  * Returns ECPay's fields (AllPayLogisticsID, CVSPaymentNo, CVSValidationNo, BookingNote, RtnCode, RtnMsg …).
  */
@@ -161,13 +163,15 @@ async function createParcel(cfg, parcel, { fetchImpl, now = new Date() } = {}) {
   const amount = Number(parcel.goodsAmount);
   if (!Number.isInteger(amount) || amount < 1) fail('LOGISTICS_AMOUNT_INVALID', '商品金額須至少 NT$1');
   if (amount > 20000) fail('LOGISTICS_AMOUNT_INVALID', '綠界物流的商品金額上限為 NT$20,000，請改用人工出貨');
+  if (parcel.collection && !isStore(subtype)) fail('LOGISTICS_COLLECTION_INVALID', '取貨付款只限超商取貨');
   if (!validName(parcel.receiverName)) fail('LOGISTICS_RECIPIENT_INVALID', NAME_RULE);
   if (!validCellphone(parcel.receiverCellphone)) fail('LOGISTICS_RECIPIENT_INVALID', PHONE_RULE);
   const merchantTradeNo = parcel.merchantTradeNo || tradeNo(parcel.orderId, now.getTime());
   const base = {
     MerchantID: cfg.merchantId, MerchantTradeNo: merchantTradeNo, MerchantTradeDate: taipeiStamp(now),
     LogisticsType: isStore(subtype) ? 'CVS' : 'HOME', LogisticsSubType: subtype,
-    GoodsAmount: String(amount), IsCollection: 'N', GoodsName: cfg.goodsName,
+    GoodsAmount: String(amount), IsCollection: parcel.collection ? 'Y' : 'N', ...(parcel.collection ? { CollectionAmount: String(amount) } : {}),
+    GoodsName: cfg.goodsName,
     SenderName: cfg.sender.name, SenderCellPhone: cfg.sender.cellphone,
     ReceiverName: parcel.receiverName, ReceiverCellPhone: parcel.receiverCellphone,
     ServerReplyURL: cfg.apiBase + '/api/logistics/ecpay/notify',
