@@ -459,3 +459,4 @@ a {
 .quote-result .coupon-line dd { color: var(--color-brand-strong); }
 .service-pay { display: grid; gap: 6px; min-width: 220px; }
 .service-pay select { min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: 8px; font: inherit; background: #fff; }
+p.in-app-hint { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff7e6; color: #7a4b00; font-size: 0.9rem; line-height: 1.5; }

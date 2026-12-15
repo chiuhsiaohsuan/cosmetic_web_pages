@@ -52,6 +52,19 @@ export const ONLINE_NOTICE: Record<EcpayOutcome, string> = {
   pending: '正在確認付款結果，確認後訂單會自動更新，請稍後重新整理。',
   error: '無法確認付款結果，請稍後重新整理「我的訂單」；如已扣款，系統確認後會自動更新。',
 };
+/**
+ * LINE / Facebook / Instagram's built-in browser (from its user agent), or null. The payment page may not open there
+ * (ECPay's notes: on iOS the in-app browser cannot post the order to the payment page), so the buyer is told to open the
+ * site in a browser first.
+ */
+export function inAppBrowser(userAgent: string): string | null {
+  if (/\bLine\//i.test(userAgent)) return 'LINE';
+  if (/\b(FBAN|FBAV|FB_IAB|FBIOS)\b/.test(userAgent)) return 'Facebook';
+  if (/\bInstagram\b/.test(userAgent)) return 'Instagram';
+  return null;
+}
+export const inAppHint = (app: string) =>
+  `您目前在 ${app} 內開啟本網站，線上付款頁面可能無法開啟。請改以瀏覽器開啟（Safari / Chrome）後再付款。`;
 /** The same for a points-mall redemption's shipping fee. */
 export const MALL_ONLINE_NOTICE: Record<EcpayOutcome, string> = { ...ONLINE_NOTICE, paid: '運費付款成功，系統會自動扣點並安排出貨。' };
 
@@ -63,6 +76,8 @@ export class EcpayPaymentApi {
   /** Open methods; empty when 綠界金流 is off (or not reachable). Loaded once. */
   readonly methods = signal<EcpayMethodOption[]>([]);
   readonly stage = signal(false);
+  /** Shown beside the online payment choices inside LINE / Facebook / Instagram; null in a normal browser. */
+  readonly inAppHint: string | null = ((app) => (app ? inAppHint(app) : null))(inAppBrowser(this.document.defaultView?.navigator?.userAgent || ''));
   private loading: Promise<void> | null = null;
 
   load(): Promise<void> {

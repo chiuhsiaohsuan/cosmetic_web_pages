@@ -246,6 +246,7 @@
                 <div class="pm-bank pm-pay-online"><strong>線上付款運費（{{ o.shippingFee | money }} 元）</strong>
                   <p>付款完成後自動扣點並安排出貨，不需要回報匯款。</p>
                   <div class="pm-pay-actions">@for (m of ecpay.methods(); track m.code) { <button type="button" class="pm-btn" (click)="payOnline(o.orderId, m.code)" [disabled]="locked()">{{ ecpayAction[m.code] }}</button> }</div>
+                  @if (ecpay.inAppHint; as h) { <p class="pm-meta pm-in-app">{{ h }}</p> }
                 </div>
               }
             }

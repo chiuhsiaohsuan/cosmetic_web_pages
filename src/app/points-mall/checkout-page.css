@@ -82,6 +82,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,su
 .pm-pay-info .pm-facts{margin:8px 0}
 .pm-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.04em}
 .pm-pay-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pm-in-app{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff7e6;color:#7a4b00}
 .pm-expiry{border-color:#e4d9bd}.pm-batch-list{list-style:none;margin:8px 0;padding:0;font-size:14px}.pm-batch-list li{padding:4px 0;border-bottom:1px dashed #e3e8e2}
 .pm-check{display:flex;align-items:center;gap:8px;margin:0;font-size:14px}.pm-check input{width:18px;height:18px;flex:none}
 .pm-tag{display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:999px;background:#fff;border:1px solid #e4d9bd}

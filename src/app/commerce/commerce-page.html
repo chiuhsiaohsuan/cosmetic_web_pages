@@ -160,6 +160,7 @@
                   <h3 class="detail-title">線上付款</h3>
                   <p class="hint">@if (d.payment_group; as g) {一次付清合併付款合計 NT$ {{ g.total | number:'1.0-0' }}（含訂單 {{ otherOrders(g, d.order.order_id) }}），}付款完成後自動確認訂單，不需要回報匯款。</p>
                   <div class="pay-online-actions">@for (m of ecpay.methods(); track m.code) { <button type="button" (click)="payOnline(d.order.order_id, m.code)" [disabled]="busy() || unknown()">{{ ecpayAction[m.code] }}</button> }</div>
+                  @if (ecpay.inAppHint; as h) { <p class="hint in-app-hint">{{ h }}</p> }
                 </div>
               }
             }
