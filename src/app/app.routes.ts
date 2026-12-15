@@ -100,6 +100,7 @@ export const routes: Routes = [
       // One category page for divisions, parent categories and categories (the product editor reads the same data).
       { path: 'product-categories', loadComponent: () => import('./admin/products/sku-taxonomy-admin').then((m) => m.SkuTaxonomyAdmin) },
       { path: 'shipping-methods', loadComponent: () => import('./admin/shipping-methods/shipping-methods').then((m) => m.ShippingMethods) },
+      { path: 'payment-settings', loadComponent: () => import('./admin/payment-settings/payment-settings').then((m) => m.PaymentSettings) },
       { path: 'promotions', loadComponent: () => import('./admin/promotions/promotions').then((m) => m.Promotions) },
       { path: 'reviews', loadComponent: () => import('./admin/reviews/admin-reviews').then((m) => m.AdminReviews) },
       { path: 'coupons', loadComponent: () => import('./admin/coupons/admin-coupons').then((m) => m.AdminCoupons) },

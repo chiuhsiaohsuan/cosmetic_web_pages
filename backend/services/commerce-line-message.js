@@ -51,6 +51,10 @@ async function lineMessage(c, event, payload) {
       const f = orderId && await orderFacts(c, orderId); if (!f) return null;
       const lines = ['【訂單成立】', '感謝您的訂購！', '訂單編號：#' + orderId];
       const goods = goodsLine(f.items); if (goods) lines.push(goods);
+      if (f.order.payment_method === 'cash_on_delivery') {
+        lines.push('取件時付款：' + money(f.order.total_amount), '', '付款方式為超商取貨付款：包裹送達門市後會以簡訊通知您，請於取件時在門市付款。');
+        return { lines, path: orderPath, linkLabel: '查看訂單' };
+      }
       lines.push('應付金額：' + money(f.order.total_amount));
       if (f.terms?.payment_due_at) lines.push('付款期限：' + taipei(P.fromSql(f.terms.payment_due_at)) + ' 前');
       lines.push('', '請於期限內完成匯款，匯款後至訂單頁回報匯款資訊，我們核對入帳後會再通知您。');
@@ -58,6 +62,7 @@ async function lineMessage(c, event, payload) {
     }
     case 'payment_confirmed': {
       const f = orderId && await orderFacts(c, orderId); if (!f) return null;
+      if (f.order.payment_method === 'cash_on_delivery') return { lines: ['【已確認收款】', `訂單 #${orderId} 已於門市取件並付款 ${money(f.order.total_amount)}，謝謝您！`], path: orderPath, linkLabel: '查看訂單' };
       const lines = ['【已確認收款】', `訂單 #${orderId} 的款項 ${money(f.order.total_amount)} 已確認入帳，謝謝您！`];
       lines.push(f.terms?.kind === 'service' ? '療程預約進度可至會員中心查看。' : '我們將盡快為您安排出貨，出貨時會再通知您。');
       return { lines, path: orderPath, linkLabel: '查看訂單' };

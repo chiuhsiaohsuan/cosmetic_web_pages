@@ -27,19 +27,16 @@ import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-
           /></label>
           @if (email && !validEmail()) { <p role="alert">請填寫有效的聯絡 Email。</p> }
           @if (guest.isGuest()) { <p class="field-hint">訂單確認信、匯款資訊與訂單查詢連結會寄到這個 Email，請確認正確。</p> }
-          <label>付款方式<select aria-label="付款方式" [(ngModel)]="paymentMethod">
-            @for (method of paymentMethods(); track method) {
-              <option [value]="method">{{ method === 'bank_transfer' ? '銀行轉帳' : '貨到付款' }}</option>
-            }
-            @if (onlineAllowed()) {
-              @for (m of ecpay.methods(); track m.code) { <option [value]="'ecpay:' + m.code">{{ ecpayAction[m.code] }}</option> }
-            }
+          <label>付款方式<select aria-label="付款方式" [ngModel]="paymentMethod" (ngModelChange)="paymentMethod = $event; picked = true">
+            @for (o of options(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
           </select></label>
+          @if (paymentMethod === 'cash_on_delivery') { <p class="field-hint">取件時在超商門市付款，包裹逾期未取會退回，訂單將自動取消。</p> }
+          @else if (codReason(); as why) { <p class="field-hint">超商取貨付款：{{ why }}</p> }
           @if (online()) { <p class="field-hint">送出訂單後會前往付款頁面{{ online() === 'Credit' ? '完成刷卡' : '取得繳費資訊' }}；付款完成後自動確認，不需要回報。</p> }
           @if (services.items().length) {
             <p class="group-note">購物車中的 {{ services.items().length }} 項療程會一起建立訂單（療程不收運費），與商品<strong>合併一次{{ online() ? '付款' : '匯款' }}</strong>：商品 NT$ {{ cart.quote()?.total | number: '1.0-0' }}＋療程 NT$ {{ services.total() | number: '1.0-0' }}＝<strong>NT$ {{ (+(cart.quote()?.total ?? 0) + services.total()) | number: '1.0-0' }}</strong>。</p>
           }
-          <button
+          <button class="action-center"
             (click)="submit()"
             [disabled]="busy() || !cart.quote()?.quoteToken || cart.quote()?.quoteToken === rejectedQuoteToken || !!cart.quote()?.blockers?.length || !validEmail() || !methodAllowed()"
           >
@@ -52,7 +49,7 @@ import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-
             {{ pending() === 'create' ? '訂單' : '取消' }}結果不明，請保留原請求鍵
             {{ pending() === 'create' ? key : cancelKey }}。不會自動重送。
           </p>
-          <button (click)="lookup()" [disabled]="busy()">查詢訂單處理結果</button>
+          <button class="action-center" (click)="lookup()" [disabled]="busy()">查詢訂單處理結果</button>
         }
         @if (error()) {
           <p role="alert">{{ error() }}</p>
@@ -224,13 +221,37 @@ export class SkuOrderPreview {
   email = '';
   paymentMethods = signal<string[]>([]);
   paymentMethod = 'bank_transfer';
+  /** The member chose a method themselves (until then the first one offered is the choice). */
+  picked = false;
   /** 綠界金流: 信用卡 / ATM / 超商代碼, wherever a bank transfer is offered (treatments in the cart are paid with it in one go). */
   readonly ecpay = inject(EcpayPaymentApi);
   readonly ecpayAction = ECPAY_ACTION;
   onlineAllowed() { return !this.demo && this.paymentMethods().includes('bank_transfer'); }
+  /** 後台 › 付款方式 (068): 銀行轉帳 may be switched off (online payment still uses the transfer-type order). */
+  bankTransfer = signal(true);
+  codMax = signal(20000);
+  private readonly codServices = new Set(['UNIMARTC2C', 'FAMIC2C', 'HILIFEC2C']);
+  /** Why 超商取貨付款 cannot be used for this cart now ('' = it can, or it is not offered at all). */
+  codReason(): string {
+    if (this.demo || !this.paymentMethods().includes('cash_on_delivery')) return '';
+    const option = this.cart.deliveryOptions().find((o) => o.code === this.deliveryCode());
+    if (!option?.ecpay || !this.codServices.has(option.ecpay)) return '只能搭配超商取貨（7-11 / 全家 / 萊爾富）';
+    if (this.services.items().length || this.mall.items().length) return '購物車有療程或兌換商品時無法使用';
+    if (Number(this.cart.quote()?.total ?? 0) > this.codMax()) return '金額超過 NT$ ' + this.codMax().toLocaleString('en-US') + '，請改用其他付款方式';
+    return '';
+  }
+  codAllowed() { return !this.demo && this.paymentMethods().includes('cash_on_delivery') && !this.codReason(); }
+  /** The ways to pay offered for this cart, in order: 銀行轉帳, 綠界金流, 超商取貨付款. */
+  options(): { value: string; label: string }[] {
+    const list: { value: string; label: string }[] = [];
+    if (this.paymentMethods().includes('bank_transfer') && (this.bankTransfer() || this.demo)) list.push({ value: 'bank_transfer', label: '銀行轉帳' });
+    if (this.onlineAllowed()) for (const m of this.ecpay.methods()) list.push({ value: 'ecpay:' + m.code, label: this.ecpayAction[m.code] });
+    if (this.codAllowed()) list.push({ value: 'cash_on_delivery', label: '超商取貨付款' });
+    return list;
+  }
   /** The chosen online method, or null for a bank transfer / cash on delivery. */
   online() { const m = this.paymentMethod.startsWith('ecpay:') ? this.paymentMethod.slice(6) : ''; return isEcpayMethod(m) && this.onlineAllowed() && this.ecpay.methods().some((x) => x.code === m) ? m : null; }
-  methodAllowed() { return this.paymentMethods().includes(this.paymentMethod) || !!this.online(); }
+  methodAllowed() { return this.options().some((o) => o.value === this.paymentMethod); }
   validEmail() { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim()); }
   reason = '';
   key = crypto.randomUUID();
@@ -280,9 +301,15 @@ export class SkuOrderPreview {
         this.enabled.set(c.checkoutEnabled === true && c.serviceCheckoutEnabled === false);
         const methods = Array.isArray(c.paymentMethods) ? c.paymentMethods : (this.demo ? ['bank_transfer'] : []);
         this.paymentMethods.set(methods.filter((x: string) => ['bank_transfer', 'cash_on_delivery'].includes(x)));
-        if (!this.methodAllowed()) this.paymentMethod = this.paymentMethods()[0] || '';
+        this.bankTransfer.set(c.bankTransfer !== false);
+        if (Number.isSafeInteger(c.codMax) && c.codMax > 0) this.codMax.set(c.codMax);
       },
       error: () => this.enabled.set(false),
+    });
+    // Keep the choice valid as the cart, the delivery and the open methods change (first offered = the default).
+    effect(() => {
+      const list = this.options();
+      if (list.length && (!this.picked || !list.some((o) => o.value === this.paymentMethod))) this.paymentMethod = list[0].value;
     });
     effect(() => {
       const identity = this.cart.identityEpoch();

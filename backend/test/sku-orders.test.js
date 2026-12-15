@@ -388,3 +388,45 @@ test('HTTP permission, DTO and payment policy cannot be supplied by client', asy
     409,
   );
 });
+// 超商取貨付款 (068 後台 › 付款方式): switched off by default; switched on it still needs 綠界物流 and a pickup store.
+const LOGISTICS_ENV = {
+  ECPAY_LOGISTICS_ENABLED: 'true', ECPAY_LOGISTICS_ENV: 'stage', ECPAY_LOGISTICS_MERCHANT_ID: '2000933',
+  ECPAY_LOGISTICS_HASH_KEY: 'XBERn1YOvpM9nfZc', ECPAY_LOGISTICS_HASH_IV: 'h1ONHk4P4yqbl5LK',
+  ECPAY_LOGISTICS_API_BASE: 'https://api.example.test', FRONTEND_URL: 'https://shop.example.test',
+  ECPAY_SENDER_NAME: '測試寄件', ECPAY_SENDER_CELLPHONE: '0912345678', ECPAY_SENDER_ZIP: '100', ECPAY_SENDER_ADDRESS: '臺北市中正區測試路一段一號',
+};
+async function withEnv(extra, work) {
+  const before = Object.fromEntries(Object.keys(extra).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, extra);
+  try { return await work(); } finally { for (const [k, v] of Object.entries(before)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+}
+test('超商取貨付款: off unless switched on in 付款方式 with 綠界物流; then only with a pickup store', async () => {
+  const f = fixture(), b = { ...(await input(f)), paymentMethod: 'cash_on_delivery' };
+  await withEnv(LOGISTICS_ENV, () => assert.rejects(create(f, b), { code: 'SKU_PAYMENT_NOT_APPROVED', message: /超商取貨付款目前未開放/ }));
+  f.state.paymentSettings = [{ method: 'cash_on_delivery', enabled: 1 }];
+  await withEnv({ ECPAY_LOGISTICS_ENABLED: 'false' }, () => assert.rejects(create(f, b), { code: 'SKU_PAYMENT_NOT_APPROVED' }));
+  await withEnv(LOGISTICS_ENV, () => assert.rejects(create(f, b), { code: 'SKU_COD_DELIVERY_INVALID' }));
+  assert.equal(f.state.orders.length, 0);
+});
+test('超商取貨付款: a returned parcel cancels and restocks (systemReturn); a booked parcel blocks the member', async () => {
+  const sys = (c, id, key = 'cod-return-key-0001') =>
+    R.cancel(c, '1000', id, { reason: '超商取貨付款未取件，包裹已退回' }, { key, systemReturn: true, notificationEnv: env });
+  // Not a cash-on-delivery order, or not shipped: refused.
+  let f = fixture(), o = await create(f, await input(f));
+  await assert.rejects(tx(f, (c) => sys(c, o.orderId)), { code: 'SKU_CANCEL_NOT_APPROVED' });
+  f.state.orders[0].payment_method = 'cash_on_delivery'; f.state.orders[0].order_status = '已成立';
+  await assert.rejects(tx(f, (c) => sys(c, o.orderId, 'cod-return-key-0002')), { code: 'SKU_CANCEL_NOT_APPROVED' });
+  // Shipped and returned: cancelled, stock back, the member told; a repeat is a replay.
+  f.state.orders[0].order_status = '已出貨';
+  const r = await tx(f, (c) => sys(c, o.orderId, 'cod-return-key-0003'));
+  assert.deepEqual([r.cancelled, f.state.orders[0].order_status, f.state.products.map((x) => x.stock)], [true, '已取消', [8, 3]]);
+  assert.equal(f.state.notifications.filter((x) => x.kind === 'order_cancelled').length, 1);
+  assert.equal((await tx(f, (c) => sys(c, o.orderId, 'cod-return-key-0003'))).replayed, true);
+  // The member: may cancel before the parcel is booked, not after.
+  f = fixture(); o = await create(f, await input(f));
+  f.state.orders[0].payment_method = 'cash_on_delivery'; f.state.orders[0].order_status = '已成立';
+  f.state.logistics = { [o.orderId]: { logistics_id: '3882489' } };
+  await assert.rejects(tx(f, (c) => R.cancel(c, '1000', o.orderId, { reason: '不要了' }, { key: 'cancel-order-key-0001', notificationEnv: env })), /包裹已建立物流單/);
+  f.state.logistics = {};
+  assert.equal((await tx(f, (c) => R.cancel(c, '1000', o.orderId, { reason: '不要了' }, { key: 'cancel-order-key-0002', notificationEnv: env }))).cancelled, true);
+});

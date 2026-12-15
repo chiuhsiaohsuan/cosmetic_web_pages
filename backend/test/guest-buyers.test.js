@@ -67,3 +67,10 @@ test('cart actor: guest buyers buy at the regular price; admins and inactive use
   await assert.rejects(Cart.actor(c({ id: 9, role: 'admin', status: 'active', is_deleted: 0 }), '9'), { code: 'SKU_BUYER_NOT_APPROVED' });
   await assert.rejects(Cart.actor(c({ id: 10, role: 'guest', status: 'disabled', is_deleted: 0 }), '10'), { code: 'SKU_BUYER_UNAVAILABLE' });
 });
+
+test('order e-mail for 超商取貨付款: pay at pickup, no transfer instructions or deadline', () => {
+  const m = G.orderMail({ order: { id: 9, receiver_name: '王小明', total_amount: '1340.00', payment_method: 'cash_on_delivery' }, items: [], dueAt: '2026-12-16T04:00:00.000Z', instructions: '銀行 012 帳號 1234', link: 'https://shop.example.test/guest-order?t=x&o=9' });
+  assert.match(m.subject, /超商取貨付款/);
+  assert.match(m.html, /取件時付款：<strong>NT\$ 1,340/);
+  assert.doesNotMatch(m.html, /帳號 1234|匯款期限|回報匯款/);
+});

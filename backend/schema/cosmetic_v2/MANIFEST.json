@@ -1,5 +1,5 @@
 {
-  "version": "cosmetic_v2-baseline-23",
+  "version": "cosmetic_v2-baseline-24",
   "schema": "cosmetic_v2",
   "host": "localhost",
   "appHost": "127.0.0.1",
@@ -9,9 +9,9 @@
     "sha256": "18f0622cc83e0ac58cdc3f59efb5ef883a99c3599aa3d0738b29741ee3f103cc"
   },
   "expect": {
-    "tables": 110,
+    "tables": 111,
     "foreignKeys": 212,
-    "checks": 136,
+    "checks": 137,
     "triggers": 55,
     "views": 1,
     "routines": 1,
@@ -26,8 +26,8 @@
   "grants": {
     "definer": 29,
     "mallTables": 55,
-    "siteTables": 111,
-    "siteWriteTables": 79,
+    "siteTables": 112,
+    "siteWriteTables": 80,
     "siteLockGrants": {
       "order_items": "UPDATE (`id`)",
       "commerce_refund_items": "UPDATE (`refund_id`)",
@@ -58,6 +58,7 @@
     "065-mix-zones.sql",
     "066-ecpay-payments.sql",
     "067-ecpay-mall-shipping.sql",
+    "068-payment-settings.sql",
     "900-verify-readonly.sql",
     "901-site-account-readonly.sql"
   ],
@@ -92,7 +93,8 @@
     "baseline-20 (2026-12-11): 064-campaign-tags.sql adds campaign_tag (optional 後台-only label such as 開幕慶, varchar(20)) and deleted_at (後台 delete of a switched-off row; the row is kept for orders and redemptions and hidden from 後台 lists) to promotions and coupons, with chk_promotions_deleted_off / chk_coupons_deleted_off (a deleted row stays switched off; +2 CHECK). A deleted 優惠代碼 keeps its code. No grant change (site already has UPDATE). No price, stock, order or points data changes. 900 output must show tables 106, fk 207, checks 133; site grants 107 tables / 75 writable. 010-063 and 900/901 are unchanged.",
     "baseline-21 (2026-12-11): 065-mix-zones.sql adds 分區搭配 for 搭配優惠: promotion_zones (2-3 區 of a zoned mix_match, each with its quantity 1-20; +1 table, +1 FK, +1 CHECK) and promotion_zone_targets (each 區's range: 事業部 / 分類 / 商品 / 商品標籤; +1 table, +1 FK to promotion_zones). A set needs each 區's quantity; a product in more than one 區 fills whichever gives the most sets. The application keeps promotion_targets = all 區 ranges together and min_quantity = the sum, so 058-only code still reads a valid 搭配優惠. Grants: site SELECT/INSERT/DELETE on both; mall none. storefront_catalog_sections.source gains 'mixes' (a 選購指南 section listing the running 搭配優惠 under a title the admin sets, e.g. 活動專區; the 優惠組合 page lists 組合價 only; no CHECK or grant change). No price, stock, order or points data changes. 900 output must show tables 108, fk 209, checks 134; site grants 109 tables / 77 writable. 010-064 and 900/901 are unchanged.",
     "baseline-22 (2026-12-15): 066-ecpay-payments.sql adds 綠界金流 (ECPay AIO): ecpay_payments (one online payment attempt of an unpaid order: 信用卡 / ATM 虛擬帳號 / 超商代碼, its own MerchantTradeNo, amount, status started / awaiting_payment / paid / failed, ECPay's TradeNo and PaymentType, the ATM account or 超商代碼 and its deadline, card last 4 digits, simulated, applied_at = when it marked the order paid; scope 'group' reserved for 合併付款; +1 table, +2 FK to orders and users, +1 CHECK) and ecpay_payment_events (every CheckMacValue-verified notice, browser return and query, append-only; +1 table, +1 FK, +1 CHECK). Orders keep payment_method 'bank_transfer' (paid before fulfilment); a verified paid result marks the order paid like 確認收款. Grants: site SELECT/INSERT/UPDATE on ecpay_payments, SELECT/INSERT on ecpay_payment_events; mall none. No change to existing tables, prices, stock or points. 900 output must show tables 110, fk 212, checks 136; site grants 111 tables / 79 writable. 010-065 and 900/901 are unchanged.",
-    "baseline-23 (2026-12-15): 067-ecpay-mall-shipping.sql lets a points-mall redemption pay its shipping fee through 綠界金流 (on its own, or with its 合併付款 group): new redemption state paid_online (payment_state CHECK replaced, same name: shipping paid, points and stock debited, no payments row; the payment is the ecpay_payments row) and mall SELECT on ecpay_payments and order_payment_groups (+2 mall tables). No new table, FK or CHECK. 900 output must show tables 110, fk 212, checks 136; mall grants 55 tables. 010-066 and 900/901 are unchanged."
+    "baseline-23 (2026-12-15): 067-ecpay-mall-shipping.sql lets a points-mall redemption pay its shipping fee through 綠界金流 (on its own, or with its 合併付款 group): new redemption state paid_online (payment_state CHECK replaced, same name: shipping paid, points and stock debited, no payments row; the payment is the ecpay_payments row) and mall SELECT on ecpay_payments and order_payment_groups (+2 mall tables). No new table, FK or CHECK. 900 output must show tables 110, fk 212, checks 136; mall grants 55 tables. 010-066 and 900/901 are unchanged.",
+    "baseline-24 (2026-12-15): 068-payment-settings.sql adds 付款方式 settings: payment_method_settings (one row per way to pay the admin may switch on or off: bank_transfer, Credit / ATM / CVS of 綠界金流, cash_on_delivery = 超商取貨付款 collected by 綠界物流 C2C; no row = default, every way on except cash_on_delivery; +1 table, +1 CHECK). The server environment still decides what can work at all; a switch only narrows it. Grant: site SELECT/INSERT/UPDATE; mall none. No change to existing tables, prices, stock, orders or points. 900 output must show tables 111, fk 212, checks 137; site grants 112 tables / 80 writable. 010-067 and 900/901 are unchanged."
   ],
   "files": {
     "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
@@ -119,6 +121,7 @@
     "064-campaign-tags.sql": "4ce7d3099a8017fb76fd630bbfc93a342a9c77b5be2de4ccd9baf5b8db601c2c",
     "065-mix-zones.sql": "771e6d0188f20116833cfa1edd025dd0fe222c6c56f5af9192628e59cb7fae55",
     "066-ecpay-payments.sql": "82224bfbbfe7c6f4f184ea3c8003fe5afc5d4ea3ffd3b5aa9b70250a8e4cb334",
-    "067-ecpay-mall-shipping.sql": "e3a4c58613209b24d4843b3577621ffda4e10229ee9ca19d41b4c0b126ea4188"
+    "067-ecpay-mall-shipping.sql": "e3a4c58613209b24d4843b3577621ffda4e10229ee9ca19d41b4c0b126ea4188",
+    "068-payment-settings.sql": "61a5f72a1a0f87fecd504c60bdd4707560ffc0ba7c4efa86eb990a307f536dc7"
   }
 }

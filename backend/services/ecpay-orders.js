@@ -199,7 +199,11 @@ async function book(pool, orderId, body, { env = process.env, fetchImpl, now = (
 merchant_trade_no=?,last_error=NULL,version=version+1 WHERE order_id=?`,
     [next.receiver_name, next.receiver_phone, E.isStore(r.subtype) ? next.store_id : null, E.isStore(r.subtype) ? next.store_name : null,
       E.isStore(r.subtype) ? next.store_address : null, E.isStore(r.subtype) ? null : next.zip, E.isStore(r.subtype) ? null : next.address, tradeNo, orderId]);
-    return { r: { ...r, ...next }, tradeNo, pending, amount: await declaredValue(c, o), input };
+    // 超商取貨付款: the store collects the order total (the amount the order still owes), so it is the declared value.
+    const collection = o.payment_method === 'cash_on_delivery';
+    if (collection && !E.isStore(r.subtype)) fail('取貨付款只限超商取貨', 409, 'LOGISTICS_COLLECTION_INVALID');
+    if (collection && o.payment_status !== '未付款') fail('這筆取貨付款訂單的付款狀態不是未付款，請先確認', 409);
+    return { r: { ...r, ...next }, tradeNo, pending, amount: await declaredValue(c, o), input, collection };
   });
   const { r, tradeNo, amount, input } = prepared;
   let fields;
@@ -207,7 +211,7 @@ merchant_trade_no=?,last_error=NULL,version=version+1 WHERE order_id=?`,
     // An earlier attempt whose answer was lost: adopt the parcel if ECPay has it.
     if (prepared.pending) fields = await findByTradeNo(cfg, tradeNo, fetchImpl);
     fields ||= await E.createParcel(cfg, {
-      orderId, subtype: r.subtype, merchantTradeNo: tradeNo, goodsAmount: amount,
+      orderId, subtype: r.subtype, merchantTradeNo: tradeNo, goodsAmount: amount, collection: prepared.collection,
       receiverName: r.receiver_name, receiverCellphone: r.receiver_phone, storeId: r.store_id, zip: r.zip, address: r.address,
       weightKg: input.weightKg, specification: input.specification, distance: input.distance || (E.isStore(r.subtype) ? undefined : defaultDistance(cfg, r.address)),
     }, { fetchImpl, now: now() });
@@ -250,6 +254,17 @@ async function printForm(pool, orderId, { env = process.env } = {}) {
   return E.printForm(cfg, r);
 }
 
+// 超商取貨付款 (payment_method cash_on_delivery): picked up → the store collected the total, the order is paid;
+// returned unclaimed → the order is cancelled and its stock put back (sku-orders.cancel, systemReturn).
+async function followCollection(c, o, kind, statusAt) {
+  if (o.payment_method !== 'cash_on_delivery' || o.payment_status !== '未付款') return null;
+  if (kind === 'delivered') return (await require('./commerce-orders').markCollected(c, o.id, statusAt)) ? 'collected' : null;
+  if (kind !== 'returned' || o.order_status !== '已出貨' || !o.user_id) return null;
+  await require('./sku-orders').cancel(c, String(o.user_id), String(o.id), { reason: '超商取貨付款未取件，包裹已退回' },
+    { key: 'cod-parcel-returned-order-' + o.id, systemReturn: true, notificationEnv: { COMMERCE_RELEASE_ENABLED: 'true', IN_APP_NOTIFICATIONS_ENABLED: 'true' } });
+  return 'cancelled';
+}
+
 // ---------- status ----------
 /**
  * Apply one ECPay status (a notice or a query) to the order. Older or repeated statuses are only kept as history.
@@ -284,7 +299,8 @@ async function applyStatus(c, r, { code, message, statusAt, source }) {
     try { await orders.dispatchLocked(c, o, s, { source: 'ecpay' }); }
     catch (e) { if (!e.status) throw e; return { applied: true, kind }; } // not dispatchable (e.g. unpaid): status kept only
     await followLinked(c, o, null, statusAt);
-    return { applied: true, kind, dispatched: true };
+    const collection = await followCollection(c, await lockOrder(c, r.order_id), kind, statusAt);
+    return { applied: true, kind, dispatched: true, ...(collection ? { collection } : {}) };
   }
   // Before the parcel is handed over (e.g. 訂單建立失敗, the store closed) only the logistics status changes: the
   // admin books again. Once dispatched, the shipment follows ECPay.
@@ -298,7 +314,8 @@ delivered_at=CASE WHEN ?='已送達' THEN COALESCE(delivered_at,?) ELSE delivere
     await tell(c, o, o.payment_method === 'points' ? 'redemption_updated' : 'shipment_updated', `order:${o.id}:ecpay:${code}:${statusAt}`);
   }
   await followLinked(c, o, status, statusAt);
-  return { applied: true, kind };
+  const collection = await followCollection(c, o, kind, statusAt);
+  return { applied: true, kind, ...(collection ? { collection } : {}) };
 }
 
 // ECPay's notice (form fields). Returns the reply ECPay expects: "1|OK", or "0|…" so ECPay sends it again.

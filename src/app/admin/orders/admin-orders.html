@@ -408,7 +408,7 @@
                   <h3>訂單資訊</h3>
                   <dl>
                     <div><dt>建立時間</dt><dd>{{ o.created_at | date: 'yyyy/MM/dd HH:mm' }}</dd></div>
-                    <div><dt>付款方式</dt><dd>{{ o.payment_method === 'cash_on_delivery' ? '貨到付款（現金）' : paymentMethodLabel(o) }}</dd></div>
+                    <div><dt>付款方式</dt><dd>{{ paymentMethodLabel(o) }}</dd></div>
                     @if (o.payment_group; as g) {
                       <div><dt>合併付款</dt><dd>#{{ g.groupId }}，合計 NT$ {{ g.total | number: '1.0-0' }}，與 @for (p of groupOthers(o); track p.orderId) {<button type="button" class="link-btn" (click)="showOrder(p.orderId)">#{{ p.orderId }}</button>{{ p.kind === 'points_shipping' ? '（兌換單運費）' : '' }}{{ $last ? '' : '、' }}} 一次付款</dd></div>
                     }

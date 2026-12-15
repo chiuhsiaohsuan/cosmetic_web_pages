@@ -1,0 +1,47 @@
+<section class="payment-admin">
+  <header class="page-header">
+    <div><h1>付款方式</h1></div>
+  </header>
+
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="load()">重新載入</button></p>
+  }
+  @if (message()) {
+    <p class="notice success" role="status">{{ message() }}</p>
+  }
+  @if (!ready()) {
+    <p class="notice error" role="alert">資料庫尚未套用 068，付款方式暫時維持預設（超商取貨付款關閉，其餘開放），無法在此變更。</p>
+  }
+
+  @if (loading() && !rows().length) {
+    <p class="muted">讀取中…</p>
+  } @else if (rows().length) {
+    <section class="admin-list-card">
+      <header class="admin-list-header"><h2>結帳可用的付款方式</h2><span>只影響之後的結帳；伺服器環境未啟用的方式即使開啟也不會出現</span></header>
+      <div class="admin-table-scroll" tabindex="0">
+        <table class="payment-table">
+          <thead>
+            <tr><th>付款方式</th><th>開關</th><th>會員目前</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.method) {
+              <tr [class.inactive]="!r.active">
+                <td><strong>{{ r.name }}</strong><small>{{ notes[r.method] }}</small></td>
+                <td>{{ r.enabled ? '開啟' : '關閉' }}</td>
+                <td>
+                  <span class="admin-status" [attr.data-state]="state(r) === 'active' ? 'active' : 'disabled'">{{ stateLabel(r) }}</span>
+                  @if (r.enabled && !r.available && r.reason) { <small class="reason">{{ r.reason }}</small> }
+                </td>
+                <td class="ops">
+                  <button type="button" [class.secondary]="r.enabled" [class.primary]="!r.enabled" (click)="toggle(r)" [disabled]="!!saving() || !ready()">
+                    {{ saving() === r.method ? '儲存中…' : r.enabled ? '關閉' : '開啟' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>

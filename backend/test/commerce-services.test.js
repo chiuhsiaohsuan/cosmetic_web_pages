@@ -47,6 +47,7 @@ function fixture(){
   if(sql.startsWith('SELECT CAST(id AS CHAR) AS lotId'))return [[{lotId:'91'}]];
   if(sql.startsWith('INSERT INTO points_transactions')){s.ledger.push({id:'92',key:a[6],hash:a[7]});return [{insertId:92}];}
   if(sql.startsWith('UPDATE points_accounts SET pending_points=pending_points+')){s.pending+=a[0];return [{affectedRows:1}];}
+  if(sql.includes('FROM payment_method_settings'))return [s.paymentSettings||[]];
   throw Error('Unexpected service SQL: '+sql);
  }
  return {s,query};
@@ -131,4 +132,9 @@ test('storefront treatments carry page content tabs and public image URLs',async
  assert.equal(s.imageUrl,'/api/v2/catalog/assets/70');
  assert.deepEqual(s.mediaUrls,['/api/v2/catalog/assets/71','/api/v2/catalog/assets/72']);
  assert.deepEqual(s.contentLayout.sections.map(x=>x.title),['療程介紹','療程流程']);
+});
+test('匯款回報 is refused while 銀行轉帳 is switched off in 後台 › 付款方式 (068)',async()=>{
+ const db=fixture();await place(db);db.s.paymentSettings=[{method:'bank_transfer',enabled:0,version:'1'}];
+ await assert.rejects(O.reportPayment(db,member,'30',{amount:'170',payerName:'Synthetic',accountLast5:'12345'},new Date('2026-11-09T15:59:00.000Z')),{code:'BANK_TRANSFER_DISABLED'});
+ assert.equal(db.s.order.payment_status,'未付款');
 });

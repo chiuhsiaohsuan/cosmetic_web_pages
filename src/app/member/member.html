@@ -66,7 +66,7 @@
               @if (!api.features.profile) {
                 <p class="notice">新版基本資料儲存 API 尚未開放；填寫不會更新帳號。</p>
               }
-              <button type="submit" class="member-button-primary" [disabled]="profileBusy() || !api.features.profile">
+              <button type="submit" class="member-button-primary action-center" [disabled]="profileBusy() || !api.features.profile">
                 {{ profileBusy() ? '儲存中…' : '儲存基本資料' }}
               </button>
             </fieldset>
@@ -118,7 +118,7 @@
                   [(ngModel)]="user().confirmPassword"
                   required
               /></label>
-              <button type="submit" class="member-button-primary" [disabled]="passwordBusy()">
+              <button type="submit" class="member-button-primary action-center" [disabled]="passwordBusy()">
                 {{ passwordBusy() ? '處理中…' : '修改密碼' }}
               </button>
             </fieldset>

@@ -9,7 +9,7 @@
 //   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
 //   node tools/rehearsal/rehearsal.cjs ecpay-on               綠界物流 on ECPay's public stage merchant (applies 061 if missing)
-//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066 / 067 if missing)
+//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066 / 067 / 068 if missing)
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
 //   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
@@ -276,6 +276,14 @@ async function ecpayPayOn() {
     step('Apply 067-ecpay-mall-shipping.sql');
     docker(['cp', path.join(SCHEMA_DIR, '067-ecpay-mall-shipping.sql'), `${NAME.db}:/tmp/067-ecpay-mall-shipping.sql`]);
     exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/067-ecpay-mall-shipping.sql');
+  }
+  const settings = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='payment_method_settings'\"").stdout.trim();
+  if (settings !== '1') {
+    step('Apply 068-payment-settings.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '068-payment-settings.sql'), `${NAME.db}:/tmp/068-payment-settings.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/068-payment-settings.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
+    console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
   }
   // ECPay's published 金流 test merchant (developers.ecpay.com.tw 測試介接資訊); not a secret.
   const values = { ECPAY_PAYMENT_ENABLED: 'true', ECPAY_PAYMENT_ENV: 'stage', ECPAY_PAYMENT_MERCHANT_ID: '3002607',

@@ -43,7 +43,9 @@ describe('online payment on the order page (綠界金流)', () => {
     const el: HTMLElement = f.nativeElement;
     const buttons = [...el.querySelectorAll<HTMLButtonElement>('.pay-online-actions button')].map((b) => b.textContent!.trim());
     expect(buttons).toEqual(['信用卡付款', 'ATM 轉帳（取得專屬帳號）', '超商代碼繳費']);
-    expect(el.textContent).toContain('或以銀行轉帳付款');
+    expect(el.querySelector('.pay-transfer summary')?.textContent).toContain('改用銀行轉帳並回報匯款');
+    expect(el.querySelector('.pay-transfer')?.hasAttribute('open')).toBe(false);
+    expect(el.querySelector('.cancel-box summary')?.textContent).toContain('取消訂單');
     const start = vi.spyOn(TestBed.inject(EcpayPaymentApi), 'start').mockResolvedValue();
     el.querySelector<HTMLButtonElement>('.pay-online-actions button')!.click();
     await f.whenStable();
@@ -177,5 +179,26 @@ describe('EcpayPaymentApi', () => {
     http.expectOne((r) => r.url.endsWith('/commerce/ecpay/methods')).flush({ enabled: false, methods: [] });
     await p;
     expect(api.methods()).toEqual([]);
+  });
+});
+
+describe('transfer report for a guest buyer (訪客結帳)', () => {
+  afterEach(() => { vi.restoreAllMocks(); TestBed.resetTestingModule(); });
+  it('starts 匯款人 from the order recipient, not the account name 訪客', async () => {
+    TestBed.configureTestingModule({
+      imports: [CommercePage],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        { provide: AuthService, useValue: { getUser: () => ({ id: 9, role: 'guest', name: '訪客' }), loginStatus$: of(true), restoreSession: () => of(null) } }],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(CommercePage.prototype, 'load').mockResolvedValue(undefined);
+    const c = TestBed.createComponent(CommercePage).componentInstance;
+    await c.ngOnInit();
+    expect(c.payerName).toBe('');
+    const pending = c.detail('41');
+    http.expectOne((r) => r.url.endsWith('/commerce/orders/41')).flush(unpaid({ receiver_name: '王小明' }));
+    await pending;
+    expect(c.payerName).toBe('王小明');
+    http.match(() => true).forEach((r) => r.flush({}));
   });
 });

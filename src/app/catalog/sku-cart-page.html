@@ -172,9 +172,10 @@
         <div class="service-checkout-foot">
           @if (ecpay.methods().length) {
             <label class="service-pay"><span class="field-label">付款方式</span><select name="svcPay" [(ngModel)]="servicePay">
-              <option value="bank_transfer">銀行轉帳</option>
+              @if (ecpay.bankTransfer()) { <option value="bank_transfer">銀行轉帳</option> }
               @for (m of ecpay.methods(); track m.code) { <option [value]="'ecpay:' + m.code">{{ ecpayAction[m.code] }}</option> }
             </select></label>
+            @if (ecpay.inAppHint && servicePay.startsWith('ecpay:')) { <p class="in-app-hint">{{ ecpay.inAppHint }}</p> }
           }
           <p>療程合計 <strong>NT$ {{ services.total() | number: '1.0-0' }}</strong>{{ ecpay.methods().length ? '' : '・付款方式：銀行匯款' }}</p>
           <button type="submit" class="primary" [disabled]="serviceBusy() || !store.logged()">{{ serviceBusy() ? '建立訂單中…' : '確認療程訂單' }}</button>
@@ -350,9 +351,10 @@
               </dl>
               @if ((mq.shippingFee !== '0.00' || services.items().length) && ecpay.methods().length) {
                 <label class="service-pay"><span class="field-label">付款方式</span><select name="mallPay" [(ngModel)]="mallPay">
-                  <option value="bank_transfer">銀行轉帳</option>
+                  @if (ecpay.bankTransfer()) { <option value="bank_transfer">銀行轉帳</option> }
                   @for (m of ecpay.methods(); track m.code) { <option [value]="'ecpay:' + m.code">{{ ecpayAction[m.code] }}</option> }
                 </select></label>
+                @if (ecpay.inAppHint && mallPay.startsWith('ecpay:')) { <p class="in-app-hint">{{ ecpay.inAppHint }}</p> }
               }
               @if (mq.shippingFee !== '0.00') {
                 @if (mallOnline(); as m) { <p>送出後點數會先保留，並前往付款頁面{{ m === 'Credit' ? '完成刷卡' : '取得繳費資訊' }}；付款完成後自動扣點並出貨。</p> }
@@ -397,7 +399,7 @@
           <p class="hint">每筆訂單可使用一張優惠券，可與行銷活動同時使用；療程與點數商城不適用。</p>
         </fieldset>
         <button
-          class="primary"
+          class="primary action-center"
           (click)="quote()"
           [disabled]="store.busy() || store.pendingMerge() || !store.lines().length"
         >

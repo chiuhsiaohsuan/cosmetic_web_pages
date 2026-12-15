@@ -541,3 +541,57 @@ test('scheduled refresh: asks ECPay about parcels with no news; skipped when 綠
   const down = await L.refreshStale(db.pool, { env: ENV, fetchImpl: async () => { throw new TypeError('fetch failed'); } });
   assert.deepEqual([down.checked, down.failed], [0, 1]);
 });
+
+// ---------- 超商取貨付款 (cash_on_delivery): the store collects the order total ----------
+test('createParcel: 取貨付款 sends IsCollection=Y with CollectionAmount = GoodsAmount; home delivery cannot collect', async () => {
+  const fake = ecpay((path, f) => ({ text: answer({ MerchantTradeNo: f.MerchantTradeNo, RtnCode: '300', AllPayLogisticsID: '1', CVSPaymentNo: 'D1', CVSValidationNo: '2' }) }));
+  await E.createParcel(cfg, { orderId: 7, subtype: 'FAMIC2C', storeId: '006598', goodsAmount: 1580, collection: true, receiverName: '王小明', receiverCellphone: '0987654321' }, { fetchImpl: fake.fetchImpl });
+  const sent = fake.calls[0].fields;
+  assert.deepEqual([sent.IsCollection, sent.CollectionAmount, sent.GoodsAmount], ['Y', '1580', '1580']);
+  await E.createParcel(cfg, { orderId: 7, subtype: 'FAMIC2C', storeId: '006598', goodsAmount: 1580, receiverName: '王小明', receiverCellphone: '0987654321' }, { fetchImpl: fake.fetchImpl });
+  assert.equal(fake.calls[1].fields.IsCollection, 'N'); assert.equal('CollectionAmount' in fake.calls[1].fields, false);
+  await assert.rejects(E.createParcel(cfg, { orderId: 7, subtype: 'TCAT', zip: '110', address: '臺北市信義區市府路一號', goodsAmount: 900, collection: true, receiverName: '王小明', receiverCellphone: '0987654321' }), { code: 'LOGISTICS_COLLECTION_INVALID' });
+});
+
+const COD = { payment_method: 'cash_on_delivery', payment_status: '未付款', total_amount: '1580.00' };
+test('book: an unpaid 取貨付款 order is booked with the order total collected; home delivery or a paid one is refused', async () => {
+  const db = database({ order: COD });
+  const fake = ecpay(bookingAnswer);
+  await L.book(db.pool, 41, { expectedVersion: '1' }, { env: ENV, fetchImpl: fake.fetchImpl });
+  assert.deepEqual([fake.calls[0].fields.IsCollection, fake.calls[0].fields.CollectionAmount, fake.calls[0].fields.GoodsAmount], ['Y', '1580', '1580']);
+  await assert.rejects(L.book(database({ order: COD, logistics: { subtype: 'TCAT', store_id: null, store_name: null, store_address: null, zip: '110', address: '臺北市信義區市府路一號' } }).pool, 41, { expectedVersion: '1' }, { env: ENV, fetchImpl: fake.fetchImpl }), { code: 'LOGISTICS_COLLECTION_INVALID' });
+  await assert.rejects(L.book(database({ order: { ...COD, payment_status: '已付款' } }).pool, 41, { expectedVersion: '1' }, { env: ENV, fetchImpl: fake.fetchImpl }), /不是未付款/);
+  assert.equal(fake.calls.length, 1);
+});
+
+// The two outcomes call commerce-orders.markCollected / sku-orders.cancel (each tested on its own); spied here.
+function spyCollection(t) {
+  const O = require('../services/commerce-orders'), R = require('../services/sku-orders');
+  const calls = [];
+  t.mock.method(O, 'markCollected', async (c, id, at) => { calls.push(['collected', id, at]); return true; });
+  t.mock.method(R, 'cancel', async (c, owner, id, body, opts) => { require('../services/sku-validation').requestKey(opts.key); calls.push(['cancel', owner, id, body.reason, opts.key, opts.systemReturn]); return { cancelled: true }; });
+  return calls;
+}
+test('notices: 取貨付款 picked up → paid at the pickup time; returned unclaimed → cancelled and restocked', async (t) => {
+  const calls = spyCollection(t);
+  let db = database({ order: COD });
+  await L.book(db.pool, 41, { expectedVersion: '1' }, { env: ENV, fetchImpl: ecpay(bookingAnswer).fetchImpl });
+  await L.notify(db.pool, notice({ RtnCode: '2068', RtnMsg: '賣家已到門市寄件', UpdateStatusDate: '2026/12/09 10:00:00' }), { env: ENV });
+  assert.equal(db.order.order_status, '已出貨', 'an unpaid 取貨付款 order is dispatched');
+  assert.deepEqual(calls, []);
+  await L.notify(db.pool, notice({ RtnCode: '2067', RtnMsg: '買家已到店取貨', UpdateStatusDate: '2026/12/11 09:30:00' }), { env: ENV });
+  assert.deepEqual(calls, [['collected', 41, '2026-12-11 01:30:00.000']]);
+  calls.length = 0;
+  db = database({ order: COD });
+  await L.book(db.pool, 41, { expectedVersion: '1' }, { env: ENV, fetchImpl: ecpay(bookingAnswer).fetchImpl });
+  await L.notify(db.pool, notice({ RtnCode: '2068', RtnMsg: '賣家已到門市寄件', UpdateStatusDate: '2026/12/09 10:00:00' }), { env: ENV });
+  await L.notify(db.pool, notice({ RtnCode: '2074', RtnMsg: '消費者逾期未取', UpdateStatusDate: '2026/12/18 23:00:00' }), { env: ENV });
+  assert.deepEqual(calls, [['cancel', '5', '41', '超商取貨付款未取件，包裹已退回', 'cod-parcel-returned-order-41', true]]);
+  // A paid order (bank transfer) that comes back is left to the shop.
+  calls.length = 0;
+  db = await booked();
+  await L.notify(db.pool, notice({ RtnCode: '2068', RtnMsg: '賣家已到門市寄件', UpdateStatusDate: '2026/12/09 10:00:00' }), { env: ENV });
+  await L.notify(db.pool, notice({ RtnCode: '2074', RtnMsg: '消費者逾期未取', UpdateStatusDate: '2026/12/18 23:00:00' }), { env: ENV });
+  await L.notify(db.pool, notice({ RtnCode: '2067', RtnMsg: '買家已到店取貨', UpdateStatusDate: '2026/12/19 09:30:00' }), { env: ENV });
+  assert.deepEqual(calls, []);
+});

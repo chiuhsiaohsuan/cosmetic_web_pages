@@ -3,10 +3,10 @@ const { lineMessage } = require('../services/commerce-line-message');
 const { createLineSender } = require('../services/commerce-worker');
 
 function db({ items = [{ name: 'PDRN 肌光外泌體精華', label: '30mL', quantity: 1 }], logistics = { subtype: 'UNIMARTC2C', store_name: '經貿', store_address: '台北市南港區三重路19號1樓' },
-  ship = { carrier_name: '7-ELEVEN 交貨便', tracking_number: 'D88699855319' }, kind = 'physical', fail = false } = {}) {
+  ship = { carrier_name: '7-ELEVEN 交貨便', tracking_number: 'D88699855319' }, kind = 'physical', fail = false, method = 'bank_transfer' } = {}) {
   return { async query(sql) {
     if (fail) throw Error('db down');
-    if (sql.startsWith('SELECT id,total_amount')) return [[{ id: 4, total_amount: '3880.00', payment_method: 'bank_transfer' }]];
+    if (sql.startsWith('SELECT id,total_amount')) return [[{ id: 4, total_amount: '3880.00', payment_method: method }]];
     if (sql.includes('FROM order_items')) return [items];
     if (sql.includes('FROM commerce_order_terms')) return [[{ kind, payment_due_at: '2026-12-09T15:59:59.000000Z' }]];
     if (sql.includes('FROM shipments')) return [[ship]];
@@ -54,4 +54,12 @@ test('the sender sends the full message with its link, or the short sentence wit
   await sender.send({ to: 'U' + 'a'.repeat(32), event: ev('order_created'), payload: { text: 'short' } });
   assert.equal(bodies[0], '【訂單成立】\n訂單編號：#4\n\n查看訂單：https://example.invalid/orders?orderId=4');
   assert.equal(bodies[1], 'short\nhttps://example.invalid/orders');
+});
+
+test('超商取貨付款: 訂單成立 says pay at pickup (no transfer, no deadline); 已確認收款 says paid at the store', async () => {
+  const m = await lineMessage(db({ method: 'cash_on_delivery' }), ev('order_created'), { orderId: '4' });
+  assert.ok(m.lines.includes('取件時付款：NT$ 3,880'));
+  assert.ok(!m.lines.some((l) => /匯款|付款期限/.test(l.replace('不需匯款', ''))));
+  const paid = await lineMessage(db({ method: 'cash_on_delivery' }), ev('payment_confirmed'), { orderId: '4' });
+  assert.deepEqual(paid.lines, ['【已確認收款】', '訂單 #4 已於門市取件並付款 NT$ 3,880，謝謝您！']);
 });

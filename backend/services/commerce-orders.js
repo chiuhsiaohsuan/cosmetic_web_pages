@@ -9,6 +9,7 @@ async function record(c,{orderId,kind,pricing,bonus=null,now=new Date()}){
  return {paymentDueAt:P.paymentDeadline(now).toISOString(),goodsPaid:Number(goods),shippingPaid:shipping};
 }
 async function reportPayment(c,actor,id,body,now=new Date()){
+ if(!(await require('./payment-settings').read(c)).enabled.bank_transfer)P.fail('BANK_TRANSFER_DISABLED','目前不接受銀行轉帳回報，請改用線上付款或聯絡客服',409);
  const {order,terms}=await S.locked(c,id,actor);if(order.payment_status!=='未付款'||order.order_status!=='待付款')P.fail('PAYMENT_NOT_REPORTABLE','目前不能重複回報付款',409);
  if(now>=new Date(P.fromSql(terms.payment_due_at)))P.fail('PAYMENT_DEADLINE_PASSED','付款回報已逾期，請聯絡客服核對',409);
  if(M.parseMoneyToCents(body.amount)!==M.parseMoneyToCents(order.total_amount)||typeof body.payerName!=='string'||!body.payerName.trim()||body.payerName.length>50||!/^\d{5}$/.test(body.accountLast5))P.fail('PAYMENT_DETAILS_INVALID','匯款資料或金額不符');
@@ -45,6 +46,17 @@ async function confirmOnlinePayment(c,id,{paidAt,tradeNo,actor=null},now=new Dat
  await markPaid(c,order,terms,received);
  if(actor&&actor.role==='admin')await S.audit(c,actor,id,'confirm_payment_ecpay',{tradeNo:tradeNo||null,receivedAt:received.toISOString()});
  return {applied:true,pendingBankReport:order.payment_status==='待確認',kind:terms.kind};
+}
+// 超商取貨付款: 綠界物流 reports the parcel picked up, so the store collected the order total. The order keeps its
+// status (已出貨; the admin completes it as usual); only the payment becomes 已付款 at the pickup time.
+async function markCollected(c,id,at){
+ const [[o]]=await c.query('SELECT * FROM orders WHERE id=? FOR UPDATE',[id]);
+ if(!o||o.payment_method!=='cash_on_delivery'||o.payment_status!=='未付款'||o.order_status==='已取消')return false;
+ const received=P.sqlDate(P.fromSql(at));
+ await c.query("UPDATE orders SET payment_status='已付款',paid_at=? WHERE id=?",[received,id]);
+ await c.query('UPDATE commerce_order_terms SET bank_received_at=?,version=version+1 WHERE order_id=?',[received,id]);
+ if(o.user_id)await N.enqueue(c,{userId:o.user_id,kind:'payment_confirmed',details:{orderId:String(id)},eventKey:'order:'+id+':payment_confirmed'});
+ return true;
 }
 async function complete(c,actor,id,now=new Date(),{service=false}={}){
  if(service&&actor.role!=='admin')P.fail('ADMIN_REQUIRED','療程須由管理員確認完成',403);
@@ -198,4 +210,4 @@ async function assertPhysicalFulfillment(c,id){
  if(terms.kind!=='physical')P.fail('SERVICE_HAS_NO_SHIPMENT','療程應使用預約核銷，不可建立實體出貨',409);
  if(['full','requested','processing'].includes(terms.refund_state)||await Points.openRefunds(c,id))P.fail('REFUND_FULFILLMENT_HELD','退款中或已全額退款，不可出貨',409);
 }
-module.exports={record,reportPayment,confirmPayment,confirmOnlinePayment,complete,requestRefund,decideRefund,cancel,rejectReport,assertPhysicalFulfillment};
+module.exports={record,reportPayment,confirmPayment,confirmOnlinePayment,markCollected,complete,requestRefund,decideRefund,cancel,rejectReport,assertPhysicalFulfillment};

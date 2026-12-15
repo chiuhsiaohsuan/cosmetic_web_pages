@@ -33,6 +33,7 @@ function fixture({enableRules=false}={}){
   if(sql.startsWith('SELECT r.*,CAST(r.id AS CHAR) AS id,o.receiver_name'))return [[{id:'7',order_id:30,goods_amount:'40.00',shipping_amount:0,reason:'Synthetic',status:'requested'}]];
   if(sql.startsWith('SELECT CAST(ri.refund_id AS CHAR) AS refund_id'))return [[{refund_id:'7',order_item_id:'8',quantity:1,goods_amount:'40.00',product_name_snapshot:'Synthetic item'}]];
   if(sql.startsWith('SELECT o.id')||sql.startsWith('SELECT p.id,p.name'))return [[]];
+  if(sql.includes('FROM payment_method_settings'))return [state.paymentSettings||[]];
   throw Error('Unexpected API SQL: '+sql);
  },beginTransaction:async()=>{snapshot=structuredClone(state);},commit:async()=>{snapshot=null;if(hooks.failCommit){hooks.failCommit=false;throw Error('lost acknowledgement');}},rollback:async()=>{if(snapshot){Object.assign(state,snapshot);snapshot=null;}},release(){},destroy(){}};
  const verifyToken=createVerifyToken({database:{query(_sql,ids,cb){cb(null,[{role:Number(ids[0])===2?'admin':'member',status:'active',is_deleted:0,auth_version:0}]);}},enabled:()=>true,secret:()=>env.JWT_SECRET});
@@ -51,7 +52,7 @@ function request(app,url,{method='GET',headers={},body}={}){
  return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Request timeout')),3000);res.once('finish',()=>{clearTimeout(timer);const raw=Buffer.concat(chunks).toString();resolve({status:res.statusCode,body:JSON.parse(raw.slice(raw.indexOf('\r\n\r\n')+4))});socket.destroy();});res.once('error',reject);app.handle(req,res);req.push(null);});
 }
 test('release capabilities and service catalog are public; mutation requires CSRF and a valid member session',async()=>{
- const f=fixture(),capabilities=await request(f.app,'/api/commerce/capabilities');assert.equal(capabilities.body.enabled,true);assert.equal(capabilities.body.maturityDays,8);assert.equal(capabilities.body.expiryMonths,12);assert.equal((await request(f.app,'/api/commerce/services')).status,200);
+ const f=fixture(),capabilities=await request(f.app,'/api/commerce/capabilities');assert.equal(capabilities.body.enabled,true);assert.equal(capabilities.body.maturityDays,8);assert.equal(capabilities.body.expiryMonths,12);assert.deepEqual([capabilities.body.bankTransfer,capabilities.body.cashOnDelivery],[true,false],'068 defaults');assert.equal((await request(f.app,'/api/commerce/services')).status,200);
  const before=f.sqls.length;assert.equal((await request(f.app,'/api/commerce/service-orders',{method:'POST',body:{}})).status,403);
  assert.equal((await request(f.app,'/api/commerce/services/7/quote',{method:'POST',headers:{cookie:'csrf='+'a'.repeat(64),'x-csrf-token':'a'.repeat(64)},body:{}})).status,401);assert.equal(f.sqls.length,before);
  assert.ok(!Object.keys(require.cache).some(p=>p.endsWith(path.join('backend','server.js'))||p.includes(path.sep+'dotenv'+path.sep)));
@@ -122,4 +123,11 @@ test('a stale expected active rule cannot replace a newer rule',async()=>{
  const response=await request(f.app,'/api/admin/points/rules/2/activate',{method:'POST',headers:{...f.headers(2),'idempotency-key':'rule-replace-test-0005'},body:{expectedActiveId:'1'}});
  assert.equal(response.status,409);assert.equal(response.body.code,'POINTS_RULE_CONFLICT');
  assert.deepEqual(f.state.rules.map(r=>r.status),['retired','draft','active']);assert.equal(f.state.requests.length,0);assert.equal(f.state.audits.length,0);
+});
+test('online payment methods are public (the cart asks for visitors); starting a payment still needs a member session',async()=>{
+ const f=fixture(),methods=await request(f.app,'/api/commerce/ecpay/methods');
+ assert.equal(methods.status,200);assert.deepEqual(methods.body,{enabled:false,methods:[],bankTransfer:true});
+ const csrf={cookie:'csrf='+'a'.repeat(64),'x-csrf-token':'a'.repeat(64)};
+ assert.equal((await request(f.app,'/api/commerce/ecpay/orders/1/start',{method:'POST',headers:csrf,body:{method:'Credit'}})).status,401);
+ assert.equal((await request(f.app,'/api/commerce/ecpay/orders/1')).status,401);
 });

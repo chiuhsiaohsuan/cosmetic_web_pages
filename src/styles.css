@@ -185,3 +185,10 @@ input::-webkit-date-and-time-value {
 
 /* Every table: headings and cells centred (user, 2026-12-07). Low specificity, so a page may still align a column itself. */
 table :is(th, td) { text-align: center; vertical-align: middle; }
+
+/* 前台: a lone action (one button under a form or a card) sits centred (2026-12-15). Admin pages keep theirs at the left. */
+.action-center {
+    display: flex !important;
+    width: fit-content;
+    margin-inline: auto !important;
+}

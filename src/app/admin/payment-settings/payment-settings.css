@@ -1,0 +1,10 @@
+.payment-admin {
+  display: grid;
+  gap: 16px;
+}
+.payment-table th,
+.payment-table td { text-align: center; vertical-align: middle; }
+.payment-table td strong { display: block; font-weight: 500; }
+.payment-table td small { display: block; margin-top: 2px; color: #6b766e; font-size: 12px; }
+.payment-table td small.reason { color: #9a3b2f; }
+.payment-table tr.inactive td strong { color: #6b766e; }

@@ -104,7 +104,7 @@ export class AdminOrders implements OnDestroy {
   }
   paymentMethodName(order: Order) {
     if (order.payment_method === 'points') return '點數兌換';
-    if (order.payment_method === 'cash_on_delivery') return '貨到付款';
+    if (order.payment_method === 'cash_on_delivery') return '超商取貨付款';
     return order.online_payment?.methodName || '銀行匯款';
   }
   /** 待繳費 (an ATM account / 超商代碼 not paid yet) and 合併 #G (one payment for a 合併付款 group). */

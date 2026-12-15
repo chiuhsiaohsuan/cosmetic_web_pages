@@ -128,6 +128,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         description: '結帳可選的配送通路與運費',
       },
       {
+        label: '付款方式',
+        path: '/admin/payment-settings',
+        icon: 'check',
+        description: '結帳可選的付款方式開關',
+      },
+      {
         label: '通知紀錄',
         path: '/admin/notifications',
         icon: 'news',
@@ -147,7 +153,7 @@ export const SIDEBAR_SECTIONS: ReadonlyArray<{ label: string; paths: string[] }>
   { label: '會員與點數', paths: ['/admin/members', '/admin/points', '/admin/points-mall'] },
   { label: '行銷', paths: ['/admin/promotions', '/admin/coupons'] },
   { label: '網站內容', paths: ['/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news'] },
-  { label: '設定', paths: ['/admin/shipping-methods', '/admin/notifications'] },
+  { label: '設定', paths: ['/admin/shipping-methods', '/admin/payment-settings', '/admin/notifications'] },
 ];
 const ENTRY = new Map(ADMIN_GROUPS.flatMap((g) => g.items.map((i) => [i.path, i] as const)));
 /** Sidebar sections with their entries (label, path, description from ADMIN_GROUPS). */
