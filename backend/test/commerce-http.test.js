@@ -123,3 +123,10 @@ test('a stale expected active rule cannot replace a newer rule',async()=>{
  assert.equal(response.status,409);assert.equal(response.body.code,'POINTS_RULE_CONFLICT');
  assert.deepEqual(f.state.rules.map(r=>r.status),['retired','draft','active']);assert.equal(f.state.requests.length,0);assert.equal(f.state.audits.length,0);
 });
+test('online payment methods are public (the cart asks for visitors); starting a payment still needs a member session',async()=>{
+ const f=fixture(),methods=await request(f.app,'/api/commerce/ecpay/methods');
+ assert.equal(methods.status,200);assert.deepEqual(methods.body,{enabled:false,methods:[]});
+ const csrf={cookie:'csrf='+'a'.repeat(64),'x-csrf-token':'a'.repeat(64)};
+ assert.equal((await request(f.app,'/api/commerce/ecpay/orders/1/start',{method:'POST',headers:csrf,body:{method:'Credit'}})).status,401);
+ assert.equal((await request(f.app,'/api/commerce/ecpay/orders/1')).status,401);
+});
