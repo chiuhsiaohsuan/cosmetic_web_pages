@@ -14,7 +14,7 @@
     每筆訂單可使用一張優惠券，在行銷活動（打折、特價、組合、滿額）之後折抵，只適用一般商品，療程與點數商城不適用。訂單在付款前取消（含逾期未付款），優惠券會退回；付款後取消或退貨則不退回。
   </p>
 
-  @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="load()">重新載入</button></p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="load()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button></p> }
   @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
 
   <nav class="filters" aria-label="優惠券狀態">

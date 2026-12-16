@@ -11,7 +11,7 @@
   @if (needsReview()) {
     <div class="admin-notice" role="alert">
       <p>{{ uncertainMessage }}</p>
-      <button type="button" class="secondary" (click)="loadNews()" [disabled]="loading() || editorOpen() || !!pendingDelete()">重新讀取列表</button>
+      <button type="button" class="refresh-btn secondary" (click)="loadNews()" [disabled]="loading() || editorOpen() || !!pendingDelete()" aria-label="重新讀取列表" title="重新讀取列表">↻</button>
     </div>
   }
   @if (editorOpen()) {

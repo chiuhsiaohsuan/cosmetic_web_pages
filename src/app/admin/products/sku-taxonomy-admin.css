@@ -124,6 +124,8 @@ button.link {
 :host .category-chip.off { background: #fff !important; color: #8a958d !important; border-style: dashed !important; }
 .category-chip small { font-size: 12px; }
 :host .add-chip { border: 1px dashed #b3c4a7 !important; background: #fff !important; color: #2f6b43 !important; }
+/* Its own hover: the admin theme's button hover (dark green) would hide the green text. */
+:host button.add-chip:hover:not(:disabled) { border-color: #8fa38b !important; background: #eef3ec !important; color: #2f6b43 !important; }
 .taxonomy-admin .empty { margin: 0 !important; padding: 8px 0 !important; border-radius: 0 !important; color: #6b766e; font-size: 14px; background: none !important; text-align: left; }
 .division-card > .empty { padding: 12px 0 4px; border-top: 1px solid #eef0ec; }
 .category-list .empty { padding: 6px 0; }

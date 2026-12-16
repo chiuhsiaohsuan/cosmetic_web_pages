@@ -4,7 +4,7 @@
   </header>
 
   @if (error()) {
-    <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="reload()">重新載入</button></p>
+    <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="reload()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button></p>
   }
   @if (notice()) {
     <p class="notice success" role="status">{{ notice() }}</p>

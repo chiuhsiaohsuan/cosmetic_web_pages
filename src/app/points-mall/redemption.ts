@@ -97,7 +97,7 @@ export class RedemptionCheckout implements OnInit {
   selector: 'app-redemption-history', imports: [MoneyPipe, RouterLink, DecimalPipe], styleUrl: './redemption.css',
   template: `<main class="redeem"><a routerLink="/member/points">← 我的點數</a><h1>點數兌換歷史</h1>
     <p>只列出已提交的點數兌換訂單；確認頁不會產生紀錄。</p><p><a routerLink="/member/points/redemptions/result">依請求鍵查詢兌換結果</a></p>
-    @if (error()) { <p role="alert">{{ error() }}</p><button (click)="load()" [disabled]="busy()">重新讀取</button> }
+    @if (error()) { <p role="alert">{{ error() }}</p><button (click)="load()" [disabled]="busy()" class="refresh-btn" aria-label="重新讀取" title="重新讀取">↻</button> }
     @if (!page() && busy()) { <p role="status">正在載入兌換紀錄…</p> }
     @if (page(); as p) { @for (r of p.items; track r.orderId) { <section><h2>訂單 #{{ r.orderId }} · {{ r.orderStatus }}</h2><h3>{{ r.productName || '商品名稱請查看原始訂單' }}</h3><p>{{ r.quantity }} 件 · {{ r.pointsSpent | number }} 點</p><p>運費 {{ r.shippingFee | money }} 元 · {{ r.shippingPaymentStatus === 'not_required' ? '無須現金付款' : r.shippingPaymentStatus }}</p>@if(shippingUI && r.fulfillmentFlow === 'shipping_bank_v1'){<a [routerLink]="['/member/points/mall/orders', r.orderId]">查看配送、核款與取消</a>} @else {<a routerLink="/member/points/redemptions/result" [queryParams]="{orderId: r.orderId}">查看兌換訂單詳情</a>}</section> } @empty { <p>目前沒有已提交的兌換訂單。</p> }
       @if (p.nextCursor) { <button (click)="load(true)" [disabled]="busy()">載入更多兌換紀錄</button> }

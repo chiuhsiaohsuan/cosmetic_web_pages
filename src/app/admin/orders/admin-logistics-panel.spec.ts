@@ -75,7 +75,7 @@ describe('admin 綠界物流 panel', () => {
   it('booked: label and status buttons; a problem parcel can be booked again', () => {
     const f = mount(order({ logistics: logistics({ booked: true, trackingNumber: 'D1', status: '退貨', statusKind: 'problem' }) }));
     const text = f.nativeElement.textContent as string;
-    expect(text).toContain('列印託運單'); expect(text).toContain('更新物流狀態'); expect(text).toContain('重新建立物流單');
+    expect(text).toContain('列印託運單'); expect(f.nativeElement.querySelector('button[aria-label="更新物流狀態"]')?.textContent?.trim()).toBe('↻'); expect(text).toContain('重新建立物流單');
   });
 
   const closed = (over: Partial<OrderLogistics> = {}) => logistics({ booked: true, trackingNumber: 'D1', status: '取件門市關轉，請重選門市',

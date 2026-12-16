@@ -147,34 +147,10 @@ describe('release commerce UI', () => {
     await page.mutate('/orders/30/payment', {});
     http.expectNone(base + '/orders/30/payment');
   });
-  it('submits physical refunds by saved order-item ID and quantity, while service refunds retain their amount field', async () => {
+  it('sends the refund request the refund window checked', async () => {
     const mutate=vi.spyOn(page,'mutate').mockResolvedValue(undefined);
-    page.refundQuantities={'71':2};page.refundReason='商品瑕疵';
-    const physical={order:{order_id:'42',kind:'physical'},items:[{id:'71',quantity:3,refunded_quantity:2}]};
-    await page.requestRefund(physical);
-    expect(page.error()).toContain('尚可退款數量');
-    expect(mutate).not.toHaveBeenCalled();
-
-    page.refundQuantities={'71':1};page.refundShipping=20;
-    await page.requestRefund(physical);
-    expect(mutate).toHaveBeenCalledWith('/orders/42/refunds',{
-      items:[{orderItemId:'71',quantity:1}],shippingAmount:20,reason:'商品瑕疵',
-    });
-
-    page.refundGoods=50;page.refundShipping=0;
-    await page.requestRefund({order:{order_id:'43',kind:'service'},items:[]});
-    expect(mutate).toHaveBeenCalledWith('/orders/43/refunds',{
-      goodsAmount:50,shippingAmount:0,reason:'商品瑕疵',
-    });
-
-    // 其他 needs the customer's own words, sent after 其他：
-    mutate.mockClear();page.refundReason='其他';page.refundReasonOther='';
-    await page.requestRefund({order:{order_id:'43',kind:'service'},items:[]});
-    expect(page.error()).toBe('請說明退款原因。');
-    expect(mutate).not.toHaveBeenCalled();
-    page.refundReasonOther='搬家了無法前往';
-    await page.requestRefund({order:{order_id:'43',kind:'service'},items:[]});
-    expect(mutate).toHaveBeenCalledWith('/orders/43/refunds',{goodsAmount:50,shippingAmount:0,reason:'其他：搬家了無法前往'});
+    await page.requestRefund({order:{order_id:'42',kind:'physical'}},{items:[{orderItemId:'71',quantity:1}],shippingAmount:0,reason:'商品瑕疵'});
+    expect(mutate).toHaveBeenCalledWith('/orders/42/refunds',{items:[{orderItemId:'71',quantity:1}],shippingAmount:0,reason:'商品瑕疵'});
   });
   it('not_found lookup never clears UNKNOWN or authorizes another write', async () => {
     const pending = page.mutate('/service-orders', { quoteToken: 'synthetic' });

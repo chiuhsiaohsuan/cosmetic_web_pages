@@ -23,8 +23,9 @@
 .shipment-status{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
 .shipment-status strong{color:#2f5a3c}.shipment-status span{font-size:13px;color:#6b7769}
 .shipment-card .tracking{font-family:ui-monospace,Consolas,monospace;letter-spacing:.03em}
-.shipment-card a{display:inline-block;margin-top:6px;color:#2f5a3c}
-.refund-request-form .field-hint{display:block;margin-top:-4px;font-size:13px;color:#6b7769}
+.shipment-card a{display:block;width:fit-content;margin:6px 0 0 auto;color:#2f5a3c}
+/* 前台: order card actions centred like the other lone actions (2026-12-16). */
+.order-footer{justify-content:center}
 
 /* 訂單明細 pop-up (members). Admins get the same content inline (.inline). */
 .order-dialog{box-sizing:border-box;width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:0;border-radius:18px;background:var(--member-card,#fffefa);color:inherit;box-shadow:0 24px 60px rgba(31,45,35,.22);overflow:auto;overscroll-behavior:contain}
@@ -40,10 +41,6 @@
 /* 申請退款: an entry row in the order detail, and the form in its own window. */
 .refund-entry{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-top:22px;padding:16px 18px;border:1px solid #e4e8df;border-radius:12px;background:#fafbf7}
 .refund-entry .detail-title{margin:0 0 4px}.refund-entry .hint{margin:0}
-.refund-dialog{width:min(560px,calc(100vw - 32px))}
-.refund-dialog .refund-request-form{display:grid;gap:4px}
-.refund-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
-@media(max-width:600px){.refund-dialog{width:100vw}.refund-actions{flex-direction:column-reverse}.refund-actions button{width:100%;margin:0}}
 .order-dialog button.ghost{background:#fff;color:#2f4a37;border:1px solid #cfd8ca}.order-dialog button.ghost:hover:not(:disabled){background:#f3f6f0}
 .parcel-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 8px;padding:0;list-style:none}
 .parcel-steps li{padding:8px 4px;border-radius:8px;background:#f0f2ee;color:#859083;font-size:13px;text-align:center}
@@ -57,25 +54,9 @@
 .order-dialog:not(.inline)>.order-detail{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
 .complete-action{display:flex;justify-content:center;margin-top:20px}
 .complete-action button{margin:0}
-.refund-steps{margin:0 0 14px;padding:12px 16px 12px 34px;border-radius:10px;background:#f6f8f2;color:#4a5a4d;font-size:14px;line-height:1.8}
-.refund-items{margin:0 0 10px;padding:0;border:0;min-width:0}
-.refund-items>legend{padding:0;margin-bottom:6px}
-.refund-item{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:12px 14px;margin-bottom:8px;border:1px solid #e4e8df;border-radius:10px;background:#fff}
-.refund-item-info{display:grid;gap:4px;min-width:0}
-.refund-item-info .field-hint{margin:0}
-.refund-qty{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;white-space:nowrap}
-.refund-qty select{width:auto;min-width:96px;margin:0}
-.refund-done{font-size:13px;color:#6b7769}
-.refund-shipping{display:flex;align-items:flex-start;gap:10px;margin:4px 0 12px;padding:12px 14px;border:1px solid #e4e8df;border-radius:10px;background:#fff;cursor:pointer}
-.refund-shipping input{width:auto;margin:3px 0 0}
-.refund-shipping .field-hint{margin-top:2px}
-.refund-request-form textarea{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid #cfd8ca;border-radius:10px;font:inherit;resize:vertical}
 /* The header sticks to the very top of the scrolling detail (its padding would otherwise leave a gap above it). */
 .order-dialog:not(.inline) .detail-head{top:-28px}
 @media(max-width:600px){.order-dialog:not(.inline) .detail-head{top:-20px}}
-.refund-request-form label.refund-shipping{display:flex}
-.refund-request-form label.refund-qty{display:flex}
-.refund-request-form>label>select{box-sizing:border-box;width:100%}
 
 /* 綠界金流: online payment choices and the ATM account / 超商代碼 to pay */
 .pay-online, .pay-info { margin: 18px 0; padding: 16px 18px; border: 1px solid #dbe1d5; border-radius: 12px; background: #f8faf6; }

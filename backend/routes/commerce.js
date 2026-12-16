@@ -1,5 +1,6 @@
 'use strict';
 const Groups=require('../services/payment-groups');
+const CardRefunds=require('../services/ecpay-card-refunds');
 const express=require('express'),P=require('../services/commerce-policy'),S=require('../services/commerce-store'),O=require('../services/commerce-orders'),Services=require('../services/commerce-services'),Q=require('../services/sku-quote'),V=require('../services/sku-validation'),Completion=require('../services/points-completion-policy');
 function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quoteKey,shippingPolicy,now=()=>new Date(),health=require('../services/commerce-health').createHealth({env,now})}){
  const router=express.Router(),tokens=Buffer.isBuffer(quoteKey)&&quoteKey.length===32?Q.codec(quoteKey,()=>now().getTime()):null;
@@ -49,7 +50,7 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.post('/payment-groups',work((c,req)=>S.idempotent(c,actor(req),'payment-group',req.get('Idempotency-Key'),req.body,()=>Groups.create(c,actor(req),req.body,now()))));
  router.get('/payment-groups/of/:orderId',work((c,req)=>Groups.ofOrder(c,actor(req),req.params.orderId)));
  router.post('/payment-groups/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
- router.post('/orders/:id/refunds',work((c,req)=>{V.fields(req.body,['items','goodsAmount','shippingAmount','reason']);return O.requestRefund(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
+ router.post('/orders/:id/refunds',work((c,req)=>{V.fields(req.body,['items','goodsAmount','shippingAmount','reason','refundAccount']);return O.requestRefund(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
  router.post('/orders/:id/complete',work((c,req)=>O.complete(c,actor(req),req.params.id,now())));
  router.post('/orders/:id/cancel',work((c,req)=>{V.fields(req.body,['reason']);return O.cancel(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
  router.use('/admin',verifyAdmin);
@@ -60,7 +61,13 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.get('/admin/refunds',work(async c=>{
   const [rows]=await c.query('SELECT r.*,CAST(r.id AS CHAR) AS id,o.receiver_name'+S.dateColumns('r',['created_at','decided_at'])+' FROM commerce_refunds r JOIN orders o ON o.id=r.order_id ORDER BY r.id DESC LIMIT 100');
   const refundItems=await loadRefundItems(c,rows);
-  return {items:rows.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]}))};
+  // 信用卡刷退 (069): whether it is switched on, and each refund's attempt.
+  const card=await CardRefunds.forRefunds(c,env,rows.map(r=>String(r.id)));
+  // A part of today's card payment: 線上刷退 from the next day (shown in the list).
+  const from=card.enabled?await CardRefunds.retryDays(c,rows,now()):new Map();
+  // 退款帳戶 the member gave (070), for a refund not going back to a card.
+  const accounts=await require('../services/refund-accounts').forRefunds(c,rows.map(r=>String(r.id)));
+  return {cardRefund:card.enabled,items:rows.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[],card_refund:card.attempts.get(String(row.id))||null,card_refund_from:from.get(String(row.id))||null,refund_account:accounts.get(String(row.id))||null}))};
  }));
  router.get('/admin/health',async(_req,res)=>{try{res.json(await health.status());}catch{res.status(503).json({code:'HEALTH_UNAVAILABLE'});}});
  router.get('/admin/notifications',work(async(c,req)=>{const r=await require('../services/commerce-notification-log').page(c,env,req.query);return {items:r.items.map(serialize),nextBefore:r.nextBefore};}));
@@ -70,6 +77,8 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.post('/admin/payment-groups/:id/reject-payment',work((c,req)=>{V.fields(req.body,['reason']);return S.idempotent(c,actor(req),'reject-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.rejectReport(c,actor(req),req.params.id,req.body.reason,now()));}));
  router.post('/admin/orders/:id/complete-service',work((c,req)=>O.complete(c,actor(req),req.params.id,now(),{service:true})));
  router.post('/admin/orders/:id/appointment',work((c,req)=>{V.fields(req.body,['expectedVersion','startsAt','endsAt','cancel','slotId']);return S.idempotent(c,actor(req),'appointment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>Services.appointment(c,actor(req),req.params.id,req.body,now(),{slotsEnabled:env.SERVICE_SLOTS_ENABLED==='true',holdsEnabled:env.SERVICE_BOOKING_REQUESTS_ENABLED==='true',clock:now}));}));
+ // 刷退並核准: the refund goes back to the card through 綠界 DoAction, then the 退款 is approved. Its own transactions.
+ router.post('/admin/refunds/:id/card-refund',async(req,res)=>{try{res.json(await CardRefunds.refund(pool,actor(req),req.params.id,{env,now}));}catch(e){res.status(e.status||503).json({code:e.code||'COMMERCE_UNAVAILABLE',message:e.status?e.message:'操作未確認完成，請重新整理頁面確認結果，不要重複送出',outcome:e.status?undefined:'unknown',retryAllowed:false});}});
  router.post('/admin/refunds/:id/decision',work((c,req)=>{V.fields(req.body,['approved','refundReference']);return O.decideRefund(c,actor(req),req.params.id,req.body,now());}));
  router.post('/admin/services',work((c,req)=>{V.fields(req.body,['name','description','code','categoryId','mainAssetId','price','memberPrice']);return S.idempotent(c,actor(req),'create-service',req.get('Idempotency-Key'),req.body,async()=>{const result=await Services.createCatalog(c,actor(req),req.body,now());await S.audit(c,actor(req),null,'create_service',result);return result;});}));
  router.patch('/admin/services/:id/price',work(async(c,req)=>{V.fields(req.body,['price','memberPrice','expectedVersion']);const result=await Services.updatePrice(c,actor(req),req.params.id,req.body);await S.audit(c,actor(req),null,'service_price',result);return result;}));

@@ -35,6 +35,12 @@ export interface CommerceOrderDetail {
 export interface CommerceRefund {
   id: string; order_id?: string; goods_amount: string | number; shipping_amount: string | number; reason: string; status: string;
   refund_reference?: string | null; created_at?: string;
+  /** 信用卡刷退 through 綠界 (069): the last attempt; sending = no answer came back (settle it in ECPay's back office). */
+  card_refund?: { status: 'sending' | 'done' | 'failed'; amount: number; actions: string | null; rtnMsg: string | null } | null;
+  /** Part of a card payment made today: 線上刷退 from this day (YYYY-MM-DD, Taipei); ECPay closes the trade that evening. */
+  card_refund_from?: string | null;
+  /** 退款帳戶 the member gave with the request (070), for a refund sent back by bank transfer. */
+  refund_account?: { bankCode: string; branch: string | null; accountNo: string; accountName: string } | null;
   items?: { order_item_id: string; product_name_snapshot: string; quantity: number; goods_amount: string | number }[];
 }
 export interface CommerceService {
@@ -65,7 +71,11 @@ export class CommerceAdminApi {
     return firstValueFrom(this.http.get<{ items: CommerceOrderRow[] }>(this.base + '/orders', orderId ? { params: { orderId } } : {})).then((r) => r.items);
   }
   order(id: string | number) { return firstValueFrom(this.http.get<CommerceOrderDetail>(this.base + '/orders/' + encodeURIComponent(String(id)))); }
-  refunds() { return firstValueFrom(this.http.get<{ items: CommerceRefund[] }>(this.base + '/admin/refunds')).then((r) => r.items); }
+  refunds() { return this.refundList().then((r) => r.items); }
+  /** 退款審核: the latest 100 refunds, and whether 信用卡刷退 through 綠界 is switched on. */
+  refundList() { return firstValueFrom(this.http.get<{ items: CommerceRefund[]; cardRefund?: boolean }>(this.base + '/admin/refunds')); }
+  /** 刷退並完成退款: the refund goes back to the card through 綠界, then the 退款 is approved. */
+  cardRefund(id: string) { return this.send<{ cardRefund: { actions: string; reference: string } }>('POST', `/admin/refunds/${id}/card-refund`, {}); }
   services() { return firstValueFrom(this.http.get<{ items: CommerceService[] }>(this.base + '/admin/services')).then((r) => r.items); }
   health() { return firstValueFrom(this.http.get<CommerceHealth>(this.base + '/admin/health')); }
   /** 通知紀錄: 50 at a time, newest first; nextBefore asks for the older page (null at the end). */

@@ -19,10 +19,14 @@ export interface EcpayPayment {
   merchantTradeNo?: string; tradeNo?: string | null; paymentType?: string | null; simulated?: boolean; applied?: boolean;
   /** Paid, but not applied to the order (cancelled meanwhile, or the amount did not match): refund it by hand. */
   needsReview?: boolean; rtnCode?: number | null; rtnMsg?: string | null; queriedAt?: string | null;
+  /** How the admin settled a paid payment that is not on any order (070). */
+  settled?: { note: string; at: string | null } | null;
+  /** The order (or the first order of the 合併付款 group) it was paid for: in the unapplied list. */
+  orderId?: string;
 }
 /** The admin's word for a payment's state. */
 export function onlineStateLabel(p: EcpayPayment): string {
-  if (p.status === 'paid') return p.needsReview ? '已付款・未入帳到訂單' : '已付款';
+  if (p.status === 'paid') return p.needsReview ? '已付款・未入帳到訂單' : p.settled ? '已付款・已人工處理' : '已付款';
   return p.status === 'awaiting_payment' ? '待繳費' : p.status === 'started' ? '未完成付款' : '交易未完成';
 }
 /** What the admin is told after 向綠界查詢. */
@@ -103,13 +107,33 @@ export class EcpayPaymentApi {
     return firstValueFrom(this.http.post<{ item: EcpayPayment; applied: boolean; reason: string | null }>(
       this.base + '/admin/payments/' + encodeURIComponent(paymentId) + '/query', {}));
   }
+  /** Admin: payments paid at ECPay but not on any order, still to be settled by hand. */
+  unapplied() { return firstValueFrom(this.http.get<{ items: EcpayPayment[] }>(this.base + '/admin/unapplied')); }
+  /** Admin: write down how such a payment was settled (e.g. refunded in ECPay's back office). */
+  settle(paymentId: string, note: string) {
+    return firstValueFrom(this.http.post<{ item: EcpayPayment }>(this.base + '/admin/payments/' + encodeURIComponent(paymentId) + '/settle', { note }));
+  }
 
-  /** Start an online payment and take the browser to ECPay (the page is left; nothing runs after this). */
-  async start(orderId: string, method: EcpayMethod): Promise<void> {
+  /**
+   * Start an online payment and take the browser to ECPay. The page that asked stays locked ("正在前往付款頁面…")
+   * until `onReturn` is called: 'back' when the buyer comes back with 上一頁 (the browser restores the locked page
+   * from its back/forward cache), 'stalled' when the browser is still here after `waitMs` (the form post was blocked,
+   * e.g. inside an app's browser). Either way the page unlocks its buttons and reads the order again.
+   */
+  async start(orderId: string, method: EcpayMethod, onReturn?: (why: 'back' | 'stalled') => void, waitMs = 20000): Promise<void> {
     const r = await firstValueFrom(this.http.post<{ action: string; fields: Record<string, string> }>(
       this.base + '/orders/' + encodeURIComponent(orderId) + '/start', { method }));
     if (!/^https:\/\/payment(-stage)?\.ecpay\.com\.tw\//.test(r.action)) throw Error('付款頁面位址不正確，請聯絡客服。');
+    if (onReturn) this.watchReturn(onReturn, waitMs);
     this.post(r.action, r.fields);
+  }
+  private watchReturn(onReturn: (why: 'back' | 'stalled') => void, waitMs: number) {
+    const win = this.document.defaultView;
+    if (!win) return;
+    const finish = (why: 'back' | 'stalled') => { win.clearTimeout(timer); win.removeEventListener('pageshow', back); onReturn(why); };
+    const back = (e: PageTransitionEvent) => { if (e.persisted) finish('back'); };
+    const timer = win.setTimeout(() => finish('stalled'), waitMs);
+    win.addEventListener('pageshow', back);
   }
 
   /** A plain form post (ECPay takes the order as a browser form, not as JSON). */

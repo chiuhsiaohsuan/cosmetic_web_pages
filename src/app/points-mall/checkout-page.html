@@ -119,7 +119,7 @@
             <h2 id="pm-expiry-title">逾期待匯款訂單</h2>
             <span class="pm-head-actions">
               <button type="button" class="icon pm-icon-btn" aria-label="重新檢查" title="重新檢查" [disabled]="locked() || loading()" (click)="loadExpiry()">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+                <span class="refresh-glyph" aria-hidden="true">↻</span>
               </button>
               @if (!batchPending()) {
                 <button type="button" class="icon pm-icon-btn" aria-label="收合" title="收合" (click)="closeExpiry()">
@@ -179,7 +179,7 @@
               <button type="button" class="pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="loadExpiry()"
                 title="列出已過匯款期限的兌換單，可勾選後批次關閉；點數與庫存會退回會員">檢查逾期未匯款</button>
             }
-            <button type="button" class="pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="reload()">重新整理</button>
+            <button type="button" class="refresh-btn pm-btn pm-ghost" [disabled]="locked() || loading()" (click)="reload()" aria-label="重新整理" title="重新整理">↻</button>
           </div>
         </div>
       } @else {

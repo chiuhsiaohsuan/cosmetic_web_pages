@@ -15,6 +15,23 @@ export interface AdminOrderListResponse {
   deliveries?: { code: string; label: string; total: number }[];
 }
 
+/** 代收對帳 checked against 綠界 (one query per parcel): what 綠界 collected and paid out for each order. */
+export interface CodCheckItem {
+  orderId: string; amount: number; collectionAmount: number | null; allocateAmount: number | null; allocateDate: string | null; chargeFee: number | null;
+  state: 'allocated' | 'pending' | 'mismatch' | 'missing' | 'error'; message?: string;
+}
+export interface CodCheck {
+  from: string; to: string; checked: number; skipped: number; allocated: number; fees: number;
+  counts: Record<CodCheckItem['state'], number>; items: CodCheckItem[];
+}
+export interface CodCollection {
+  from: string;
+  to: string;
+  count: number;
+  total: number;
+  items: { orderId: string; receiverName: string; amount: number; collectedAt: string; subtype: string; logisticsId: string; storeName: string; trackingNumber: string; carrier: string }[];
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -42,6 +59,13 @@ export class AdminOrderService {
   /** The pickup store closed: ask ECPay again for the member's new store, or record one changed in ECPay's back office. */
   changeLogisticsStore(id: number, body: { expectedVersion: string; manual?: boolean }) {
     return this.http.post<StoreChange>(`${this.apiUrl}/${id}/logistics/store`, body, { withCredentials: true });
+  }
+  /** 代收對帳: 超商取貨付款 orders picked up between two Taipei dates (YYYY-MM-DD). */
+  codCollections(from: string, to: string) {
+    return this.http.get<CodCollection>(`${this.apiUrl}/cod-collections?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { withCredentials: true });
+  }
+  codReconcile(from: string, to: string) {
+    return this.http.post<CodCheck>(`${this.apiUrl}/cod-collections/reconcile`, { from, to }, { withCredentials: true });
   }
   pendingLogistics() {
     return this.http.get<{ items: PendingLogistics[] }>(`${this.apiUrl}/logistics/pending`, { withCredentials: true });

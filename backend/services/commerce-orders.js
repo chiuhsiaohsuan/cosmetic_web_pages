@@ -106,6 +106,7 @@ async function requestRefund(c,actor,id,body,key,now=new Date()){
  return S.idempotent(c,actor,'refund',key,{orderId:String(id),...body},async()=>{
   const {order,terms}=await S.locked(c,id,actor);if(order.payment_status!=='已付款')P.fail('REFUND_NOT_PAID','未收款訂單請使用取消流程',409);
   if(await Points.openRefunds(c,id))P.fail('REFUND_ALREADY_PENDING','已有退款申請處理中',409);
+  const account=require('./refund-accounts').parse(body.refundAccount);
   const shipping=P.whole(body.shippingAmount||0);let goodsCents=0n,refundItems=[];
   if(terms.kind==='physical'){
    const lines=body.items===undefined?[]:body.items;
@@ -143,6 +144,7 @@ async function requestRefund(c,actor,id,body,key,now=new Date()){
   const [r]=await c.query('INSERT INTO commerce_refunds(order_id,user_id,request_key,goods_amount,shipping_amount,reason,created_at) VALUES(?,?,?,?,?,?,?)',[id,order.user_id,P.key(key),goods,shipping,reason,P.sqlDate(now)]);
   const refundId=await require('./sku-repository').lastId(c);
   for(const item of refundItems)await c.query('INSERT INTO commerce_refund_items(refund_id,order_id,order_item_id,quantity,goods_amount) VALUES(?,?,?,?,?)',[refundId,order.id,item.orderItemId,item.quantity,item.goodsAmount]);
+  await require('./refund-accounts').save(c,refundId,account,now);
   await c.query("UPDATE commerce_order_terms SET refund_state='requested',version=version+1 WHERE order_id=?",[id]);
   await N.enqueue(c,{userId:order.user_id,kind:'refund_requested',details:{orderId:String(id)},eventKey:'refund:'+refundId+':requested'});return {refundId,status:'requested'};
  });

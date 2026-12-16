@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { AdminPayments } from './admin-payments';
 import { AdminRefunds } from './admin-refunds';
 import { AdminServices } from './admin-services';
+import { dialogs } from '../../shared/dialog';
 
 const iso = (offsetHours: number) => new Date(Date.now() + offsetHours * 3600_000).toISOString();
 const row = (over: object) => ({ id: 1, order_id: 1, kind: 'physical', order_status: '待付款', payment_status: '未付款', total_amount: '1000.00',
@@ -150,6 +151,55 @@ describe('admin commerce pages', () => {
     expect(text).toContain('#60：這筆款項也包含#61，整筆NT$2,470；本訂單NT$870');
     expect(text).toContain('部分退刷NT$870（不是整筆）');
     expect(text).toContain('請先在綠界廠商後台完成退刷');
+  });
+
+  it('refunds: 線上刷退 sends the card refund (after confirming) and reloads; an unanswered attempt hides it', async () => {
+    const f = TestBed.createComponent(AdminRefunds), c = f.componentInstance;
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/commerce/admin/refunds')).flush({ cardRefund: true, items: [
+      { id: '3', order_id: '60', goods_amount: '300.00', shipping_amount: 0, reason: '過敏', status: 'requested', created_at: iso(-1), items: [] }] });
+    await flush(); f.detectChanges();
+    c.toggle(c.pending()[0]);
+    h.expectOne((r) => r.url.endsWith('/commerce/orders/60')).flush({ order: row({ order_id: 60, total_amount: '560.00', payment_status: '已付款' }), payment_group: null, items: [], refunds: [], payments: [] });
+    h.expectOne((r) => r.url.endsWith('/commerce/ecpay/orders/60')).flush({ items: [
+      { id: '9', method: 'Credit', methodName: '信用卡', amount: 560, status: 'paid', group: false, cardLast4: '2222', paidAt: iso(-20), tradeNo: '2612151455001', merchantTradeNo: 'P60T1' }] });
+    await flush(); f.detectChanges();
+    const text = (f.nativeElement.textContent as string).replace(/\s+/g, '');
+    expect(text).toContain('刷退NT$300並完成退款');
+    expect(text).toContain('這是部分退款');
+    const confirm = vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const sending = c.cardRefund(c.pending()[0]);
+    await flush();
+    expect(confirm.mock.calls[0][0]).toContain('末四碼 2222');
+    const post = h.expectOne((r) => r.method === 'POST' && r.url.endsWith('/commerce/admin/refunds/3/card-refund'));
+    post.flush({ refundId: '3', status: 'approved', cardRefund: { actions: 'R', reference: '綠界刷退 2612151455001' } });
+    await flush();
+    h.expectOne((r) => r.url.endsWith('/commerce/admin/refunds')).flush({ cardRefund: true, items: [
+      { id: '3', order_id: '60', goods_amount: '300.00', shipping_amount: 0, reason: '過敏', status: 'requested', items: [], card_refund: { status: 'sending', amount: 300, actions: null, rtnMsg: null } }] });
+    await sending; f.detectChanges();
+    expect(c.notice()).toContain('已刷退並登錄完成');
+    c.source.set({ detail: {} as never, online: { method: 'Credit', amount: 560 } as never });
+    expect(c.canCardRefund(c.pending()[0])).toBe(false);
+  });
+
+  it('refunds: a part of a card payment made today says from which day it can be refunded online, and waits', async () => {
+    const f = TestBed.createComponent(AdminRefunds), c = f.componentInstance;
+    const tomorrow = new Date(Date.now() + 8 * 3600e3 + 86400e3).toISOString().slice(0, 10);
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/commerce/admin/refunds')).flush({ cardRefund: true, items: [
+      { id: '3', order_id: '60', goods_amount: '300.00', shipping_amount: 0, reason: '過敏', status: 'requested', created_at: iso(-1), items: [], card_refund_from: tomorrow }] });
+    await flush(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.row-head .wait-tag').textContent).toBe('明天可刷退');
+    c.toggle(c.pending()[0]);
+    h.expectOne((r) => r.url.endsWith('/commerce/orders/60')).flush({ order: row({ order_id: 60, total_amount: '560.00', payment_status: '已付款' }), payment_group: null, items: [], refunds: [], payments: [] });
+    h.expectOne((r) => r.url.endsWith('/commerce/ecpay/orders/60')).flush({ items: [
+      { id: '9', method: 'Credit', methodName: '信用卡', amount: 560, status: 'paid', group: false, cardLast4: '2222', paidAt: iso(0), tradeNo: '2612151455001', merchantTradeNo: 'P60T1' }] });
+    await flush(); f.detectChanges();
+    const button = [...f.nativeElement.querySelectorAll('button')].find((b: HTMLButtonElement) => b.textContent!.includes('刷退 NT$')) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(f.nativeElement.textContent).toContain(tomorrow.slice(5).replace('-', '/') + ' 起才能線上刷退');
+    await c.cardRefund(c.pending()[0]);
+    h.expectNone((r) => r.url.endsWith('/card-refund'));
   });
 
   it('refunds: approving requires a refund reference', async () => {

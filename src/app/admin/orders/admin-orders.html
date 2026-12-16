@@ -5,12 +5,14 @@
     </div>
     <div class="orders-primary-action">
       <button type="button" class="admin-action-refresh batch-toggle" (click)="batchOpen.set(!batchOpen())" [attr.aria-expanded]="batchOpen()">綠界批次出貨</button>
+      <button type="button" class="admin-action-refresh batch-toggle" (click)="codOpen.set(!codOpen())" [attr.aria-expanded]="codOpen()">代收對帳</button>
       @if(releaseUI){<a class="admin-secondary-link admin-action-link" routerLink="/admin/payments">付款核對</a>}@else{<a class="admin-primary-link admin-action-create" routerLink="/admin/orders/add"
         ><span aria-hidden="true">＋</span> 新增訂單</a
       >}
     </div>
   </header>
   @if (batchOpen()) { <app-admin-logistics-batch (changed)="reloadAfterBatch()" (closed)="batchOpen.set(false)" /> }
+  @if (codOpen()) { <app-admin-cod-report (closed)="codOpen.set(false)" /> }
   <form class="order-filter-card" aria-label="訂單搜尋與篩選" (ngSubmit)="searchById()">
     <div class="order-filter-field">
       <label for="order-id-filter">訂單編號</label
@@ -37,6 +39,9 @@
         <option value="all">全部類型</option>
         <option value="cash">一般訂單</option>
         <option value="points_redemption">點數兌換訂單</option>
+        <option value="cod">超商取貨付款</option>
+        <option value="cod_awaiting">取貨付款・待取件</option>
+        <option value="cod_returned">取貨付款・已退回</option>
       </select>
     </div>
     <div class="order-filter-field">
@@ -359,7 +364,7 @@
       <p>會員回報匯款不代表已收款；填寫託運單號也不代表已交寄。</p>
     </details>
     <details>
-      <summary>貨到付款處理流程</summary>
+      <summary>貨到付款處理流程（舊版訂單）</summary>
       <p>訂單成立後先儲存配送資料並確認出貨，再依物流回報的收現 / 結算紀錄確認收款。</p>
       <p>顧客收貨不代表款項已結清。歷史訂單中未結清的貨到付款，仍可依原流程確認收款。</p>
     </details>
@@ -486,7 +491,7 @@
                   </div>
                 } @empty {
                   @if (!o.redemption) {
-                    <p class="muted">{{ o.payment_method === 'cash_on_delivery' ? '依物流回報的收現 / 結算紀錄人工確認，不需匯款回報。' : '尚無匯款回報紀錄；請依銀行實際入帳核對。' }}</p>
+                    <p class="muted">{{ o.payment_method === 'cash_on_delivery' ? (releaseUI ? '超商取貨付款：建立綠界物流單時代收訂單金額；買家取件後自動改為已付款，逾期未取退回會自動取消並回補庫存。' : '依物流回報的收現 / 結算紀錄人工確認，不需匯款回報。') : '尚無匯款回報紀錄；請依銀行實際入帳核對。' }}</p>
                   }
                 }
               </section>

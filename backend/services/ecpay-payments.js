@@ -407,7 +407,8 @@ function serialize(row, { admin = false } = {}) {
   };
   if (admin) Object.assign(out, {
     merchantTradeNo: row.merchant_trade_no, tradeNo: row.trade_no || null, paymentType: row.payment_type || null,
-    simulated: !!Number(row.simulated), applied: !!row.applied_at, needsReview: row.status === 'paid' && !row.applied_at,
+    simulated: !!Number(row.simulated), applied: !!row.applied_at, needsReview: row.status === 'paid' && !row.applied_at && !row.settled_note,
+    settled: row.settled_note ? { note: row.settled_note, at: isoOrNull(row.settled_at) } : null,
     rtnCode: row.rtn_code ?? null, rtnMsg: row.rtn_msg || null, queriedAt: isoOrNull(row.queried_at),
   });
   return out;
@@ -418,6 +419,7 @@ async function forOrder(c, orderId, { admin = false } = {}) {
   try {
     const id = validId(orderId), groupId = (await groupOf(c, id)) || '0';
     const [rows] = await c.query(`SELECT ${PAYMENT_COLUMNS} FROM ecpay_payments p WHERE ${COVERS} ORDER BY p.id DESC LIMIT 20`, [id, groupId]);
+    if (admin) await withSettlements(c, rows);
     return rows.map((r) => serialize(r, { admin }));
   } catch (e) { if (missingTable(e)) return []; throw e; }
 }
@@ -478,8 +480,45 @@ async function byId(c, id) {
   return row;
 }
 
+// ---------- paid but not put on an order (the admin settles it by hand) ----------
+// 070 ecpay_payment_settlements: what the admin did about a payment that came back paid for an order already cancelled
+// or paid another way. Without 070 nothing is settled yet and settling is refused.
+async function withSettlements(c, rows) {
+  const ids = rows.filter((r) => r.status === 'paid' && !r.applied_at).map((r) => String(r.id));
+  if (!ids.length) return rows;
+  try {
+    const [found] = await c.query(`SELECT CAST(payment_id AS CHAR) AS id,note${S.dateColumns('s', ['settled_at'])} FROM ecpay_payment_settlements s WHERE payment_id IN (${ids.map(() => '?').join(',')})`, ids);
+    const by = new Map(found.map((f) => [f.id, f]));
+    for (const r of rows) { const f = by.get(String(r.id)); if (f) Object.assign(r, { settled_note: f.note, settled_at: f.settled_at }); }
+  } catch (e) { if (!missingTable(e)) throw e; }
+  return rows;
+}
+/** Payments paid at ECPay but not on any order and not yet settled, oldest first (今日待辦 and 付款核對). */
+async function unapplied(c) {
+  let rows;
+  try { [rows] = await c.query(`SELECT ${PAYMENT_COLUMNS} FROM ecpay_payments p WHERE p.status='paid' AND p.applied_at IS NULL ORDER BY p.id LIMIT 100`); }
+  catch (e) { if (missingTable(e)) return []; throw e; }
+  await withSettlements(c, rows);
+  return rows.filter((r) => !r.settled_note).map((r) => ({ ...serialize(r, { admin: true }), orderId: String(r.order_id) }));
+}
+/** The admin writes down how a paid-but-unapplied payment was settled (e.g. refunded in ECPay's back office). */
+async function settle(c, actor, paymentId, note) {
+  const text = typeof note === 'string' ? note.trim() : '';
+  if (!text || text.length > 200) fail('ECPAY_SETTLE_NOTE', '請填寫處理方式（200 字以內），例如「已於綠界後台退刷」', 400);
+  if (!/^[1-9]\d{0,18}$/.test(String(paymentId))) fail('ECPAY_PAYMENT_NOT_FOUND', '找不到這筆線上付款', 404);
+  const [[row]] = await c.query(`SELECT ${PAYMENT_COLUMNS} FROM ecpay_payments p WHERE p.id=? FOR UPDATE`, [String(paymentId)]);
+  if (!row) fail('ECPAY_PAYMENT_NOT_FOUND', '找不到這筆線上付款', 404);
+  if (row.status !== 'paid' || row.applied_at) fail('ECPAY_SETTLE_NOT_NEEDED', '這筆付款已入帳到訂單，不需要人工處理', 409);
+  await withSettlements(c, [row]);
+  if (row.settled_note) fail('ECPAY_SETTLE_DONE', '這筆付款已登錄處理方式', 409);
+  try { await c.query('INSERT INTO ecpay_payment_settlements(payment_id,note,settled_by,settled_at) VALUES(?,?,?,UTC_TIMESTAMP(3))', [String(row.id), text, actor.id]); }
+  catch (e) { if (missingTable(e)) fail('ECPAY_SETTLE_UNAVAILABLE', '尚未套用 070，無法登錄處理方式', 503); throw e; }
+  await S.audit(c, actor, row.order_id, 'ecpay_payment_settled', { paymentId: String(row.id), tradeNo: row.trade_no || null, amount: Number(row.amount), note: text });
+  return serialize({ ...row, settled_note: text, settled_at: new Date().toISOString() }, { admin: true });
+}
+
 module.exports = {
   METHODS, METHOD_NAME, HOSTS, PAID, ATM_ISSUED, CVS_ISSUED, MIN_MINUTES, CREDIT_GRACE_MS,
   config, requireConfig, macValue, signed, verify, tradeNo, expiryOf, target, owned, start, apply, onPaid, paidRecorded,
-  queryTrade, noticeFromQuery, refresh, sweep, serialize, forOrder, latestOpen, assertNoOpenPayment, latestForOrders, byId,
+  queryTrade, noticeFromQuery, refresh, sweep, serialize, forOrder, latestOpen, assertNoOpenPayment, latestForOrders, byId, unapplied, settle, withSettlements,
 };

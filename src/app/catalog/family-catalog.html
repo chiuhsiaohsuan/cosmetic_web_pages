@@ -91,7 +91,7 @@
       <h2>無法載入商品</h2>
       <p>{{ error() }}</p>
       <div class="state-actions">
-        <button (click)="retry()">重新載入</button>
+        <button (click)="retry()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button>
         @if (search() || groupId() || categoryId() || tag()) { <button class="secondary" (click)="clear()">清除條件</button> }
       </div>
     </div>

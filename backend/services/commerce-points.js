@@ -57,16 +57,19 @@ async function activate(c,{lotId,userId},{now=new Date()}={}){
 }
 async function recover(c,{order,terms,refundId,actor,now=new Date()}){
  await R.lockAccount(c,order.user_id);
- await require('./points-hold-compatibility').assertLegacyWrite(c,order.user_id);
+ // A mall reservation (hold) blocks point writes; checked only before this refund actually changes points, so a
+ // refund with nothing to recover (e.g. before the order completed) is not held up by an unrelated redemption.
+ const guard=()=>require('./points-hold-compatibility').assertLegacyWrite(c,order.user_id);
  const [[lot]]=await c.query("SELECT CAST(l.id AS CHAR) AS id,l.points"+dateColumns('l',['effective_at','expires_at','voided_at'])+" FROM points_lots l WHERE user_id=? AND source_type='order_earn' AND source_ref=? FOR UPDATE",[order.user_id,String(order.id)]);
  if(!lot)return {recovered:0,debt:0}; // Refund before completion: future earn uses retained merchandise.
- if(lot.effective_at&&!lot.voided_at&&new Date(P.fromSql(lot.expires_at))<=now)await require('./points-lifecycle').expireLot(c,{lotId:String(lot.id),userId:order.user_id},{now});
+ if(lot.effective_at&&!lot.voided_at&&new Date(P.fromSql(lot.expires_at))<=now){await guard();await require('./points-lifecycle').expireLot(c,{lotId:String(lot.id),userId:order.user_id},{now});}
  const [[expired]]=await c.query("SELECT COALESCE(SUM(a.points),0) AS n FROM points_allocations a JOIN points_transactions t ON t.id=a.txn_id WHERE a.lot_id=? AND t.type='expire'",[lot.id]);
  const goodsPaidCents=M.parseMoneyToCents(String(terms.goods_paid)),refundedCents=M.parseMoneyToCents(String(terms.refunded_goods));
  if(refundedCents>goodsPaidCents)P.fail('POINTS_DATA_INVALID','商品退款金額超過實付金額',503);
  const retained=orderPoints(order,goodsPaidCents-refundedCents);
  const target=Math.max(0,number(lot.points)-retained-number(expired.n));
  const need=Math.max(0,target-number(terms.points_recovered));if(!need)return {recovered:0,debt:0};
+ await guard();
  const account=await totals(c,order.user_id);let pending=0,available=0,debt=0,allocations=[];
  if(!lot.effective_at){
   const [[used]]=await c.query('SELECT COALESCE(SUM(points),0) AS n FROM points_allocations WHERE lot_id=?',[lot.id]);

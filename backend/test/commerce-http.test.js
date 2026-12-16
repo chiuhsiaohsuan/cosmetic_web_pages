@@ -34,6 +34,8 @@ function fixture({enableRules=false}={}){
   if(sql.startsWith('SELECT CAST(ri.refund_id AS CHAR) AS refund_id'))return [[{refund_id:'7',order_item_id:'8',quantity:1,goods_amount:'40.00',product_name_snapshot:'Synthetic item'}]];
   if(sql.startsWith('SELECT o.id')||sql.startsWith('SELECT p.id,p.name'))return [[]];
   if(sql.includes('FROM payment_method_settings'))return [state.paymentSettings||[]];
+  if(sql.includes('FROM ecpay_card_refunds'))return [state.cardRefunds||[]];
+  if(sql.includes('FROM commerce_refund_accounts'))return [state.refundAccounts||[]];
   throw Error('Unexpected API SQL: '+sql);
  },beginTransaction:async()=>{snapshot=structuredClone(state);},commit:async()=>{snapshot=null;if(hooks.failCommit){hooks.failCommit=false;throw Error('lost acknowledgement');}},rollback:async()=>{if(snapshot){Object.assign(state,snapshot);snapshot=null;}},release(){},destroy(){}};
  const verifyToken=createVerifyToken({database:{query(_sql,ids,cb){cb(null,[{role:Number(ids[0])===2?'admin':'member',status:'active',is_deleted:0,auth_version:0}]);}},enabled:()=>true,secret:()=>env.JWT_SECRET});
@@ -66,8 +68,13 @@ test('admin refund queue includes the exact refunded order-item quantities and s
  const f=fixture(),response=await request(f.app,'/api/commerce/admin/refunds',{headers:f.headers(2)});
  assert.equal(response.status,200);
  assert.deepEqual(response.body.items[0].items,[{refund_id:'7',order_item_id:'8',quantity:1,goods_amount:'40.00',product_name_snapshot:'Synthetic item'}]);
+ assert.equal(response.body.cardRefund,false,'線上刷退 off without ECPAY_CARD_REFUND_ENABLED');assert.equal(response.body.items[0].card_refund,null);
  const lines=f.sqls.find(query=>query.sql.startsWith('SELECT CAST(ri.refund_id AS CHAR) AS refund_id'));
  assert.deepEqual(lines.args,['7']);
+ assert.equal(response.body.items[0].refund_account,null);
+ f.state.refundAccounts=[{refund_id:'7',bank_code:'812',branch:null,account_no:'012345678901',account_name:'王小明'}];
+ const withAccount=await request(f.app,'/api/commerce/admin/refunds',{headers:f.headers(2)});
+ assert.deepEqual(withAccount.body.items[0].refund_account,{bankCode:'812',branch:null,accountNo:'012345678901',accountName:'王小明'},'退款帳戶 the member gave (070)');
 });
 test('owned order detail exposes refunded item quantities and exact item refund rows',async()=>{
  const f=fixture(),response=await request(f.app,'/api/commerce/orders/30',{headers:f.headers()});

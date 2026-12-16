@@ -37,7 +37,7 @@ describe('checkout: 超商取貨付款 and the 銀行轉帳 switch', () => {
     });
     http = TestBed.inject(HttpTestingController);
   });
-  function open(cap: Record<string, unknown>, methods: object = { enabled: false, methods: [], bankTransfer: true }, delivery = 'seven') {
+  function open(cap: Record<string, unknown>, methods: object = { enabled: false, methods: [], bankTransfer: true }, delivery = 'seven', eligibility: object = { blocked: false }) {
     fixture = TestBed.createComponent(SkuOrderPreview);
     c = fixture.componentInstance;
     fixture.componentRef.setInput('deliveryCode', delivery);
@@ -45,8 +45,15 @@ describe('checkout: 超商取貨付款 and the 銀行轉帳 switch', () => {
     http.match((r) => r.url.endsWith('/ecpay/methods')).forEach((r) => r.flush(methods));
     http.expectOne((r) => r.url.endsWith('/orders/capabilities'))
       .flush({ checkoutEnabled: true, serviceCheckoutEnabled: false, paymentMethods: ['bank_transfer', 'cash_on_delivery'], bankTransfer: true, codMax: 20000, ...cap });
+    http.match((r) => r.url.endsWith('/orders/cod-eligibility')).forEach((r) => r.flush(eligibility));
     fixture.detectChanges();
   }
+
+  it('棄單控管: a member with returned parcels is not offered 超商取貨付款 and sees why', () => {
+    open({}, undefined, 'seven', { blocked: true, reason: '您有多筆訂單逾期未取件，目前無法使用' });
+    expect(values()).toEqual(['bank_transfer']);
+    expect(fixture.nativeElement.textContent).toContain('超商取貨付款：您有多筆訂單逾期未取件，目前無法使用');
+  });
   const values = () => c.options().map((o) => o.value);
 
   it('offers 超商取貨付款 after the other methods for a 綠界 pickup store', async () => {
@@ -56,6 +63,21 @@ describe('checkout: 超商取貨付款 and the 銀行轉帳 switch', () => {
     expect(c.options()[1].label).toBe('超商取貨付款');
     c.paymentMethod = 'cash_on_delivery'; c.picked = true; fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('取件時在超商門市付款');
+  });
+
+  it('ways to pay are option cards with a short note; choosing one is remembered', async () => {
+    open({});
+    await fixture.whenStable();
+    const cards = () => [...fixture.nativeElement.querySelectorAll('.pay-option')] as HTMLElement[];
+    expect(cards().map((x) => x.textContent!.replace(/\s+/g, ''))).toEqual(['銀行轉帳下單後匯款並回報，確認收款後出貨', '超商取貨付款取件時在超商門市付款']);
+    expect(fixture.nativeElement.querySelector('fieldset.pay-options legend').textContent).toBe('付款方式');
+    expect(cards()[0].classList).toContain('on');
+    (cards()[1].querySelector('input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(c.paymentMethod).toBe('cash_on_delivery');
+    expect(c.picked).toBe(true);
+    expect(cards()[1].classList).toContain('on');
+    expect((cards()[1].querySelector('input') as HTMLInputElement).checked).toBe(true);
   });
 
   it('not for home delivery, a store shipped by hand, treatments or points items in the cart, or over NT$ 20,000', () => {

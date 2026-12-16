@@ -11,7 +11,7 @@ interface BindingStatus { available: boolean; linked: boolean; synthetic_fixture
     @if(loading()) { <p role="status">讀取 LINE 設定中…</p> }
     @if(busy()) { <p role="status">LINE 綁定或設定處理中，請勿重複操作。</p> }
     @if(message()) { <p role="status">{{ message() }}</p> }
-    @if(error()) { <p class="error" role="alert">{{ error() }}</p><button type="button" (click)="load()" [disabled]="busy()">重新讀取</button> }
+    @if(error()) { <p class="error" role="alert">{{ error() }}</p><button type="button" (click)="load()" [disabled]="busy()" class="refresh-btn" aria-label="重新讀取" title="重新讀取">↻</button> }
     @if(status(); as s) {
       @if(!s.available) { <p>{{ s.linked ? '目前暫不開放新增 LINE 綁定，既有綁定仍保留。' : 'LINE 綁定尚未開放。' }}</p> }
       @if(s.sender_mode === 'mock') { <p class="notice">目前出貨通知為模擬模式，不會發送真實 LINE 訊息；LINE 綁定仍需本人授權。</p> }

@@ -9,7 +9,7 @@
 //   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
 //   node tools/rehearsal/rehearsal.cjs ecpay-on               綠界物流 on ECPay's public stage merchant (applies 061 if missing)
-//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066 / 067 / 068 if missing)
+//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066 / 067 / 068 / 069 / 070 if missing)
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
 //   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
@@ -285,9 +285,27 @@ async function ecpayPayOn() {
     docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
     console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
   }
+  const cardRefunds = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='ecpay_card_refunds'\"").stdout.trim();
+  if (cardRefunds !== '1') {
+    step('Apply 069-ecpay-card-refunds.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '069-ecpay-card-refunds.sql'), `${NAME.db}:/tmp/069-ecpay-card-refunds.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/069-ecpay-card-refunds.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
+    console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
+  }
+  const followups = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='commerce_refund_accounts'\"").stdout.trim();
+  if (followups !== '1') {
+    step('Apply 070-manual-followups.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '070-manual-followups.sql'), `${NAME.db}:/tmp/070-manual-followups.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/070-manual-followups.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
+    console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
+  }
   // ECPay's published 金流 test merchant (developers.ecpay.com.tw 測試介接資訊); not a secret.
   const values = { ECPAY_PAYMENT_ENABLED: 'true', ECPAY_PAYMENT_ENV: 'stage', ECPAY_PAYMENT_MERCHANT_ID: '3002607',
-    ECPAY_PAYMENT_HASH_KEY: 'pwFHCqoQZGmho4w6', ECPAY_PAYMENT_HASH_IV: 'EkRm7iFT261dpevs', ECPAY_PAYMENT_API_BASE: 'http://localhost:' + PORT.web };
+    ECPAY_PAYMENT_HASH_KEY: 'pwFHCqoQZGmho4w6', ECPAY_PAYMENT_HASH_IV: 'EkRm7iFT261dpevs', ECPAY_PAYMENT_API_BASE: 'http://localhost:' + PORT.web,
+    // 線上刷退 shows in 退款審核 and is sent to ECPay's stage server (test-card payments only).
+    ECPAY_CARD_REFUND_ENABLED: 'true' };
   const current = asApp('cat ' + ENV_FILE).stdout.split('\n').filter((l) => l && !Object.keys(values).some((k) => l.startsWith(k + '=')));
   asApp('cat > ' + ENV_FILE + '.new && chmod 600 ' + ENV_FILE + '.new && mv ' + ENV_FILE + '.new ' + ENV_FILE,
     { input: [...current, ...Object.entries(values).map(([k, v]) => k + '=' + v)].join('\n') + '\n' });

@@ -411,10 +411,10 @@ test('超商取貨付款: off unless switched on in 付款方式 with 綠界物�
 test('超商取貨付款: a returned parcel cancels and restocks (systemReturn); a booked parcel blocks the member', async () => {
   const sys = (c, id, key = 'cod-return-key-0001') =>
     R.cancel(c, '1000', id, { reason: '超商取貨付款未取件，包裹已退回' }, { key, systemReturn: true, notificationEnv: env });
-  // Not a cash-on-delivery order, or not shipped: refused.
+  // Not a cash-on-delivery order, or already completed: refused.
   let f = fixture(), o = await create(f, await input(f));
   await assert.rejects(tx(f, (c) => sys(c, o.orderId)), { code: 'SKU_CANCEL_NOT_APPROVED' });
-  f.state.orders[0].payment_method = 'cash_on_delivery'; f.state.orders[0].order_status = '已成立';
+  f.state.orders[0].payment_method = 'cash_on_delivery'; f.state.orders[0].order_status = '已完成';
   await assert.rejects(tx(f, (c) => sys(c, o.orderId, 'cod-return-key-0002')), { code: 'SKU_CANCEL_NOT_APPROVED' });
   // Shipped and returned: cancelled, stock back, the member told; a repeat is a replay.
   f.state.orders[0].order_status = '已出貨';
@@ -429,4 +429,12 @@ test('超商取貨付款: a returned parcel cancels and restocks (systemReturn);
   await assert.rejects(tx(f, (c) => R.cancel(c, '1000', o.orderId, { reason: '不要了' }, { key: 'cancel-order-key-0001', notificationEnv: env })), /包裹已建立物流單/);
   f.state.logistics = {};
   assert.equal((await tx(f, (c) => R.cancel(c, '1000', o.orderId, { reason: '不要了' }, { key: 'cancel-order-key-0002', notificationEnv: env }))).cancelled, true);
+});
+test('棄單控管: cod-eligibility tells a member with returned parcels why 超商取貨付款 is not offered', async (t) => {
+  const a = await http(t);
+  assert.deepEqual(await (await a.call('/orders/cod-eligibility')).json(), { blocked: false });
+  const PS = require('../services/payment-settings');
+  for (let i = 0; i < PS.COD_RETURN_LIMIT; i++)
+    a.f.state.orders.push({ id: 900 + i, user_id: '1000', payment_method: 'cash_on_delivery', order_status: '已取消', cancel_reason: PS.COD_RETURN_REASON, receiver_phone: '', receiver_email: '' });
+  assert.deepEqual(await (await a.call('/orders/cod-eligibility')).json(), { blocked: true, reason: PS.COD_BLOCKED_REASON });
 });

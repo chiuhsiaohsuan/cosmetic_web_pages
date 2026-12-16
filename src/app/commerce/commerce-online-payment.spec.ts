@@ -49,7 +49,7 @@ describe('online payment on the order page (綠界金流)', () => {
     const start = vi.spyOn(TestBed.inject(EcpayPaymentApi), 'start').mockResolvedValue();
     el.querySelector<HTMLButtonElement>('.pay-online-actions button')!.click();
     await f.whenStable();
-    expect(start).toHaveBeenCalledWith('41', 'Credit');
+    expect(start).toHaveBeenCalledWith('41', 'Credit', expect.any(Function));
   });
 
   it('a grouped (合併付款) order is paid online for the whole group; an order waiting for review is not', async () => {
@@ -142,6 +142,18 @@ describe('online payment on the order page (綠界金流)', () => {
     expect(c.error()).toBe('付款期限將至，請改用信用卡付款');
     expect(c.busy()).toBe(false);
     expect(c.notice()).toBe('');
+  });
+
+  it('a notice shows once: in the open order, not again on the page behind it', async () => {
+    const f = await page(), c = f.componentInstance;
+    c.notice.set('尚未前往付款頁面，請再按一次付款');
+    f.detectChanges();
+    const shown = () => [...f.nativeElement.querySelectorAll('[role=status]')].filter((p: Element) => p.textContent!.includes('尚未前往付款頁面'));
+    expect(shown().length).toBe(1);
+    c.selected.set(unpaid());
+    f.detectChanges();
+    expect(shown().length).toBe(1);
+    expect(shown()[0].classList.contains('dialog-notice')).toBe(true);
   });
 
   it('has a message for every way back from ECPay', () => {

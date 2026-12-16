@@ -259,10 +259,62 @@ async function printForm(pool, orderId, { env = process.env } = {}) {
 async function followCollection(c, o, kind, statusAt) {
   if (o.payment_method !== 'cash_on_delivery' || o.payment_status !== '未付款') return null;
   if (kind === 'delivered') return (await require('./commerce-orders').markCollected(c, o.id, statusAt)) ? 'collected' : null;
-  if (kind !== 'returned' || o.order_status !== '已出貨' || !o.user_id) return null;
-  await require('./sku-orders').cancel(c, String(o.user_id), String(o.id), { reason: '超商取貨付款未取件，包裹已退回' },
+  // 已成立 too: the drop-off notice may never have arrived, but a returned parcel was certainly sent.
+  if (kind !== 'returned' || !['已成立', '已出貨'].includes(o.order_status) || !o.user_id) return null;
+  await require('./sku-orders').cancel(c, String(o.user_id), String(o.id), { reason: require('./payment-settings').COD_RETURN_REASON },
     { key: 'cod-parcel-returned-order-' + o.id, systemReturn: true, notificationEnv: { COMMERCE_RELEASE_ENABLED: 'true', IN_APP_NOTIFICATIONS_ENABLED: 'true' } });
   return 'cancelled';
+}
+
+/**
+ * 代收對帳 (admin): 超商取貨付款 orders paid at pickup between two Taipei dates (inclusive, at most 92 days), with the
+ * 綠界 logistics number to match ECPay's payout statement. paid_at is the pickup time ECPay reported (UTC).
+ */
+async function codCollections(pool, { from, to } = {}) {
+  const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00Z')) ? v : fail('請選擇正確的日期（YYYY-MM-DD）'));
+  const start = new Date(Date.parse(day(from) + 'T00:00:00+08:00')), end = new Date(Date.parse(day(to) + 'T00:00:00+08:00') + 86400e3);
+  if (end <= start) fail('結束日期須在開始日期之後');
+  if (end - start > 92 * 86400e3) fail('一次最多查詢 92 天');
+  const sql = (d) => d.toISOString().slice(0, 23).replace('T', ' ');
+  const [rows] = await pool.query(`SELECT CAST(o.id AS CHAR) AS orderId,o.receiver_name AS receiverName,o.total_amount AS amount,
+DATE_FORMAT(o.paid_at,'%Y-%m-%dT%H:%i:%s.000Z') AS collectedAt,l.subtype,l.logistics_id AS logisticsId,l.store_name AS storeName,
+CONCAT(COALESCE(l.cvs_payment_no,''),COALESCE(l.cvs_validation_no,'')) AS trackingNumber
+FROM orders o LEFT JOIN order_logistics l ON l.order_id=o.id
+WHERE o.payment_method='cash_on_delivery' AND o.payment_status='已付款' AND o.paid_at>=? AND o.paid_at<? ORDER BY o.paid_at,o.id LIMIT 2000`, [sql(start), sql(end)]);
+  const items = rows.map((r) => ({ ...r, amount: Math.round(Number(r.amount)), carrier: E.CARRIER[r.subtype]?.name ?? null }));
+  return { from, to, count: items.length, total: items.reduce((s, r) => s + r.amount, 0), items };
+}
+
+/**
+ * 代收對帳 checked against ECPay: each collected parcel of the period is asked about (QueryLogisticsTradeInfo V5, one
+ * at a time, at most RECONCILE_MAX), comparing ECPay's CollectionAmount with the order total and reporting what ECPay
+ * paid out (CollectionAllocateDate / CollectionAllocateAmount, fee CollectionChargeFee). ECPay has no statement API for
+ * logistics collections (developers.ecpay.com.tw 7418, read 2026-12-16): an allocation of 0 with no date = not paid out yet.
+ * Read only: nothing in the database changes.
+ */
+const RECONCILE_MAX = 60;
+async function codReconcile(pool, query = {}, { env = process.env, fetchImpl, now = Date.now } = {}) {
+  const cfg = E.requireConfig(env);
+  const report = await codCollections(pool, query);
+  const int = (v) => (v === undefined || v === '' ? null : Number(v));
+  const items = [];
+  for (const r of report.items.slice(0, RECONCILE_MAX)) {
+    const base = { orderId: r.orderId, amount: r.amount, collectionAmount: null, allocateAmount: null, allocateDate: null, chargeFee: null };
+    if (!r.logisticsId) { items.push({ ...base, state: 'missing' }); continue; }
+    try {
+      const { code, fields } = await E.queryParcel(cfg, { logisticsId: r.logisticsId }, { fetchImpl, now: now() });
+      if (code === null) { items.push({ ...base, state: 'missing' }); continue; }
+      const got = { collectionAmount: int(fields.CollectionAmount), allocateAmount: int(fields.CollectionAllocateAmount),
+        allocateDate: fields.CollectionAllocateDate ? String(fields.CollectionAllocateDate).replace(/\//g, '-') : null, chargeFee: int(fields.CollectionChargeFee) };
+      const state = got.collectionAmount !== r.amount ? 'mismatch' : got.allocateDate ? 'allocated' : 'pending';
+      items.push({ ...base, ...got, state });
+    } catch (e) { items.push({ ...base, state: 'error', message: e.status ? String(e.message).slice(0, 120) : '無法連線綠界' }); }
+  }
+  const sum = (k, f = () => true) => items.filter(f).reduce((s, i) => s + (i[k] || 0), 0);
+  const count = (state) => items.filter((i) => i.state === state).length;
+  return { from: report.from, to: report.to, checked: items.length, skipped: Math.max(0, report.items.length - RECONCILE_MAX),
+    counts: { allocated: count('allocated'), pending: count('pending'), mismatch: count('mismatch'), missing: count('missing'), error: count('error') },
+    allocated: sum('allocateAmount', (i) => i.state === 'allocated'), fees: sum('chargeFee', (i) => i.state === 'allocated'), items };
 }
 
 // ---------- status ----------
@@ -304,7 +356,10 @@ async function applyStatus(c, r, { code, message, statusAt, source }) {
   }
   // Before the parcel is handed over (e.g. 訂單建立失敗, the store closed) only the logistics status changes: the
   // admin books again. Once dispatched, the shipment follows ECPay.
-  if (!s.shipped_at) return { applied: true, kind };
+  if (!s.shipped_at) {
+    const collection = await followCollection(c, o, kind, statusAt);
+    return { applied: true, kind, ...(collection ? { collection } : {}) };
+  }
   if (kind === 'shipped') { await followLinked(c, o, null, statusAt); return { applied: true, kind }; }
   const status = E.SHIPMENT_STATUS[kind];
   {
@@ -341,6 +396,8 @@ async function refresh(pool, orderId, { env = process.env, fetchImpl } = {}) {
   const r0 = await row(pool, orderId);
   if (!r0?.logistics_id) fail('請先建立物流單', 409, 'LOGISTICS_NOT_BOOKED');
   const { code } = await E.queryParcel(cfg, { logisticsId: r0.logistics_id }, { fetchImpl });
+  // ECPay has no such parcel (e.g. booked on the test site): keep the last status rather than record "no status".
+  if (code === null) fail('綠界查無這張物流單（可能是在測試環境建立的），物流狀態維持不變', 404, 'LOGISTICS_NOT_FOUND');
   return transaction(pool, async (c) => {
     const r = await row(c, orderId, { lock: true });
     if (r.logistics_id !== r0.logistics_id) fail('物流單已變更，請重新整理', 409, 'LOGISTICS_VERSION_CONFLICT');
@@ -503,5 +560,5 @@ ORDER BY status_at LIMIT 200`, [staleHours]);
   return result;
 }
 
-module.exports = { recordAtCheckout, row, view, book, printForm, applyStatus, notify, refresh, defaultDistance, trackingNumber,
+module.exports = { codCollections, codReconcile, RECONCILE_MAX, recordAtCheckout, row, view, book, printForm, applyStatus, notify, refresh, defaultDistance, trackingNumber,
   needsNewStore, changeStore, pending, bookMany, printMany, refreshStale };

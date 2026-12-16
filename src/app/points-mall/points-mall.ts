@@ -128,7 +128,7 @@ function imageUrl(item: MallItem) {
         }
       } @else if (failed()) {
         <p role="alert" class="error">{{ failed() }}</p>
-        <button type="button" class="btn" (click)="load()">重新載入</button>
+        <button type="button" class="refresh-btn btn" (click)="load()" aria-label="重新載入" title="重新載入">↻</button>
       } @else {
         <p role="status">正在載入商品…</p>
       }

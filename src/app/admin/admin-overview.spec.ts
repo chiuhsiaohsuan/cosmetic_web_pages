@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AdminOverview } from './admin-overview';
+import { AdminTodos } from './admin-todos';
 import { CommerceAdminApi } from './commerce/commerce-admin-api';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 
@@ -19,7 +20,7 @@ describe('admin overview to-do counts', () => {
           { kind: 'physical', order_status: '已成立', payment_status: '已付款' },
           { kind: 'service', order_status: '已成立', payment_status: '已付款' },
         ],
-        refunds: async () => [{ status: 'requested' }, { status: 'approved' }],
+        refunds: async () => [{ status: 'requested' }, { status: 'approved' }, { status: 'requested', card_refund: { status: 'sending' } }],
         ...(health ? { health: async () => health } : {}),
       } },
       { provide: PointsMallCheckoutApi, useValue: { list: () => (mallFails ? throwError(() => new Error('x')) : of({ data: [{}, {}, {}] })) } },
@@ -33,12 +34,15 @@ describe('admin overview to-do counts', () => {
     await flush();
     h.expectOne((r) => r.url.endsWith('/admin/reviews') && r.params.get('status') === 'pending').flush({ counts: { pending: 2, approved: 9, rejected: 0, hidden: 0 }, page: 1, pages: 1, items: [] });
     h.expectOne((r) => r.url.endsWith('/booking/capabilities')).flush({ enabled: true, requestsEnabled: true });
+    h.expectOne((r) => r.url.endsWith('/ecpay/admin/unapplied')).flush({ items: [{}, {}] });
     await flush();
     h.expectOne((r) => r.url.endsWith('/booking/requests')).flush({ items: [{ status: 'pending' }, { status: 'confirmed' }] });
     await flush(); f.detectChanges();
     const counts = Object.fromEntries(f.componentInstance.todos().map((t) => [t.key, t.count]));
-    expect(counts).toEqual({ payments: 1, shipping: 1, mall: 3, refunds: 1, bookings: 1, reviews: 2 });
-    expect(f.nativeElement.querySelectorAll('.todo-card.has-work').length).toBe(6);
+    expect(counts).toEqual({ payments: 1, shipping: 1, mall: 3, refunds: 2, bookings: 1, reviews: 2, online: 2, cardRefunds: 1 });
+    expect(f.nativeElement.querySelectorAll('.todo-card.has-work').length).toBe(8);
+    // 付款核對 carries both the reported transfer and the unapplied online payments; 退款 both of its own.
+    expect(TestBed.inject(AdminTodos).byPath().get('/admin/payments')).toBe(3);
   });
 
   it('shows a dash for a count it cannot read and hides bookings when booking requests are off', async () => {
@@ -53,6 +57,10 @@ describe('admin overview to-do counts', () => {
     await flush();
     expect(Object.fromEntries(f.componentInstance.todos().map((t) => [t.key, t.count]))['reviews']).toBe('—');
     expect('bookings' in counts).toBe(false);
+    // The exceptions are listed only while there is one.
+    h.expectOne((r) => r.url.endsWith('/ecpay/admin/unapplied')).flush({ items: [] });
+    await flush();
+    expect(f.componentInstance.todos().map((t) => t.key)).not.toContain('online');
   });
 
   it('shows 系統狀態需要處理 when the background worker stopped or the LINE quota is nearly used, and nothing when fine', async () => {

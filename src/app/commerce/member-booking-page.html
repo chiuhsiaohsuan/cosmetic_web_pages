@@ -53,9 +53,7 @@
       @if (refreshRequired()) {
         <p>已暫停申請與取消操作。請重新載入資料，不要重送已完成的申請。</p>
       }
-      <button type="button" class="text-button" (click)="load()" [disabled]="busy()">
-        重新載入資料 <span aria-hidden="true">↻</span>
-      </button>
+      <button type="button" class="text-button refresh-btn" (click)="load()" [disabled]="busy()" aria-label="重新載入資料" title="重新載入資料">↻</button>
     </section>
   }
   @if (notice()) {
@@ -127,7 +125,7 @@
     @if(treatmentsMode && screen()==='overview' && dataLoaded() && !refreshRequired()){
       <section class="treatment-hub" aria-label="已購療程">
         @if(nextTreatment();as next){<div class="next-visit"><p class="eyebrow">YOUR NEXT VISIT</p><h2>下一次療程</h2><p class="next-date">{{next.starts_at | date:'M 月 d 日 HH:mm':'+0800'}}</p><p>預約已確認，期待您的到訪。</p><button type="button" class="secondary-button" (click)="openTreatment(next)" [disabled]="busy()||unknown()">查看安排 →</button></div>}
-        <div class="section-heading"><h2>進行中的療程</h2><button type="button" class="text-button" (click)="load()" [disabled]="busy()||unknown()">更新狀態 ↻</button></div>
+        <div class="section-heading"><h2>進行中的療程</h2><button type="button" class="text-button refresh-btn" (click)="load()" [disabled]="busy()||unknown()" aria-label="更新狀態" title="更新狀態">↻</button></div>
         @for(o of activeTreatments();track o.order_id){
           <article class="request-card"><div class="request-top"><h3>{{treatmentName(o)}}</h3><span class="status-badge">{{treatmentState(o)==='available'?'可預約':treatmentState(o)==='pending'?'待確認':treatmentState(o)==='scheduled'?'已預約':treatmentState(o)==='completed'?'已完成':'待客服確認'}}</span></div>
             <p>購買訂單 #{{o.order_id}} · 已核對收款</p>
@@ -296,11 +294,10 @@
             </div>
             <button
               type="button"
-              class="refresh-button"
+              class="refresh-button refresh-btn"
               (click)="load()"
               [disabled]="busy() || unknown()"
-            >
-              <span aria-hidden="true">↻</span> 更新進度
+            aria-label="更新進度" title="更新進度">↻
             </button>
           </div>
           <div class="history-filters" role="group" aria-label="依申請狀態篩選">

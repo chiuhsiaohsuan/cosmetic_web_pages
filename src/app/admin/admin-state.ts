@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 
 /** Shared presentation only; data loading and permissions stay with each page. */
 @Component({
@@ -19,7 +19,11 @@ import { Component, input, output } from '@angular/core';
       <h3>{{ title() }}</h3>
       <p>{{ detail() }}</p>
       @if (action()) {
-        <button type="button" class="secondary" (click)="activate.emit()">{{ action() }}</button>
+        @if (isReload()) {
+          <button type="button" class="secondary refresh-btn" (click)="activate.emit()" [attr.aria-label]="action()" [title]="action()">↻</button>
+        } @else {
+          <button type="button" class="secondary" (click)="activate.emit()">{{ action() }}</button>
+        }
       }
     </div>
   `,
@@ -30,6 +34,8 @@ export class AdminState {
   detail = input('');
   action = input('');
   activate = output<void>();
+  /** Reload-type actions show only ↻ (site-wide, 2026-12-16); the words stay as its accessible name. */
+  isReload = computed(() => /^(重新|更新)/.test(this.action()));
 }
 
 export function adminReadError(error: { status?: number }, label: string): string {

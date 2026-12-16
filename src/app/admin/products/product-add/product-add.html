@@ -9,7 +9,7 @@
   </button>
 </header>
 @if (loading()) { <p class="form-section" role="status">商品資料載入中…</p> }
-@else if (loadError()) { <div class="form-section" role="alert"><p>{{loadError()}}</p><button type="button" class="secondary" (click)="reload()">重新載入</button></div> }
+@else if (loadError()) { <div class="form-section" role="alert"><p>{{loadError()}}</p><button type="button" class="refresh-btn secondary" (click)="reload()" aria-label="重新載入" title="重新載入">↻</button></div> }
 @else {
 @if (businessDemo || rows().length > 1) {
   <p class="demo-notice">隔離 Demo / 合成資料 · 規格預覽不會建立正式商品。</p>
@@ -336,7 +336,7 @@
   </fieldset>
   @if (contentError()) {
     <p class="feedback error" role="alert">{{ contentError() }}</p>
-    @if(isEdit){<button type="button" class="secondary" (click)="reload()" [disabled]="submitting()">重新載入商品（捨棄修改）</button>}
+    @if(isEdit){<button type="button" class="refresh-btn secondary" (click)="reload()" [disabled]="submitting()" aria-label="重新載入商品（捨棄修改）" title="重新載入商品（捨棄修改）">↻</button>}
   }
   @if (message()) {
     <p class="feedback" role="status">{{ message() }}</p>

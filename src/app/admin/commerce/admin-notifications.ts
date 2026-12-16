@@ -26,7 +26,7 @@ const blank = (): NotificationFilter => ({ member: '', order: '', kind: '', from
   template: `
     <section class="admin-workspace commerce-admin">
       <header class="page-header"><div><h1>通知紀錄</h1></div>
-        <button type="button" class="secondary admin-action-refresh" (click)="load()" [disabled]="loading()">重新整理</button></header>
+        <button type="button" class="refresh-btn secondary admin-action-refresh" (click)="load()" [disabled]="loading()" aria-label="重新整理" title="重新整理">↻</button></header>
       @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
       <form class="note-filters" (ngSubmit)="search()" aria-label="篩選通知紀錄">
         <label>會員<input name="member" [(ngModel)]="draft.member" maxlength="254" placeholder="Email 或會員編號" /></label>

@@ -7,7 +7,7 @@ import { ProductReviewsApi } from '../services/product-reviews';
 import { environment } from '../../enviroments/enviroment';
 
 /** One to-do: count is null while loading, '—' when it could not be read. */
-export interface Todo { key: string; label: string; path: string; count: number | null | '—'; hint: string; }
+export interface Todo { key: string; label: string; path: string; count: number | null | '—'; hint: string; /** Shown only while above zero (exceptions). */ onlyWhenAny?: boolean; }
 
 const TODOS: Todo[] = [
   { key: 'payments', label: '待核對匯款', path: '/admin/payments', count: null, hint: '會員已回報，等待核對入帳' },
@@ -16,6 +16,8 @@ const TODOS: Todo[] = [
   { key: 'refunds', label: '待審核退款', path: '/admin/refunds', count: null, hint: '會員申請退款' },
   { key: 'bookings', label: '預約申請', path: '/admin/service-schedule', count: null, hint: '等待確認的療程預約' },
   { key: 'reviews', label: '待審核評論', path: '/admin/reviews', count: null, hint: '會員評論的文字，等待審核後刊登' },
+  { key: 'online', label: '線上付款待處理', path: '/admin/payments', count: null, hint: '已付款但未入帳到訂單，需人工退款', onlyWhenAny: true },
+  { key: 'cardRefunds', label: '刷退結果待確認', path: '/admin/refunds', count: null, hint: '未收到綠界回覆，請到綠界後台確認', onlyWhenAny: true },
 ];
 /** Counts are read again at most once a minute (on opening a page), so moving around 後台 stays light. */
 export const TODO_REFRESH_MS = 60_000;
@@ -30,14 +32,17 @@ export class AdminTodos {
   // Resolved only when counting, so a missing points service affects that one count.
   private readonly injector = inject(Injector);
   private readonly http = inject(HttpClient);
-  readonly todos = signal<Todo[]>(TODOS.map((t) => ({ ...t })));
+  /** Every to-do with its count (the sidebar numbers); `todos` is what 今日待辦 lists. */
+  readonly all = signal<Todo[]>(TODOS.map((t) => ({ ...t })));
+  /** What 今日待辦 lists: the exceptions only while there is one. */
+  readonly todos = computed(() => this.all().filter((t) => !t.onlyWhenAny || (typeof t.count === 'number' && t.count > 0)));
   private lastRun = 0;
   private running: Promise<void> | null = null;
 
   /** Waiting work per page path (only real numbers above zero). */
   readonly byPath = computed(() => {
     const m = new Map<string, number>();
-    for (const t of this.todos()) if (typeof t.count === 'number' && t.count > 0) m.set(t.path, t.count);
+    for (const t of this.all()) if (typeof t.count === 'number' && t.count > 0) m.set(t.path, (m.get(t.path) ?? 0) + t.count);
     return m;
   });
 
@@ -51,23 +56,29 @@ export class AdminTodos {
   }
 
   private async count() {
-    const set = (key: string, count: number | '—') => this.todos.update((list) => list.map((t) => (t.key === key ? { ...t, count } : t)));
+    const set = (key: string, count: number | '—') => this.all.update((list) => list.map((t) => (t.key === key ? { ...t, count } : t)));
     const read = async (key: string, job: () => Promise<number>) => { try { set(key, await job()); } catch { set(key, '—'); } };
     const api = environment.apiUrl + '/commerce';
     const orders = Promise.resolve().then(() => this.commerce.orders());
     orders.catch(() => undefined);
+    const refunds = Promise.resolve().then(() => this.commerce.refunds());
+    refunds.catch(() => undefined);
     await Promise.all([
       // One 合併付款 group is one transfer to check, however many orders it covers.
       read('payments', async () => new Set((await orders).filter((o) => o.order_status === '待付款' && o.payment_status !== '已付款' && !!o.reported_at)
         .map((o) => (o.payment_group ? 'g' + o.payment_group.groupId : String(o.order_id)))).size),
       read('shipping', async () => (await orders).filter((o) => o.kind === 'physical' && o.order_status === '已成立' && o.payment_status === '已付款').length),
       read('mall', async () => (await firstValueFrom(this.injector.get(PointsMallCheckoutApi).list(true, 'awaiting_dispatch').pipe(timeout(15000)))).data.length),
-      read('refunds', async () => (await this.commerce.refunds()).filter((r) => r.status === 'requested').length),
+      read('refunds', async () => (await refunds).filter((r) => r.status === 'requested').length),
+      // 刷退 sent but ECPay never answered: the admin checks ECPay's back office, then settles the refund by hand.
+      read('cardRefunds', async () => (await refunds).filter((r) => r.status === 'requested' && r.card_refund?.status === 'sending').length),
+      // Paid at 綠界 but not on any order (cancelled meanwhile): refund it, then write down what was done (付款核對).
+      read('online', async () => (await firstValueFrom(this.http.get<{ items: unknown[] }>(api + '/ecpay/admin/unapplied').pipe(timeout(15000)))).items.length),
       read('reviews', async () => (await firstValueFrom(this.injector.get(ProductReviewsApi).adminList('pending', 1).pipe(timeout(15000)))).counts.pending),
       (async () => {
         try {
           const cap = await firstValueFrom(this.http.get<{ enabled?: boolean; requestsEnabled?: boolean }>(api + '/booking/capabilities').pipe(timeout(15000)));
-          if (cap.enabled !== true || cap.requestsEnabled !== true) { this.todos.update((list) => list.filter((t) => t.key !== 'bookings')); return; }
+          if (cap.enabled !== true || cap.requestsEnabled !== true) { this.all.update((list) => list.filter((t) => t.key !== 'bookings')); return; }
           const r = await firstValueFrom(this.http.get<{ items: { status: string }[] }>(api + '/booking/requests').pipe(timeout(15000)));
           set('bookings', r.items.filter((x) => x.status === 'pending').length);
         } catch { set('bookings', '—'); }

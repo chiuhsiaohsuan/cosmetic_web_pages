@@ -11,6 +11,14 @@ import { MallCartStore } from '../points-mall/mall-cart';
 import { ServiceCartStore } from '../commerce/service-cart';
 import { GuestCheckoutService } from '../services/guest-checkout';
 import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-payment';
+/** One line under each way to pay at checkout. */
+const PAY_NOTE: Record<string, string> = {
+  bank_transfer: '下單後匯款並回報，確認收款後出貨',
+  Credit: '線上刷卡，付款完成後自動確認',
+  ATM: '取得專屬帳號，在期限內轉帳即可',
+  CVS: '取得繳費代碼，到超商櫃檯或機台繳費',
+  cash_on_delivery: '取件時在超商門市付款',
+};
 @Component({
   selector: 'app-sku-order-preview',
   imports: [FormsModule, DecimalPipe, RouterLink],
@@ -27,9 +35,15 @@ import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-
           /></label>
           @if (email && !validEmail()) { <p role="alert">請填寫有效的聯絡 Email。</p> }
           @if (guest.isGuest()) { <p class="field-hint">訂單確認信、匯款資訊與訂單查詢連結會寄到這個 Email，請確認正確。</p> }
-          <label>付款方式<select aria-label="付款方式" [ngModel]="paymentMethod" (ngModelChange)="paymentMethod = $event; picked = true">
-            @for (o of options(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-          </select></label>
+          <fieldset class="pay-options">
+            <legend>付款方式</legend>
+            @for (o of options(); track o.value) {
+              <label class="pay-option" [class.on]="paymentMethod === o.value">
+                <input type="radio" name="paymentMethod" [value]="o.value" [checked]="paymentMethod === o.value" (change)="choose(o.value)" />
+                <span class="pay-text"><strong>{{ o.label }}</strong><small>{{ o.note }}</small></span>
+              </label>
+            }
+          </fieldset>
           @if (paymentMethod === 'cash_on_delivery') { <p class="field-hint">取件時在超商門市付款，包裹逾期未取會退回，訂單將自動取消。</p> }
           @else if (codReason(); as why) { <p class="field-hint">超商取貨付款：{{ why }}</p> }
           @if (online()) { <p class="field-hint">送出訂單後會前往付款頁面{{ online() === 'Credit' ? '完成刷卡' : '取得繳費資訊' }}；付款完成後自動確認，不需要回報。</p> }
@@ -98,6 +112,15 @@ import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-
   `,
   styles: [
     `
+      .pay-options { display: grid; gap: 8px; margin: 16px 0; padding: 0; border: 0; min-width: 0; }
+      .pay-options legend { padding: 0; margin-bottom: 8px; }
+      .pay-option { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border: 1px solid #cbd5c6; border-radius: 10px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s; }
+      .pay-option:hover { border-color: #8fa58f; }
+      .pay-option.on { border-color: #35563f; background: #f3f7f1; box-shadow: inset 0 0 0 1px #35563f; }
+      .pay-option input { width: 18px; min-height: 18px; height: 18px; margin: 2px 0 0; padding: 0; flex: none; accent-color: #35563f; }
+      .pay-option input:focus-visible { outline: 2px solid #4c6f50; outline-offset: 2px; }
+      .pay-text { display: grid; gap: 2px; }
+      .pay-text small { color: #66705f; font-size: 13px; line-height: 1.5; }
       .group-note { margin: 12px 0; padding: 10px 14px; border: 1px solid #ead9b0; border-radius: 10px; background: #fffaf0; color: #5f4a16; font-size: 14px; line-height: 1.7; }
       .order-preview {
         margin-top: 24px;
@@ -230,10 +253,13 @@ export class SkuOrderPreview {
   /** 後台 › 付款方式 (068): 銀行轉帳 may be switched off (online payment still uses the transfer-type order). */
   bankTransfer = signal(true);
   codMax = signal(20000);
+  /** Why this member may not use 超商取貨付款 ('' = may); the order is checked again when submitted. */
+  codBlocked = signal('');
   private readonly codServices = new Set(['UNIMARTC2C', 'FAMIC2C', 'HILIFEC2C']);
   /** Why 超商取貨付款 cannot be used for this cart now ('' = it can, or it is not offered at all). */
   codReason(): string {
     if (this.demo || !this.paymentMethods().includes('cash_on_delivery')) return '';
+    if (this.codBlocked()) return this.codBlocked();
     const option = this.cart.deliveryOptions().find((o) => o.code === this.deliveryCode());
     if (!option?.ecpay || !this.codServices.has(option.ecpay)) return '只能搭配超商取貨（7-11 / 全家 / 萊爾富）';
     if (this.services.items().length || this.mall.items().length) return '購物車有療程或兌換商品時無法使用';
@@ -242,13 +268,14 @@ export class SkuOrderPreview {
   }
   codAllowed() { return !this.demo && this.paymentMethods().includes('cash_on_delivery') && !this.codReason(); }
   /** The ways to pay offered for this cart, in order: 銀行轉帳, 綠界金流, 超商取貨付款. */
-  options(): { value: string; label: string }[] {
-    const list: { value: string; label: string }[] = [];
-    if (this.paymentMethods().includes('bank_transfer') && (this.bankTransfer() || this.demo)) list.push({ value: 'bank_transfer', label: '銀行轉帳' });
-    if (this.onlineAllowed()) for (const m of this.ecpay.methods()) list.push({ value: 'ecpay:' + m.code, label: this.ecpayAction[m.code] });
-    if (this.codAllowed()) list.push({ value: 'cash_on_delivery', label: '超商取貨付款' });
+  options(): { value: string; label: string; note: string }[] {
+    const list: { value: string; label: string; note: string }[] = [];
+    if (this.paymentMethods().includes('bank_transfer') && (this.bankTransfer() || this.demo)) list.push({ value: 'bank_transfer', label: '銀行轉帳', note: PAY_NOTE['bank_transfer'] });
+    if (this.onlineAllowed()) for (const m of this.ecpay.methods()) list.push({ value: 'ecpay:' + m.code, label: this.ecpayAction[m.code], note: PAY_NOTE[m.code] });
+    if (this.codAllowed()) list.push({ value: 'cash_on_delivery', label: '超商取貨付款', note: PAY_NOTE['cash_on_delivery'] });
     return list;
   }
+  choose(value: string) { this.paymentMethod = value; this.picked = true; }
   /** The chosen online method, or null for a bank transfer / cash on delivery. */
   online() { const m = this.paymentMethod.startsWith('ecpay:') ? this.paymentMethod.slice(6) : ''; return isEcpayMethod(m) && this.onlineAllowed() && this.ecpay.methods().some((x) => x.code === m) ? m : null; }
   methodAllowed() { return this.options().some((o) => o.value === this.paymentMethod); }
@@ -303,6 +330,12 @@ export class SkuOrderPreview {
         this.paymentMethods.set(methods.filter((x: string) => ['bank_transfer', 'cash_on_delivery'].includes(x)));
         this.bankTransfer.set(c.bankTransfer !== false);
         if (Number.isSafeInteger(c.codMax) && c.codMax > 0) this.codMax.set(c.codMax);
+        // 棄單控管: a member with several parcels returned unclaimed sees why 超商取貨付款 is not offered.
+        if (!this.demo && methods.includes('cash_on_delivery'))
+          this.http.get<{ blocked?: boolean; reason?: string }>(this.base + '/orders/cod-eligibility').subscribe({
+            next: (e) => this.codBlocked.set(e?.blocked === true ? (typeof e.reason === 'string' && e.reason ? e.reason : '目前無法使用') : ''),
+            error: () => this.codBlocked.set(''),
+          });
       },
       error: () => this.enabled.set(false),
     });

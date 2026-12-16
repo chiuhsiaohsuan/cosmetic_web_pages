@@ -221,7 +221,13 @@ export class PointsCheckoutPage implements OnInit {
   async payOnline(orderId: string, method: EcpayMethod) {
     if (this.locked()) return;
     this.busy.set(true); this.error.set(''); this.notice.set('正在前往付款頁面…');
-    try { await this.ecpay.start(orderId, method); }
+    try {
+      await this.ecpay.start(orderId, method, (why) => {
+        this.busy.set(false);
+        this.notice.set(why === 'stalled' ? '尚未前往付款頁面，請再按一次付款；若仍無法開啟，請改用瀏覽器（Safari / Chrome）開啟本網站。' : '');
+        this.reload();
+      });
+    }
     catch (e: any) { this.notice.set(''); this.error.set(e?.error?.message || '線上付款暫時無法使用，請稍後再試'); this.busy.set(false); }
   }
   /**

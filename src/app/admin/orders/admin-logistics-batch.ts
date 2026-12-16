@@ -22,7 +22,7 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
         <h2>綠界批次出貨</h2>
         <span class="head-actions">
           <button type="button" class="icon-btn" aria-label="重新整理" title="重新整理" (click)="load()" [disabled]="busy() || loading()">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>
+            <span class="refresh-glyph" aria-hidden="true">↻</span>
           </button>
           <button type="button" class="icon-btn" aria-label="收合" title="收合" (click)="closed.emit()" [disabled]="!!busy()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>

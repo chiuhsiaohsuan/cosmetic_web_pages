@@ -444,3 +444,29 @@ test('notify: a database failure asks ECPay to send again', async () => {
     assert.equal(await res.text(), '0|Retry');
   });
 });
+
+// ---------- paid but not on any order: 今日待辦 until the admin writes down how it was settled (070) ----------
+test('unapplied payments wait until settled; settling is recorded once, with an audit line', async () => {
+  const pay = (id, extra = {}) => ({ id: String(id), merchant_trade_no: 'P' + id, scope: 'order', order_id: 40 + id, user_id: 6, choose_payment: 'Credit', amount: 870,
+    status: 'paid', trade_no: '24121510000' + id, paid_at: '2026-12-15T03:00:00.000000Z', applied_at: null, simulated: 0, ...extra });
+  const db = { payments: [pay(1), pay(2), pay(3, { applied_at: '2026-12-15T03:00:01.000000Z' })], settled: [], audit: [], table: true };
+  const c = { async query(sql, args = []) {
+    if (/FROM ecpay_payment_settlements/.test(sql)) { if (!db.table) throw Object.assign(new Error('x'), { code: 'ER_NO_SUCH_TABLE' }); return [db.settled.filter((s) => args.includes(s.id))]; }
+    if (/INSERT INTO ecpay_payment_settlements/.test(sql)) { if (!db.table) throw Object.assign(new Error('x'), { code: 'ER_NO_SUCH_TABLE' }); db.settled.push({ id: args[0], note: args[1], settled_at: '2026-12-16T01:00:00.000000Z' }); return [{}]; }
+    if (/INSERT INTO commerce_admin_audit/.test(sql)) { db.audit.push(args); return [{}]; }
+    if (/WHERE p.status='paid' AND p.applied_at IS NULL/.test(sql)) return [db.payments.filter((p) => p.status === 'paid' && !p.applied_at).map((p) => ({ ...p }))];
+    if (/WHERE p.id=\? FOR UPDATE/.test(sql)) return [db.payments.filter((p) => p.id === args[0]).map((p) => ({ ...p }))];
+    throw new Error('unexpected ' + sql);
+  } };
+  assert.deepEqual((await E.unapplied(c)).map((p) => [p.id, p.orderId, p.needsReview]), [['1', '41', true], ['2', '42', true]]);
+  await assert.rejects(E.settle(c, { id: 1 }, '1', '  '), { code: 'ECPAY_SETTLE_NOTE' });
+  await assert.rejects(E.settle(c, { id: 1 }, '3', '已退刷'), { code: 'ECPAY_SETTLE_NOT_NEEDED' });
+  const done = await E.settle(c, { id: 1 }, '1', ' 已於綠界後台退刷 ');
+  assert.equal(done.needsReview, false); assert.equal(done.settled.note, '已於綠界後台退刷');
+  assert.deepEqual(db.audit.map((a) => [a[1], a[2]]), [[41, 'ecpay_payment_settled']]);
+  assert.deepEqual((await E.unapplied(c)).map((p) => p.id), ['2']);
+  await assert.rejects(E.settle(c, { id: 1 }, '1', '再一次'), { code: 'ECPAY_SETTLE_DONE' });
+  db.table = false; // before 070: everything still waits, and settling says why it cannot
+  assert.equal((await E.unapplied(c)).length, 2);
+  await assert.rejects(E.settle(c, { id: 1 }, '2', '已退刷'), { code: 'ECPAY_SETTLE_UNAVAILABLE', status: 503 });
+});

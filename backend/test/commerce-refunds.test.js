@@ -37,6 +37,7 @@ function fixture({kind='service',orderItems=[],shippingPaid=0}={}){
   if(sql.startsWith('INSERT INTO commerce_admin_audit')){if(fault)throw Error('Injected audit failure');state.audit.push(a);return [{affectedRows:1}];}
   if(sql.startsWith('INSERT INTO commerce_notifications')){state.notices.push(a);return [{affectedRows:1}];}
   if(sql.startsWith('INSERT INTO member_notifications'))return [{affectedRows:1}];
+  if(sql.startsWith('INSERT INTO commerce_refund_accounts')){(state.accounts||=[]).push(a);return [{affectedRows:1}];}
   throw Error('Unexpected refund SQL: '+sql);
  },async beginTransaction(){snapshot=structuredClone(state);},async commit(){state.commits++;snapshot=null;},async rollback(){Object.assign(state,snapshot);state.rollbacks++;},release(){}};
  const run=fn=>S.transaction({getConnection:async()=>c},fn);
@@ -125,4 +126,17 @@ test('H2 cannot ship a treatment, full refund or unresolved refund; valid physic
  current.refund_state='none';pending=1;await assert.rejects(O.assertPhysicalFulfillment(c,'30'),{code:'REFUND_FULFILLMENT_HELD'});
  pending=0;await assert.doesNotReject(O.assertPhysicalFulfillment(c,'30'));
  current=undefined;await assert.doesNotReject(O.assertPhysicalFulfillment(c,'30'));
+});
+
+test('退款帳戶: kept with the request (spaces and dashes dropped); a wrong one stops the request before anything is written',async()=>{
+ const f=fixture();
+ const account={bankCode:'812',branch:'台北分行',accountNo:'0123-4567 8901',accountName:'王小明'};
+ const r=await f.run(c=>O.requestRefund(c,member,'30',{goodsAmount:100,shippingAmount:0,reason:'Synthetic refund',refundAccount:account},'refund-account-synth-01',at));
+ assert.equal(r.status,'requested');
+ assert.deepEqual(f.state.accounts,[['90','812','台北分行','012345678901','王小明',P.sqlDate(at)]]);
+ const g=fixture();
+ for(const [bad,message] of [[{...account,bankCode:'81'},'銀行代碼為 3 位數字'],[{...account,accountNo:'12ab'},'帳號為 6～16 位數字'],[{...account,accountName:' '},'請填寫戶名（50 字以內）'],[{...account,extra:1},'退款帳戶資料不正確']])
+  await assert.rejects(g.run(c=>O.requestRefund(c,member,'30',{goodsAmount:100,shippingAmount:0,reason:'Synthetic refund',refundAccount:bad},'refund-account-bad-'+message.length,at)),{code:'REFUND_ACCOUNT_INVALID',message});
+ assert.equal(g.state.refunds.length,0);
+ assert.equal(g.state.accounts,undefined);
 });

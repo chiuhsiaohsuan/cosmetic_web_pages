@@ -15,7 +15,7 @@ async function inspect(c, userId) {
 }
 async function assertLegacyWrite(c, userId) {
   if ((await inspect(c, userId)).active)
-    throw Object.assign(Error('Active mall reservations require a hold-aware writer'), {
+    throw Object.assign(Error('會員有點數商城兌換正在處理中（點數已保留），請待該兌換完成付款或取消後再操作'), {
       code: 'POINTS_ACTIVE_HOLD_LEGACY_WRITE_BLOCKED', status: 409,
     });
 }

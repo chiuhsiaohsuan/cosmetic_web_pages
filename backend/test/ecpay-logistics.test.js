@@ -362,6 +362,17 @@ test('refresh asks ECPay and applies a newer status', async () => {
   assert.equal(db.events[0].source, 'query');
 });
 
+test('refresh: ECPay has no such parcel → refused, the last status kept and no event recorded', async () => {
+  const db = await booked();
+  db.clock = '2026-12-10 07:00:00.000';
+  const before = { ...db.logistics }, events = db.events.length;
+  const fake = ecpay(() => ({ text: '0|找不到該筆物流訂單' }));
+  await assert.rejects(L.refresh(db.pool, 41, { env: ENV, fetchImpl: fake.fetchImpl }), { code: 'LOGISTICS_NOT_FOUND', status: 404 });
+  assert.deepEqual([db.logistics.status_code, db.logistics.status_message, db.events.length], [before.status_code, before.status_message, events]);
+  const r = await L.refreshStale(db.pool, { env: ENV, fetchImpl: fake.fetchImpl });
+  assert.deepEqual([r.checked, r.changed, r.failed], [0, 0, 1]);
+});
+
 test('the label is a signed form for the admin\'s browser', async () => {
   const db = await booked();
   const f = await L.printForm(db.pool, 41, { env: ENV });
@@ -587,6 +598,12 @@ test('notices: 取貨付款 picked up → paid at the pickup time; returned uncl
   await L.notify(db.pool, notice({ RtnCode: '2068', RtnMsg: '賣家已到門市寄件', UpdateStatusDate: '2026/12/09 10:00:00' }), { env: ENV });
   await L.notify(db.pool, notice({ RtnCode: '2074', RtnMsg: '消費者逾期未取', UpdateStatusDate: '2026/12/18 23:00:00' }), { env: ENV });
   assert.deepEqual(calls, [['cancel', '5', '41', '超商取貨付款未取件，包裹已退回', 'cod-parcel-returned-order-41', true]]);
+  // The drop-off notice never arrived (order still 已成立): the return still cancels it.
+  calls.length = 0;
+  db = database({ order: COD });
+  await L.book(db.pool, 41, { expectedVersion: '1' }, { env: ENV, fetchImpl: ecpay(bookingAnswer).fetchImpl });
+  await L.notify(db.pool, notice({ RtnCode: '2074', RtnMsg: '消費者逾期未取', UpdateStatusDate: '2026/12/18 23:00:00' }), { env: ENV });
+  assert.deepEqual(calls, [['cancel', '5', '41', '超商取貨付款未取件，包裹已退回', 'cod-parcel-returned-order-41', true]]);
   // A paid order (bank transfer) that comes back is left to the shop.
   calls.length = 0;
   db = await booked();
@@ -594,4 +611,45 @@ test('notices: 取貨付款 picked up → paid at the pickup time; returned uncl
   await L.notify(db.pool, notice({ RtnCode: '2074', RtnMsg: '消費者逾期未取', UpdateStatusDate: '2026/12/18 23:00:00' }), { env: ENV });
   await L.notify(db.pool, notice({ RtnCode: '2067', RtnMsg: '買家已到店取貨', UpdateStatusDate: '2026/12/19 09:30:00' }), { env: ENV });
   assert.deepEqual(calls, []);
+});
+
+test('代收對帳: 取貨付款 collected between two Taipei dates, with the logistics number and the total', async () => {
+  const asked = [];
+  const pool = { async query(sql, a) { asked.push([sql, a]); return [[
+    { orderId: '78', receiverName: '王小明', amount: '1340.00', collectedAt: '2026-12-22T02:30:00.000Z', subtype: 'UNIMARTC2C', logisticsId: '3907583', storeName: '測試門市', trackingNumber: 'D88718515521' },
+    { orderId: '80', receiverName: '李小華', amount: '560.00', collectedAt: '2026-12-23T05:00:00.000Z', subtype: 'FAMIC2C', logisticsId: '3907590', storeName: '全家店', trackingNumber: '12345' }]]; } };
+  const r = await L.codCollections(pool, { from: '2026-12-01', to: '2026-12-31' });
+  assert.deepEqual([r.count, r.total, r.items.map((x) => x.carrier)], [2, 1900, ['7-ELEVEN 交貨便', '全家店到店']]);
+  assert.deepEqual(asked[0][1], ['2026-11-30 16:00:00.000', '2026-12-31 16:00:00.000'], 'Taipei days in UTC');
+  assert.match(asked[0][0], /payment_method='cash_on_delivery' AND o.payment_status='已付款'/);
+  for (const bad of [{ from: '2026/12/01', to: '2026-12-31' }, { from: '2026-12-10', to: '2026-12-09' }, { from: '2026-01-01', to: '2026-12-31' }])
+    await assert.rejects(L.codCollections(pool, bad), { status: 400 });
+});
+
+test('代收對帳 checked against ECPay: amount compared, paid out or not yet, missing and unreachable parcels said', async () => {
+  const pool = { async query() { return [[
+    { orderId: '78', amount: '1340.00', subtype: 'UNIMARTC2C', logisticsId: '3907583' },
+    { orderId: '79', amount: '560.00', subtype: 'FAMIC2C', logisticsId: '3907584' },
+    { orderId: '80', amount: '560.00', subtype: 'FAMIC2C', logisticsId: '3907590' },
+    { orderId: '81', amount: '300.00', subtype: 'FAMIC2C', logisticsId: null },
+    { orderId: '82', amount: '300.00', subtype: 'FAMIC2C', logisticsId: '3907599' }]]; } };
+  const answers = {
+    3907583: { CollectionAmount: '1340', CollectionAllocateAmount: '1310', CollectionAllocateDate: '2026/12/25', CollectionChargeFee: '30' },
+    3907584: { CollectionAmount: '560', CollectionAllocateAmount: '0', CollectionAllocateDate: '', CollectionChargeFee: '0' },
+    3907590: { CollectionAmount: '500', CollectionAllocateAmount: '480', CollectionAllocateDate: '2026/12/25', CollectionChargeFee: '20' },
+  };
+  const asked = [];
+  const fetchImpl = async (url, init) => {
+    const f = Object.fromEntries(new URLSearchParams(init.body)); asked.push([new URL(url).pathname, f.AllPayLogisticsID]);
+    assert.ok(E.verify(cfg, f));
+    if (f.AllPayLogisticsID === '3907599') throw Error('ECONNRESET');
+    const a = answers[f.AllPayLogisticsID];
+    return new Response(new URLSearchParams(E.signed(cfg, { MerchantID: '2000933', AllPayLogisticsID: f.AllPayLogisticsID, LogisticsStatus: '2067', ...a })).toString());
+  };
+  const r = await L.codReconcile(pool, { from: '2026-12-01', to: '2026-12-31' }, { env: ENV, fetchImpl });
+  assert.deepEqual(r.items.map((i) => [i.orderId, i.state]), [['78', 'allocated'], ['79', 'pending'], ['80', 'mismatch'], ['81', 'missing'], ['82', 'error']]);
+  assert.deepEqual(r.items[0], { orderId: '78', amount: 1340, collectionAmount: 1340, allocateAmount: 1310, allocateDate: '2026-12-25', chargeFee: 30, state: 'allocated' });
+  assert.deepEqual([r.allocated, r.fees, r.counts], [1310, 30, { allocated: 1, pending: 1, mismatch: 1, missing: 1, error: 1 }]);
+  assert.deepEqual(asked.map((a) => a[0]), Array(4).fill('/Helper/QueryLogisticsTradeInfo/V5'));
+  await assert.rejects(L.codReconcile(pool, { from: '2026-12-01', to: '2026-12-31' }, { env: {}, fetchImpl }), { status: 503 });
 });

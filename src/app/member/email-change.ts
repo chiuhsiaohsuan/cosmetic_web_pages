@@ -35,7 +35,7 @@ import { normalizeEmail } from '../services/email-policy';
             [(ngModel)]="password"
             required
         /></label>
-        <button type="submit" [disabled]="!api.features.emailChange || busy() || unknown()">驗證密碼並寄送驗證碼</button>
+        <button type="submit" class="action-center" [disabled]="!api.features.emailChange || busy() || unknown()">驗證密碼並寄送驗證碼</button>
       </fieldset>
     </form>
     @if (challenge(); as c) {
@@ -57,10 +57,12 @@ import { normalizeEmail } from '../services/email-policy';
             required /></label
         ><button type="submit" [disabled]="busy() || unknown() || expired()">確認變更 Email</button>
       </form>
-      <button type="button" (click)="resend()" [disabled]="busy() || unknown() || resendWait()">
-        重送驗證碼
-      </button>
-      <button type="button" (click)="reset()" [disabled]="busy() || unknown()">重新填寫</button>
+      <div class="actions">
+        <button type="button" (click)="resend()" [disabled]="busy() || unknown() || resendWait()">
+          重送驗證碼
+        </button>
+        <button type="button" (click)="reset()" [disabled]="busy() || unknown()">重新填寫</button>
+      </div>
       @if (expired()) {
         <p role="alert">驗證碼已過期，請重新驗證密碼並申請。</p>
       }

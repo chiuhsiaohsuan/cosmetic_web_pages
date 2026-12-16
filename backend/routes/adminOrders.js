@@ -23,6 +23,10 @@ async function deliveryList(rows) {
 // 綠界物流, several orders at once: the list to work through, booking one by one, one label page per carrier.
 const Logistics = require('../services/ecpay-orders');
 router.get('/logistics/pending', s.run(() => Logistics.pending(s.pool)));
+// 代收對帳: 超商取貨付款 collected (picked up) in a Taipei date range, to check against ECPay's payouts.
+router.get('/cod-collections', s.run((req) => Logistics.codCollections(s.pool, req.query)));
+// 代收對帳 checked against ECPay (one query per parcel; read only).
+router.post('/cod-collections/reconcile', s.run((req) => Logistics.codReconcile(s.pool, req.body || {})));
 router.post('/logistics/book-batch', s.run((req) => Logistics.bookMany(s.pool, req.body)));
 router.post('/logistics/print-batch', s.run((req) => Logistics.printMany(s.pool, req.body)));
 router.get(
@@ -42,9 +46,16 @@ router.get(
     const scope = req.query.scope || 'all';
     if (!Object.hasOwn(filters, scope)) s.fail('無效訂單分區');
     const type = req.query.type || 'all';
-    if (!['all', 'points_redemption', 'cash'].includes(type)) s.fail('無效訂單類型');
-    let where = filters[scope] + (type === 'points_redemption' ? " AND payment_method='points'" : type === 'cash' ? " AND payment_method<>'points'" : '');
-    const args=[];
+    // 超商取貨付款: all of them, those still to be collected (not yet picked up), and those returned unclaimed.
+    const types = {
+      all: '', points_redemption: " AND payment_method='points'", cash: " AND payment_method<>'points'",
+      cod: " AND payment_method='cash_on_delivery'",
+      cod_awaiting: " AND payment_method='cash_on_delivery' AND payment_status='未付款' AND order_status IN ('已成立','已出貨')",
+      cod_returned: " AND payment_method='cash_on_delivery' AND order_status='已取消' AND cancel_reason=?",
+    };
+    if (!Object.hasOwn(types, type)) s.fail('無效訂單類型');
+    let where = filters[scope] + types[type];
+    const args = type === 'cod_returned' ? [require('../services/payment-settings').COD_RETURN_REASON] : [];
     if(req.query.order_id){where+=' AND id=?';args.push(require('../services/admin-id-filter').adminId(req.query.order_id));}
     // Delivery counts follow every filter except the delivery one, so the chips show what each choice would list.
     const baseWhere = where, baseArgs = [...args];

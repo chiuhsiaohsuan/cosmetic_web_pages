@@ -10,7 +10,7 @@
       }
       @case ('error') {
         <p role="alert" class="error">{{ message($any(summary()).why) }}</p>
-        <button type="button" (click)="refresh()">重新載入</button>
+        <button type="button" (click)="refresh()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button>
       }
       @case ('ok') {
         @let s = $any(summary()).data;
@@ -53,7 +53,7 @@
         </p>
       }
     }
-    <p><a class="member-link" routerLink="/member/points/redemptions">查看點數兌換歷史與訂單 →</a></p>
+    <p class="action-center"><a class="member-link" routerLink="/member/points/redemptions">查看點數兌換歷史與訂單 →</a></p>
   </section>
 
   @if(releaseUI){<section aria-labelledby="pending-title"><h2 id="pending-title">待生效點數</h2>

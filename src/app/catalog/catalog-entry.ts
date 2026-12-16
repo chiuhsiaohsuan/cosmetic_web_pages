@@ -17,7 +17,7 @@ import { FamilyDetail } from './family-detail';
       <div class="catalog-entry-state" [attr.role]="source() === 'error' ? 'alert' : 'status'">
         {{ source() === 'error' ? '商品目錄暫時無法載入' : '正在載入商品目錄…' }}
         @if (source() === 'error') {
-          <button (click)="load()">重新讀取</button>
+          <button (click)="load()" class="refresh-btn" aria-label="重新讀取" title="重新讀取">↻</button>
         }
       </div>
     }`,
