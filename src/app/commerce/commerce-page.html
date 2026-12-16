@@ -102,7 +102,7 @@
   </header>
   }
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (notice() && (admin() || !selected())) { <p role="status">{{ notice() }}</p> }
   @if (unknown()) { <button (click)="lookup()" [disabled]="busy()">查詢原請求結果，不重送</button> }
   @if (busy()) { <p role="status">處理中，請勿重複送出…</p> }
   @if (capabilities(); as cap) {
@@ -395,74 +395,8 @@
                 <button type="button" class="ghost" (click)="openRefund()" [disabled]="busy() || unknown()" aria-haspopup="dialog">申請退款</button>
               </div>
               @if (refundOpen()) {
-                <!-- A second window over the order detail, so the long form does not stretch the detail. -->
-                <dialog #refundDialog class="order-dialog refund-dialog" (close)="refundOpen.set(false)" (click)="$event.stopPropagation(); refundBackdrop($event)" aria-labelledby="refund-title">
-                  <section class="order-detail" aria-labelledby="refund-title">
-                    <header class="detail-head"><h2 id="refund-title">申請退款・訂單 #{{ d.order.order_id }}</h2>
-                      <button type="button" class="detail-close" (click)="closeRefund()" aria-label="關閉退款申請">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>關閉</button>
-                      </header>
-                    <form class="refund-request-form" (ngSubmit)="requestRefund(d)">
-                    @if (d.order.kind === 'physical') {
-                      <ol class="refund-steps">
-                        <li>選擇要退回的商品與數量</li>
-                        <li>填寫退款原因</li>
-                        <li>送出後由客服確認，退款完成會通知您</li>
-                      </ol>
-                      <fieldset class="refund-items">
-                        <legend class="field-label">1. 要退回的商品</legend>
-                        @for (i of d.items; track i.id) {
-                          <div class="refund-item">
-                            <div class="refund-item-info">
-                              <strong>{{ i.product_name_snapshot }}</strong>
-                              <small class="field-hint">購買 {{ i.quantity }} 件・實付 NT$ {{ i.goods_paid_snapshot | money }}{{ +i.refunded_quantity ? '・已退 ' + i.refunded_quantity + ' 件' : '' }}</small>
-                            </div>
-                            @if (maximumRefundable(i) > 0) {
-                              <label class="refund-qty">退回數量
-                                <select [name]="'refundQty-' + i.id" [(ngModel)]="refundQuantities[i.id]" [disabled]="busy() || unknown()">
-                                  @for (n of refundOptions(i); track n) { <option [ngValue]="n">{{ n ? n + ' 件' : '不退' }}</option> }
-                                </select>
-                              </label>
-                            } @else { <span class="refund-done">已全數退款</span> }
-                          </div>
-                        }
-                        <p class="field-hint">退款金額依您下單時實際支付的金額（含會員與活動折扣）按件數計算。</p>
-                      </fieldset>
-                    } @else {
-                      <p class="hint">送出後由客服確認，退款完成會通知您。</p>
-                      <label>
-                        <span class="field-label">商品退款金額（NT$）<span class="req" aria-hidden="true">*</span></span>
-                        <input name="refundGoods" type="number" min="0" step="1" [(ngModel)]="refundGoods" required />
-                      </label>
-                    }
-                    @if (shippingRefundable(d.order) > 0) {
-                      <label class="refund-shipping">
-                        <input type="checkbox" name="refundShippingAll" [ngModel]="refundShipping > 0" (ngModelChange)="refundShipping = $event ? shippingRefundable(d.order) : 0" [disabled]="busy() || unknown()" />
-                        <span>一併申請退還運費 NT$ {{ shippingRefundable(d.order) | money }}<small class="field-hint">商品瑕疵、寄錯商品或整筆退貨時可勾選，由客服確認。</small>
-                        </span>
-                        </label>
-                    }
-                    <label>
-                      <span class="field-label">{{ d.order.kind === 'physical' ? '2. ' : '' }}退款原因<span class="req" aria-hidden="true">*</span>
-                      </span>
-                      <select name="refundReason" [(ngModel)]="refundReason" required [disabled]="busy() || unknown()">
-                        <option value="" disabled>請選擇退款原因</option>
-                        @for (o of refundReasonOptions(d.order); track o) { <option [value]="o">{{ o }}</option> }
-                      </select></label>
-                    @if (refundReason === '其他') {
-                      <label><span class="field-label">請說明原因<span class="req" aria-hidden="true">*</span></span>
-                        <textarea name="refundReasonOther" [(ngModel)]="refundReasonOther" maxlength="200" rows="3" required></textarea>
-                        </label>
-                    }
-                    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-                    <div class="refund-actions">
-                      <button type="button" class="ghost" (click)="closeRefund()" [disabled]="busy()">取消</button>
-                      <button type="submit" [disabled]="busy() || unknown()">{{ busy() ? '送出中…' : '送出退款申請' }}</button>
-                    </div>
-                    </form>
-
-                  </section>
-                </dialog>
+                <app-refund-request [detail]="d" [busy]="busy()" [unknown]="unknown()" [error]="error()" [byCard]="paidByCard(d.order)"
+                  (submitted)="requestRefund(d, $event)" (invalid)="error.set($event)" (closed)="closeRefund()" />
               }
             }
             @if (d.order.kind === 'service' && d.order.payment_status === '已付款' && d.order.refund_state !== 'full') {

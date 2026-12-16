@@ -253,10 +253,13 @@ export class SkuOrderPreview {
   /** 後台 › 付款方式 (068): 銀行轉帳 may be switched off (online payment still uses the transfer-type order). */
   bankTransfer = signal(true);
   codMax = signal(20000);
+  /** Why this member may not use 超商取貨付款 ('' = may); the order is checked again when submitted. */
+  codBlocked = signal('');
   private readonly codServices = new Set(['UNIMARTC2C', 'FAMIC2C', 'HILIFEC2C']);
   /** Why 超商取貨付款 cannot be used for this cart now ('' = it can, or it is not offered at all). */
   codReason(): string {
     if (this.demo || !this.paymentMethods().includes('cash_on_delivery')) return '';
+    if (this.codBlocked()) return this.codBlocked();
     const option = this.cart.deliveryOptions().find((o) => o.code === this.deliveryCode());
     if (!option?.ecpay || !this.codServices.has(option.ecpay)) return '只能搭配超商取貨（7-11 / 全家 / 萊爾富）';
     if (this.services.items().length || this.mall.items().length) return '購物車有療程或兌換商品時無法使用';
@@ -327,6 +330,12 @@ export class SkuOrderPreview {
         this.paymentMethods.set(methods.filter((x: string) => ['bank_transfer', 'cash_on_delivery'].includes(x)));
         this.bankTransfer.set(c.bankTransfer !== false);
         if (Number.isSafeInteger(c.codMax) && c.codMax > 0) this.codMax.set(c.codMax);
+        // 棄單控管: a member with several parcels returned unclaimed sees why 超商取貨付款 is not offered.
+        if (!this.demo && methods.includes('cash_on_delivery'))
+          this.http.get<{ blocked?: boolean; reason?: string }>(this.base + '/orders/cod-eligibility').subscribe({
+            next: (e) => this.codBlocked.set(e?.blocked === true ? (typeof e.reason === 'string' && e.reason ? e.reason : '目前無法使用') : ''),
+            error: () => this.codBlocked.set(''),
+          });
       },
       error: () => this.enabled.set(false),
     });

@@ -25,6 +25,8 @@ const Logistics = require('../services/ecpay-orders');
 router.get('/logistics/pending', s.run(() => Logistics.pending(s.pool)));
 // 代收對帳: 超商取貨付款 collected (picked up) in a Taipei date range, to check against ECPay's payouts.
 router.get('/cod-collections', s.run((req) => Logistics.codCollections(s.pool, req.query)));
+// 代收對帳 checked against ECPay (one query per parcel; read only).
+router.post('/cod-collections/reconcile', s.run((req) => Logistics.codReconcile(s.pool, req.body || {})));
 router.post('/logistics/book-batch', s.run((req) => Logistics.bookMany(s.pool, req.body)));
 router.post('/logistics/print-batch', s.run((req) => Logistics.printMany(s.pool, req.body)));
 router.get(

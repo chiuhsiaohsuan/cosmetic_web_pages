@@ -19,6 +19,9 @@ const COD_MAX = 20000;
  */
 const COD_RETURN_REASON = '超商取貨付款未取件，包裹已退回';
 const COD_RETURN_LIMIT = 2;
+/** Shown when an order is refused; COD_BLOCKED_REASON is the short form under the checkout's ways to pay. */
+const COD_BLOCKED_MESSAGE = '您有多筆超商取貨付款訂單未取件，目前無法使用超商取貨付款，請改用其他付款方式';
+const COD_BLOCKED_REASON = '您有多筆訂單逾期未取件，目前無法使用';
 const COD_RETURN_DAYS = 365;
 async function codReturns(c, { userId, phone, email }) {
   const [[r]] = await c.query(`SELECT COUNT(*) AS n FROM orders WHERE payment_method='cash_on_delivery' AND created_at>=NOW()-INTERVAL ${COD_RETURN_DAYS} DAY
@@ -95,4 +98,4 @@ async function update(c, actor, body) {
   return { method, enabled };
 }
 
-module.exports = { METHODS, DEFAULTS, NAMES, COD_MAX, COD_RETURN_REASON, COD_RETURN_LIMIT, COD_RETURN_DAYS, codReturns, read, available, effective, adminView, update };
+module.exports = { METHODS, DEFAULTS, NAMES, COD_MAX, COD_RETURN_REASON, COD_RETURN_LIMIT, COD_RETURN_DAYS, COD_BLOCKED_MESSAGE, COD_BLOCKED_REASON, codReturns, read, available, effective, adminView, update };

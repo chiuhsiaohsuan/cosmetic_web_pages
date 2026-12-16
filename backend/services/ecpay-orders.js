@@ -285,6 +285,38 @@ WHERE o.payment_method='cash_on_delivery' AND o.payment_status='已付款' AND o
   return { from, to, count: items.length, total: items.reduce((s, r) => s + r.amount, 0), items };
 }
 
+/**
+ * 代收對帳 checked against ECPay: each collected parcel of the period is asked about (QueryLogisticsTradeInfo V5, one
+ * at a time, at most RECONCILE_MAX), comparing ECPay's CollectionAmount with the order total and reporting what ECPay
+ * paid out (CollectionAllocateDate / CollectionAllocateAmount, fee CollectionChargeFee). ECPay has no statement API for
+ * logistics collections (developers.ecpay.com.tw 7418, read 2026-12-16): an allocation of 0 with no date = not paid out yet.
+ * Read only: nothing in the database changes.
+ */
+const RECONCILE_MAX = 60;
+async function codReconcile(pool, query = {}, { env = process.env, fetchImpl, now = Date.now } = {}) {
+  const cfg = E.requireConfig(env);
+  const report = await codCollections(pool, query);
+  const int = (v) => (v === undefined || v === '' ? null : Number(v));
+  const items = [];
+  for (const r of report.items.slice(0, RECONCILE_MAX)) {
+    const base = { orderId: r.orderId, amount: r.amount, collectionAmount: null, allocateAmount: null, allocateDate: null, chargeFee: null };
+    if (!r.logisticsId) { items.push({ ...base, state: 'missing' }); continue; }
+    try {
+      const { code, fields } = await E.queryParcel(cfg, { logisticsId: r.logisticsId }, { fetchImpl, now: now() });
+      if (code === null) { items.push({ ...base, state: 'missing' }); continue; }
+      const got = { collectionAmount: int(fields.CollectionAmount), allocateAmount: int(fields.CollectionAllocateAmount),
+        allocateDate: fields.CollectionAllocateDate ? String(fields.CollectionAllocateDate).replace(/\//g, '-') : null, chargeFee: int(fields.CollectionChargeFee) };
+      const state = got.collectionAmount !== r.amount ? 'mismatch' : got.allocateDate ? 'allocated' : 'pending';
+      items.push({ ...base, ...got, state });
+    } catch (e) { items.push({ ...base, state: 'error', message: e.status ? String(e.message).slice(0, 120) : '無法連線綠界' }); }
+  }
+  const sum = (k, f = () => true) => items.filter(f).reduce((s, i) => s + (i[k] || 0), 0);
+  const count = (state) => items.filter((i) => i.state === state).length;
+  return { from: report.from, to: report.to, checked: items.length, skipped: Math.max(0, report.items.length - RECONCILE_MAX),
+    counts: { allocated: count('allocated'), pending: count('pending'), mismatch: count('mismatch'), missing: count('missing'), error: count('error') },
+    allocated: sum('allocateAmount', (i) => i.state === 'allocated'), fees: sum('chargeFee', (i) => i.state === 'allocated'), items };
+}
+
 // ---------- status ----------
 /**
  * Apply one ECPay status (a notice or a query) to the order. Older or repeated statuses are only kept as history.
@@ -526,5 +558,5 @@ ORDER BY status_at LIMIT 200`, [staleHours]);
   return result;
 }
 
-module.exports = { codCollections, recordAtCheckout, row, view, book, printForm, applyStatus, notify, refresh, defaultDistance, trackingNumber,
+module.exports = { codCollections, codReconcile, RECONCILE_MAX, recordAtCheckout, row, view, book, printForm, applyStatus, notify, refresh, defaultDistance, trackingNumber,
   needsNewStore, changeStore, pending, bookMany, printMany, refreshStale };

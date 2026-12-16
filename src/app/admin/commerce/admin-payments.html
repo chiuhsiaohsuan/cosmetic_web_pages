@@ -21,6 +21,28 @@
   @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
   @if (notice()) { <p class="admin-notice success" role="status">{{ notice() }}</p> }
 
+  @if (unapplied().length) {
+    <section class="unapplied-card" aria-labelledby="unapplied-title">
+      <h2 id="unapplied-title">線上付款・已付款未入帳 <span class="count">{{ unapplied().length }}</span></h2>
+      <p class="muted">綠界回覆已付款，但訂單已取消或已用其他方式付款，未能入帳。請到綠界廠商後台退刷（ATM / 超商代碼請匯款退還），再登錄處理方式。</p>
+      <ul>
+        @for (p of unapplied(); track p.id) {
+          <li>
+            <button type="button" class="link" (click)="showOrder(p.orderId)">訂單 #{{ p.orderId }}</button>
+            <span>{{ p.methodName }}@if (p.cardLast4) {（末四碼 {{ p.cardLast4 }}）}</span>
+            <span>NT$ {{ p.amount | number }}</span>
+            <span>{{ p.paidAt | date:'yyyy/MM/dd HH:mm':'+0800' }} 付款</span>
+            <span class="muted">綠界交易編號 {{ p.tradeNo || '—' }}</span>
+            <form class="settle-form" (ngSubmit)="settle(p)">
+              <input [name]="'settle-' + p.id" [(ngModel)]="settleNotes[p.id]" maxlength="200" placeholder="處理方式，例如：已於綠界後台退刷" [attr.aria-label]="'訂單 #' + p.orderId + ' 的處理方式'" />
+              <button type="submit" class="action-info" [disabled]="settling() === p.id">登錄已處理</button>
+            </form>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
   <section class="admin-list-card">
     @if (loading()) {
       <p class="empty" role="status">正在載入…</p>

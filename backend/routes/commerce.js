@@ -50,7 +50,7 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.post('/payment-groups',work((c,req)=>S.idempotent(c,actor(req),'payment-group',req.get('Idempotency-Key'),req.body,()=>Groups.create(c,actor(req),req.body,now()))));
  router.get('/payment-groups/of/:orderId',work((c,req)=>Groups.ofOrder(c,actor(req),req.params.orderId)));
  router.post('/payment-groups/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
- router.post('/orders/:id/refunds',work((c,req)=>{V.fields(req.body,['items','goodsAmount','shippingAmount','reason']);return O.requestRefund(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
+ router.post('/orders/:id/refunds',work((c,req)=>{V.fields(req.body,['items','goodsAmount','shippingAmount','reason','refundAccount']);return O.requestRefund(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
  router.post('/orders/:id/complete',work((c,req)=>O.complete(c,actor(req),req.params.id,now())));
  router.post('/orders/:id/cancel',work((c,req)=>{V.fields(req.body,['reason']);return O.cancel(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
  router.use('/admin',verifyAdmin);
@@ -63,7 +63,11 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   const refundItems=await loadRefundItems(c,rows);
   // 信用卡刷退 (069): whether it is switched on, and each refund's attempt.
   const card=await CardRefunds.forRefunds(c,env,rows.map(r=>String(r.id)));
-  return {cardRefund:card.enabled,items:rows.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[],card_refund:card.attempts.get(String(row.id))||null}))};
+  // A part of today's card payment: 線上刷退 from the next day (shown in the list).
+  const from=card.enabled?await CardRefunds.retryDays(c,rows,now()):new Map();
+  // 退款帳戶 the member gave (070), for a refund not going back to a card.
+  const accounts=await require('../services/refund-accounts').forRefunds(c,rows.map(r=>String(r.id)));
+  return {cardRefund:card.enabled,items:rows.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[],card_refund:card.attempts.get(String(row.id))||null,card_refund_from:from.get(String(row.id))||null,refund_account:accounts.get(String(row.id))||null}))};
  }));
  router.get('/admin/health',async(_req,res)=>{try{res.json(await health.status());}catch{res.status(503).json({code:'HEALTH_UNAVAILABLE'});}});
  router.get('/admin/notifications',work(async(c,req)=>{const r=await require('../services/commerce-notification-log').page(c,env,req.query);return {items:r.items.map(serialize),nextBefore:r.nextBefore};}));

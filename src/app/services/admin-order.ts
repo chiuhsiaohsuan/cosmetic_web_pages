@@ -15,6 +15,15 @@ export interface AdminOrderListResponse {
   deliveries?: { code: string; label: string; total: number }[];
 }
 
+/** 代收對帳 checked against 綠界 (one query per parcel): what 綠界 collected and paid out for each order. */
+export interface CodCheckItem {
+  orderId: string; amount: number; collectionAmount: number | null; allocateAmount: number | null; allocateDate: string | null; chargeFee: number | null;
+  state: 'allocated' | 'pending' | 'mismatch' | 'missing' | 'error'; message?: string;
+}
+export interface CodCheck {
+  from: string; to: string; checked: number; skipped: number; allocated: number; fees: number;
+  counts: Record<CodCheckItem['state'], number>; items: CodCheckItem[];
+}
 export interface CodCollection {
   from: string;
   to: string;
@@ -54,6 +63,9 @@ export class AdminOrderService {
   /** 代收對帳: 超商取貨付款 orders picked up between two Taipei dates (YYYY-MM-DD). */
   codCollections(from: string, to: string) {
     return this.http.get<CodCollection>(`${this.apiUrl}/cod-collections?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { withCredentials: true });
+  }
+  codReconcile(from: string, to: string) {
+    return this.http.post<CodCheck>(`${this.apiUrl}/cod-collections/reconcile`, { from, to }, { withCredentials: true });
   }
   pendingLogistics() {
     return this.http.get<{ items: PendingLogistics[] }>(`${this.apiUrl}/logistics/pending`, { withCredentials: true });

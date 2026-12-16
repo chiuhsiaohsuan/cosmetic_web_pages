@@ -198,7 +198,7 @@ describe('admin information architecture and navigation', () => {
     c.url.set('/admin/coupons');
     (c as unknown as { openCurrent(): void }).openCurrent();
     const todos = TestBed.inject(AdminTodos);
-    todos.todos.set([
+    todos.all.set([
       { key: 'payments', label: '', path: '/admin/payments', count: 2, hint: '' },
       { key: 'refunds', label: '', path: '/admin/refunds', count: 1, hint: '' },
       { key: 'shipping', label: '', path: '/admin/orders', count: 0, hint: '' },

@@ -76,7 +76,13 @@ export class AdminRefunds {
   canCardRefund(r: CommerceRefund) { return this.cardRefundOn() && this.card(this.source()) && r.card_refund?.status !== 'sending'; }
   /** Less than the card payment: ECPay can refund part of it only after it closed the trade (the evening of the payment day). */
   partOfCard(r: CommerceRefund) { const p = this.source()?.online; return !!p && this.total(r) < p.amount; }
+  /** 明天 for tomorrow (Taipei), else MM/DD 起. */
+  dayLabel(day: string) {
+    const tomorrow = new Date(Date.now() + 8 * 3600e3 + 86400e3).toISOString().slice(0, 10);
+    return day === tomorrow ? '明天' : day.slice(5).replace('-', '/') + ' 起';
+  }
   async cardRefund(r: CommerceRefund) {
+    if (r.card_refund_from) return;
     const p = this.source()?.online;
     if (!p) return;
     const ok = r.card_refund?.status === 'done' || await this.dialog.confirm(`將透過綠界退回 NT$ ${this.total(r).toLocaleString('en-US')} 到會員的信用卡${p.cardLast4 ? '（末四碼 ' + p.cardLast4 + '）' : ''}，完成後自動登錄退款並回收點數。刷退後無法復原。`, { title: '線上刷退', okText: '刷退並完成退款', danger: true });

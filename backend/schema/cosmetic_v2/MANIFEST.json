@@ -125,6 +125,7 @@
     "066-ecpay-payments.sql": "82224bfbbfe7c6f4f184ea3c8003fe5afc5d4ea3ffd3b5aa9b70250a8e4cb334",
     "067-ecpay-mall-shipping.sql": "e3a4c58613209b24d4843b3577621ffda4e10229ee9ca19d41b4c0b126ea4188",
     "068-payment-settings.sql": "61a5f72a1a0f87fecd504c60bdd4707560ffc0ba7c4efa86eb990a307f536dc7",
-    "069-ecpay-card-refunds.sql": "f6062fe263fcaf312a2b23b2f027267c112b541deec185425b5e048ca2850a49"
+    "069-ecpay-card-refunds.sql": "f6062fe263fcaf312a2b23b2f027267c112b541deec185425b5e048ca2850a49",
+    "070-manual-followups.sql": "7bd5ef4daa86ece2bfa349ed75749d4e58c40a88d976ff684bb15a695785c0bd"
   }
 }

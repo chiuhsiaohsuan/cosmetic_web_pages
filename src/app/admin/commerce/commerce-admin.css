@@ -52,6 +52,7 @@
 :host .row-head > .kind, :host .row-head > .amount, :host .row-head > .when { text-align: center; }
 .amount { font-weight: 600; font-variant-numeric: tabular-nums; }
 .kind-tag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eef0ec; color: #59655d; font-size: 12px; white-space: nowrap; }
+.kind-tag.wait-tag { margin-left: 6px; background: #fff4dc; color: #7a5410; }
 .row-body { padding: 4px 20px 20px; }
 .row-body .detail-grid > div { padding: 14px 16px; border: 1px solid #e3e8e4; border-radius: 10px; background: #fff; }
 .row-body .detail-grid h3 { margin-top: 0; }
@@ -84,6 +85,13 @@
 .pay-toolbar .segmented { flex: 1 1 auto; margin-bottom: 0; border-bottom: 0; }
 .pay-search { display: flex; gap: 6px; padding-bottom: 6px; }
 .pay-search input { width: 180px; min-height: 38px; padding: 6px 10px; border: 1px solid #c9d1cc; border-radius: 6px; font: inherit; }
+/* 已付款未入帳: paid at 綠界 but not on any order, waiting for the admin to settle it. */
+.unapplied-card { margin: 0 0 16px; padding: 14px 18px; border: 1px solid #e6aab1; border-radius: 8px; background: #fff8f8; }
+.unapplied-card h2 { margin: 0 0 6px; font-size: 16px; }
+.unapplied-card ul { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.unapplied-card li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-top: 10px; border-top: 1px solid #f0d4d7; }
+.unapplied-card .settle-form { display: flex; gap: 6px; flex: 1 1 320px; }
+.unapplied-card .settle-form input { flex: 1; min-height: 38px; padding: 6px 10px; border: 1px solid #c9d1cc; border-radius: 6px; font: inherit; }
 .search-note { margin: -6px 0 12px; }
 :host .row-head > .id { display: flex; flex-direction: column; gap: 2px; }
 .group-id { white-space: nowrap; }

@@ -107,6 +107,18 @@ function createSkuOrderRouter({
       true,
     ),
   );
+  // 棄單控管: whether this member may still choose 超商取貨付款 (the order itself is checked again on submit,
+  // also by the recipient's phone and e-mail).
+  r.get(
+    '/orders/cod-eligibility',
+    gate,
+    verifyToken,
+    run(async (c, req) => {
+      const PS = require('../services/payment-settings');
+      const n = await PS.codReturns(c, { userId: req.user.id });
+      return n >= PS.COD_RETURN_LIMIT ? { blocked: true, reason: PS.COD_BLOCKED_REASON } : { blocked: false };
+    }),
+  );
   r.get(
     '/orders/by-request/:key',
     readGate,

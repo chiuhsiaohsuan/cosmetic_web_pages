@@ -37,7 +37,7 @@ describe('checkout: 超商取貨付款 and the 銀行轉帳 switch', () => {
     });
     http = TestBed.inject(HttpTestingController);
   });
-  function open(cap: Record<string, unknown>, methods: object = { enabled: false, methods: [], bankTransfer: true }, delivery = 'seven') {
+  function open(cap: Record<string, unknown>, methods: object = { enabled: false, methods: [], bankTransfer: true }, delivery = 'seven', eligibility: object = { blocked: false }) {
     fixture = TestBed.createComponent(SkuOrderPreview);
     c = fixture.componentInstance;
     fixture.componentRef.setInput('deliveryCode', delivery);
@@ -45,8 +45,15 @@ describe('checkout: 超商取貨付款 and the 銀行轉帳 switch', () => {
     http.match((r) => r.url.endsWith('/ecpay/methods')).forEach((r) => r.flush(methods));
     http.expectOne((r) => r.url.endsWith('/orders/capabilities'))
       .flush({ checkoutEnabled: true, serviceCheckoutEnabled: false, paymentMethods: ['bank_transfer', 'cash_on_delivery'], bankTransfer: true, codMax: 20000, ...cap });
+    http.match((r) => r.url.endsWith('/orders/cod-eligibility')).forEach((r) => r.flush(eligibility));
     fixture.detectChanges();
   }
+
+  it('棄單控管: a member with returned parcels is not offered 超商取貨付款 and sees why', () => {
+    open({}, undefined, 'seven', { blocked: true, reason: '您有多筆訂單逾期未取件，目前無法使用' });
+    expect(values()).toEqual(['bank_transfer']);
+    expect(fixture.nativeElement.textContent).toContain('超商取貨付款：您有多筆訂單逾期未取件，目前無法使用');
+  });
   const values = () => c.options().map((o) => o.value);
 
   it('offers 超商取貨付款 after the other methods for a 綠界 pickup store', async () => {

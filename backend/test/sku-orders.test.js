@@ -430,3 +430,11 @@ test('超商取貨付款: a returned parcel cancels and restocks (systemReturn);
   f.state.logistics = {};
   assert.equal((await tx(f, (c) => R.cancel(c, '1000', o.orderId, { reason: '不要了' }, { key: 'cancel-order-key-0002', notificationEnv: env }))).cancelled, true);
 });
+test('棄單控管: cod-eligibility tells a member with returned parcels why 超商取貨付款 is not offered', async (t) => {
+  const a = await http(t);
+  assert.deepEqual(await (await a.call('/orders/cod-eligibility')).json(), { blocked: false });
+  const PS = require('../services/payment-settings');
+  for (let i = 0; i < PS.COD_RETURN_LIMIT; i++)
+    a.f.state.orders.push({ id: 900 + i, user_id: '1000', payment_method: 'cash_on_delivery', order_status: '已取消', cancel_reason: PS.COD_RETURN_REASON, receiver_phone: '', receiver_email: '' });
+  assert.deepEqual(await (await a.call('/orders/cod-eligibility')).json(), { blocked: true, reason: PS.COD_BLOCKED_REASON });
+});

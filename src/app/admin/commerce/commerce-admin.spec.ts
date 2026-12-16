@@ -182,6 +182,26 @@ describe('admin commerce pages', () => {
     expect(c.canCardRefund(c.pending()[0])).toBe(false);
   });
 
+  it('refunds: a part of a card payment made today says from which day it can be refunded online, and waits', async () => {
+    const f = TestBed.createComponent(AdminRefunds), c = f.componentInstance;
+    const tomorrow = new Date(Date.now() + 8 * 3600e3 + 86400e3).toISOString().slice(0, 10);
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/commerce/admin/refunds')).flush({ cardRefund: true, items: [
+      { id: '3', order_id: '60', goods_amount: '300.00', shipping_amount: 0, reason: '過敏', status: 'requested', created_at: iso(-1), items: [], card_refund_from: tomorrow }] });
+    await flush(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.row-head .wait-tag').textContent).toBe('明天可刷退');
+    c.toggle(c.pending()[0]);
+    h.expectOne((r) => r.url.endsWith('/commerce/orders/60')).flush({ order: row({ order_id: 60, total_amount: '560.00', payment_status: '已付款' }), payment_group: null, items: [], refunds: [], payments: [] });
+    h.expectOne((r) => r.url.endsWith('/commerce/ecpay/orders/60')).flush({ items: [
+      { id: '9', method: 'Credit', methodName: '信用卡', amount: 560, status: 'paid', group: false, cardLast4: '2222', paidAt: iso(0), tradeNo: '2612151455001', merchantTradeNo: 'P60T1' }] });
+    await flush(); f.detectChanges();
+    const button = [...f.nativeElement.querySelectorAll('button')].find((b: HTMLButtonElement) => b.textContent!.includes('刷退 NT$')) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(f.nativeElement.textContent).toContain(tomorrow.slice(5).replace('-', '/') + ' 起才能線上刷退');
+    await c.cardRefund(c.pending()[0]);
+    h.expectNone((r) => r.url.endsWith('/card-refund'));
+  });
+
   it('refunds: approving requires a refund reference', async () => {
     const f = TestBed.createComponent(AdminRefunds), c = f.componentInstance;
     f.detectChanges();

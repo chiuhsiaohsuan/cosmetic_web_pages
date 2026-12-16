@@ -19,10 +19,14 @@ export interface EcpayPayment {
   merchantTradeNo?: string; tradeNo?: string | null; paymentType?: string | null; simulated?: boolean; applied?: boolean;
   /** Paid, but not applied to the order (cancelled meanwhile, or the amount did not match): refund it by hand. */
   needsReview?: boolean; rtnCode?: number | null; rtnMsg?: string | null; queriedAt?: string | null;
+  /** How the admin settled a paid payment that is not on any order (070). */
+  settled?: { note: string; at: string | null } | null;
+  /** The order (or the first order of the 合併付款 group) it was paid for: in the unapplied list. */
+  orderId?: string;
 }
 /** The admin's word for a payment's state. */
 export function onlineStateLabel(p: EcpayPayment): string {
-  if (p.status === 'paid') return p.needsReview ? '已付款・未入帳到訂單' : '已付款';
+  if (p.status === 'paid') return p.needsReview ? '已付款・未入帳到訂單' : p.settled ? '已付款・已人工處理' : '已付款';
   return p.status === 'awaiting_payment' ? '待繳費' : p.status === 'started' ? '未完成付款' : '交易未完成';
 }
 /** What the admin is told after 向綠界查詢. */
@@ -102,6 +106,12 @@ export class EcpayPaymentApi {
   query(paymentId: string) {
     return firstValueFrom(this.http.post<{ item: EcpayPayment; applied: boolean; reason: string | null }>(
       this.base + '/admin/payments/' + encodeURIComponent(paymentId) + '/query', {}));
+  }
+  /** Admin: payments paid at ECPay but not on any order, still to be settled by hand. */
+  unapplied() { return firstValueFrom(this.http.get<{ items: EcpayPayment[] }>(this.base + '/admin/unapplied')); }
+  /** Admin: write down how such a payment was settled (e.g. refunded in ECPay's back office). */
+  settle(paymentId: string, note: string) {
+    return firstValueFrom(this.http.post<{ item: EcpayPayment }>(this.base + '/admin/payments/' + encodeURIComponent(paymentId) + '/settle', { note }));
   }
 
   /**

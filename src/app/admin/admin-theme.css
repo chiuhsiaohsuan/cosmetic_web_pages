@@ -364,6 +364,8 @@ app-admin-layout
   ):hover:not(:disabled) {
   background: #195b39 !important;
   border-color: #195b39 !important;
+  /* also when the button carries another style (e.g. action-info, secondary) whose hover sets a dark text colour */
+  color: white !important;
 }
 app-admin-layout .content button.action-warning {
   background: #fff6e5 !important;
@@ -774,3 +776,4 @@ app-admin-layout .content button.icon {
 }
 app-admin-layout .content button.icon:hover:not(:disabled) { background: var(--admin-soft) !important; border-color: #b3c4a7 !important; }
 app-admin-layout .content button.icon.danger { color: var(--admin-danger) !important; }
+app-admin-layout .content button.icon.danger:hover:not(:disabled) { background: #fdf3f4 !important; border-color: #e8c0c4 !important; color: var(--admin-danger) !important; }

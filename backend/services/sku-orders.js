@@ -253,7 +253,7 @@ async function create(
   if (cod) {
     const PS = require('./payment-settings');
     if ((await PS.codReturns(c, { userId: owner, phone: input.recipient.phone, email: input.receiverEmail })) >= PS.COD_RETURN_LIMIT)
-      V.fail('SKU_COD_BLOCKED', '您有多筆超商取貨付款訂單未取件，目前無法使用超商取貨付款，請改用其他付款方式', 409);
+      V.fail('SKU_COD_BLOCKED', PS.COD_BLOCKED_MESSAGE, 409);
   }
   // Decimal strings are bound to existing DECIMAL columns; no historical amounts are rewritten.
   const a = input.recipient;

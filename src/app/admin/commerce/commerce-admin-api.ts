@@ -37,6 +37,10 @@ export interface CommerceRefund {
   refund_reference?: string | null; created_at?: string;
   /** 信用卡刷退 through 綠界 (069): the last attempt; sending = no answer came back (settle it in ECPay's back office). */
   card_refund?: { status: 'sending' | 'done' | 'failed'; amount: number; actions: string | null; rtnMsg: string | null } | null;
+  /** Part of a card payment made today: 線上刷退 from this day (YYYY-MM-DD, Taipei); ECPay closes the trade that evening. */
+  card_refund_from?: string | null;
+  /** 退款帳戶 the member gave with the request (070), for a refund sent back by bank transfer. */
+  refund_account?: { bankCode: string; branch: string | null; accountNo: string; accountName: string } | null;
   items?: { order_item_id: string; product_name_snapshot: string; quantity: number; goods_amount: string | number }[];
 }
 export interface CommerceService {

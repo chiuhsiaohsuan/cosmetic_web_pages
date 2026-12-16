@@ -614,3 +614,31 @@ test('代收對帳: 取貨付款 collected between two Taipei dates, with the lo
   for (const bad of [{ from: '2026/12/01', to: '2026-12-31' }, { from: '2026-12-10', to: '2026-12-09' }, { from: '2026-01-01', to: '2026-12-31' }])
     await assert.rejects(L.codCollections(pool, bad), { status: 400 });
 });
+
+test('代收對帳 checked against ECPay: amount compared, paid out or not yet, missing and unreachable parcels said', async () => {
+  const pool = { async query() { return [[
+    { orderId: '78', amount: '1340.00', subtype: 'UNIMARTC2C', logisticsId: '3907583' },
+    { orderId: '79', amount: '560.00', subtype: 'FAMIC2C', logisticsId: '3907584' },
+    { orderId: '80', amount: '560.00', subtype: 'FAMIC2C', logisticsId: '3907590' },
+    { orderId: '81', amount: '300.00', subtype: 'FAMIC2C', logisticsId: null },
+    { orderId: '82', amount: '300.00', subtype: 'FAMIC2C', logisticsId: '3907599' }]]; } };
+  const answers = {
+    3907583: { CollectionAmount: '1340', CollectionAllocateAmount: '1310', CollectionAllocateDate: '2026/12/25', CollectionChargeFee: '30' },
+    3907584: { CollectionAmount: '560', CollectionAllocateAmount: '0', CollectionAllocateDate: '', CollectionChargeFee: '0' },
+    3907590: { CollectionAmount: '500', CollectionAllocateAmount: '480', CollectionAllocateDate: '2026/12/25', CollectionChargeFee: '20' },
+  };
+  const asked = [];
+  const fetchImpl = async (url, init) => {
+    const f = Object.fromEntries(new URLSearchParams(init.body)); asked.push([new URL(url).pathname, f.AllPayLogisticsID]);
+    assert.ok(E.verify(cfg, f));
+    if (f.AllPayLogisticsID === '3907599') throw Error('ECONNRESET');
+    const a = answers[f.AllPayLogisticsID];
+    return new Response(new URLSearchParams(E.signed(cfg, { MerchantID: '2000933', AllPayLogisticsID: f.AllPayLogisticsID, LogisticsStatus: '2067', ...a })).toString());
+  };
+  const r = await L.codReconcile(pool, { from: '2026-12-01', to: '2026-12-31' }, { env: ENV, fetchImpl });
+  assert.deepEqual(r.items.map((i) => [i.orderId, i.state]), [['78', 'allocated'], ['79', 'pending'], ['80', 'mismatch'], ['81', 'missing'], ['82', 'error']]);
+  assert.deepEqual(r.items[0], { orderId: '78', amount: 1340, collectionAmount: 1340, allocateAmount: 1310, allocateDate: '2026-12-25', chargeFee: 30, state: 'allocated' });
+  assert.deepEqual([r.allocated, r.fees, r.counts], [1310, 30, { allocated: 1, pending: 1, mismatch: 1, missing: 1, error: 1 }]);
+  assert.deepEqual(asked.map((a) => a[0]), Array(4).fill('/Helper/QueryLogisticsTradeInfo/V5'));
+  await assert.rejects(L.codReconcile(pool, { from: '2026-12-01', to: '2026-12-31' }, { env: {}, fetchImpl }), { status: 503 });
+});

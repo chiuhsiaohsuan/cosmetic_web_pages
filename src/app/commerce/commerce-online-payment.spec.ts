@@ -144,6 +144,18 @@ describe('online payment on the order page (綠界金流)', () => {
     expect(c.notice()).toBe('');
   });
 
+  it('a notice shows once: in the open order, not again on the page behind it', async () => {
+    const f = await page(), c = f.componentInstance;
+    c.notice.set('尚未前往付款頁面，請再按一次付款');
+    f.detectChanges();
+    const shown = () => [...f.nativeElement.querySelectorAll('[role=status]')].filter((p: Element) => p.textContent!.includes('尚未前往付款頁面'));
+    expect(shown().length).toBe(1);
+    c.selected.set(unpaid());
+    f.detectChanges();
+    expect(shown().length).toBe(1);
+    expect(shown()[0].classList.contains('dialog-notice')).toBe(true);
+  });
+
   it('has a message for every way back from ECPay', () => {
     for (const k of ['paid', 'issued', 'failed', 'pending', 'error'] as const) expect(ONLINE_NOTICE[k]).toBeTruthy();
   });

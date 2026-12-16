@@ -21,7 +21,7 @@
           <li [class.open]="openId() === r.id">
             <button type="button" class="row-head" (click)="toggle(r)" [attr.aria-expanded]="openId() === r.id">
               <span class="id">#{{ r.order_id }}</span>
-              <span class="kind"><span class="kind-tag">{{ statusLabel(r) }}</span></span>
+              <span class="kind"><span class="kind-tag">{{ statusLabel(r) }}</span>@if (r.card_refund_from && r.status === 'requested') { <span class="kind-tag wait-tag">{{ dayLabel(r.card_refund_from) }}可刷退</span> }</span>
               <span class="who">{{ r.reason }}</span>
               <span class="amount">NT$ {{ total(r) | number:'1.0-0' }}</span>
               <span class="when">{{ r.created_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>
@@ -66,6 +66,13 @@
                           @else if (s.online) { {{ s.online.methodName }}付款無法刷退，請匯款 NT$ {{ total(r) | number:'1.0-0' }} 退還給會員。 }
                           @else { 請匯款 NT$ {{ total(r) | number:'1.0-0' }} 退還給會員{{ s.detail.payment_group ? '（只退本訂單的部分，不是整筆合併匯款）' : '' }}。 }
                         </p>
+                        @if (r.refund_account; as a) {
+                          <dl class="facts refund-account">
+                            <dt>退款帳戶</dt><dd>{{ a.bankCode }}{{ a.branch ? '・' + a.branch : '' }}</dd>
+                            <dt>帳號</dt><dd>{{ a.accountNo }}</dd>
+                            <dt>戶名</dt><dd>{{ a.accountName }}</dd>
+                          </dl>
+                        } @else if (!card(s)) { <p class="muted">會員未填寫退款帳戶，請與會員聯絡確認。</p> }
                       }
                     } @else if (sourceFailed()) { <p class="muted">付款資料讀取失敗，請到「付款核對」以訂單編號查詢。</p> }
                     @else { <p class="muted" role="status">讀取付款資料中…</p> }
@@ -86,8 +93,8 @@
                             <small>款項已退回原信用卡，按下即可登錄退款並回收點數（不會重複刷退）。</small>
                             <button type="button" (click)="cardRefund(r)" [disabled]="busy()">完成退款登錄</button>
                           } @else {
-                            <small>由系統向綠界退回 NT$ {{ total(r) | number:'1.0-0' }} 到原信用卡，完成後自動登錄退款並回收點數。@if (partOfCard(r)) { 這是部分退款：付款當天綠界尚未請款時無法部分刷退，請隔天再操作。 }</small>
-                            <button type="button" (click)="cardRefund(r)" [disabled]="busy()">刷退 NT$ {{ total(r) | number:'1.0-0' }} 並完成退款</button>
+                            <small>由系統向綠界退回 NT$ {{ total(r) | number:'1.0-0' }} 到原信用卡，完成後自動登錄退款並回收點數。@if (r.card_refund_from) { <strong>這是部分退款，付款當天綠界尚未請款，{{ r.card_refund_from.slice(5).replace('-', '/') }} 起才能線上刷退。</strong> } @else if (partOfCard(r)) { 這是部分退款：付款當天綠界尚未請款時無法部分刷退，請隔天再操作。 }</small>
+                            <button type="button" (click)="cardRefund(r)" [disabled]="busy() || !!r.card_refund_from">刷退 NT$ {{ total(r) | number:'1.0-0' }} 並完成退款</button>
                           }
                         </div>
                       }

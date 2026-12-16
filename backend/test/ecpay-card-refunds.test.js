@@ -159,3 +159,15 @@ test('a failed attempt may be tried again; refusals: not a card, over the trade,
   await assert.rejects(R.refund({}, admin, '7', { env, now: () => new Date('2026-12-16T12:20:00Z') }), { code: 'CARD_REFUND_CLOSING' });
   assert.equal(late.db.attempts.length, 0);
 });
+
+test('退款審核 list: a part of a card payment made today can be refunded online from the next day (Taipei)', async () => {
+  const { db, c } = world({ goods: '200.00', shipping: 0, paid: 560 });
+  db.payment.paid_at = '2026-12-16T01:00:00.000000Z'; // 09:00 Taipei, today
+  const late = new Date('2026-12-16T15:30:00Z'); // 23:30 Taipei, still the payment day
+  assert.deepEqual([...await R.retryDays(c, [db.refund], late)], [['7', '2026-12-17']]);
+  assert.equal((await R.retryDays(c, [db.refund], new Date('2026-12-16T16:00:00Z'))).size, 0, 'the next day in Taipei');
+  assert.equal((await R.retryDays(c, [{ ...db.refund, goods_amount: '500.00', shipping_amount: 60 }], noon())).size, 0, 'the whole payment: N works the same day');
+  assert.equal((await R.retryDays(c, [{ ...db.refund, status: 'approved' }], noon())).size, 0);
+  db.payment.choose_payment = 'ATM';
+  assert.equal((await R.retryDays(c, [db.refund], noon())).size, 0, 'not a card');
+});

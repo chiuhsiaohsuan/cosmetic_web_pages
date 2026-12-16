@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CommercePage } from './commerce-page';
 import { AuthService } from '../services/auth';
+import { RefundRequestDialog } from './refund-request';
 
 describe('commerce task sections', () => {
   async function page(role = 'admin') {
@@ -107,7 +108,8 @@ describe('commerce task sections', () => {
     const reason=f.nativeElement.querySelector('.refund-dialog select[name=refundReason]') as HTMLSelectElement;
     expect([...reason.options].map(o=>o.textContent!.trim())).toContain('其他');
     expect(f.nativeElement.querySelector('textarea[name=refundReasonOther]')).toBeNull(); // only for 其他
-    c.refundReason='其他';f.detectChanges();await f.whenStable();f.detectChanges();
+    const form=f.debugElement.query((d)=>d.componentInstance instanceof RefundRequestDialog).componentInstance as RefundRequestDialog;
+    form.refundReason='其他';f.detectChanges();await f.whenStable();f.detectChanges();
     expect(f.nativeElement.querySelector('textarea[name=refundReasonOther]')).not.toBeNull();
   });
   it('opens a readable order detail with shipping, and the same button collapses it',async()=>{

@@ -64,7 +64,7 @@ async function doAction(cfg, payment, action, amount, fetchImpl = fetch) {
 // The paid card payment that covers this order (its own, or its 合併付款 group's).
 async function cardPayment(c, orderId) {
   const [[g]] = await c.query('SELECT CAST(group_id AS CHAR) AS group_id FROM order_payment_groups WHERE order_id=?', [String(orderId)]).catch((e) => { if (missingTable(e)) return [[]]; throw e; });
-  const [[p]] = await c.query(`SELECT CAST(id AS CHAR) AS id,merchant_trade_no,trade_no,amount,choose_payment,simulated FROM ecpay_payments
+  const [[p]] = await c.query(`SELECT CAST(id AS CHAR) AS id,merchant_trade_no,trade_no,amount,choose_payment,simulated${S.dateColumns('ecpay_payments', ['paid_at'])} FROM ecpay_payments
     WHERE status='paid' AND applied_at IS NOT NULL AND ((scope='order' AND order_id=?) OR (scope='group' AND order_id=?)) ORDER BY id DESC LIMIT 1`, [String(orderId), g?.group_id || '0']);
   return p || null;
 }
@@ -79,6 +79,25 @@ async function forRefunds(c, env, refundIds) {
     for (const r of rows) out.set(r.refund_id, { amount: Number(r.amount), status: r.status, actions: r.actions, rtnCode: r.rtn_code, rtnMsg: r.rtn_msg, createdAt: r.created_at, finishedAt: r.finished_at });
     return { enabled: on, attempts: out };
   } catch (e) { if (missingTable(e)) return { enabled: false, attempts: out }; throw e; }
+}
+
+/**
+ * 退款審核 list: a part of a card payment can be refunded only after ECPay closed the trade (the evening of the payment
+ * day, Taipei time), so a waiting refund that is less than the card payment made today says from which day (YYYY-MM-DD).
+ */
+const taipeiDay = (d) => new Date(new Date(d).getTime() + 8 * 3600e3).toISOString().slice(0, 10);
+async function retryDays(c, refunds, now = new Date()) {
+  const out = new Map(), today = taipeiDay(now);
+  for (const r of refunds) {
+    if (r.status !== 'requested') continue;
+    let p;
+    try { p = await cardPayment(c, r.order_id); } catch (e) { if (missingTable(e)) return out; throw e; }
+    if (!p || p.choose_payment !== 'Credit' || !p.paid_at) continue;
+    const total = Number(r.goods_amount) + Number(r.shipping_amount);
+    if (total >= Number(p.amount) || taipeiDay(P.fromSql(p.paid_at)) !== today) continue;
+    out.set(String(r.id), new Date(Date.parse(today + 'T00:00:00Z') + 86400e3).toISOString().slice(0, 10));
+  }
+  return out;
 }
 
 /**
@@ -147,4 +166,4 @@ async function refund(pool, actor, refundId, { env = process.env, fetchImpl = fe
   return { ...result, cardRefund: { actions, amount: prep.amount ?? null, reference } };
 }
 
-module.exports = { enabled, closingWindow, parseAnswer, doAction, cardPayment, forRefunds, refund };
+module.exports = { enabled, closingWindow, parseAnswer, doAction, cardPayment, forRefunds, retryDays, refund };

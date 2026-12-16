@@ -89,6 +89,22 @@ export class AdminPayments {
     finally { this.querying.set(null); }
   }
 
+  // ---------- paid at 綠界 but not on any order (cancelled meanwhile, or paid another way): settle by hand ----------
+  readonly unapplied = signal<EcpayPayment[]>([]);
+  readonly settleNotes: Record<string, string> = {};
+  readonly settling = signal<string | null>(null);
+  private async loadUnapplied() { this.unapplied.set((await this.ecpay.unapplied().catch(() => ({ items: [] as EcpayPayment[] }))).items); }
+  async settle(p: EcpayPayment) {
+    const note = (this.settleNotes[p.id] ?? '').trim();
+    if (!note) { this.error.set('請填寫處理方式，例如「已於綠界後台退刷」。'); return; }
+    if (this.settling() || this.busy()) return;
+    this.settling.set(p.id); this.error.set(''); this.notice.set('');
+    try { await this.ecpay.settle(p.id, note); this.notice.set(`訂單 #${p.orderId} 的線上付款已登錄處理方式。`); delete this.settleNotes[p.id]; await this.loadUnapplied(); }
+    catch (e) { this.error.set(commerceMessage(e, '登錄失敗，請重新整理頁面確認結果。')); }
+    finally { this.settling.set(null); }
+  }
+  showOrder(orderId: string | undefined) { if (!orderId) return; this.searchText = orderId; void this.search(); }
+
   // ---------- rows: one per order, one per 合併付款 group ----------
   private readonly unpaid = (o: CommerceOrderRow) => o.order_status === '待付款' && o.payment_status !== '已付款';
   readonly reported = computed(() => collapse(this.orders().filter((o) => this.unpaid(o) && !!o.reported_at)));
@@ -97,7 +113,7 @@ export class AdminPayments {
   readonly rows = computed(() => this.searchId() ? collapse(this.orders())
     : this.filter() === 'reported' ? this.reported() : this.filter() === 'waiting' ? this.waiting() : this.paid());
 
-  async ngOnInit() { await this.load(); }
+  async ngOnInit() { void this.loadUnapplied(); await this.load(); }
   /** keepMessages: reload after an action without hiding its error or notice. */
   async load(keepMessages = false) {
     this.loading.set(true); if (!keepMessages) this.error.set('');

@@ -117,9 +117,14 @@ function createEcpayPaymentRouter({ pool, verifyAdmin, env = process.env, fetchI
     const cfg = E.requireConfig(env);
     const row = await S.transaction(pool, (c) => E.byId(c, req.params.id));
     const result = await E.refresh(pool, cfg, row.merchant_trade_no, { fetchImpl, now, actor: actor(req) });
-    const item = await S.transaction(pool, async (c) => E.serialize(await E.byId(c, req.params.id), { admin: true }));
+    const item = await S.transaction(pool, async (c) => E.serialize((await E.withSettlements(c, [await E.byId(c, req.params.id)]))[0], { admin: true }));
     return { item, applied: !!result.applied, reason: result.reason || null };
   }));
+  // Paid at ECPay but not put on any order (今日待辦): list them, and write down how each was settled by hand.
+  router.get('/admin/unapplied', (req, res, next) => verifyAdmin(req, res, next), work(async () => ({ items: await S.transaction(pool, (c) => E.unapplied(c)) })));
+  router.post('/admin/payments/:id/settle', (req, res, next) => verifyAdmin(req, res, next), work(async (req) => ({
+    item: await S.transaction(pool, (c) => E.settle(c, actor(req), req.params.id, req.body && req.body.note)),
+  })));
   return router;
 }
 
