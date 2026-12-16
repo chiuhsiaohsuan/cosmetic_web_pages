@@ -10,7 +10,7 @@ import { CatalogApi } from '../catalog/catalog-api';
 import { ORDER_CATEGORIES, categoryFor } from '../orders/order-category';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { DatePipe, DecimalPipe, DOCUMENT } from '@angular/common';
+import { DatePipe, DecimalPipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { focusField } from '../shared/form-guard';
 import { RouterLink } from '@angular/router';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -36,7 +36,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, MemberPageHeader, ProductContent, ProductFacts, StoreRepick, OrderReviews],
+  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, MemberPageHeader, ProductContent, ProductFacts, StoreRepick, OrderReviews],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {
@@ -213,8 +213,14 @@ export class CommercePage {
   async payOnline(orderId: string, method: EcpayMethod) {
     if (this.busy() || this.unknown()) return;
     this.busy.set(true); this.error.set(''); this.notice.set('正在前往付款頁面…');
-    try { await this.ecpay.start(String(orderId), method); }
+    try { await this.ecpay.start(String(orderId), method, (why) => this.backFromPayment(String(orderId), why)); }
     catch (e) { this.notice.set(''); this.showError(e); this.busy.set(false); }
+  }
+  /** Back from ECPay with 上一頁, or the browser never left: unlock the buttons and show the order as it is now. */
+  private async backFromPayment(orderId: string, why: 'back' | 'stalled') {
+    this.busy.set(false);
+    this.notice.set(why === 'stalled' ? '尚未前往付款頁面，請再按一次付款；若仍無法開啟，請改用瀏覽器（Safari / Chrome）開啟本網站。' : '');
+    await this.load(); await this.detail(orderId);
   }
   /**
    * Right after checkout with an online method (?pay=…) go on to ECPay; back from ECPay (?payment=…) say how it went

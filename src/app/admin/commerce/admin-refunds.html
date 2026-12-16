@@ -61,7 +61,8 @@
                       </dl>
                       @if (r.status === 'requested') {
                         <p class="source-hint">
-                          @if (card(s)) { 請到綠界廠商後台，對上列交易<strong>{{ s.detail.payment_group ? '部分' : '' }}退刷 NT$ {{ total(r) | number:'1.0-0' }}</strong>{{ s.detail.payment_group ? '（不是整筆）' : '' }}。 }
+                          @if (card(s) && cardRefundOn()) { 可用「線上刷退」直接退回 NT$ {{ total(r) | number:'1.0-0' }} 到這張卡{{ s.detail.payment_group ? '（只退本訂單的部分，不是整筆）' : '' }}；也可以到綠界廠商後台退刷後手動登錄。 }
+                          @else if (card(s)) { 請到綠界廠商後台，對上列交易<strong>{{ s.detail.payment_group ? '部分' : '' }}退刷 NT$ {{ total(r) | number:'1.0-0' }}</strong>{{ s.detail.payment_group ? '（不是整筆）' : '' }}。 }
                           @else if (s.online) { {{ s.online.methodName }}付款無法刷退，請匯款 NT$ {{ total(r) | number:'1.0-0' }} 退還給會員。 }
                           @else { 請匯款 NT$ {{ total(r) | number:'1.0-0' }} 退還給會員{{ s.detail.payment_group ? '（只退本訂單的部分，不是整筆合併匯款）' : '' }}。 }
                         </p>
@@ -71,6 +72,25 @@
                   </div>
                   @if (r.status === 'requested') {
                     <div>
+                      @if (r.card_refund?.status === 'sending') {
+                        <p class="admin-notice error" role="alert">上次線上刷退沒有收到綠界回覆，無法確定是否已退款。請到綠界廠商後台查這筆交易：已退刷就在下方手動登錄；沒有就到綠界後台退刷後再登錄。</p>
+                      } @else if (r.card_refund?.status === 'done') {
+                        <p class="admin-notice success" role="status">已透過綠界刷退 NT$ {{ r.card_refund?.amount | number:'1.0-0' }} 到原信用卡，尚待完成退款登錄。</p>
+                      } @else if (r.card_refund?.status === 'failed') {
+                        <p class="admin-notice error" role="alert">上次線上刷退未成功：{{ r.card_refund?.rtnMsg || '綠界未說明原因' }}</p>
+                      }
+                      @if (canCardRefund(r)) {
+                        <div class="action-box">
+                          <h3>線上刷退</h3>
+                          @if (r.card_refund?.status === 'done') {
+                            <small>款項已退回原信用卡，按下即可登錄退款並回收點數（不會重複刷退）。</small>
+                            <button type="button" (click)="cardRefund(r)" [disabled]="busy()">完成退款登錄</button>
+                          } @else {
+                            <small>由系統向綠界退回 NT$ {{ total(r) | number:'1.0-0' }} 到原信用卡，完成後自動登錄退款並回收點數。@if (partOfCard(r)) { 這是部分退款：付款當天綠界尚未請款時無法部分刷退，請隔天再操作。 }</small>
+                            <button type="button" (click)="cardRefund(r)" [disabled]="busy()">刷退 NT$ {{ total(r) | number:'1.0-0' }} 並完成退款</button>
+                          }
+                        </div>
+                      }
                       <form class="action-box" (ngSubmit)="approve(r)">
                         <h3>完成退款</h3>
                         <small>{{ card(source()) ? '請先在綠界廠商後台完成退刷，再登錄（可填綠界的退款紀錄或交易編號）。' : '請先實際匯款給會員，再登錄。' }}登錄後會自動回收此訂單的點數。</small>

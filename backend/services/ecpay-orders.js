@@ -259,10 +259,30 @@ async function printForm(pool, orderId, { env = process.env } = {}) {
 async function followCollection(c, o, kind, statusAt) {
   if (o.payment_method !== 'cash_on_delivery' || o.payment_status !== '未付款') return null;
   if (kind === 'delivered') return (await require('./commerce-orders').markCollected(c, o.id, statusAt)) ? 'collected' : null;
-  if (kind !== 'returned' || o.order_status !== '已出貨' || !o.user_id) return null;
-  await require('./sku-orders').cancel(c, String(o.user_id), String(o.id), { reason: '超商取貨付款未取件，包裹已退回' },
+  // 已成立 too: the drop-off notice may never have arrived, but a returned parcel was certainly sent.
+  if (kind !== 'returned' || !['已成立', '已出貨'].includes(o.order_status) || !o.user_id) return null;
+  await require('./sku-orders').cancel(c, String(o.user_id), String(o.id), { reason: require('./payment-settings').COD_RETURN_REASON },
     { key: 'cod-parcel-returned-order-' + o.id, systemReturn: true, notificationEnv: { COMMERCE_RELEASE_ENABLED: 'true', IN_APP_NOTIFICATIONS_ENABLED: 'true' } });
   return 'cancelled';
+}
+
+/**
+ * 代收對帳 (admin): 超商取貨付款 orders paid at pickup between two Taipei dates (inclusive, at most 92 days), with the
+ * 綠界 logistics number to match ECPay's payout statement. paid_at is the pickup time ECPay reported (UTC).
+ */
+async function codCollections(pool, { from, to } = {}) {
+  const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T00:00:00Z')) ? v : fail('請選擇正確的日期（YYYY-MM-DD）'));
+  const start = new Date(Date.parse(day(from) + 'T00:00:00+08:00')), end = new Date(Date.parse(day(to) + 'T00:00:00+08:00') + 86400e3);
+  if (end <= start) fail('結束日期須在開始日期之後');
+  if (end - start > 92 * 86400e3) fail('一次最多查詢 92 天');
+  const sql = (d) => d.toISOString().slice(0, 23).replace('T', ' ');
+  const [rows] = await pool.query(`SELECT CAST(o.id AS CHAR) AS orderId,o.receiver_name AS receiverName,o.total_amount AS amount,
+DATE_FORMAT(o.paid_at,'%Y-%m-%dT%H:%i:%s.000Z') AS collectedAt,l.subtype,l.logistics_id AS logisticsId,l.store_name AS storeName,
+CONCAT(COALESCE(l.cvs_payment_no,''),COALESCE(l.cvs_validation_no,'')) AS trackingNumber
+FROM orders o LEFT JOIN order_logistics l ON l.order_id=o.id
+WHERE o.payment_method='cash_on_delivery' AND o.payment_status='已付款' AND o.paid_at>=? AND o.paid_at<? ORDER BY o.paid_at,o.id LIMIT 2000`, [sql(start), sql(end)]);
+  const items = rows.map((r) => ({ ...r, amount: Math.round(Number(r.amount)), carrier: E.CARRIER[r.subtype]?.name ?? null }));
+  return { from, to, count: items.length, total: items.reduce((s, r) => s + r.amount, 0), items };
 }
 
 // ---------- status ----------
@@ -304,7 +324,10 @@ async function applyStatus(c, r, { code, message, statusAt, source }) {
   }
   // Before the parcel is handed over (e.g. 訂單建立失敗, the store closed) only the logistics status changes: the
   // admin books again. Once dispatched, the shipment follows ECPay.
-  if (!s.shipped_at) return { applied: true, kind };
+  if (!s.shipped_at) {
+    const collection = await followCollection(c, o, kind, statusAt);
+    return { applied: true, kind, ...(collection ? { collection } : {}) };
+  }
   if (kind === 'shipped') { await followLinked(c, o, null, statusAt); return { applied: true, kind }; }
   const status = E.SHIPMENT_STATUS[kind];
   {
@@ -503,5 +526,5 @@ ORDER BY status_at LIMIT 200`, [staleHours]);
   return result;
 }
 
-module.exports = { recordAtCheckout, row, view, book, printForm, applyStatus, notify, refresh, defaultDistance, trackingNumber,
+module.exports = { codCollections, recordAtCheckout, row, view, book, printForm, applyStatus, notify, refresh, defaultDistance, trackingNumber,
   needsNewStore, changeStore, pending, bookMany, printMany, refreshStale };

@@ -101,6 +101,22 @@ test('待出貨 scope and delivery filter are parameterized; a malformed deliver
   assert.equal((await req("/orders?scope=to_ship&delivery=x'%20OR%201")).status, 400);
   assert.equal(calls.length, 0);
 });
+test('超商取貨付款 filters: all, still to collect, returned unclaimed (reason bound before the ID); unknown types refused', async (t) => {
+  const req = await server(t);
+  assert.equal((await req('/orders?type=cod')).status, 200);
+  assert.match(calls[0].sql, /payment_method='cash_on_delivery'/);
+  calls.length = 0;
+  assert.equal((await req('/orders?type=cod_awaiting')).status, 200);
+  assert.match(calls[0].sql, /payment_method='cash_on_delivery' AND payment_status='未付款' AND order_status IN \('已成立','已出貨'\)/);
+  calls.length = 0;
+  assert.equal((await req('/orders?type=cod_returned&order_id=12&delivery=seven_eleven')).status, 200);
+  assert.match(calls[0].sql, /order_status='已取消' AND cancel_reason=\? AND id=\?/);
+  assert.deepEqual(calls[0].args, ['超商取貨付款未取件，包裹已退回', '12', 'seven_eleven']);
+  assert.deepEqual(calls[2].args, ['超商取貨付款未取件，包裹已退回', '12']);
+  calls.length = 0;
+  assert.equal((await req("/orders?type=cod'%20OR%201")).status, 400);
+  assert.equal(calls.length, 0);
+});
 test('product exact ID remains parameterized with name and category/status filters', async (t) => {
   const req = await server(t);
   assert.equal(

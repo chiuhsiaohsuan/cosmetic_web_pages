@@ -12,6 +12,20 @@ const DEFAULTS = Object.freeze({ bank_transfer: true, Credit: true, ATM: true, C
 const NAMES = Object.freeze({ bank_transfer: '銀行轉帳', Credit: '信用卡', ATM: 'ATM 轉帳', CVS: '超商代碼', cash_on_delivery: '超商取貨付款' });
 /** 綠界物流 collects at most this much at pickup (GoodsAmount = CollectionAmount, 1-20,000). */
 const COD_MAX = 20000;
+/**
+ * 棄單控管: a buyer whose 超商取貨付款 parcels came back unclaimed COD_RETURN_LIMIT times within COD_RETURN_DAYS may not
+ * use it again (other ways to pay stay open). The same buyer = the same account, receiver mobile or e-mail, so a guest
+ * checking out again is counted too. COD_RETURN_REASON is the reason the automatic cancellation writes.
+ */
+const COD_RETURN_REASON = '超商取貨付款未取件，包裹已退回';
+const COD_RETURN_LIMIT = 2;
+const COD_RETURN_DAYS = 365;
+async function codReturns(c, { userId, phone, email }) {
+  const [[r]] = await c.query(`SELECT COUNT(*) AS n FROM orders WHERE payment_method='cash_on_delivery' AND created_at>=NOW()-INTERVAL ${COD_RETURN_DAYS} DAY
+AND order_status='已取消' AND cancel_reason=? AND (user_id=? OR receiver_phone=? OR (receiver_email<>'' AND receiver_email=?))`,
+  [COD_RETURN_REASON, userId, String(phone || ''), String(email || '')]);
+  return Number(r?.n || 0);
+}
 
 function fail(code, message, status = 400) { throw Object.assign(Error(message), { code, status }); }
 const missingTable = (e) => e && (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_TABLEACCESS_DENIED_ERROR');
@@ -81,4 +95,4 @@ async function update(c, actor, body) {
   return { method, enabled };
 }
 
-module.exports = { METHODS, DEFAULTS, NAMES, COD_MAX, read, available, effective, adminView, update };
+module.exports = { METHODS, DEFAULTS, NAMES, COD_MAX, COD_RETURN_REASON, COD_RETURN_LIMIT, COD_RETURN_DAYS, codReturns, read, available, effective, adminView, update };

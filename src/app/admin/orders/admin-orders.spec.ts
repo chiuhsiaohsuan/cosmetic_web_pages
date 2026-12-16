@@ -54,6 +54,16 @@ describe('admin dispatch confirmation (synthetic service only; no HTTP provider)
   const open = () => { component.openDispatchConfirmation(); fixture.detectChanges(); };
   const acknowledge = () => { component.dispatchAcknowledged.set(true); fixture.detectChanges(); };
 
+  it('超商取貨付款 types: 已退回 lists on the 已取消訂單 tab', () => {
+    component.changeType('cod_awaiting');
+    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'ongoing', 'cod_awaiting', '', '');
+    component.changeType('cod_returned');
+    expect(component.scope()).toBe('cancelled');
+    expect(api.getOrders).toHaveBeenLastCalledWith(1, 10, 'cancelled', 'cod_returned', '', '');
+    const options = [...fixture.nativeElement.querySelectorAll('#order-type-filter option')].map((o) => (o as HTMLOptionElement).value);
+    expect(options).toEqual(['all', 'cash', 'points_redemption', 'cod', 'cod_awaiting', 'cod_returned']);
+  });
+
   it('opens from the existing button, shows persisted shipment and requires acknowledgement without POST', () => {
     const trigger = Array.from(fixture.nativeElement.querySelectorAll('button')).find((b: any) => b.textContent.trim() === '確認出貨') as HTMLButtonElement;
     trigger.click(); fixture.detectChanges();

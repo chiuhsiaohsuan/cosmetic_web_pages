@@ -84,3 +84,24 @@ test('markCollected: an unpaid 取貨付款 order becomes 已付款 at the picku
     assert.deepEqual([r.applied, r.writes], [false, []]);
   }
 });
+
+test('棄單控管: counts unclaimed 取貨付款 returns of the same account, mobile or e-mail within a year', async () => {
+  const rows = [
+    { user_id: 5, receiver_phone: '0911111111', receiver_email: 'a@example.test', payment_method: 'cash_on_delivery', order_status: '已取消', cancel_reason: PS.COD_RETURN_REASON },
+    { user_id: 9, receiver_phone: '0922222222', receiver_email: '', payment_method: 'cash_on_delivery', order_status: '已取消', cancel_reason: PS.COD_RETURN_REASON },
+    { user_id: 5, receiver_phone: '0911111111', receiver_email: '', payment_method: 'cash_on_delivery', order_status: '已取消', cancel_reason: '不要了' },
+  ];
+  let seen;
+  const c = { async query(sql, a) {
+    seen = sql;
+    return [[{ n: rows.filter((o) => o.payment_method === 'cash_on_delivery' && o.order_status === '已取消' && o.cancel_reason === a[0]
+      && (o.user_id === a[1] || o.receiver_phone === a[2] || (a[3] && o.receiver_email === a[3]))).length }]];
+  } };
+  assert.match(seen ?? '', /^$/);
+  assert.equal(await PS.codReturns(c, { userId: 5, phone: '0900000000', email: '' }), 1, 'own account; a member cancellation is not a return');
+  assert.equal(await PS.codReturns(c, { userId: 77, phone: '0922222222', email: 'x@example.test' }), 1, 'a guest with the same mobile');
+  assert.equal(await PS.codReturns(c, { userId: 78, phone: '0933333333', email: '' }), 0, 'an empty e-mail never matches');
+  assert.match(seen, /INTERVAL 365 DAY/);
+  assert.equal(PS.COD_RETURN_LIMIT, 2);
+  assert.equal(require('../services/payment-settings').COD_RETURN_REASON, '超商取貨付款未取件，包裹已退回');
+});

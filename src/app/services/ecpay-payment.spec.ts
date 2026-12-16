@@ -1,4 +1,8 @@
-import { inAppBrowser, inAppHint } from './ecpay-payment';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { vi } from 'vitest';
+import { EcpayPaymentApi, inAppBrowser, inAppHint } from './ecpay-payment';
 
 describe('inAppBrowser', () => {
   it.each([
@@ -21,5 +25,38 @@ describe('inAppBrowser', () => {
     expect(text).toContain('LINE');
     expect(text).toContain('Safari / Chrome');
     expect(text).not.toContain('綠界');
+  });
+});
+
+// Back from ECPay with 上一頁, or a blocked form post: the page that asked is told, so it unlocks its buttons.
+describe('EcpayPaymentApi.start: coming back to a locked page', () => {
+  let api: EcpayPaymentApi, http: HttpTestingController, submit: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    api = TestBed.inject(EcpayPaymentApi); http = TestBed.inject(HttpTestingController);
+    submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    vi.useFakeTimers();
+  });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); document.querySelectorAll('form').forEach((f) => f.remove()); });
+  async function begin(onReturn: (why: 'back' | 'stalled') => void) {
+    const p = api.start('41', 'Credit', onReturn, 20000);
+    http.expectOne((r) => r.url.endsWith('/orders/41/start')).flush({ action: 'https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5', fields: { A: '1' } });
+    await p;
+    expect(submit).toHaveBeenCalledTimes(1);
+  }
+  it('上一頁 (page restored from the back/forward cache) → back, once', async () => {
+    const seen: string[] = [];
+    await begin((why) => seen.push(why));
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
+    expect(seen).toEqual([]);
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    vi.advanceTimersByTime(30000);
+    expect(seen).toEqual(['back']);
+  });
+  it('still here after the wait (the form post was blocked) → stalled', async () => {
+    const seen: string[] = [];
+    await begin((why) => seen.push(why));
+    vi.advanceTimersByTime(19999); expect(seen).toEqual([]);
+    vi.advanceTimersByTime(1); expect(seen).toEqual(['stalled']);
   });
 });

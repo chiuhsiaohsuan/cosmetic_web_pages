@@ -104,12 +104,26 @@ export class EcpayPaymentApi {
       this.base + '/admin/payments/' + encodeURIComponent(paymentId) + '/query', {}));
   }
 
-  /** Start an online payment and take the browser to ECPay (the page is left; nothing runs after this). */
-  async start(orderId: string, method: EcpayMethod): Promise<void> {
+  /**
+   * Start an online payment and take the browser to ECPay. The page that asked stays locked ("正在前往付款頁面…")
+   * until `onReturn` is called: 'back' when the buyer comes back with 上一頁 (the browser restores the locked page
+   * from its back/forward cache), 'stalled' when the browser is still here after `waitMs` (the form post was blocked,
+   * e.g. inside an app's browser). Either way the page unlocks its buttons and reads the order again.
+   */
+  async start(orderId: string, method: EcpayMethod, onReturn?: (why: 'back' | 'stalled') => void, waitMs = 20000): Promise<void> {
     const r = await firstValueFrom(this.http.post<{ action: string; fields: Record<string, string> }>(
       this.base + '/orders/' + encodeURIComponent(orderId) + '/start', { method }));
     if (!/^https:\/\/payment(-stage)?\.ecpay\.com\.tw\//.test(r.action)) throw Error('付款頁面位址不正確，請聯絡客服。');
+    if (onReturn) this.watchReturn(onReturn, waitMs);
     this.post(r.action, r.fields);
+  }
+  private watchReturn(onReturn: (why: 'back' | 'stalled') => void, waitMs: number) {
+    const win = this.document.defaultView;
+    if (!win) return;
+    const finish = (why: 'back' | 'stalled') => { win.clearTimeout(timer); win.removeEventListener('pageshow', back); onReturn(why); };
+    const back = (e: PageTransitionEvent) => { if (e.persisted) finish('back'); };
+    const timer = win.setTimeout(() => finish('stalled'), waitMs);
+    win.addEventListener('pageshow', back);
   }
 
   /** A plain form post (ECPay takes the order as a browser form, not as JSON). */

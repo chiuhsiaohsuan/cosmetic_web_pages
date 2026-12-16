@@ -58,6 +58,21 @@ describe('checkout: 超商取貨付款 and the 銀行轉帳 switch', () => {
     expect(fixture.nativeElement.textContent).toContain('取件時在超商門市付款');
   });
 
+  it('ways to pay are option cards with a short note; choosing one is remembered', async () => {
+    open({});
+    await fixture.whenStable();
+    const cards = () => [...fixture.nativeElement.querySelectorAll('.pay-option')] as HTMLElement[];
+    expect(cards().map((x) => x.textContent!.replace(/\s+/g, ''))).toEqual(['銀行轉帳下單後匯款並回報，確認收款後出貨', '超商取貨付款取件時在超商門市付款']);
+    expect(fixture.nativeElement.querySelector('fieldset.pay-options legend').textContent).toBe('付款方式');
+    expect(cards()[0].classList).toContain('on');
+    (cards()[1].querySelector('input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(c.paymentMethod).toBe('cash_on_delivery');
+    expect(c.picked).toBe(true);
+    expect(cards()[1].classList).toContain('on');
+    expect((cards()[1].querySelector('input') as HTMLInputElement).checked).toBe(true);
+  });
+
   it('not for home delivery, a store shipped by hand, treatments or points items in the cart, or over NT$ 20,000', () => {
     open({}, undefined, 'post');
     expect(values()).toEqual(['bank_transfer']);

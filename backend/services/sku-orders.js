@@ -250,6 +250,11 @@ async function create(
     V.fail('SKU_ORDER_TOTAL_MISMATCH', 'Order lines and shipping do not match the server quote', 503);
   if (cod && Number(q.result.total) > require('./payment-settings').COD_MAX)
     V.fail('SKU_COD_AMOUNT_TOO_HIGH', '超商取貨付款的金額上限為 NT$20,000，請改用其他付款方式', 409);
+  if (cod) {
+    const PS = require('./payment-settings');
+    if ((await PS.codReturns(c, { userId: owner, phone: input.recipient.phone, email: input.receiverEmail })) >= PS.COD_RETURN_LIMIT)
+      V.fail('SKU_COD_BLOCKED', '您有多筆超商取貨付款訂單未取件，目前無法使用超商取貨付款，請改用其他付款方式', 409);
+  }
   // Decimal strings are bound to existing DECIMAL columns; no historical amounts are rewritten.
   const a = input.recipient;
   const [order] = await c.query(
@@ -396,7 +401,7 @@ async function cancel(c, owner, id, body, { key, notificationEnv = {},systemExpi
     owner,
   ]);
   if (!o) V.fail('SKU_ORDER_NOT_FOUND', '找不到訂單', 404);
-  if (systemReturn ? o.payment_method !== 'cash_on_delivery' || o.payment_status !== '未付款' || !['已出貨', '已取消'].includes(o.order_status)
+  if (systemReturn ? o.payment_method !== 'cash_on_delivery' || o.payment_status !== '未付款' || !['已成立', '已出貨', '已取消'].includes(o.order_status)
     : o.payment_method === 'points' ||
     o.payment_status !== '未付款' ||
     !['待付款', '已成立', '已取消'].includes(o.order_status)

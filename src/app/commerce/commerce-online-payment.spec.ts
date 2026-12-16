@@ -49,7 +49,7 @@ describe('online payment on the order page (綠界金流)', () => {
     const start = vi.spyOn(TestBed.inject(EcpayPaymentApi), 'start').mockResolvedValue();
     el.querySelector<HTMLButtonElement>('.pay-online-actions button')!.click();
     await f.whenStable();
-    expect(start).toHaveBeenCalledWith('41', 'Credit');
+    expect(start).toHaveBeenCalledWith('41', 'Credit', expect.any(Function));
   });
 
   it('a grouped (合併付款) order is paid online for the whole group; an order waiting for review is not', async () => {

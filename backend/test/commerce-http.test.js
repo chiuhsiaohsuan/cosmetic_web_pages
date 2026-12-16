@@ -34,6 +34,7 @@ function fixture({enableRules=false}={}){
   if(sql.startsWith('SELECT CAST(ri.refund_id AS CHAR) AS refund_id'))return [[{refund_id:'7',order_item_id:'8',quantity:1,goods_amount:'40.00',product_name_snapshot:'Synthetic item'}]];
   if(sql.startsWith('SELECT o.id')||sql.startsWith('SELECT p.id,p.name'))return [[]];
   if(sql.includes('FROM payment_method_settings'))return [state.paymentSettings||[]];
+  if(sql.includes('FROM ecpay_card_refunds'))return [state.cardRefunds||[]];
   throw Error('Unexpected API SQL: '+sql);
  },beginTransaction:async()=>{snapshot=structuredClone(state);},commit:async()=>{snapshot=null;if(hooks.failCommit){hooks.failCommit=false;throw Error('lost acknowledgement');}},rollback:async()=>{if(snapshot){Object.assign(state,snapshot);snapshot=null;}},release(){},destroy(){}};
  const verifyToken=createVerifyToken({database:{query(_sql,ids,cb){cb(null,[{role:Number(ids[0])===2?'admin':'member',status:'active',is_deleted:0,auth_version:0}]);}},enabled:()=>true,secret:()=>env.JWT_SECRET});
@@ -66,6 +67,7 @@ test('admin refund queue includes the exact refunded order-item quantities and s
  const f=fixture(),response=await request(f.app,'/api/commerce/admin/refunds',{headers:f.headers(2)});
  assert.equal(response.status,200);
  assert.deepEqual(response.body.items[0].items,[{refund_id:'7',order_item_id:'8',quantity:1,goods_amount:'40.00',product_name_snapshot:'Synthetic item'}]);
+ assert.equal(response.body.cardRefund,false,'線上刷退 off without ECPAY_CARD_REFUND_ENABLED');assert.equal(response.body.items[0].card_refund,null);
  const lines=f.sqls.find(query=>query.sql.startsWith('SELECT CAST(ri.refund_id AS CHAR) AS refund_id'));
  assert.deepEqual(lines.args,['7']);
 });

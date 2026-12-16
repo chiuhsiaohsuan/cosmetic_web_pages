@@ -27,6 +27,8 @@ export class AdminRefunds {
   readonly error = signal('');
   readonly notice = fadingNotice();
   readonly showDone = signal(false);
+  /** 信用卡刷退 through 綠界 is switched on (server environment and schema 069). */
+  readonly cardRefundOn = signal(false);
   readonly openId = signal<string | null>(null);
   reference = '';
   readonly pending = computed(() => this.refunds().filter((r) => r.status === 'requested'));
@@ -39,7 +41,7 @@ export class AdminRefunds {
   /** keepMessages: reload after an action without hiding its error or notice. */
   async load(keepMessages = false) {
     this.loading.set(true); if (!keepMessages) this.error.set('');
-    try { this.refunds.set(await this.api.refunds()); }
+    try { const r = await this.api.refundList(); this.refunds.set(r.items); this.cardRefundOn.set(!!r.cardRefund); }
     catch (e) { this.error.set(commerceMessage(e, '退款資料讀取失敗，請重新整理頁面。')); }
     finally { this.loading.set(false); }
   }
@@ -69,6 +71,17 @@ export class AdminRefunds {
   async approve(r: CommerceRefund) {
     if (!this.reference.trim()) { this.error.set('請填寫退款憑證或轉帳參考號碼，方便日後查帳。'); return; }
     await this.run(() => this.api.decideRefund(r.id, true, this.reference.trim()), `退款 #${r.id} 已登錄完成，相關點數已回收。`);
+  }
+  /** 線上刷退 is offered for a card payment, unless an earlier attempt got no answer (settled by hand then). */
+  canCardRefund(r: CommerceRefund) { return this.cardRefundOn() && this.card(this.source()) && r.card_refund?.status !== 'sending'; }
+  /** Less than the card payment: ECPay can refund part of it only after it closed the trade (the evening of the payment day). */
+  partOfCard(r: CommerceRefund) { const p = this.source()?.online; return !!p && this.total(r) < p.amount; }
+  async cardRefund(r: CommerceRefund) {
+    const p = this.source()?.online;
+    if (!p) return;
+    const ok = r.card_refund?.status === 'done' || await this.dialog.confirm(`將透過綠界退回 NT$ ${this.total(r).toLocaleString('en-US')} 到會員的信用卡${p.cardLast4 ? '（末四碼 ' + p.cardLast4 + '）' : ''}，完成後自動登錄退款並回收點數。刷退後無法復原。`, { title: '線上刷退', okText: '刷退並完成退款', danger: true });
+    if (!ok) return;
+    await this.run(() => this.api.cardRefund(r.id), `退款 #${r.id} 已刷退並登錄完成，相關點數已回收。`);
   }
   async reject(r: CommerceRefund) {
     if (!(await this.dialog.confirm(`確定拒絕訂單 #${r.order_id} 的退款申請？`, { okText: '拒絕退款', danger: true }))) return;

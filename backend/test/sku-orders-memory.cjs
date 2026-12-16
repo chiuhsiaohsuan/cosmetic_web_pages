@@ -17,6 +17,9 @@ function fixture() {
     // 068 付款方式 switches: rows the test puts in s.paymentSettings ({ method, enabled }); none = the defaults.
     if (sql.includes('FROM payment_method_settings')) return [(s.paymentSettings || []).map((x) => ({ version: '1', ...x }))];
     if (sql.startsWith('SELECT logistics_id FROM order_logistics')) return [[s.logistics?.[a[0]]].filter(Boolean)];
+    if (sql.startsWith("SELECT COUNT(*) AS n FROM orders WHERE payment_method='cash_on_delivery'"))
+      return [[{ n: s.orders.filter((o) => o.payment_method === 'cash_on_delivery' && o.order_status === '已取消' && o.cancel_reason === a[0]
+        && (String(o.user_id) === String(a[1]) || o.receiver_phone === a[2] || (a[3] && o.receiver_email === a[3]))).length }]];
     if (sql.startsWith('UPDATE orders SET points_earn_policy=')) { const o=s.orders.find(x=>String(x.id)===String(a[1])); if(!o || o.points_earn_policy != null) return [{affectedRows:0}]; o.points_earn_policy=JSON.parse(a[0]); return [{affectedRows:1}]; }
     if (fail && sql.includes(fail))
       throw Object.assign(Error('Injected failure ' + fail), { code: 'MOCK_FAULT' });

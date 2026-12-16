@@ -14,11 +14,15 @@ import { COMMERCE_RELEASE_UI } from '../../commerce/commerce-features';
 import { AdminLogisticsPanel } from './admin-logistics-panel';
 import { logisticsStageLabel } from './logistics-stage';
 import { AdminLogisticsBatch } from './admin-logistics-batch';
+import { AdminCodReport } from './admin-cod-report';
+
+/** Order types the list accepts from ?type= (the 訂單類型 select). */
+const ORDER_TYPES = ['cash', 'points_redemption', 'cod', 'cod_awaiting', 'cod_returned'];
 import { AFTER_DISPATCH_STATUSES, CARRIERS, CarrierPreset, carrierForDelivery } from './carriers';
 
 @Component({
   selector: 'app-admin-orders',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, AdminLogisticsPanel, AdminLogisticsBatch],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, AdminLogisticsPanel, AdminLogisticsBatch, AdminCodReport],
   templateUrl: './admin-orders.html',
   styleUrl: './admin-orders.css',
 })
@@ -145,7 +149,13 @@ export class AdminOrders implements OnDestroy {
     this.searchTimer = setTimeout(() => this.searchById(), 350);
   }
   searchById(){clearTimeout(this.searchTimer);if(this.saving())return;this.currentPage.set(1);this.loadOrders();}
-  changeType(type: string) { if (this.saving() || this.loading()) return; this.orderType.set(type); this.currentPage.set(1); this.loadOrders(); }
+  changeType(type: string) {
+    if (this.saving() || this.loading()) return;
+    this.orderType.set(type);
+    // 取貨付款・已退回 orders are cancelled: show them on the 已取消訂單 tab.
+    if (type === 'cod_returned') this.scope.set('cancelled');
+    this.currentPage.set(1); this.loadOrders();
+  }
   private dispatchFingerprint(order: Order) {
     return JSON.stringify([order.id, order.order_status, this.dispatched(order),
       order.dispatch_version, this.shipmentFields(order),
@@ -438,7 +448,7 @@ export class AdminOrders implements OnDestroy {
   cancelReasonError = signal('');
 
   ngOnInit() {
-    const type=this.route.snapshot.queryParamMap.get('type');if(type==='points_redemption'||type==='cash')this.orderType.set(type);
+    const type=this.route.snapshot.queryParamMap.get('type');if(type&&ORDER_TYPES.includes(type)){this.orderType.set(type);if(type==='cod_returned')this.scope.set('cancelled');}
     // Links from other pages (兌換訂單, 付款核對): ?orderId= lists that order.
     const id=this.route.snapshot.queryParamMap.get('orderId');if(id&&/^[1-9]\d{0,9}$/.test(id)){this.orderIdSearch.set(id);this.scope.set('all');}
     this.loadOrders();
@@ -584,6 +594,7 @@ export class AdminOrders implements OnDestroy {
 
   /** 綠界批次出貨 panel (several orders booked / printed at once). */
   batchOpen = signal(false);
+  codOpen = signal(false);
   reloadAfterBatch() { if (this.selectedOrder()) this.reloadSelected(); else this.loadOrders(); }
   /** 綠界物流 changed the order (booked, status refreshed): read it again and refresh the list. */
   reloadSelected() {
