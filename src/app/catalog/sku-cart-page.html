@@ -15,7 +15,7 @@
   <p class="notice">商品庫存以送出訂單時的確認結果為準。</p>
   @if (store.error()) {
     <div class="state" role="alert">
-      {{ store.error() }} <button (click)="store.load()">重新讀取</button>
+      {{ store.error() }} <button (click)="store.load()" class="refresh-btn" aria-label="重新讀取" title="重新讀取">↻</button>
     </div>
   }
   @if (store.message()) {

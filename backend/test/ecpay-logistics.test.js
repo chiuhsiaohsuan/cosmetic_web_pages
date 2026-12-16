@@ -362,6 +362,17 @@ test('refresh asks ECPay and applies a newer status', async () => {
   assert.equal(db.events[0].source, 'query');
 });
 
+test('refresh: ECPay has no such parcel → refused, the last status kept and no event recorded', async () => {
+  const db = await booked();
+  db.clock = '2026-12-10 07:00:00.000';
+  const before = { ...db.logistics }, events = db.events.length;
+  const fake = ecpay(() => ({ text: '0|找不到該筆物流訂單' }));
+  await assert.rejects(L.refresh(db.pool, 41, { env: ENV, fetchImpl: fake.fetchImpl }), { code: 'LOGISTICS_NOT_FOUND', status: 404 });
+  assert.deepEqual([db.logistics.status_code, db.logistics.status_message, db.events.length], [before.status_code, before.status_message, events]);
+  const r = await L.refreshStale(db.pool, { env: ENV, fetchImpl: fake.fetchImpl });
+  assert.deepEqual([r.checked, r.changed, r.failed], [0, 0, 1]);
+});
+
 test('the label is a signed form for the admin\'s browser', async () => {
   const db = await booked();
   const f = await L.printForm(db.pool, 41, { env: ENV });

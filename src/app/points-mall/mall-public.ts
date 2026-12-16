@@ -36,7 +36,7 @@ function memberPoints(points: PointsService, auth: AuthService, destroy: Destroy
     @if (loading()) {
       <p class="state" role="status">正在載入商品…</p>
     } @else if (error()) {
-      <div class="state" role="alert"><p>{{ error() }}</p><button type="button" (click)="load()">重新載入</button></div>
+      <div class="state" role="alert"><p>{{ error() }}</p><button type="button" (click)="load()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button></div>
     } @else if (!items().length) {
       <p class="state">兌換商品準備中，敬請期待。</p>
     } @else {

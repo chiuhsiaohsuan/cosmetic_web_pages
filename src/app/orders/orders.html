@@ -1,8 +1,6 @@
 <div class="orders-container">
 <app-member-page-header title="我的訂單" description="從每一次選購，到安心送達。查閱您的訂單、付款與配送資訊。" eyebrow="MEMBER / ORDERS">
-    <button type="button" (click)="loadOrders()" [disabled]="loading() || mutating()">
-      重新整理
-    </button>
+    <button type="button" (click)="loadOrders()" [disabled]="loading() || mutating()" class="refresh-btn" aria-label="重新整理" title="重新整理">↻</button>
   </app-member-page-header>
   <section class="member-section-card order-filters" aria-label="訂單搜尋與篩選">
   <nav class="category-nav" aria-label="訂單分類">
@@ -33,7 +31,7 @@
   } @else if (errorMessage()) {
     <div class="empty error" role="alert">
       <p>{{ errorMessage() }}</p>
-      <button (click)="loadOrders()">重新載入</button
+      <button class="refresh-btn" (click)="loadOrders()" aria-label="重新載入" title="重新載入">↻</button
       ><a routerLink="/login" [queryParams]="{ returnUrl: '/orders' }">前往登入</a>
     </div>
   } @else if (category() === 'after_sales') {

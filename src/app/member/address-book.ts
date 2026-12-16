@@ -42,7 +42,7 @@ import { AddressFields, addressErrors, emptyAddress, fullAddress } from './addre
       }
     </div>
     @if (!draft()) {
-      <button type="button" (click)="edit()" [disabled]="busy() || addresses().length >= 10">
+      <button type="button" class="action-center" (click)="edit()" [disabled]="busy() || addresses().length >= 10">
         新增地址
       </button>
     }

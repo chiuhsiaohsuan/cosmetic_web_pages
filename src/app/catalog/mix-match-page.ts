@@ -41,7 +41,7 @@ interface Pick { family: PublicFamily; sku: PublicSku; quantity: number; }
           <app-share-buttons [path]="'offers/' + c.id" />
         </header>
 
-        @if (error()) { <p class="state" role="alert">{{ error() }} <button type="button" class="link" (click)="load(1)">重新讀取</button></p> }
+        @if (error()) { <p class="state" role="alert">{{ error() }} <button type="button" class="refresh-btn link" (click)="load(1)" aria-label="重新讀取" title="重新讀取">↻</button></p> }
         @for (g of groups(); track g.key) {
         @if (g.title) {
           <h2 class="group">{{ g.title }}<small>每組挑 {{ g.quantity }} 件・已選 {{ g.have }} 件</small></h2>

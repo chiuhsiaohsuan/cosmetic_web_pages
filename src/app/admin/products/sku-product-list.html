@@ -47,7 +47,7 @@
     </div>
   </form>
 
-  @if (error()) { <p class="admin-notice error" role="alert">{{ error() }} <button type="button" class="secondary" (click)="load()">重新載入</button></p> }
+  @if (error()) { <p class="admin-notice error" role="alert">{{ error() }} <button type="button" class="refresh-btn secondary" (click)="load()" aria-label="重新載入" title="重新載入">↻</button></p> }
   @if (notice()) { <p class="admin-notice success" role="status">{{ notice() }}</p> }
 
   <section class="admin-list-card">

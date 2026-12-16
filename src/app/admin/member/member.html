@@ -8,7 +8,7 @@
   @if (needsReview()) {
     <div class="admin-notice" role="alert">
       <p>{{ uncertainMessage }}</p>
-      <button type="button" class="secondary" (click)="loadUsers()" [disabled]="loading() || saving() || !!actionPending()">重新讀取會員列表</button>
+      <button type="button" class="refresh-btn secondary" (click)="loadUsers()" [disabled]="loading() || saving() || !!actionPending()" aria-label="重新讀取會員列表" title="重新讀取會員列表">↻</button>
     </div>
   }
   <div class="admin-filter-panel member-filters">

@@ -99,7 +99,7 @@ import { logisticsStage } from './logistics-stage';
             @if (!dispatched()) {
               <button type="button" class="secondary" (click)="print()" [disabled]="!!busy()">{{ busy() === 'print' ? '開啟中…' : '列印託運單' }}</button>
             }
-            <button type="button" class="secondary" (click)="refresh()" [disabled]="!!busy()">{{ busy() === 'refresh' ? '查詢中…' : '更新物流狀態' }}</button>
+            <button type="button" class="secondary refresh-btn" (click)="refresh()" [disabled]="!!busy()" aria-label="更新物流狀態" title="更新物流狀態">{{ busy() === 'refresh' ? '…' : '↻' }}</button>
           </div>
         }
         @if (message()) { <p role="status" class="logistics-message">{{ message() }}</p> }

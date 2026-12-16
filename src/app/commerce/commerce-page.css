@@ -23,7 +23,9 @@
 .shipment-status{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
 .shipment-status strong{color:#2f5a3c}.shipment-status span{font-size:13px;color:#6b7769}
 .shipment-card .tracking{font-family:ui-monospace,Consolas,monospace;letter-spacing:.03em}
-.shipment-card a{display:inline-block;margin-top:6px;color:#2f5a3c}
+.shipment-card a{display:block;width:fit-content;margin:6px 0 0 auto;color:#2f5a3c}
+/* 前台: order card actions centred like the other lone actions (2026-12-16). */
+.order-footer{justify-content:center}
 
 /* 訂單明細 pop-up (members). Admins get the same content inline (.inline). */
 .order-dialog{box-sizing:border-box;width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:0;border-radius:18px;background:var(--member-card,#fffefa);color:inherit;box-shadow:0 24px 60px rgba(31,45,35,.22);overflow:auto;overscroll-behavior:contain}

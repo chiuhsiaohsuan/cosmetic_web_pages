@@ -33,7 +33,7 @@
   <section [hidden]="tab() !== 'rules'" class="admin-list-card">
     <header class="admin-list-header">
       <h2>發點規則版本</h2>
-      <button type="button" class="secondary" (click)="load()" [disabled]="ruleBusy() || ruleUnknown() || ruleIdentityChanged()">重新載入設定</button>
+      <button type="button" class="refresh-btn secondary" (click)="load()" [disabled]="ruleBusy() || ruleUnknown() || ruleIdentityChanged()" aria-label="重新載入設定" title="重新載入設定">↻</button>
     </header>
     <div class="points-section-body">
       @if (ruleError()) {

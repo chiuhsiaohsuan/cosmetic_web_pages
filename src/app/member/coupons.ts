@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<WalletCoupon['status'], string> = { available: '可�
       <div class="member-state" role="status">正在載入優惠券…</div>
     } @else if (state() === 'error') {
       <p role="alert">優惠券暫時無法載入，請稍後再試。</p>
-      <button type="button" (click)="load()">重新載入</button>
+      <button type="button" (click)="load()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button>
     } @else {
       <section class="member-section-card" aria-labelledby="usable-title">
         <h2 id="usable-title">可使用（{{ wallet().available.length }}）</h2>

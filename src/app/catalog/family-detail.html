@@ -15,7 +15,7 @@
     } @else if (error()) {
       <div class="sf-state" role="alert">
         <p>{{ error() }}</p>
-        <button (click)="retry()">重新讀取</button> <a routerLink="/products">返回商品列表</a>
+        <button (click)="retry()" class="refresh-btn" aria-label="重新讀取" title="重新讀取">↻</button> <a routerLink="/products">返回商品列表</a>
       </div>
     } @else if (family(); as f) {
       @if (selected(); as s) {

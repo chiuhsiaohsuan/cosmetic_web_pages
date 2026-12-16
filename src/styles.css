@@ -192,3 +192,7 @@ table :is(th, td) { text-align: center; vertical-align: middle; }
     width: fit-content;
     margin-inline: auto !important;
 }
+
+/* Reload / refresh buttons show only ↻ site-wide (2026-12-16); the words are the aria-label and tooltip. */
+button.refresh-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; font-size: 19px !important; line-height: 1; font-family: system-ui, sans-serif !important; }
+.refresh-glyph { font-size: 18px; line-height: 1; font-family: system-ui, sans-serif; }

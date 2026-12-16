@@ -10,11 +10,11 @@ import { taipeiInputToUtc } from './commerce-page';
  selector:'app-service-schedule',imports:[FormsModule,DatePipe],styleUrls:['../admin/commerce/commerce-admin.css','./service-schedule-page.css'],
  template:`<section class="admin-workspace schedule-page">
  <header class="page-header"><div><h1>療程時段與預約</h1><p class="sub">時間皆為台北時間。</p></div>
-  <button type="button" class="secondary admin-action-refresh" [disabled]="busy()||unknown()" (click)="load()">重新整理</button></header>
+  <button type="button" class="refresh-btn secondary admin-action-refresh" [disabled]="busy()||unknown()" (click)="load()" aria-label="重新整理" title="重新整理">↻</button></header>
  @if(error()){<p class="admin-notice error" role="alert">{{error()}}</p>}
  @if(notice()){<p class="admin-notice success" role="status">{{notice()}}</p>}
  @if(unknown()){<p class="admin-notice error" role="alert">無法確認上一個操作是否完成，已暫停所有修改。請重新整理頁面確認結果，不要重複送出。（請求編號：{{pendingKey}}）</p>}
- @if(refreshRequired()){<p class="admin-notice error" role="alert">資料尚未更新，已暫停修改。請按「重新整理」。</p>}
+ @if(refreshRequired()){<p class="admin-notice error" role="alert">資料尚未更新，已暫停修改。請按「↻」重新整理。</p>}
  @if(!enabled()){<p class="admin-notice">時段管理尚未啟用。</p>}
  @if(enabled()){
  <nav class="segmented" aria-label="療程時段分頁">

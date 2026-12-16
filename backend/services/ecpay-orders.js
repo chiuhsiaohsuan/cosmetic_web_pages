@@ -396,6 +396,8 @@ async function refresh(pool, orderId, { env = process.env, fetchImpl } = {}) {
   const r0 = await row(pool, orderId);
   if (!r0?.logistics_id) fail('請先建立物流單', 409, 'LOGISTICS_NOT_BOOKED');
   const { code } = await E.queryParcel(cfg, { logisticsId: r0.logistics_id }, { fetchImpl });
+  // ECPay has no such parcel (e.g. booked on the test site): keep the last status rather than record "no status".
+  if (code === null) fail('綠界查無這張物流單（可能是在測試環境建立的），物流狀態維持不變', 404, 'LOGISTICS_NOT_FOUND');
   return transaction(pool, async (c) => {
     const r = await row(c, orderId, { lock: true });
     if (r.logistics_id !== r0.logistics_id) fail('物流單已變更，請重新整理', 409, 'LOGISTICS_VERSION_CONFLICT');

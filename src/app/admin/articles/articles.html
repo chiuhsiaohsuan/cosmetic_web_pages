@@ -13,7 +13,7 @@
   @if (needsReview()) {
     <div class="admin-notice" role="alert">
       <p>上次刪除結果不明，請先重新讀取列表核對，不要重複提交。</p>
-      <button type="button" class="secondary" (click)="getArticles()" [disabled]="loading() || !!pendingDelete()">重新讀取列表</button>
+      <button type="button" class="refresh-btn secondary" (click)="getArticles()" [disabled]="loading() || !!pendingDelete()" aria-label="重新讀取列表" title="重新讀取列表">↻</button>
     </div>
   }
   <div class="filter-card admin-filter-panel article-filters">

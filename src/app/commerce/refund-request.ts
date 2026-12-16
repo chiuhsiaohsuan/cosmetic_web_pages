@@ -5,8 +5,8 @@ import { MoneyPipe } from '../shared/money.pipe';
 /** 退款原因 choices; 其他 asks the customer to write the reason. */
 export function refundReasonOptions(order: any): string[] {
   return order?.kind === 'service'
-    ? ['時間無法配合', '身體狀況不適合', '不需要了', '其他']
-    : ['商品破損或有瑕疵', '寄錯商品或數量不符', '商品與描述不符', '使用後不適合（如過敏）', '不想要了', '其他'];
+    ? ['時間無法配合', '身體狀況不適合', '其他']
+    : ['商品破損或有瑕疵', '寄錯商品或數量不符', '商品與描述不符', '使用後不適合（如過敏）', '其他'];
 }
 /** Pieces of an order line still refundable. */
 export function maximumRefundable(item: any): number {
