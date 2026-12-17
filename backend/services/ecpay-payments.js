@@ -210,7 +210,7 @@ async function start(c, actor, orderId, { method } = {}, { cfg, now = new Date()
     [merchantTradeNo, t.scope, t.key, userId, method, amount, 'started', sqlNow(now)]);
   const params = {
     MerchantID: cfg.merchantId, MerchantTradeNo: merchantTradeNo, MerchantTradeDate: taipeiStamp(now),
-    PaymentType: 'aio', TotalAmount: String(amount), TradeDesc: '網路訂單', ItemName: `訂單 ${ids.join('、')}`,
+    PaymentType: 'aio', TotalAmount: String(amount), TradeDesc: '網路訂單', ItemName: `訂單 ${[...(await require('./order-numbers').refsOf(c, ids)).values()].join('、')}`,
     ReturnURL: cfg.apiBase + '/api/payments/ecpay/notify', ChoosePayment: method, EncryptType: '1',
     ClientBackURL: cfg.site + returnPath(t),
   };

@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { AdminReview, ProductReviewsApi, REASON_CODES, REASONS, ReasonCode, ReviewAction, ReviewStatus, STATUS_LABEL } from '../../services/product-reviews';
 import { ReviewStars } from '../../shared/review-stars';
 
+import { OrderNoPipe } from '../../shared/order-no';
 /**
  * 後台 › 商品評論 (schema 062). Written reviews wait here until the text is approved (shown on the product page) or sent
  * back; an approved text can be hidden and shown again. Sending back and hiding need one of the reasons published in
@@ -13,7 +14,7 @@ import { ReviewStars } from '../../shared/review-stars';
  */
 @Component({
   selector: 'app-admin-reviews',
-  imports: [DatePipe, FormsModule, RouterLink, ReviewStars],
+  imports: [OrderNoPipe, DatePipe, FormsModule, RouterLink, ReviewStars],
   templateUrl: './admin-reviews.html',
   styleUrl: './admin-reviews.css',
 })

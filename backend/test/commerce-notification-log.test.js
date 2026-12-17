@@ -50,6 +50,10 @@ test('通知紀錄 pages 50 at a time, newest first, and filters by member, orde
   assert.equal(f.sql, " WHERE n.id<? AND n.user_id=? AND JSON_UNQUOTE(JSON_EXTRACT(n.payload,'$.orderId'))=? AND n.kind=? AND n.not_before>=? AND n.not_before<? AND n.status IN (?)");
   assert.deepEqual(f.args, ['451', '6', '12', 'shipment_dispatched', '2026-11-30 16:00:00.000', '2026-12-10 16:00:00.000', ['failed', 'unknown']]);
   assert.deepEqual((await filters(c, { member: '#7' })).args, ['7']);
+  // 訂單編號 (schema 071): looked up to the order's id; an unknown number lists nothing.
+  const byNo = { query: async (sql, args) => (sql.startsWith('SELECT id FROM orders WHERE order_no=?') ? [[args[0] === '261217K7Q4M2' ? { id: 42 } : undefined]] : [[]]) };
+  assert.deepEqual((await filters(byNo, { order: '261217k7q4m2' })).args, ['42']);
+  assert.deepEqual((await filters(byNo, { order: '261217NJUHZG' })).args, ['0']);
   assert.deepEqual((await filters(c, { member: 'nobody@example.test' })).args, ['0'], 'unknown e-mail: no rows, no error');
   for (const bad of [{ before: 'x' }, { member: 'not an email' }, { order: 'A12' }, { kind: 'x;DROP' }, { from: '2026-02-31' }, { from: '2026/12/01' },
     { from: '2026-12-10', to: '2026-12-01' }, { line: 'all' }])

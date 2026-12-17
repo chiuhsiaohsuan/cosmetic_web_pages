@@ -11,12 +11,12 @@
       <button type="button" [class.on]="!searchId() && filter() === 'paid'" [attr.aria-pressed]="!searchId() && filter() === 'paid'" (click)="choose('paid')">已收款</button>
     </nav>
     <form class="pay-search" role="search" (ngSubmit)="search()">
-      <input name="q" [(ngModel)]="searchText" inputmode="numeric" maxlength="11" placeholder="訂單編號，例如 #801" aria-label="以訂單編號搜尋" />
+      <input name="q" [(ngModel)]="searchText" maxlength="12" placeholder="訂單編號，例如 261217K7Q4M2" aria-label="以訂單編號搜尋" />
       <button type="submit" class="secondary" [disabled]="loading()">搜尋</button>
       @if (searchId()) { <button type="button" class="secondary" (click)="clearSearch()">清除</button> }
     </form>
   </div>
-  @if (searchId()) { <p class="muted search-note">訂單 #{{ searchId() }} 的搜尋結果（含同一筆合併付款的其他訂單）。已收款分頁只列最近 30 筆，較早的請用搜尋。</p> }
+  @if (searchId()) { <p class="muted search-note">訂單 {{ searchId() }} 的搜尋結果（含同一筆合併付款的其他訂單）。已收款分頁只列最近 30 筆，較早的請用搜尋。</p> }
 
   @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
   @if (notice()) { <p class="admin-notice success" role="status">{{ notice() }}</p> }
@@ -28,13 +28,13 @@
       <ul>
         @for (p of unapplied(); track p.id) {
           <li>
-            <button type="button" class="link" (click)="showOrder(p.orderId)">訂單 #{{ p.orderId }}</button>
+            <button type="button" class="link" (click)="showOrder(p.orderNo || p.orderId)">訂單 {{ p | orderNo }}</button>
             <span>{{ p.methodName }}@if (p.cardLast4) {（末四碼 {{ p.cardLast4 }}）}</span>
             <span>NT$ {{ p.amount | number }}</span>
             <span>{{ p.paidAt | date:'yyyy/MM/dd HH:mm':'+0800' }} 付款</span>
             <span class="muted">綠界交易編號 {{ p.tradeNo || '—' }}</span>
             <form class="settle-form" (ngSubmit)="settle(p)">
-              <input [name]="'settle-' + p.id" [(ngModel)]="settleNotes[p.id]" maxlength="200" placeholder="處理方式，例如：已於綠界後台退刷" [attr.aria-label]="'訂單 #' + p.orderId + ' 的處理方式'" />
+              <input [name]="'settle-' + p.id" [(ngModel)]="settleNotes[p.id]" maxlength="200" placeholder="處理方式，例如：已於綠界後台退刷" [attr.aria-label]="'訂單 ' + (p | orderNo) + ' 的處理方式'" />
               <button type="submit" class="action-info" [disabled]="settling() === p.id">登錄已處理</button>
             </form>
           </li>
@@ -47,7 +47,7 @@
     @if (loading()) {
       <p class="empty" role="status">正在載入…</p>
     } @else if (!rows().length) {
-      <p class="empty">{{ searchId() ? '找不到訂單 #' + searchId() + '（只限一般與療程訂單）。' : filter() === 'reported' ? '目前沒有待核對的匯款。' : filter() === 'waiting' ? '沒有等待匯款的訂單。' : '尚無已收款訂單。' }}</p>
+      <p class="empty">{{ searchId() ? '找不到訂單 ' + searchId() + '（只限一般與療程訂單）。' : filter() === 'reported' ? '目前沒有待核對的匯款。' : filter() === 'waiting' ? '沒有等待匯款的訂單。' : '尚無已收款訂單。' }}</p>
     } @else {
       <div class="row-cols with-pay" aria-hidden="true"><span>訂單</span><span>類型</span><span>付款方式</span><span>收件人</span><span>金額</span><span>{{ searchId() ? '狀態' : filter() === 'paid' ? '入帳時間' : '回報 / 期限' }}</span><span></span></div>
       <ul class="rows">
@@ -56,8 +56,8 @@
           <li [class.open]="openId() === r.key">
             <button type="button" class="row-head with-pay" (click)="open(r)" [attr.aria-expanded]="openId() === r.key">
               <span class="id">
-                @if (r.group; as g) { <span class="group-id">合併 #{{ g.groupId }}</span><small class="ids">{{ idList(g.orderIds) }}</small> }
-                @else { #{{ o.order_id }} }
+                @if (r.group; as g) { <span class="group-id">合併 #{{ g.groupId }}</span><small class="ids">{{ idList(g) }}</small> }
+                @else { {{ o | orderNo }} }
               </span>
               <span class="kind">@for (k of kinds(r); track k) { <span class="kind-tag" [class.mall-tag]="k === '兌換'">{{ k }}</span> }</span>
               <span class="pay"><span class="pay-name">{{ o.online_payment?.methodName || '銀行匯款' }}</span>@if (o.online_payment?.status === 'awaiting_payment') { <small class="pay-note">待繳費</small> }</span>
@@ -80,7 +80,7 @@
                       <p><strong>合併付款 #{{ g.groupId }}</strong>：以下 {{ g.orderIds.length }} 張訂單由會員一次付款，<strong>合計 NT$ {{ g.total | number:'1.0-0' }}</strong>。請核對入帳金額是否為這個總額；確認或退回會同時套用到全部訂單@if (mallParts(g).length) {，兌換單運費也會一併完成核帳並扣點}。</p>
                       <ul class="group-parts">
                         @for (p of g.parts ?? []; track p.orderId) {
-                          <li><span>#{{ p.orderId }}</span><span>{{ partLabel(p, r) }}</span><span>NT$ {{ p.amount | number:'1.0-0' }}</span></li>
+                          <li><span>{{ p | orderNo }}</span><span>{{ partLabel(p, r) }}</span><span>NT$ {{ p.amount | number:'1.0-0' }}</span></li>
                         }
                       </ul>
                     </div>
@@ -89,7 +89,7 @@
                     <div>
                       <h3>訂購內容</h3>
                       @for (m of memberDetails(); track m.orderId) {
-                        @if (r.group) { <p class="member-head">#{{ m.orderId }} {{ kindLabel(m) }}</p> }
+                        @if (r.group) { <p class="member-head">{{ m | orderNo }} {{ kindLabel(m) }}</p> }
                         <ul class="plain">
                           @for (i of m.items; track i.id) { <li>{{ i.product_name_snapshot }} × {{ i.quantity }}</li> }
                         </ul>

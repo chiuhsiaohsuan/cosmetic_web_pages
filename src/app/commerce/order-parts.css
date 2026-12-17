@@ -1,0 +1,11 @@
+/* Shared by the parts of 訂單明細 (member) that are their own components: the same look they had inside commerce-page. */
+:host{display:block}
+:host p{margin:8px 0;overflow-wrap:anywhere}
+a{color:#28553a}
+.hint{font-size:14px;color:var(--member-muted,#5d6b60)}
+.detail-title{margin:22px 0 8px;font-size:17px;font-weight:500}
+.detail-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;margin:12px 0 4px;padding:16px 18px;border-radius:12px;background:#f5f6f0}
+.detail-summary div{min-width:0}.detail-summary .wide{grid-column:1/-1}
+.detail-summary dt{font-size:12px;color:#6b7769;letter-spacing:.04em}
+.detail-summary dd{margin:2px 0 0;font-size:15px;color:#2f3a31;overflow-wrap:anywhere}
+@media(max-width:600px){.detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}

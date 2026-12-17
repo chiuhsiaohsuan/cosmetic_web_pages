@@ -1,3 +1,4 @@
+import { OrderShipping } from './order-shipping';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -164,6 +165,9 @@ describe('release commerce UI', () => {
     expect(page.unknown()).toBe(true);
   });
   it('綠界 parcel steps follow the parcel and hide for other orders, closed stores and problems', () => {
+    const f = TestBed.createComponent(OrderShipping); f.componentRef.setInput('orderId', '9'); f.detectChanges();
+    http.expectOne(environment.apiUrl + '/orders/9').flush({});
+    const page = f.componentInstance;
     const set = (ecpay: any, shipments: any[] = []) => page.shipping.set({ orderId: '9', receiverName: '', receiverPhone: '', receiverAddress: '', delivery: '', shipments, ecpay } as any);
     const at = () => page.parcelSteps()?.map((x) => (x.done ? '✓' : x.current ? '>' : '·') + x.label).join(' ');
     set(null); expect(page.parcelSteps()).toBeNull();

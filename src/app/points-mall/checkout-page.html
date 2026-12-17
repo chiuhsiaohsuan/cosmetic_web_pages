@@ -9,7 +9,7 @@
     <h1>
       @if (admin) { 兌換訂單 }
       @else if (view === 'catalog') { 點數兌換 }
-      @else if (view === 'detail') { 兌換訂單 #{{ orderId }} }
+      @else if (view === 'detail') { 兌換訂單 {{ orders()[0] ? (orders()[0] | orderNo) : '#' + orderId }} }
       @else { 我的兌換訂單 }
     </h1>
     @if (admin) { <p>先查看待出貨訂單，再處理運費核帳與退款。</p> }
@@ -140,7 +140,7 @@
               @if (!r.complete) {
                 <ul class="pm-batch-list">
                   @for (x of r.results; track x.orderId) {
-                    @if (x.status !== 'expired') { <li>訂單 #{{ x.orderId }}：{{ x.status === 'skipped' ? '跳過' : x.status === 'failed' ? '失敗' : '未處理' }}@if (x.code) { ・{{ resultReason(x.code) }} }</li> }
+                    @if (x.status !== 'expired') { <li>訂單 {{ x | orderNo }}：{{ x.status === 'skipped' ? '跳過' : x.status === 'failed' ? '失敗' : '未處理' }}@if (x.code) { ・{{ resultReason(x.code) }} }</li> }
                   }
                 </ul>
               }
@@ -153,7 +153,7 @@
               <ul class="pm-batch-list">
                 @for (d of e.due; track d.orderId) {
                   <li><label class="pm-check"><input type="checkbox" [checked]="picked()[d.orderId]" (change)="pick(d.orderId, $any($event.target).checked)" [disabled]="locked()" />
-                    訂單 #{{ d.orderId }}・{{ d.totalPoints | number }} 點・期限 {{ d.paymentDueAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</label></li>
+                    訂單 {{ d | orderNo }}・{{ d.totalPoints | number }} 點・期限 {{ d.paymentDueAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</label></li>
                 }
               </ul>
               <button type="button" class="pm-btn pm-primary pm-danger" [disabled]="locked() || !pickedIds().length" (click)="runBatch()">{{ busy() ? '處理中…' : '批次逾期關閉（' + pickedIds().length + ' 筆）' }}</button>
@@ -161,7 +161,7 @@
             @if (e.reviewOverdue.length) {
               <div class="pm-msg pm-warn" role="status">
                 <p>以下訂單已提交匯款資料但超過核帳期限，請儘速人工核帳（系統不會自動取消）：</p>
-                <p>@for (x of e.reviewOverdue; track x.orderId) { <span class="pm-tag">#{{ x.orderId }}（期限 {{ x.reviewDueAt | date: 'MM/dd HH:mm' : '+0800' }}）</span> }</p>
+                <p>@for (x of e.reviewOverdue; track x.orderId) { <span class="pm-tag">{{ x | orderNo }}（期限 {{ x.reviewDueAt | date: 'MM/dd HH:mm' : '+0800' }}）</span> }</p>
               </div>
             }
           }
@@ -191,11 +191,11 @@
           <li class="pm-card pm-order">
             <header class="pm-order-head">
               <h2>
-                @if (view === 'list' && !admin) { <a [routerLink]="['/member/points/mall/orders', o.orderId]">訂單 #{{ o.orderId }}</a> } @else { 訂單 #{{ o.orderId }} }
+                @if (view === 'list' && !admin) { <a [routerLink]="['/member/points/mall/orders', o.orderId]">訂單 {{ o | orderNo }}</a> } @else { 訂單 {{ o | orderNo }} }
               </h2>
               <span class="pm-head-tags">
                 @if (admin && o.linkedOrderId) {
-                  <a class="pm-tag" routerLink="/admin/orders" [queryParams]="{ orderId: o.linkedOrderId }" [title]="'與一般訂單 #' + o.linkedOrderId + ' 合併寄送，不另收運費'">合併寄送 #{{ o.linkedOrderId }}</a>
+                  <a class="pm-tag" routerLink="/admin/orders" [queryParams]="{ orderId: o.linkedOrderId }" [title]="'與一般訂單 ' + (o | orderNo: 'linkedOrderId') + ' 合併寄送，不另收運費'">合併寄送 {{ o | orderNo: 'linkedOrderId' }}</a>
                 }
                 <span class="pm-badge" [attr.data-tone]="status(o).tone">{{ status(o).text }}</span>
               </span>
@@ -207,7 +207,7 @@
               @if (o.createdAt) { <div><dt>成立時間</dt><dd>{{ o.createdAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</dd></div> }
             </dl>
             @if (o.linkedOrderId && (!admin || o.paymentState === 'linked_hold')) {
-              <p class="pm-linked">與一般訂單 <a [routerLink]="admin ? '/admin/orders' : '/orders'" [queryParams]="{ orderId: o.linkedOrderId }">#{{ o.linkedOrderId }}</a> 合併寄送，不另收運費。{{ o.paymentState === 'linked_hold' ? '一般訂單付款確認後才會扣點。' : '' }}</p>
+              <p class="pm-linked">與一般訂單 <a [routerLink]="admin ? '/admin/orders' : '/orders'" [queryParams]="{ orderId: o.linkedOrderId }">{{ o | orderNo: 'linkedOrderId' }}</a> 合併寄送，不另收運費。{{ o.paymentState === 'linked_hold' ? '一般訂單付款確認後才會扣點。' : '' }}</p>
             }
             @if (o.paymentState === 'awaiting_payment' && o.orderStatus === '已成立' && o.paymentDueAt && (admin || !o.onlinePayment)) {
               <p class="pm-deadline" [class.late]="remaining(o.paymentDueAt) === '已到期'">
@@ -272,7 +272,7 @@
               </div>
             }
             @if (admin && o.ecpay && o.orderStatus === '已成立') {
-              <p class="pm-linked">此兌換單使用綠界物流：請到 <a routerLink="/admin/orders" [queryParams]="{ orderId: o.orderId }">訂單 #{{ o.orderId }}</a> 建立物流單、列印託運單；寄件後會自動改為已出貨。</p>
+              <p class="pm-linked">此兌換單使用綠界物流：請到 <a routerLink="/admin/orders" [queryParams]="{ orderId: o.orderId }">訂單 {{ o | orderNo }}</a> 建立物流單、列印託運單；寄件後會自動改為已出貨。</p>
             }
             @if (hasOnline(o)) {
               <div class="pm-online-admin">

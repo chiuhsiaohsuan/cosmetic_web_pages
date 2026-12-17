@@ -18,12 +18,6 @@
 .detail-list{margin:0;padding:0;list-style:none;border-top:1px solid #e4e8df}
 .detail-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:10px 2px;border-bottom:1px solid #e4e8df}
 .detail-list small{color:#6b7769}
-.shipment-card{margin:10px 0;padding:14px 18px;border:1px solid #dfe5da;border-radius:12px;background:#fff}
-.shipment-card p{margin:2px 0}
-.shipment-status{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
-.shipment-status strong{color:#2f5a3c}.shipment-status span{font-size:13px;color:#6b7769}
-.shipment-card .tracking{font-family:ui-monospace,Consolas,monospace;letter-spacing:.03em}
-.shipment-card a{display:block;width:fit-content;margin:6px 0 0 auto;color:#2f5a3c}
 /* 前台: order card actions centred like the other lone actions (2026-12-16). */
 .order-footer{justify-content:center}
 
@@ -42,12 +36,6 @@
 .refund-entry{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-top:22px;padding:16px 18px;border:1px solid #e4e8df;border-radius:12px;background:#fafbf7}
 .refund-entry .detail-title{margin:0 0 4px}.refund-entry .hint{margin:0}
 .order-dialog button.ghost{background:#fff;color:#2f4a37;border:1px solid #cfd8ca}.order-dialog button.ghost:hover:not(:disabled){background:#f3f6f0}
-.parcel-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 8px;padding:0;list-style:none}
-.parcel-steps li{padding:8px 4px;border-radius:8px;background:#f0f2ee;color:#859083;font-size:13px;text-align:center}
-.parcel-steps li.done{background:#e3eee4;color:#2f6b43}.parcel-steps li.done::before{content:'✓ '}
-.parcel-steps li.current{background:#2f5a3c;color:#fff;font-weight:600}
-.parcel-store{margin:0 0 8px;font-size:14px}.parcel-store span{display:block;color:#6b7769;font-size:13px}
-@media (max-width:520px){.parcel-steps{grid-template-columns:1fr 1fr}}
 /* The window keeps its rounded corners: it scrolls inside, so the scrollbar does not square off the right side. */
 .order-dialog:not(.inline){overflow:hidden}
 .order-dialog:not(.inline)[open]{display:flex;flex-direction:column}
@@ -59,20 +47,17 @@
 @media(max-width:600px){.order-dialog:not(.inline) .detail-head{top:-20px}}
 
 /* 綠界金流: online payment choices and the ATM account / 超商代碼 to pay */
-.pay-online, .pay-info { margin: 18px 0; padding: 16px 18px; border: 1px solid #dbe1d5; border-radius: 12px; background: #f8faf6; }
-.pay-online .detail-title, .pay-info .detail-title { margin-top: 0; }
+.pay-online { margin: 18px 0; padding: 16px 18px; border: 1px solid #dbe1d5; border-radius: 12px; background: #f8faf6; }
+.pay-online .detail-title { margin-top: 0; }
 .pay-online-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .pay-online-actions button { min-height: 44px; }
 .in-app-hint { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: #fff7e6; color: #7a4b00; }
-.pay-info { border-color: #ead9b0; background: #fffaf0; }
-.pay-code { font-size: 1.15em; font-weight: 600; letter-spacing: .06em; font-variant-numeric: tabular-nums; user-select: all; }
 /* 付款 (待付款, member): one section after 配送資訊 — online payment first, bank transfer folded under it; 取消訂單 folded last. */
 .pay-section{display:grid;gap:12px;margin-top:22px;padding:18px 20px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-card,#fff)}
 .pay-section>.detail-title{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin:0}
 .pay-total{font-family:var(--font-sans,inherit);font-size:15px;font-weight:600;color:var(--color-ink)}
 .pay-sub{margin:4px 0 0;font-size:15px;font-weight:600}
 .pay-section .pay-online{margin:0;padding:0;border:0;background:none}
-.pay-section .pay-info{margin:0}
 .pay-section .pay-online-actions{justify-content:center}
 .pay-transfer,.cancel-box{border-top:1px solid var(--color-line);padding-top:12px}
 .pay-transfer>summary,.cancel-box>summary{cursor:pointer;font-weight:600;color:var(--color-brand);list-style-position:inside;padding:4px 0}

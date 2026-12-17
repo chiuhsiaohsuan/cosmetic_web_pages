@@ -6,6 +6,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { CommerceAdminApi, CommerceOrderDetail, CommerceRefund, commerceMessage } from './commerce-admin-api';
 import { EcpayPayment, EcpayPaymentApi } from '../../services/ecpay-payment';
 
+import { OrderNoPipe, orderRef, orderRefs } from '../../shared/order-no';
 /** How the refunded order was paid: where the money goes back (綠界退刷 or a transfer) and, for 合併付款, how much of it. */
 export interface RefundSource { detail: CommerceOrderDetail; online: EcpayPayment | null }
 
@@ -14,7 +15,7 @@ const STATUS: Record<string, string> = { requested: '待審核', approved: '已�
 /** Refund requests: approve after the money has actually been returned, or reject. */
 @Component({
   selector: 'app-admin-refunds',
-  imports: [FormsModule, DatePipe, DecimalPipe],
+  imports: [OrderNoPipe, FormsModule, DatePipe, DecimalPipe],
   templateUrl: './admin-refunds.html',
   styleUrl: './commerce-admin.css',
 })
@@ -65,7 +66,7 @@ export class AdminRefunds {
   card(s: RefundSource | null) { return s?.online?.method === 'Credit'; }
   groupOthers(s: RefundSource) {
     const g = s.detail.payment_group;
-    return g ? g.orderIds.filter((x) => x !== String(s.detail.order.order_id)).map((x) => '#' + x).join('、') : '';
+    return g ? orderRefs(g, 'orderIds', s.detail.order.order_id).join('、') : '';
   }
 
   async approve(r: CommerceRefund) {
@@ -90,7 +91,7 @@ export class AdminRefunds {
     await this.run(() => this.api.cardRefund(r.id), `退款 #${r.id} 已刷退並登錄完成，相關點數已回收。`);
   }
   async reject(r: CommerceRefund) {
-    if (!(await this.dialog.confirm(`確定拒絕訂單 #${r.order_id} 的退款申請？`, { okText: '拒絕退款', danger: true }))) return;
+    if (!(await this.dialog.confirm(`確定拒絕訂單 ${orderRef(r)} 的退款申請？`, { okText: '拒絕退款', danger: true }))) return;
     await this.run(() => this.api.decideRefund(r.id, false, ''), `退款 #${r.id} 已拒絕。`);
   }
   private async run(action: () => Promise<unknown>, done: string) {

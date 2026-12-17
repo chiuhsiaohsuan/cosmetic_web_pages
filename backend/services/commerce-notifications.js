@@ -15,6 +15,7 @@ const TITLES={"order_created":"已收到訂單","payment_confirmed":"已確認�
 const notificationTitle=(kind)=>TITLES[kind]||TEMPLATES[kind].slice(0,100);
 function notificationText(kind,details={}){
  const base=TEMPLATES[kind];
+ if(kind==='restock_available'&&typeof details.productName==='string'&&details.productName)return '您登記到貨通知的「'+details.productName.slice(0,80)+'」已補貨，數量有限，歡迎選購。';
  if(!['appointment_confirmed','appointment_reminder'].includes(kind))return base;
  const value=details.startsAt;
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)||!Number.isFinite(Date.parse(value)))return base;
@@ -30,7 +31,7 @@ async function enqueue(c,{userId,kind,eventKey,notBefore=new Date(),appointmentI
  if(inApp)await recordInApp(c,{userId,kind,eventKey,appointmentId,details});
 }
 async function recordInApp(c,{userId,kind,eventKey,appointmentId=null,details={}}){
- const category=kind.startsWith('points_')?'points':kind==='email_changed'?'security':kind.startsWith('shipment_')||kind.startsWith('redemption_')||kind==='pickup_store_closed'?'shipment':kind.startsWith('refund_')||kind==='payment_confirmed'?'payment':'order';const hash=crypto.createHash('sha256').update(P.VERSION+':'+eventKey).digest('hex');await c.query('INSERT INTO member_notifications(user_id,event_key,kind,category,reference_id,title,summary,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE event_key=event_key',[userId,hash,kind,category,String(details.orderId||appointmentId||0),notificationTitle(kind),notificationText(kind,details)]);
+ const category=kind.startsWith('points_')?'points':kind==='email_changed'?'security':kind.startsWith('shipment_')||kind.startsWith('redemption_')||kind==='pickup_store_closed'?'shipment':kind.startsWith('refund_')||kind==='payment_confirmed'?'payment':'order';const hash=crypto.createHash('sha256').update(P.VERSION+':'+eventKey).digest('hex');await c.query('INSERT INTO member_notifications(user_id,event_key,kind,category,reference_id,title,summary,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE event_key=event_key',[userId,hash,kind,category,String(details.orderId||details.familyId||appointmentId||0),notificationTitle(kind),notificationText(kind,details)]);
 }
 TITLES.redemption_dispatched='兌換商品已出貨';
 TITLES.redemption_updated='兌換商品配送資料已更新';
@@ -49,4 +50,10 @@ TITLES.coupon_issued='您有一張新的優惠券';
 // 優惠券到期提醒: 3 days before a member coupon ends, once (in-app only).
 TEMPLATES.coupon_expiring='您有優惠券將於 3 天內到期，可至會員中心「我的優惠券」查看，結帳時選用。';
 TITLES.coupon_expiring='優惠券即將到期';
+// 匯款期限提醒: a bank-transfer order not yet paid, about 6 hours before its deadline (once).
+TEMPLATES.payment_due_soon='您的訂單匯款期限快到了，請於期限前完成匯款並回報，逾期訂單將自動取消。';
+TITLES.payment_due_soon='匯款期限即將到期';
+// 到貨通知 (072): a SKU the member asked about is back in stock (in-app; LINE only if COMMERCE_LINE_KINDS lists it).
+TEMPLATES.restock_available='您登記到貨通知的商品已補貨，數量有限，歡迎選購。';
+TITLES.restock_available='到貨通知：商品已補貨';
 module.exports={TEMPLATES,TITLES,notificationTitle,enqueue,recordInApp,notificationText};

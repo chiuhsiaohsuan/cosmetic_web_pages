@@ -8,9 +8,10 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 import { LIFF_BOOKING_CLIENT } from './liff-booking-client';
+import { OrderNoPipe, orderRef } from '../shared/order-no';
 @Component({
   selector: 'app-member-booking',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [OrderNoPipe, DatePipe, FormsModule, RouterLink],
   templateUrl: './member-booking-page.html',
   styleUrl: './member-booking-page.css',
 })
@@ -55,7 +56,7 @@ export class MemberBookingPage {
   visibleTreatments = computed(()=>this.treatments().filter(o=>this.treatmentTab()==='all'||this.treatmentState(o)===this.treatmentTab()));
   activeTreatments = computed(()=>this.treatments().filter(o=>this.treatmentState(o)!=='completed'));
   nextTreatment = computed(()=>this.activeTreatments().filter(o=>o.appointment_status==='scheduled'&&o.starts_at&&Date.parse(o.starts_at)>Date.now()).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))[0]);
-  treatmentName(o:any) {return this.orders().find(r=>String(r.id)===String(o.order_id))?.name || '療程訂單 #'+o.order_id;}
+  treatmentName(o:any) {return this.orders().find(r=>String(r.id)===String(o.order_id))?.name || '療程訂單 '+orderRef(o);}
   async openTreatment(o:any) {
     if(this.busy()||this.unknown()||this.refreshRequired())return;
     if(this.treatmentState(o)==='available') {

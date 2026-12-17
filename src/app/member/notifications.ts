@@ -25,6 +25,7 @@ export interface MemberNotification {
   createdAt: string;
   readAt: string | null;
   orderId: string | null;
+  familyId?: string | null;
 }
 /** Short headings per kind (mirrors backend commerce-notifications TITLES). Older notifications stored the full
  *  sentence as their title too, so the list showed it twice; they get the heading here. */
@@ -205,6 +206,8 @@ export class NotificationList {
       else if (n.kind === 'coupon_issued' || n.kind === 'coupon_expiring') this.router.navigate(['/member/coupons']);
       else if (n.kind.startsWith('redemption_') && n.orderId && /^[1-9][0-9]{0,19}$/.test(n.orderId))
         this.router.navigate(['/member/points/mall/orders', n.orderId]);
+      else if (n.kind === 'restock_available' && n.familyId && /^[1-9][0-9]{0,19}$/.test(n.familyId))
+        this.router.navigate(['/products/family', n.familyId]);
       else if(n.kind.startsWith('booking_request_'))this.router.navigate(['/member/booking']);
       else if(n.kind.startsWith('appointment_'))this.router.navigate(['/member/commerce']);
       else if (n.orderId && /^[1-9][0-9]{0,19}$/.test(n.orderId))

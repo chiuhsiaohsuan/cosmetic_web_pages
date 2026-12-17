@@ -34,7 +34,8 @@ describe('online payment on the order page (綠界金流)', () => {
     TestBed.inject(EcpayPaymentApi).methods.set(METHODS as never);
     return f;
   }
-  afterEach(() => { try { http.verify(); } finally { vi.restoreAllMocks(); TestBed.resetTestingModule(); } });
+  // 配送資訊 (OrderShipping) reads the order on its own; not what these tests are about.
+  afterEach(() => { try { http.match((r) => /\/api\/orders\/\d+$/.test(r.url)).forEach((r) => r.flush({})); http.verify(); } finally { vi.restoreAllMocks(); TestBed.resetTestingModule(); } });
 
   it('offers 信用卡 / ATM / 超商代碼 on an unpaid order, with the bank transfer as the other way', async () => {
     const f = await page(), c = f.componentInstance;

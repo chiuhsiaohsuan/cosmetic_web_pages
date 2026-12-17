@@ -54,7 +54,7 @@ function view(r, { admin = false } = {}) {
   if (!admin) return out;
   return { ...out, receiverName: r.receiver_name, receiverPhone: r.receiver_phone, zip: r.zip, address: r.address,
     logisticsId: r.logistics_id, merchantTradeNo: r.merchant_trade_no, statusCode: r.status_code, bookedAt: iso(r.booked_at),
-    lastError: r.last_error, storeChangedAt: iso(r.store_changed_at), storeUpdateByApi: E.STORE_UPDATE_SUBTYPES.includes(r.subtype),
+    lastError: r.last_error === NOT_FOUND ? null : r.last_error, notFound: r.last_error === NOT_FOUND, storeChangedAt: iso(r.store_changed_at), storeUpdateByApi: E.STORE_UPDATE_SUBTYPES.includes(r.subtype),
     // A closed store is fixed by moving the parcel to the new store, not by booking a second parcel.
     canBook: !r.logistics_id || ((kind === 'problem' || kind === 'returned') && !needs), version: String(r.version) };
 }
@@ -328,8 +328,8 @@ async function applyStatus(c, r, { code, message, statusAt, source }) {
   if (ins.affectedRows !== 1) return { applied: false, kind: null };
   if (r.status_at && statusAt < String(r.status_at)) return { applied: false, kind: null };
   const kind = E.kindOf(code);
-  await c.query('UPDATE order_logistics SET status_code=?,status_message=?,status_at=?,version=version+1 WHERE order_id=?',
-    [code, String(message || '').slice(0, 200) || `貨態 ${code}`, statusAt, r.order_id]);
+  await c.query('UPDATE order_logistics SET status_code=?,status_message=?,status_at=?,last_error=IF(last_error=?,NULL,last_error),version=version+1 WHERE order_id=?',
+    [code, String(message || '').slice(0, 200) || `貨態 ${code}`, statusAt, NOT_FOUND, r.order_id]);
   // The pickup store closed: the member picks another one (ECPay then moves the parcel there).
   if (E.isStore(r.subtype) && r.logistics_id && E.NEEDS_NEW_STORE.has(code)) {
     const owner = await lockOrder(c, r.order_id);
@@ -390,6 +390,8 @@ async function notify(pool, fields, { env = process.env } = {}) {
   });
 }
 
+// Recorded in last_error when ECPay has no such parcel: the admin panel says so and refreshStale stops asking about it.
+const NOT_FOUND = '綠界查無此物流單';
 // 更新物流狀態 (admin): ask ECPay for the latest status of the booked parcel.
 async function refresh(pool, orderId, { env = process.env, fetchImpl } = {}) {
   const cfg = E.requireConfig(env);
@@ -397,7 +399,11 @@ async function refresh(pool, orderId, { env = process.env, fetchImpl } = {}) {
   if (!r0?.logistics_id) fail('請先建立物流單', 409, 'LOGISTICS_NOT_BOOKED');
   const { code } = await E.queryParcel(cfg, { logisticsId: r0.logistics_id }, { fetchImpl });
   // ECPay has no such parcel (e.g. booked on the test site): keep the last status rather than record "no status".
-  if (code === null) fail('綠界查無這張物流單（可能是在測試環境建立的），物流狀態維持不變', 404, 'LOGISTICS_NOT_FOUND');
+  if (code === null) {
+    await pool.query('UPDATE order_logistics SET last_error=?,version=version+1 WHERE order_id=? AND logistics_id=? AND (last_error IS NULL OR last_error<>?)',
+      [NOT_FOUND, orderId, r0.logistics_id, NOT_FOUND]);
+    fail('綠界查無這張物流單（可能是在測試環境建立的），物流狀態維持不變', 404, 'LOGISTICS_NOT_FOUND');
+  }
   return transaction(pool, async (c) => {
     const r = await row(c, orderId, { lock: true });
     if (r.logistics_id !== r0.logistics_id) fail('物流單已變更，請重新整理', 409, 'LOGISTICS_VERSION_CONFLICT');
@@ -405,6 +411,8 @@ async function refresh(pool, orderId, { env = process.env, fetchImpl } = {}) {
       const [[now]] = await c.query("SELECT DATE_FORMAT(UTC_TIMESTAMP(3),'%Y-%m-%d %H:%i:%s.%f') AS at");
       await applyStatus(c, r, { code, message: STATUS_TEXT.get(code) || `貨態代碼 ${code}`, statusAt: now.at, source: 'query' });
     }
+    // Found again (e.g. ECPay was mid-maintenance): automatic checks resume.
+    if (r.last_error === NOT_FOUND) await c.query('UPDATE order_logistics SET last_error=NULL,version=version+1 WHERE order_id=? AND last_error=?', [orderId, NOT_FOUND]);
     return view(await row(c, orderId), { admin: true });
   });
 }
@@ -535,7 +543,8 @@ async function printMany(pool, body, { env = process.env } = {}) {
 // ---------- scheduled refresh (commerce worker) ----------
 /**
  * Asks ECPay about booked parcels that are not delivered or returned and have had no news for a while, in case a
- * notice was missed (e.g. during maintenance). Parcels booked in the last 45 days, oldest news first.
+ * notice was missed (e.g. during maintenance). Parcels booked in the last 45 days, oldest news first; a parcel ECPay
+ * does not know (NOT_FOUND) is skipped until the admin asks again and ECPay finds it.
  */
 async function refreshStale(pool, { env = process.env, fetchImpl, limit = 30, staleHours = 12 } = {}) {
   if (!E.config(env).enabled) return { status: 'disabled' };
@@ -543,7 +552,7 @@ async function refreshStale(pool, { env = process.env, fetchImpl, limit = 30, st
   try {
     [rows] = await pool.query(`SELECT order_id,status_code FROM order_logistics WHERE logistics_id IS NOT NULL
 AND booked_at>=UTC_TIMESTAMP(3)-INTERVAL 45 DAY AND (status_at IS NULL OR status_at<UTC_TIMESTAMP(3)-INTERVAL ? HOUR)
-ORDER BY status_at LIMIT 200`, [staleHours]);
+AND (last_error IS NULL OR last_error<>?) ORDER BY status_at LIMIT 200`, [staleHours, NOT_FOUND]);
   } catch (e) { if (e.code === 'ER_NO_SUCH_TABLE') return { status: 'disabled' }; throw e; }
   const open = rows.filter((r) => !['delivered', 'returned'].includes(E.kindOf(Number(r.status_code)))).slice(0, limit);
   const result = { status: 'processed', checked: 0, changed: 0, failed: 0 };
@@ -561,4 +570,4 @@ ORDER BY status_at LIMIT 200`, [staleHours]);
 }
 
 module.exports = { codCollections, codReconcile, RECONCILE_MAX, recordAtCheckout, row, view, book, printForm, applyStatus, notify, refresh, defaultDistance, trackingNumber,
-  needsNewStore, changeStore, pending, bookMany, printMany, refreshStale };
+  needsNewStore, changeStore, pending, bookMany, printMany, refreshStale, NOT_FOUND };

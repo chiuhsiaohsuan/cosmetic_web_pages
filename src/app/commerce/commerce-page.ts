@@ -1,8 +1,8 @@
 import { OrderReviews } from './order-reviews';
 import { RefundRequestDialog } from './refund-request';
 import { contactOf } from '../shared/member-contact';
-import { StoreRepick } from '../catalog/ecpay-store-repick';
-import { OrderLogistics } from '../services/order';
+import { OrderShipping } from './order-shipping';
+import { PayNumber } from './pay-number';
 import { MoneyPipe } from '../shared/money.pipe';
 import { Component, ElementRef, Injector, effect, inject, signal, computed, viewChild } from '@angular/core';
 import { MemberPageHeader } from '../member/member-page-header';
@@ -21,8 +21,9 @@ import { AuthService } from '../services/auth';
 import { ServiceCartStore } from './service-cart';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 import { cancelMallParts, mallCancelLeft, submitMallShipping } from './payment-group-mall';
-import { EcpayPaymentApi, EcpayPayment, EcpayMethod, EcpayOutcome, ECPAY_ACTION, CVS_STORES, ONLINE_NOTICE, isEcpayMethod } from '../services/ecpay-payment';
+import { EcpayPaymentApi, EcpayPayment, EcpayMethod, EcpayOutcome, ECPAY_ACTION, ONLINE_NOTICE, isEcpayMethod } from '../services/ecpay-payment';
 
+import { OrderNoPipe, orderRefs } from '../shared/order-no';
 export function taipeiInputToUtc(input: string): string {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?$/.test(input)) throw Error('請輸入台北日期與時間');
   const date = new Date(input + (input.length===16?':00':'') + '+08:00');
@@ -37,7 +38,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, MemberPageHeader, ProductContent, ProductFacts, StoreRepick, OrderReviews, RefundRequestDialog],
+  selector: 'app-commerce-page', imports: [OrderNoPipe, MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, MemberPageHeader, ProductContent, ProductFacts, OrderShipping, PayNumber, OrderReviews, RefundRequestDialog],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {
@@ -57,7 +58,8 @@ export class CommercePage {
   orderSearch = signal('');
   filteredMemberOrders = computed(() => this.orders().filter(o => {
     const matches = this.orderCategory() === 'all' || this.memberOrderCategory(o) === this.orderCategory();
-    return matches && String(o.order_id).includes(this.orderSearch().trim().replace(/^#/,''));
+    const q = this.orderSearch().trim().replace(/^#/,'').toUpperCase();
+    return matches && (!q || String(o.order_no ?? '').includes(q) || String(o.order_id) === q);
   }));
   private router = inject(Router);
   catalogMode() { return /^\/services(?:\/[^/]+)?$/.test(this.router.url.split(/[?#]/)[0]); }
@@ -124,37 +126,6 @@ export class CommercePage {
       }
     } catch (e) { this.showError(e); } finally { this.busy.set(false); }
   }
-  /** Shipping for the open order (members): recipient, chosen delivery and the shipments the shop recorded. */
-  shipping = signal<{ orderId: string; receiverName: string; receiverPhone: string; receiverAddress: string; delivery: string; shipments: any[];
-    /** 綠界物流: the carrier's latest status (到店、已取貨…), when the shop ships through ECPay. */
-    logistics: { status: string; statusAt: string | null; statusKind: string | null } | null;
-    /** The whole 綠界 record (a closed pickup store is re-picked from it). */
-    ecpay: OrderLogistics | null } | null>(null);
-  /**
-   * 綠界 parcel progress for the member: 準備出貨 → 已出貨 → 已到店 / 配送中 → 已取件 / 已送達. null for other orders, a
-   * closed pickup store (the re-pick box explains it) or a parcel problem (the status line says what happened).
-   */
-  parcelSteps = computed(() => {
-    const sh = this.shipping(), e = sh?.ecpay;
-    if (!sh || !e || e.needsNewStore || e.statusKind === 'problem' || e.statusKind === 'returned') return null;
-    const shipped = sh.shipments.some((x) => !!x?.shipped_at);
-    const delivered = e.statusKind === 'delivered' || sh.shipments.some((x) => x?.logistics_status === '已送達');
-    const at = delivered ? 4 : shipped && e.statusKind === 'arriving' ? 2 : shipped ? 1 : 0;
-    const labels = ['準備出貨', '已出貨', e.storePickup ? '已到店' : '配送中', e.storePickup ? '已取件' : '已送達'];
-    return labels.map((label, i) => ({ label, done: i < at, current: i === at }));
-  });
-  private loadShipping(id: string) {
-    this.shipping.set(null);
-    if (this.admin()) return;
-    this.http.get<any>(environment.apiUrl + '/orders/' + encodeURIComponent(id)).subscribe({
-      next: (o) => { if (String(this.selected()?.order?.order_id) !== String(id)) return;
-        this.shipping.set({ orderId: String(id), receiverName: o.receiver_name || '', receiverPhone: o.receiver_phone || '', receiverAddress: o.receiver_address || '',
-          delivery: o.delivery?.label || '', shipments: Array.isArray(o.shipments) ? o.shipments : [],
-          logistics: o.logistics?.booked && o.logistics.status ? { status: String(o.logistics.status), statusAt: o.logistics.statusAt ?? null, statusKind: o.logistics.statusKind ?? null } : null,
-          ecpay: o.logistics ?? null }); },
-      error: () => this.shipping.set(null),
-    });
-  }
   /** Members see the order detail in a pop-up (the list can be long); admins keep it in the page. */
   private orderDialog = viewChild<ElementRef<HTMLDialogElement>>('orderDialog');
   private showDialog = effect(() => {
@@ -169,7 +140,7 @@ export class CommercePage {
   backdropClick(e: MouseEvent) { if (e.target === e.currentTarget && !this.admin()) this.closeDetail(); }
   /** 查看 / 收合訂單明細. */
   toggleDetail(id: string) { if (String(this.selected()?.order?.order_id) === String(id)) this.closeDetail(); else void this.detail(id); }
-  closeDetail() { const id = this.selected()?.order?.order_id; this.refundOpen.set(false); this.selected.set(null); this.shipping.set(null); this.online.set([]);
+  closeDetail() { const id = this.selected()?.order?.order_id; this.refundOpen.set(false); this.selected.set(null); this.online.set([]);
     if (id) setTimeout(() => this.document.querySelector<HTMLButtonElement>('#order-card-' + id + ' .order-footer button')?.focus({ preventScroll: false }), 0); }
   /** 滿額優惠 recorded with the order (in every line's snapshot); its discount is already in 商品金額. */
   orderPromotion(d: any): { name: string; discount: string; freeShipping: boolean } | null {
@@ -185,7 +156,6 @@ export class CommercePage {
   // ---------- 綠界金流 (online payment of an unpaid order) ----------
   readonly ecpay = inject(EcpayPaymentApi);
   readonly ecpayAction = ECPAY_ACTION;
-  readonly cvsStores = CVS_STORES;
   /** The open order's online payments (newest first). */
   readonly online = signal<EcpayPayment[]>([]);
   private loadOnline(id: string) {
@@ -241,7 +211,7 @@ export class CommercePage {
     this.notice.set(ONLINE_NOTICE[result]);
     return true;
   }
-  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);if(this.guest())this.payerName||=String(r?.order?.receiver_name||'').trim();this.loadShipping(id);this.loadOnline(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount))); } catch (e) { this.showError(e); } }
+  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);if(this.guest())this.payerName||=String(r?.order?.receiver_name||'').trim();this.loadOnline(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount))); } catch (e) { this.showError(e); } }
   async getQuote(id: string) { this.error.set('');try { this.quote.set(await firstValueFrom(this.http.post<any>(this.base + '/services/' + encodeURIComponent(id) + '/quote', {})));setTimeout(()=>this.document.getElementById('service-quote')?.scrollIntoView({behavior:'smooth',block:'start'}),0); } catch (e) { this.showError(e); } }
   async mutate(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST') {
     if (this.busy() || this.unknown()) return; this.busy.set(true); this.error.set('');this.notice.set('');
@@ -279,7 +249,7 @@ export class CommercePage {
     try { await submitMallShipping(this.injector.get(PointsMallCheckoutApi), mall, { transferredAt, accountLast5: last5 }); this.notice.set('合併匯款已回報，包含點數兌換的運費。'); }
     catch { this.error.set('一般訂單已回報；點數兌換運費的回報未完成，請到「點數商城 › 我的兌換訂單」以同一筆匯款資料回報，或稍後重試。'); }
   }
-  otherOrders(g: { orderIds: string[] }, id: string | number) { return g.orderIds.filter((x) => String(x) !== String(id)).map((x) => '#' + x).join('、'); }
+  otherOrders(g: { orderIds: string[] }, id: string | number) { return orderRefs(g, 'orderIds', id).join('、'); }
   async report(id: string) { await this.mutate('/orders/' + id + '/payment', { amount: this.amount, payerName: this.payerName, accountLast5: this.accountLast5 }); }
   async confirm(id: string) {
     if(this.busy()||this.unknown())return;
@@ -302,8 +272,8 @@ export class CommercePage {
     if (!r?.groupId) return;
     // 合併付款: the whole group was cancelled; its redemptions are cancelled through the points mall.
     const left = r.mallCancels?.length ? await cancelMallParts(this.injector.get(PointsMallCheckoutApi), r.mallCancels, reason) : [];
-    if (left.length) this.error.set(mallCancelLeft(left));
-    this.notice.set(`合併付款 #${r.groupId} 的訂單 ${[...r.cancelledOrderIds, ...(r.mallCancels ?? [])].map((x: string) => '#' + x).join('、')} 已取消。`);
+    if (left.length) this.error.set(mallCancelLeft(left, r));
+    this.notice.set(`合併付款 #${r.groupId} 的訂單 ${[...orderRefs(r, 'cancelledOrderIds'), ...(r.mallOrderIds ? orderRefs(r, 'mallOrderIds') : (r.mallCancels ?? []).map((x: string) => '#' + x))].join('、')} 已取消。`);
   }
   async lookup() {if(!this.pendingKey||this.busy())return;this.busy.set(true);try{const result=await firstValueFrom(this.http.get<any>(this.base+'/requests/'+this.pendingKey));if(result.status==='committed'){this.unknown.set(false);this.pendingKey=null;this.error.set('');this.notice.set('已查到原請求提交紀錄；未重送交易。');}else this.error.set('原請求尚無可確認的提交紀錄，請保留現場，不要重送。');}catch(e){this.showError(e);}finally{this.busy.set(false);if(!this.unknown())await this.load();}}
   canRequestRefund(detail: any) {

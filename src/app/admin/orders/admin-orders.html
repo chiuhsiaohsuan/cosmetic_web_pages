@@ -6,6 +6,7 @@
     <div class="orders-primary-action">
       <button type="button" class="admin-action-refresh batch-toggle" (click)="batchOpen.set(!batchOpen())" [attr.aria-expanded]="batchOpen()">綠界批次出貨</button>
       <button type="button" class="admin-action-refresh batch-toggle" (click)="codOpen.set(!codOpen())" [attr.aria-expanded]="codOpen()">代收對帳</button>
+      <button type="button" class="admin-action-refresh batch-toggle" (click)="exportOpen.set(!exportOpen())" [attr.aria-expanded]="exportOpen()">匯出訂單</button>
       @if(releaseUI){<a class="admin-secondary-link admin-action-link" routerLink="/admin/payments">付款核對</a>}@else{<a class="admin-primary-link admin-action-create" routerLink="/admin/orders/add"
         ><span aria-hidden="true">＋</span> 新增訂單</a
       >}
@@ -13,6 +14,7 @@
   </header>
   @if (batchOpen()) { <app-admin-logistics-batch (changed)="reloadAfterBatch()" (closed)="batchOpen.set(false)" /> }
   @if (codOpen()) { <app-admin-cod-report (closed)="codOpen.set(false)" /> }
+  @if (exportOpen()) { <app-admin-order-export (closed)="exportOpen.set(false)" /> }
   <form class="order-filter-card" aria-label="訂單搜尋與篩選" (ngSubmit)="searchById()">
     <div class="order-filter-field">
       <label for="order-id-filter">訂單編號</label
@@ -22,7 +24,7 @@
         type="search"
         [ngModel]="orderIdSearch()"
         (ngModelChange)="queueOrderSearch($event)"
-        placeholder="輸入編號，例如 #801"
+        placeholder="輸入訂單編號，例如 261217K7Q4M2"
         [disabled]="saving()"
         autocomplete="off"
       />
@@ -220,15 +222,15 @@
                     class="order-id-link clickable-order-id"
                     (click)="showOrderDetail(order)"
                     [disabled]="saving()"
-                    [attr.aria-label]="'查看訂單 #' + order.id"
+                    [attr.aria-label]="'查看訂單 ' + (order | orderNo)"
                   >
-                    #{{ order.id }}</button
+                    {{ order | orderNo }}</button
                   >
                 </td>
 
                 <td>
                   <span class="order-kind" [class.points-kind]="order.payment_method === 'points'">{{ order.payment_method === 'points' ? '點數兌換' : '一般訂單' }}</span>
-                  @if (order.linked_order_id) { <small class="linked-note-inline" [title]="'與訂單 #' + order.linked_order_id + ' 合併寄送'">與 #{{ order.linked_order_id }} 合併寄送</small> }
+                  @if (order.linked_order_id) { <small class="linked-note-inline" [title]="'與訂單 ' + (order | orderNo: 'linked_order_id') + ' 合併寄送'">與 {{ order | orderNo: 'linked_order_id' }} 合併寄送</small> }
                 </td>
 
                 <td>
@@ -385,7 +387,7 @@
     <div class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="order-detail-title">
       <div class="modal-header">
         <div class="detail-title">
-          <h2 id="order-detail-title">訂單 #{{ selectedOrder()?.id }}</h2>
+          <h2 id="order-detail-title">訂單 {{ selectedOrder() | orderNo }}</h2>
           @if (selectedOrder(); as o) {
             <span class="admin-status" [attr.data-state]="o.order_status">{{ o.order_status }}</span>
             <span class="admin-status" [attr.data-state]="o.payment_method === 'points' ? 'points' : o.payment_status">{{ o.payment_method === 'points' ? '點數支付' : o.payment_status }}</span>
@@ -394,7 +396,7 @@
         <button class="close-btn" (click)="closeDetailModal()" aria-label="關閉">×</button>
       </div>
       @if (selectedOrder()?.linked_order_id) {
-        <p class="linked-note">與{{ selectedOrder()?.payment_method === 'points' ? '一般訂單' : '點數兌換單' }} #{{ selectedOrder()?.linked_order_id }} 合併寄送，{{ selectedOrder()?.payment_method !== 'points' && selectedOrder()?.logistics ? '綠界回報寄件後，兌換單會自動一起出貨。' : '請一起出貨。' }}</p>
+        <p class="linked-note">與{{ selectedOrder()?.payment_method === 'points' ? '一般訂單' : '點數兌換單' }} {{ selectedOrder() | orderNo: 'linked_order_id' }} 合併寄送，{{ selectedOrder()?.payment_method !== 'points' && selectedOrder()?.logistics ? '綠界回報寄件後，兌換單會自動一起出貨。' : '請一起出貨。' }}</p>
       }
 
       @if (detailLoading()) {
@@ -415,7 +417,7 @@
                     <div><dt>建立時間</dt><dd>{{ o.created_at | date: 'yyyy/MM/dd HH:mm' }}</dd></div>
                     <div><dt>付款方式</dt><dd>{{ paymentMethodLabel(o) }}</dd></div>
                     @if (o.payment_group; as g) {
-                      <div><dt>合併付款</dt><dd>#{{ g.groupId }}，合計 NT$ {{ g.total | number: '1.0-0' }}，與 @for (p of groupOthers(o); track p.orderId) {<button type="button" class="link-btn" (click)="showOrder(p.orderId)">#{{ p.orderId }}</button>{{ p.kind === 'points_shipping' ? '（兌換單運費）' : '' }}{{ $last ? '' : '、' }}} 一次付款</dd></div>
+                      <div><dt>合併付款</dt><dd>#{{ g.groupId }}，合計 NT$ {{ g.total | number: '1.0-0' }}，與 @for (p of groupOthers(o); track p.orderId) {<button type="button" class="link-btn" (click)="showOrder(p.orderId)">{{ p | orderNo }}</button>{{ p.kind === 'points_shipping' ? '（兌換單運費）' : '' }}{{ $last ? '' : '、' }}} 一次付款</dd></div>
                     }
                     @if (o.payment_method !== 'points') {
                       <div><dt>確認收款</dt><dd>{{ o.paid_at ? (o.paid_at | date: 'yyyy/MM/dd HH:mm') : '尚未確認' }}</dd></div>
@@ -591,7 +593,7 @@
         <div class="cancel-order-info">
           <p>
             訂單編號：
-            <strong> #{{ selectedCancelOrder()?.id }} </strong>
+            <strong> {{ selectedCancelOrder() | orderNo }} </strong>
           </p>
 
           <p>
@@ -672,7 +674,7 @@
     <dl class="dispatch-summary">
       <div>
         <dt>訂單編號</dt>
-        <dd>#{{ order.id }}</dd>
+        <dd>{{ order | orderNo }}</dd>
       </div>
       <div>
         <dt>訂單狀態</dt>

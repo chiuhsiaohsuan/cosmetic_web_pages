@@ -73,6 +73,7 @@
                 <p class="sf-stock" [class.out]="s.availability !== 'available'" aria-live="polite">
                   {{ s.availability === 'available' ? '有現貨' : '已售完，暫時無法購買' }}
                 </p>
+                @if (s.availability !== 'available' && f.productKind === 'fixed_physical') { <app-restock-notify [skuId]="s.skuId" /> }
                 @if (quantity()) {
                   <p class="sf-subtotal" aria-live="polite">小計 <strong>NT$ {{ subtotal() | number: '1.0-0' }}</strong></p>
                 }

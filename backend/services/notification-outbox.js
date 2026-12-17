@@ -5,7 +5,7 @@ const uuid=()=>crypto.randomUUID();
 function shipmentMessage(order,shipment,site){
   let link=null;
   try{const u=new URL('/orders',site);if(u.protocol==='https:'||(process.env.NODE_ENV==='test'&&['127.0.0.1','localhost'].includes(u.hostname)))link=u.href;}catch{}
-  return {link,payload:{type:'text',text:`您的訂單 #${order.id} 已出貨\n宅配公司：${shipment.carrier_name}\n託運單號：${shipment.tracking_number}\n登入官網查詢：${link||'尚未設定'}`}};
+  return {link,payload:{type:'text',text:`您的訂單 ${order.order_no||('#'+order.id)} 已出貨\n宅配公司：${shipment.carrier_name}\n託運單號：${shipment.tracking_number}\n登入官網查詢：${link||'尚未設定'}`}};
 }
 function shipmentEligibility({user,binding,link}){
   if(!user||user.status!=='active'||user.is_deleted)return {eligible:false,reason:'member_inactive'};

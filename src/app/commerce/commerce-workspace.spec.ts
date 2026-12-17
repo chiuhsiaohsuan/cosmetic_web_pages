@@ -111,6 +111,7 @@ describe('commerce task sections', () => {
     const form=f.debugElement.query((d)=>d.componentInstance instanceof RefundRequestDialog).componentInstance as RefundRequestDialog;
     form.refundReason='其他';f.detectChanges();await f.whenStable();f.detectChanges();
     expect(f.nativeElement.querySelector('textarea[name=refundReasonOther]')).not.toBeNull();
+    TestBed.inject(HttpTestingController).expectOne((r)=>r.url.endsWith('/api/orders/42')).flush({}); // 配送資訊 reads the order itself
   });
   it('opens a readable order detail with shipping, and the same button collapses it',async()=>{
     const f=await page('member'),c=f.componentInstance,h=TestBed.inject(HttpTestingController);

@@ -103,7 +103,7 @@ async function snapshot(c, userId, { before, category } = {}) {
     [userId],
   );
   let sql =
-    "SELECT CAST(id AS CHAR) AS id,kind,category,title,summary,CASE WHEN category IN ('order','payment','shipment') THEN reference_id ELSE NULL END AS orderId,DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS createdAt,DATE_FORMAT(read_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS readAt FROM member_notifications WHERE user_id=?";
+    "SELECT CAST(id AS CHAR) AS id,kind,category,title,summary,CASE WHEN kind='restock_available' THEN NULL WHEN category IN ('order','payment','shipment') THEN reference_id ELSE NULL END AS orderId,CASE WHEN kind='restock_available' THEN reference_id ELSE NULL END AS familyId,DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS createdAt,DATE_FORMAT(read_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS readAt FROM member_notifications WHERE user_id=?";
   const args = [userId];
   if (before) {
     sql += ' AND id<?';

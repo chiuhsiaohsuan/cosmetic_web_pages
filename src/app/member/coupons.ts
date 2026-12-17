@@ -4,12 +4,13 @@ import { RouterLink } from '@angular/router';
 import { MemberPageHeader } from './member-page-header';
 import { CouponsApi, SOURCE_LABEL, Wallet, WalletCoupon, couponTerms } from '../services/coupons';
 
+import { OrderNoPipe } from '../shared/order-no';
 const STATUS_LABEL: Record<WalletCoupon['status'], string> = { available: '可使用', used: '已使用', expired: '已過期', disabled: '已停用' };
 
 /** 我的優惠券 (schema 063): the member's 生日券 / 首購券 / coupons given in 後台. 優惠代碼 are typed at checkout. */
 @Component({
   selector: 'app-member-coupons',
-  imports: [DatePipe, RouterLink, MemberPageHeader],
+  imports: [OrderNoPipe, DatePipe, RouterLink, MemberPageHeader],
   styleUrl: './coupons.css',
   template: `
     <app-member-page-header title="我的優惠券" description="生日券、首購券與會員專屬優惠，結帳時可直接選用。" eyebrow="MEMBER / COUPONS"><a class="member-button" routerLink="/products">去購物</a></app-member-page-header>
@@ -48,7 +49,7 @@ const STATUS_LABEL: Record<WalletCoupon['status'], string> = { available: '可�
               <li>
                 <span class="past-name">{{ c.name }}<small>{{ terms(c) }}</small></span>
                 <span class="past-status">{{ statusLabel[c.status] }}
-                  @if (c.status === 'used' && c.usedOrderId) { <a [routerLink]="['/orders']" [queryParams]="{ orderId: c.usedOrderId }">訂單 #{{ c.usedOrderId }}</a> }
+                  @if (c.status === 'used' && c.usedOrderId) { <a [routerLink]="['/orders']" [queryParams]="{ orderId: c.usedOrderId }">訂單 {{ c | orderNo: 'usedOrderId' }}</a> }
                   @else if (c.status === 'expired') { <small>{{ c.validUntil | date: 'yyyy/MM/dd' : '+0800' }}</small> }
                 </span>
               </li>

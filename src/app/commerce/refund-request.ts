@@ -2,6 +2,7 @@ import { Component, ElementRef, OnInit, afterNextRender, input, output, viewChil
 import { FormsModule } from '@angular/forms';
 import { MoneyPipe } from '../shared/money.pipe';
 
+import { OrderNoPipe } from '../shared/order-no';
 /** 退款原因 choices; 其他 asks the customer to write the reason. */
 export function refundReasonOptions(order: any): string[] {
   return order?.kind === 'service'
@@ -26,7 +27,7 @@ export function shippingRefundable(order: any): number {
  */
 @Component({
   selector: 'app-refund-request',
-  imports: [FormsModule, MoneyPipe],
+  imports: [OrderNoPipe, FormsModule, MoneyPipe],
   templateUrl: './refund-request.html',
   // The page's sheets give the window, inputs and buttons the same look as the rest of the order page.
   styleUrls: ['../orders/orders.css', './commerce-page.css', './service-storefront.css', './refund-request.css'],

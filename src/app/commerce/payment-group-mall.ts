@@ -33,8 +33,8 @@ export async function cancelMallParts(api: PointsMallCheckoutApi, orderIds: stri
   return failed;
 }
 /** What the member is told when a redemption of the cancelled group could not be cancelled. */
-export const mallCancelLeft = (ids: string[]) =>
-  `訂單已取消，但兌換單 ${ids.map((x) => '#' + x).join('、')} 尚未取消，請到該兌換單頁面按「取消訂單」。`;
+export const mallCancelLeft = (ids: string[], r?: { mallOrderIds?: string[]; mallOrderNos?: (string | null)[] }) =>
+  `訂單已取消，但兌換單 ${ids.map((x) => r?.mallOrderNos?.[r.mallOrderIds?.indexOf(x) ?? -1] || '#' + x).join('、')} 尚未取消，請到該兌換單頁面按「取消訂單」。`;
 
 /** Member: report the shipping part of the transfer for each grouped redemption still awaiting payment. */
 export async function submitMallShipping(api: PointsMallCheckoutApi, parts: MallPart[], transfer: { transferredAt: string; accountLast5: string }) {

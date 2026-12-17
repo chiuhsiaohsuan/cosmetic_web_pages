@@ -458,6 +458,7 @@ function createAuthRouter({
             [Guest.storedAccess(token), Guest.ACCESS_DAYS, req.user.id, Guest.ROLE], async (updateErr) => {
               if (updateErr) return res.status(503).json({ message: '寄送暫時無法完成' });
               const origin = String(env.FRONTEND_URL || req.get('origin') || '').replace(/\/+$/, '');
+              order.order_no = await require('../services/order-numbers').numberOf(db.promise(), order.id);
               const mail = Guest.orderMail({ order, items: items || [], dueAt: order.due_at,
                 instructions: require('../services/commerce-policy').transferInstructions(env), link: origin + '/guest-order?t=' + token + '&o=' + order.id });
               try {

@@ -3,10 +3,12 @@ const { lineMessage } = require('../services/commerce-line-message');
 const { createLineSender } = require('../services/commerce-worker');
 
 function db({ items = [{ name: 'PDRN 肌光外泌體精華', label: '30mL', quantity: 1 }], logistics = { subtype: 'UNIMARTC2C', store_name: '經貿', store_address: '台北市南港區三重路19號1樓' },
-  ship = { carrier_name: '7-ELEVEN 交貨便', tracking_number: 'D88699855319' }, kind = 'physical', fail = false, method = 'bank_transfer' } = {}) {
+  ship = { carrier_name: '7-ELEVEN 交貨便', tracking_number: 'D88699855319' }, kind = 'physical', fail = false, method = 'bank_transfer', orderNo = null, group = null } = {}) {
   return { async query(sql) {
     if (fail) throw Error('db down');
     if (sql.startsWith('SELECT id,total_amount')) return [[{ id: 4, total_amount: '3880.00', payment_method: method }]];
+    if (sql.startsWith('SELECT order_no FROM orders')) return [[orderNo ? { order_no: orderNo } : undefined]];
+    if (sql.includes('FROM order_payment_groups')) return [[group ? { group_id: group } : undefined]];
     if (sql.includes('FROM order_items')) return [items];
     if (sql.includes('FROM commerce_order_terms')) return [[{ kind, payment_due_at: '2026-12-09T15:59:59.000000Z' }]];
     if (sql.includes('FROM shipments')) return [[ship]];
@@ -62,4 +64,19 @@ test('超商取貨付款: 訂單成立 says pay at pickup (no transfer, no deadl
   assert.ok(!m.lines.some((l) => /匯款|付款期限/.test(l.replace('不需匯款', ''))));
   const paid = await lineMessage(db({ method: 'cash_on_delivery' }), ev('payment_confirmed'), { orderId: '4' });
   assert.deepEqual(paid.lines, ['【已確認收款】', '訂單 #4 已於門市取件並付款 NT$ 3,880，謝謝您！']);
+});
+
+test('匯款期限提醒: order number, deadline and amount; a 合併付款 order points to the page total', async () => {
+  const m = await lineMessage(db({ orderNo: '261209K7Q4M2' }), ev('payment_due_soon'), { orderId: '4' });
+  assert.deepEqual(m.lines, ['【匯款期限提醒】', '訂單 261209K7Q4M2 尚未完成付款，匯款期限為 12/09（三）23:59。', '應付金額：NT$ 3,880', '',
+    '請於期限前完成匯款並至訂單頁回報匯款資訊，逾期訂單將自動取消。']);
+  assert.deepEqual([m.path, m.linkLabel], ['/orders?orderId=4', '查看訂單與匯款資訊']);
+  const g = await lineMessage(db({ group: 7 }), ev('payment_due_soon'), { orderId: '4' });
+  assert.equal(g.lines[1], '訂單 #4 尚未完成付款，匯款期限為 12/09（三）23:59。');
+  assert.equal(g.lines[2], '此訂單與其他訂單合併匯款，請依訂單頁顯示的合計金額匯款。');
+});
+
+test('訂單編號 in messages once 071 is applied', async () => {
+  const m = await lineMessage(db({ orderNo: '261209K7Q4M2' }), ev('order_created'), { orderId: '4' });
+  assert.equal(m.lines[2], '訂單編號：261209K7Q4M2');
 });

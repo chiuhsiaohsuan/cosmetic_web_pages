@@ -187,7 +187,7 @@
           @for(o of filteredMemberOrders();track o.order_id){
             <article class="order-card" [id]="'order-card-' + o.order_id">
               <header class="order-header">
-                <div><h2>訂單 #{{o.order_id}}</h2><p class="date">{{o.created_at | date:'yyyy/MM/dd HH:mm':'+0800'}}</p></div>
+                <div><h2>訂單 {{ o | orderNo }}</h2><p class="date">{{o.created_at | date:'yyyy/MM/dd HH:mm':'+0800'}}</p></div>
                 <span class="badge">{{o.order_status}}</span>
               </header>
               <div class="order-body"><p class="product-summary">{{o.kind==='service'?'療程訂單':'商品訂單'}} · 商品內容請查看訂單明細</p>
@@ -215,7 +215,7 @@
           <table><thead><tr><th>訂單</th><th>類型</th><th>金額</th><th>狀態</th><th>付款截止（台北）</th><th>操作</th></tr></thead><tbody>
           @for (o of orders(); track o.order_id) {
             <tr>
-              <td>#{{ o.order_id }}</td>
+              <td>{{ o | orderNo }}</td>
               <td>{{ o.kind === 'service' ? '療程' : '實體商品' }}</td>
               <td>NT$ {{ o.total_amount | number:'1.0-0' }}</td>
               <td>{{ o.order_status }} / {{ o.payment_status }}</td>
@@ -229,7 +229,7 @@
           <dialog #orderDialog class="order-dialog" [class.inline]="admin()" [attr.open]="admin() ? '' : null" (close)="dialogClosed()" (click)="backdropClick($event)" aria-labelledby="order-detail-title">
           @if (!admin() && notice()) { <p class="dialog-notice" role="status">{{ notice() }}</p> }
           <section id="order-detail" class="order-detail" aria-labelledby="order-detail-title">
-            <header class="detail-head"><h2 id="order-detail-title">訂單 #{{ d.order.order_id }} 明細</h2>
+            <header class="detail-head"><h2 id="order-detail-title">訂單 {{ d.order | orderNo }} 明細</h2>
               <button type="button" class="detail-close" (click)="closeDetail()" aria-label="關閉訂單明細">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>關閉</button>
               </header>
@@ -270,42 +270,7 @@
               </ul>
             }
             @if (!admin() && d.order.kind === 'physical') {
-              <h3 class="detail-title">配送資訊</h3>
-              @if (shipping(); as sh) {
-                <dl class="detail-summary shipping">
-                  @if (sh.delivery) { <div><dt>配送方式</dt><dd>{{ sh.delivery }}</dd></div> }
-                  @if (sh.receiverName) { <div>
-                    <dt>收件人</dt>
-                    <dd>{{ sh.receiverName }}{{ sh.receiverPhone ? '・' + sh.receiverPhone : '' }}</dd>
-                  </div> }
-                  @if (sh.receiverAddress) { <div class="wide"><dt>收件地址</dt><dd>{{ sh.receiverAddress }}</dd></div> }
-                </dl>
-                @if (sh.ecpay?.needsNewStore) { <app-store-repick [ref]="'o' + d.order.order_id" [logistics]="sh.ecpay" /> }
-                @if (parcelSteps(); as st) {
-                  <ol class="parcel-steps" aria-label="配送進度">
-                    @for (step of st; track step.label) {
-                      <li [class.done]="step.done" [class.current]="step.current" [attr.aria-current]="step.current ? 'step' : null">{{ step.label }}</li>
-                    }
-                  </ol>
-                  @if (sh.ecpay?.store; as store) { <p class="parcel-store">取件門市：<strong>{{ store.name }}</strong>
-                    @if (store.address) {<span>{{ store.address }}</span>}
-                  </p> }
-                }
-                @for (x of sh.shipments; track x.id) {
-                  <div class="shipment-card">
-                    <p class="shipment-status">
-                      <strong>{{ x.logistics_status || '處理中' }}</strong>
-                      @if (x.shipped_at) {<span>出貨 {{ x.shipped_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}
-                      @if (x.delivered_at) {<span>送達 {{ x.delivered_at | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>}
-                    </p>
-                    <p>{{ x.carrier_name || '物流業者' }}@if (x.tracking_number) {・單號 <span class="tracking">{{ x.tracking_number }}</span>}</p>
-                    @if (sh.logistics; as lg) { <p class="shipment-progress">物流進度：{{ lg.status }}@if (lg.statusAt) {
-                      <span>（{{ lg.statusAt | date:'MM/dd HH:mm':'+0800' }}）</span>}
-                    </p> }
-                    @if (x.tracking_url) { <a [href]="x.tracking_url" target="_blank" rel="noopener noreferrer">查詢物流進度 ↗</a> }
-                  </div>
-                } @empty { <p class="hint">尚未出貨；出貨後會在這裡顯示物流業者與單號。</p> }
-              } @else { <p class="hint">正在讀取配送資訊…</p> }
+              <app-order-shipping [orderId]="'' + d.order.order_id" />
             }
             @if (!admin() && user() && d.order.kind === 'physical' && (d.order.order_status === '已出貨' || d.order.order_status === '已完成')) { <app-order-reviews [orderId]="'' + d.order.order_id" /> }
             @if (!admin() && d.order.payment_status === '未付款' && d.order.order_status === '待付款') {
@@ -316,20 +281,7 @@
               <ng-container *ngTemplateOutlet="groupBoxTpl; context: { d: d, g: g, where: '下方' }" />
                 }
               @if (pendingNumber(); as n) {
-                <div class="pay-info" role="group" [attr.aria-label]="n.method === 'ATM' ? 'ATM 轉帳繳費資訊' : '超商代碼繳費資訊'">
-                  <h4 class="pay-sub">{{ n.method === 'ATM' ? 'ATM 轉帳繳費資訊' : '超商代碼繳費資訊' }}</h4>
-                  <dl class="detail-summary">
-                    @if (n.method === 'ATM') {
-                      <div><dt>銀行代碼</dt><dd class="pay-code">{{ n.bankCode }}</dd></div>
-                      <div><dt>轉帳帳號</dt><dd class="pay-code">{{ n.vAccount }}</dd></div>
-                    } @else {
-                      <div class="wide"><dt>繳費代碼</dt><dd class="pay-code">{{ n.paymentNo }}</dd></div>
-                    }
-                    <div><dt>繳費金額</dt><dd>NT$ {{ n.amount | number:'1.0-0' }}</dd></div>
-                    @if (n.expireAt) { <div><dt>繳費期限</dt><dd>{{ n.expireAt | date:'yyyy/MM/dd HH:mm':'+0800' }} 前</dd></div> }
-                  </dl>
-                  <p class="hint">{{ n.method === 'ATM' ? '請以網路銀行或 ATM 轉帳到上方帳號，金額須完全相同。' : '請到 ' + cvsStores + ' 的多媒體機輸入代碼列印繳費單，再到櫃檯繳費。' }}繳費後系統會自動確認，不需要回報。</p>
-                </div>
+                <app-pay-number [info]="n" />
               } @else if (canPayOnline(d)) {
                 <div class="pay-online">
                   <h4 class="pay-sub">線上付款</h4>
@@ -431,7 +383,7 @@
             @for (o of orders(); track o.order_id) {
               @if (o.kind === 'service' && o.payment_status === '已付款' && o.order_status === '已成立') {
                 <article>
-                  <h3>訂單 #{{ o.order_id }}</h3>
+                  <h3>訂單 {{ o | orderNo }}</h3>
                   <p>{{ o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800' }} / {{ o.appointment_status || '尚未預約' }}</p>
                   <button (click)="appointment(o)" [disabled]="busy() || unknown()">儲存 / 改期</button>
                   <button (click)="appointment(o,true)" [disabled]="busy() || unknown() || o.appointment_status !== 'scheduled'">取消預約</button>
@@ -446,7 +398,7 @@
               <input id="refund-reference" [(ngModel)]="refundReference" maxlength="100" />
             </label>
             @for (r of refunds(); track r.id) { <article>
-              <p>訂單 #{{ r.order_id }} / 退款 #{{ r.id }}：商品 {{ r.goods_amount | money }} 元、運費 {{ r.shipping_amount | money }} 元，原因：{{ r.reason }}，{{ r.status }}</p>
+              <p>訂單 {{ r | orderNo }} / 退款 #{{ r.id }}：商品 {{ r.goods_amount | money }} 元、運費 {{ r.shipping_amount | money }} 元，原因：{{ r.reason }}，{{ r.status }}</p>
               @if (r.items?.length) { <ul>
                 @for(item of r.items;track item.order_item_id){
                   <li>{{ item.product_name_snapshot }} × {{ item.quantity }}，退款 {{ item.goods_amount | money }} 元</li>}
@@ -513,7 +465,7 @@
     @if (g.parts) {
       <ul class="group-parts">
         @for (p of g.parts; track p.orderId) {
-          <li>#{{ p.orderId }} {{ p.kind === 'points_shipping' ? '點數兌換運費' : '訂單金額' }} NT$ {{ p.amount | number:'1.0-0' }}</li>}
+          <li>{{ p | orderNo }} {{ p.kind === 'points_shipping' ? '點數兌換運費' : '訂單金額' }} NT$ {{ p.amount | number:'1.0-0' }}</li>}
       </ul>}
   </div>
 </ng-template>

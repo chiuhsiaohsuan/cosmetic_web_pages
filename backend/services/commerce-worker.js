@@ -13,9 +13,10 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
   const predicate=' AND '+field+' IN ('+scope.map(()=>'?').join(',')+')'+(notificationScope?' AND '+(field.startsWith('n.')?'n.id':'id')+' IN (?)':'');
   return c.query(sql.includes(' ORDER BY ')?sql.replace(' ORDER BY ',predicate+' ORDER BY '):sql+predicate,[...args,...scope,...(notificationScope?notices:[])]);
  }
- let halted=false,lastCoupons=-Infinity,lastEcpay=-Infinity;
+ let halted=false,lastCoupons=-Infinity,lastEcpay=-Infinity,lastRestock=-Infinity;
  const verifiedPool={async getConnection(){const c=await pool.getConnection();try{await verifyTarget(c);return c;}catch(e){c.destroy();throw e;}}};
  const transaction=async work=>{try{return await S.transaction(verifiedPool,async c=>{const value=await work(c);require('./commerce-local-audit-review').assertActive(c);return value;});}catch(e){if(e.outcome==='unknown')halted=true;throw e;}};
+ const REMIND_BEFORE_MS=6*3600000; // 匯款期限提醒: this long before the deadline
  async function maintenance(){
   if(halted)return {status:'halted',retryAllowed:false};if(!P.enabled(env))return {status:'disabled'};const at=now(),result={expiredOrders:[],activated:[],expiredLots:[],reminders:0};
   const due=await transaction(async c=>(await scoped(c,"SELECT t.order_id FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id WHERE t.payment_due_at<=? AND t.reported_at IS NULL AND o.payment_status='未付款' AND o.order_status='待付款' ORDER BY t.order_id LIMIT 50",[P.sqlDate(at)],'o.user_id'))[0]);
@@ -25,6 +26,13 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
    else{await c.query("UPDATE orders SET order_status='已取消',cancel_reason='付款逾期',cancelled_at=? WHERE id=?",[P.sqlDate(at),order.id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[order.id]);await require('./commerce-notifications').enqueue(c,{userId:order.user_id,kind:'order_cancelled',eventKey:'order:'+order.id+':cancelled'});}
    return {orderId:String(order.id)};
   });result.expiredOrders.push(value);}
+  // 匯款期限提醒: once, when a bank-transfer order's deadline is within REMIND_BEFORE (6 h) and it was placed at least
+  // 8 h before its deadline (no reminder right after ordering); not yet reported. A 合併付款 group is reminded once, on
+  // its first order.
+  const remind=await transaction(async c=>(await scoped(c,"SELECT CAST(t.order_id AS CHAR) AS orderId,o.user_id AS userId"+S.dateColumns('t',['payment_due_at'])+" FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id JOIN users u ON u.id=o.user_id WHERE o.payment_method='bank_transfer' AND o.payment_status='未付款' AND o.order_status='待付款' AND t.reported_at IS NULL AND t.payment_due_at>? AND t.payment_due_at<=? AND t.created_at<=t.payment_due_at-INTERVAL 8 HOUR AND u.role<>'guest' AND NOT EXISTS(SELECT 1 FROM order_payment_groups g JOIN order_payment_groups f ON f.group_id=g.group_id AND f.order_id<g.order_id WHERE g.order_id=t.order_id) AND NOT EXISTS(SELECT 1 FROM commerce_notifications n WHERE n.event_key=CONCAT('order:',t.order_id,':payment-due')) ORDER BY t.order_id LIMIT 50",[P.sqlDate(at),P.sqlDate(new Date(at.getTime()+REMIND_BEFORE_MS))],'o.user_id'))[0]);
+  for(const r of remind){if(!owned(r.userId))throw Error('Worker scope mismatch');await transaction(c=>require('./commerce-notifications').enqueue(c,{userId:r.userId,kind:'payment_due_soon',eventKey:'order:'+r.orderId+':payment-due',details:{orderId:r.orderId,dueAt:new Date(P.fromSql(r.payment_due_at)).toISOString()}}));result.paymentReminders=(result.paymentReminders||0)+1;}
+  // 到貨通知 (072): requests whose SKU is back in stock, at most every 5 minutes (not in a scoped run).
+  if(!scope&&at.getTime()-lastRestock>=300000){lastRestock=at.getTime();const sent=await transaction(c=>require('./restock').notifyBack(c,{now:at}));if(sent)result.restockNotices=sent;}
   // 優惠券 (063): 生日券 in the birthday month and 首購券 to members with no order (all members; not in a scoped run),
   // at most every 10 minutes (a member opening 我的優惠券 gets a due coupon at once), and the 3-day 到期提醒.
   if(!scope&&at.getTime()-lastCoupons>=600000){lastCoupons=at.getTime();const Coupons=require('./coupons');const [given,reminded]=await transaction(async c=>[await Coupons.issueAutomatic(c,{now:at}),await Coupons.remindExpiring(c,{now:at})]);if(given)result.couponsGiven=given;if(reminded)result.couponReminders=reminded;}

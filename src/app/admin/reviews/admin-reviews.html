@@ -63,7 +63,7 @@
                   }
                 </td>
                 <td>{{ r.displayName || '匿名' }}</td>
-                <td>#{{ r.orderId }}</td>
+                <td>{{ r | orderNo }}</td>
                 <td>{{ r.createdAt | date: 'yyyy/MM/dd HH:mm' : 'Asia/Taipei' }}</td>
                 <td class="ops">
                   @switch (r.status) {

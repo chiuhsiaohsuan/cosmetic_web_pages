@@ -41,7 +41,15 @@ async function filters(c, q = {}) {
     } else invalid('會員請輸入 Email 或會員編號');
   }
   const order = text(q.order).replace(/^#/, '');
-  if (order) { if (!ID.test(order)) invalid('訂單編號須為數字'); where.push("JSON_UNQUOTE(JSON_EXTRACT(n.payload,'$.orderId'))=?"); args.push(order); }
+  if (order) {
+    // 訂單編號 (schema 071, e.g. 261217K7Q4M2) or the internal id.
+    let id = order;
+    if (/^[0-9]{6}[0-9A-Za-z]{6}$/.test(order)) {
+      const [[o]] = await c.query('SELECT id FROM orders WHERE order_no=? LIMIT 1', [order.toUpperCase()]);
+      id = o ? String(o.id) : '0';
+    } else if (!ID.test(order)) invalid('請輸入完整的訂單編號，例如 261217K7Q4M2');
+    where.push("JSON_UNQUOTE(JSON_EXTRACT(n.payload,'$.orderId'))=?"); args.push(id);
+  }
   const kind = text(q.kind);
   if (kind) { if (!/^[a-z_0-9]{1,40}$/.test(kind)) invalid('通知種類不正確'); where.push('n.kind=?'); args.push(kind); }
   const from = text(q.from), to = text(q.to);
