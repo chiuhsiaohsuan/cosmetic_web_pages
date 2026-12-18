@@ -33,6 +33,8 @@ router.post('/logistics/print-batch', s.run((req) => Logistics.printMany(s.pool,
 router.get('/export', s.run((req) => require('../services/order-export').exportOrders(s.pool, req.query)));
 // 銷售報表: paid, not cancelled orders in a Taipei date range — totals, each day / month, payment methods, best sellers.
 router.get('/sales-report', s.run((req) => require('../services/sales-report').report(s.pool, req.query)));
+// 出貨單 / 揀貨單: ?ids=1,2,3 or every order ready to ship (at most 100).
+router.get('/packing-slips', s.run((req) => require('../services/packing-slips').slips(s.pool, req.query)));
 router.get(
   '/',
   s.run(async (req) => {

@@ -218,6 +218,31 @@
       - **演練（2026-12-18，本機 release worktree）：** 900 數值如上。商品頁加入收藏後「我的收藏」列出；會員為已出貨訂單的評論加入照片，作者可看、前台在審核前讀不到（404）；會員送出換貨申請（想換其他規格），後台核准並填寫說明，會員端顯示「已核准，請寄回商品」與說明，並收到兩則站內通知；「再買一次」帶入購物車；後台銷售報表近 30 天／近 12 個月數字與付款方式、熱銷商品（只列一般商品）正確。
       - **照片目錄：** 評論照片寫在既有的 `${UPLOAD_ROOT}.sku-private/review-photos/`（第一次上傳時自動建立；該目錄本來就由服務帳號讀寫、不經 Nginx 對外、已在備份範圍），不需另外設定。
       - **回退：** `DROP TABLE cosmetic_v2.exchange_requests, cosmetic_v2.product_review_photos, cosmetic_v2.cart_reminders, cosmetic_v2.member_favorites`（GRANT 隨表移除）。後端照舊運作，上述功能回覆尚未開放。
+- [ ] **075 滿額贈／加價購、推薦好友、後台兩步驟驗證、登入紀錄（2026-12-18 新增，baseline-31，增量升級）：**
+  - **滿額贈／加價購：** `promotions` 新增兩種活動（滿額贈：贈品人工包裝、有自己的庫存；加價購：指定規格以優惠價加購）與其欄位，並新增 `order_gifts`（每筆訂單拿到的贈品；取消時退回贈品庫存）。
+  - **推薦好友：** `coupons.auto_issue`／`member_coupons.source` 各加兩個值（推薦見面禮、推薦感謝券），並新增 `member_referral_codes`、`member_referrals`。
+  - **後台兩步驟驗證：** 新增 `admin_totp`。金鑰以 JWT_SECRET 衍生的金鑰加密保存；備用碼只存雜湊。
+  - **登入紀錄：** 新增 `login_events`，保留 90 天，由背景工作清除。管理員從新裝置登入時，會寄信到該管理員的 Email。
+  - **權限：** 站台帳號權限如下，商城與 definer 帳號不變；站台權限 122→127 物件、可寫入 90→95。既有 enum 值與資料列都保留；價格、庫存、訂單與點數不變。
+    - `order_gifts`、`member_referrals`：SELECT／INSERT／UPDATE
+    - `member_referral_codes`：SELECT／INSERT
+    - `admin_totp`：SELECT／INSERT／UPDATE／DELETE
+    - `login_events`：SELECT／INSERT／DELETE
+      - **時機：** 074 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：新活動種類與推薦好友回覆尚未套用 075，兩步驟驗證頁顯示尚未開放（登入照舊只需密碼），登入紀錄不寫入。
+      - **指令（root，socket）：** `echo "7157a7b56096227c4f7d70ec93d9ff3cab9a994540dbdeb0d4fd36e79600c530  backend/schema/cosmetic_v2/075-gifts-referrals-security.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/075-gifts-referrals-security.sql`。
+      - **驗證：** 900 為 tables 126、fk 236、checks 149、triggers 56、wrongDefiner 0；`SHOW GRANTS FOR 'cosmetic_v2_app'@'127.0.0.1'` 含 `order_gifts`、`member_referral_codes`、`member_referrals`、`admin_totp`、`login_events` 五行。
+      - **演練（2026-12-18，本機 release worktree）：** 900 與權限數值如上，並逐項確認：
+        - **滿額贈：** 建立活動後購物車顯示門檻提示；訂單記下贈品，贈品庫存 5→4；出貨單與揀貨單列出贈品；會員取消後庫存回到 5。
+        - **加價購：** 購物車列出加購商品，報價套用加購折扣。
+        - **推薦好友：** 用推薦碼註冊後建立推薦關係並發放見面禮；推薦人頁面顯示已推薦 1 位。
+        - **兩步驟驗證：** 開啟後只輸入密碼會要求驗證碼；錯誤的碼被拒；正確的碼與備用碼都可登入，同一組備用碼不能再用；新裝置登入有寄出通知信；可用備用碼關閉。
+        - **登入紀錄：** 會員中心「帳號安全」與後台「帳號安全」都列出最近登入紀錄。
+      - **兩步驟驗證的緊急處理（手機與備用碼都遺失）：** DBA 執行 `DELETE FROM cosmetic_v2.admin_totp WHERE user_id=<管理員 id>`，該帳號即可只用密碼登入，再重新設定。
+      - **回退：** 先停用新種類活動，再依序執行：
+        - `DROP TABLE cosmetic_v2.login_events, cosmetic_v2.admin_totp, cosmetic_v2.member_referrals, cosmetic_v2.member_referral_codes, cosmetic_v2.order_gifts`（GRANT 隨表移除）。
+        - `promotions` 新欄位與兩個 enum 值：先確認沒有 kind 為 gift／addon 的列，再以 ALTER 移除。
+        - 推薦券 enum 值：先確認沒有使用中的推薦券再移除。
+        - 後端照舊運作，上述功能回覆尚未開放。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

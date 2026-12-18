@@ -153,6 +153,15 @@ export class CommercePage {
     }
     return null;
   }
+  /** 滿額贈 (075): the gift packed with the order, from the order's snapshot. */
+  orderGift(d: any): { giftName: string; quantity: number } | null {
+    for (const i of d?.items ?? []) {
+      let snap = i.product_snapshot;
+      try { if (typeof snap === 'string') snap = JSON.parse(snap); } catch { snap = null; }
+      if (snap?.orderGift?.giftName) return snap.orderGift;
+    }
+    return null;
+  }
   refundStatusLabel(status: string) { return ({ requested: '審核中', approved: '已核准', rejected: '未核准' } as Record<string, string>)[status] ?? status; }
   refundLabel(state: string) { return ({ none: '無', requested: '退款申請審核中', processing: '退款處理中', partial: '已部分退款', full: '已全額退款' } as Record<string, string>)[state] ?? state; }
   // ---------- 綠界金流 (online payment of an unpaid order) ----------

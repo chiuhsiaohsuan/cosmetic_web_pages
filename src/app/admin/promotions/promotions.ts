@@ -33,6 +33,10 @@ interface Draft {
   /** 搭配優惠: 分區挑選 (each 區 its own range and quantity) instead of one range. */
   zoned: boolean; zones: ZoneDraft[];
   badgeText: string; bannerText: string; sideTitle: string; sideText: string;
+  /** 滿額贈 (075) */
+  giftName: string; giftQuantity: number | null; giftStock: number | null;
+  /** 加價購 (075): the option picked, with its name and regular price for the editor. */
+  addon: { skuId: string; familyName: string; label: string; regularPrice: number } | null; addonPrice: number | null; addonLimit: number | null;
 }
 type Filter = 'all' | PromotionStatus;
 /** 「全部」 folds away promotions that ended (or were switched off) this many days ago; their own tabs still list them. */
@@ -50,6 +54,7 @@ function blank(kind: PromotionKind = 'percent_off'): Draft {
     zhe: 90, scope: 'all', targets: [], prices: [], minAmount: null, discountAmount: null, freeShipping: false,
     bonusMode: 'times', bonusPoints: null, pointsMultiplier: 2, minQuantity: 2, mixReward: 'percent', setPrice: null, items: [],
     zoned: false, zones: [{ quantity: 1, targets: [] }, { quantity: 1, targets: [] }], badgeText: '', bannerText: '', sideTitle: '', sideText: '',
+    giftName: '', giftQuantity: 1, giftStock: null, addon: null, addonPrice: null, addonLimit: 1,
   };
 }
 
@@ -176,6 +181,9 @@ export class Promotions {
       mixReward: p.kind === 'mix_match' ? (p.percentOffBps ? 'percent' : p.discountAmount ? 'amount' : 'set') : 'percent',
       items: (p.items ?? []).map((x) => ({ skuId: x.skuId, familyName: x.familyName || `規格 #${x.skuId}`, label: x.label, regularPrice: x.regularPrice ?? 0, memberPrice: x.memberPrice, quantity: x.quantity })),
       prices: p.prices.map((x) => ({ skuId: x.skuId, familyName: '', label: '', regularPrice: 0, memberPrice: null, price: x.price })),
+      giftName: p.giftName ?? '', giftQuantity: p.giftQuantity ?? 1, giftStock: p.giftStock ?? null,
+      addon: p.addonSkuId ? (p.addonSku ?? { skuId: p.addonSkuId, familyName: `規格 #${p.addonSkuId}`, label: '', regularPrice: 0 }) : null,
+      addonPrice: p.addonPrice ?? null, addonLimit: p.addonLimit ?? 1,
     };
     if (p.zones?.length) { d.zoned = true; d.zones = p.zones.map((z) => ({ quantity: z.quantity, targets: z.targets.map((t) => ({ ...t })) })); }
     this.openEditor(d);
@@ -306,6 +314,8 @@ export class Promotions {
     this.draft.items = [...this.draft.items, { skuId: s.skuId, familyName: f.name, label: s.label, regularPrice: Number(s.regularPrice),
       memberPrice: s.memberPrice === null ? null : Number(s.memberPrice), quantity: 1 }];
   }
+  /** 加價購: the one option sold at the add-on price. */
+  pickAddon(f: AdminFamily, s: AdminSku) { this.draft.addon = { skuId: s.skuId, familyName: f.name, label: s.label, regularPrice: Number(s.regularPrice) }; }
   removeBundleItem(skuId: string) { this.draft.items = this.draft.items.filter((x) => x.skuId !== skuId); }
   inBundle(skuId: string) { return this.draft.items.some((x) => x.skuId === skuId); }
   saleSkus(f: AdminFamily) { return f.skus.filter((s) => !s.pointsOnly); }
@@ -372,6 +382,19 @@ export class Promotions {
         if (d.setPrice! >= this.bundleTotals().regular) return '組合價須低於組合內容的原價合計。';
         return '';
       }
+      case 'gift':
+        if (!whole(d.minAmount, 1, 10000000)) return '請填寫滿額門檻（整數）。';
+        if (!d.giftName.trim()) return '請填寫贈品名稱。';
+        if (!whole(d.giftQuantity, 1, 10)) return '每筆贈送數量請填 1～10。';
+        if (d.giftStock !== null && !whole(d.giftStock, 0, 1000000)) return '贈品數量須為整數（不限數量請留空）。';
+        return '';
+      case 'addon':
+        if (d.minAmount !== null && !whole(d.minAmount, 0, 10000000)) return '滿額門檻須為整數（不限金額請留空）。';
+        if (!d.addon) return '請選擇加購的商品規格。';
+        if (!whole(d.addonPrice, 1, 1000000)) return '請填寫加購價（整數）。';
+        if (d.addon.regularPrice && d.addonPrice! >= d.addon.regularPrice) return '加購價須低於原價。';
+        if (!whole(d.addonLimit, 1, 10)) return '每筆可加購數量請填 1～10。';
+        return '';
       case 'bonus_points':
         if (d.minAmount !== null && !whole(d.minAmount, 0, 10000000)) return '滿額門檻須為整數（不限金額請留空）。';
         if (d.bonusMode === 'points' ? !whole(d.bonusPoints, 1, 100000) : !whole(d.pointsMultiplier, 2, 10))
@@ -399,6 +422,10 @@ export class Promotions {
           ...(d.mixReward === 'percent' ? { percentOffBps: bpsFromZhe(d.zhe!) } : d.mixReward === 'amount' ? { discountAmount: d.discountAmount } : { setPrice: d.setPrice }) };
       case 'bundle':
         return { ...base, badgeText: d.badgeText.trim(), setPrice: d.setPrice, items: d.items.map((x) => ({ skuId: x.skuId, quantity: x.quantity! })) };
+      case 'gift':
+        return { ...base, minAmount: d.minAmount, giftName: d.giftName.trim(), giftQuantity: d.giftQuantity, giftStock: d.giftStock };
+      case 'addon':
+        return { ...base, minAmount: d.minAmount ?? 0, addonSkuId: d.addon!.skuId, addonPrice: d.addonPrice, addonLimit: d.addonLimit };
       case 'bonus_points':
         return { ...base, minAmount: d.minAmount ?? 0, ...(d.bonusMode === 'points' ? { bonusPoints: d.bonusPoints } : { pointsMultiplier: d.pointsMultiplier }) };
     }

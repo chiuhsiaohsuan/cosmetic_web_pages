@@ -57,6 +57,7 @@ export const routes: Routes = [
         { path: 'member/notifications', canActivate: [memberGuard], loadComponent: () => import('./member/notifications').then(m=>m.NotificationsPage) },
         { path: 'member/points', canActivate: [memberGuard], loadComponent: () => import('./member/points').then((m) => m.PointsPage) },
         { path: 'member/coupons', canActivate: [memberGuard], loadComponent: () => import('./member/coupons').then((m) => m.MemberCoupons) },
+        { path: 'member/referral', canActivate: [memberGuard], loadComponent: () => import('./member/referral-page').then((m) => m.ReferralPage) },
         { path: 'member/favorites', canActivate: [memberGuard], loadComponent: () => import('./member/favorites-page').then((m) => m.FavoritesPage) },
         { path: 'points-mall/:productId/confirm', canMatch:[checkoutMatch], canActivate:[memberGuard], data:{checkoutMode:'catalog'}, loadComponent:()=>import('./points-mall/checkout-page').then(m=>m.PointsCheckoutPage) },
         { path: 'member/points/mall/orders/:orderId', canMatch:[checkoutMatch], canActivate:[memberGuard], loadComponent:()=>import('./points-mall/checkout-page').then(m=>m.PointsCheckoutPage) },
@@ -81,6 +82,8 @@ export const routes: Routes = [
       { path: 'privacy-policy', loadComponent: () => import('./privacy-policy/privacy-policy').then((m) => m.PrivacyPolicy) },
     ]
   },
+  // 出貨單 / 揀貨單: printed without the admin frame.
+  { path: 'admin-print/packing', canActivate: [adminGuard], loadComponent: () => import('./admin/orders/packing-slips').then((m) => m.PackingSlips) },
   {
     path: 'admin',
     loadComponent: () => import('./admin/admin-layout/admin-layout').then((m) => m.AdminLayout),
@@ -106,6 +109,7 @@ export const routes: Routes = [
       { path: 'promotions', loadComponent: () => import('./admin/promotions/promotions').then((m) => m.Promotions) },
       { path: 'reviews', loadComponent: () => import('./admin/reviews/admin-reviews').then((m) => m.AdminReviews) },
       { path: 'exchanges', loadComponent: () => import('./admin/exchanges/admin-exchanges').then((m) => m.AdminExchanges) },
+      { path: 'security', loadComponent: () => import('./admin/security/admin-security').then((m) => m.AdminSecurity) },
       { path: 'sales-report', loadComponent: () => import('./admin/reports/sales-report').then((m) => m.SalesReport) },
       { path: 'coupons', loadComponent: () => import('./admin/coupons/admin-coupons').then((m) => m.AdminCoupons) },
       { path: 'storefront', loadComponent: () => import('./admin/storefront/storefront-admin').then((m) => m.StorefrontAdmin) },

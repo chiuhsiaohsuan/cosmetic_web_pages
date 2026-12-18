@@ -59,6 +59,17 @@ function createPromotionPublicRouter({ pool }) {
       res.json({ items: [] }); // decoration: checkout decides on the server
     }
   });
+  /** 滿額贈 / 加價購 running now (075), for the cart page's hints and add-on list. */
+  router.get('/cart-offers', async (_req, res) => {
+    try {
+      res.set('Cache-Control', 'public, max-age=60');
+      res.json(await require('../services/promotion-engine').cachedCartOffers(pool));
+    } catch (e) {
+      console.error('promotion cart offers failed:', e.code || e.message);
+      res.set('Cache-Control', 'no-store');
+      res.json({ gifts: [], addons: [] }); // decoration: checkout decides on the server
+    }
+  });
   /** 優惠組合 running now (組合價 with their options, 搭配優惠 with their range); ?familyId= narrows to one product. */
   router.get('/combos', async (req, res) => {
     try {

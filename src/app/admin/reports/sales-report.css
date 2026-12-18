@@ -49,3 +49,12 @@ th { color: var(--text-secondary); font-weight: 600; }
 .split > * { min-width: 0; }
 .table-scroll { overflow-x: auto; }
 @media (max-width: 600px) { .split { grid-template-columns: minmax(0, 1fr); } .top th, .top td { padding: 6px; } }
+/* 會員分析 */
+.kpis { display: flex; flex-wrap: wrap; gap: 24px; margin: 0 0 12px; }
+.kpis div { display: grid; gap: 2px; }
+.kpis dt { color: var(--text-secondary); font-size: 13px; }
+.kpis dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.groups th[scope="row"] { text-align: left; font-weight: 600; color: var(--text-primary); }
+.coupon-line { margin: 10px 0 0; font-size: 14px; }
+.split + .split { margin-top: 16px; }
+@media (max-width: 600px) { .bars li { grid-template-columns: 110px 1fr auto; } }

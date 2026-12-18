@@ -68,7 +68,7 @@ function bestOffers(promotions, sku) {
  * Kinds that checkout applies so far. The storefront only announces these: a banner for 滿額免運 before checkout gives
  * free shipping would mislead buyers. Phase 3 adds 'threshold', phase 4 'bonus_points', phase 5 the two 優惠組合 kinds.
  */
-const APPLIED_KINDS = ['percent_off', 'sale_price', 'threshold', 'bonus_points', 'mix_match', 'bundle'];
+const APPLIED_KINDS = ['percent_off', 'sale_price', 'threshold', 'bonus_points', 'mix_match', 'bundle', 'gift', 'addon'];
 
 /** Storefront texts of the promotions running now (公告列 / 側邊提示卡), for applied kinds only. */
 async function activeAnnouncements(c, now = new Date()) {
@@ -375,6 +375,99 @@ AND (id IN (?) OR category_id IN (?) OR division_id IN (?) OR id IN (SELECT fami
   return out;
 }
 
+// ---------- 滿額贈 / 加價購 (075) ----------
+// 滿額贈 (gift): goods reaching min_amount get gift_quantity of a gift named in the promotion (a sample or a small item
+// packed by hand: it is not a product option and never touches products.stock). gift_stock, when set, is how many gifts
+// are left; each order takes its quantity and a cancelled order gives it back. One gift per order: the highest threshold
+// reached that still has stock (lower id on a tie), like 滿額優惠.
+// 加價購 (addon): with goods (the add-on option itself not counted) reaching min_amount, up to addon_limit pieces of
+// addon_sku_id cost addon_price each. The saving is a line discount like 優惠組合 (spread into the line's paid amount), so a
+// refund returns what the line really cost. A line already priced by 打折 / 特價 or used by a 優惠組合 does not get it.
+// Before 075 the columns do not exist: no gifts and no add-ons.
+async function activeGifts(c, isMember, now = new Date()) {
+  const at = now.toISOString().replace('T', ' ').replace('Z', '');
+  let rows;
+  try {
+    [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id,name,audience,min_amount,gift_name,gift_quantity,gift_stock FROM promotions
+WHERE is_enabled=1 AND kind='gift' AND starts_at<=? AND ends_at>? ORDER BY id`, [at, at]);
+  } catch (e) {
+    if (notYet(e)) return [];
+    throw e;
+  }
+  return rows.filter((r) => isMember || r.audience !== 'members').map((r) => ({
+    id: r.id, name: r.name, membersOnly: r.audience === 'members', minCents: BigInt(Number(r.min_amount)) * 100n,
+    giftName: r.gift_name, quantity: Number(r.gift_quantity), stock: r.gift_stock === null ? null : Number(r.gift_stock),
+  }));
+}
+/** The one gift an order gets (or null): the highest threshold the goods reach that still has stock. */
+function bestGift(gifts, goodsCents) {
+  let best = null;
+  for (const g of gifts) {
+    if (goodsCents < g.minCents || (g.stock !== null && g.stock < g.quantity)) continue;
+    if (!best || g.minCents > best.minCents) best = g;
+  }
+  return best ? { promotionId: best.id, name: best.name, giftName: best.giftName, quantity: best.quantity, minAmount: R.formatCents(best.minCents) } : null;
+}
+async function activeAddons(c, isMember, now = new Date()) {
+  const at = now.toISOString().replace('T', ' ').replace('Z', '');
+  let rows;
+  try {
+    [rows] = await c.query(`SELECT CAST(id AS CHAR) AS id,name,audience,min_amount,CAST(addon_sku_id AS CHAR) AS sku_id,addon_price,addon_limit FROM promotions
+WHERE is_enabled=1 AND kind='addon' AND starts_at<=? AND ends_at>? ORDER BY id`, [at, at]);
+  } catch (e) {
+    if (notYet(e)) return [];
+    throw e;
+  }
+  return rows.filter((r) => isMember || r.audience !== 'members').map((r) => ({
+    id: r.id, name: r.name, membersOnly: r.audience === 'members', minCents: BigInt(Number(r.min_amount)) * 100n,
+    skuId: r.sku_id, priceCents: BigInt(Number(r.addon_price)) * 100n, limit: Number(r.addon_limit),
+  }));
+}
+/**
+ * 加價購 for cart lines ({ skuId, quantity, unitPrice, promotion, status, subtotal }). goodsCents is the order's goods
+ * (after 優惠組合); usedCents what 優惠組合 already took off each line. Each add-on line gets the best running offer.
+ * Returns { applied: [{ promotionId, name, kind: 'addon', sets, discount }], lineCents: bigint[] }.
+ */
+function addonsFor(addons, lines, goodsCents, usedCents) {
+  const lineCents = lines.map(() => 0n), applied = [];
+  if (!addons.length) return { applied, lineCents };
+  lines.forEach((l, i) => {
+    if (l.status !== 'available' || !l.subtotal || !l.unitPrice || l.promotion || (usedCents[i] || 0n) > 0n) return;
+    const unit = R.cents(l.unitPrice), lineTotal = R.cents(l.subtotal);
+    let best = null, bestCents = 0n;
+    for (const a of addons) {
+      if (a.skuId !== String(l.skuId) || goodsCents - lineTotal < a.minCents || a.priceCents >= unit) continue;
+      const pieces = BigInt(Math.min(l.quantity, a.limit)), off = (unit - a.priceCents) * pieces;
+      if (off > bestCents) { best = { a, pieces }; bestCents = off; }
+    }
+    if (!best) return;
+    lineCents[i] = bestCents;
+    applied.push({ promotionId: best.a.id, name: best.a.name, kind: 'addon', sets: Number(best.pieces), discount: R.formatCents(bestCents) });
+  });
+  return { applied, lineCents };
+}
+/** 滿額贈 / 加價購 running now for the cart page (no login): what to reach, and the add-on options with their prices. */
+async function publicCartOffers(c, now = new Date()) {
+  const [gifts, addons] = await Promise.all([activeGifts(c, true, now), activeAddons(c, true, now)]);
+  const ids = [...new Set(addons.map((a) => a.skuId))];
+  let skus = [];
+  if (ids.length) {
+    [skus] = await c.query(`SELECT CAST(p.id AS CHAR) AS sku_id,CAST(f.id AS CHAR) AS family_id,f.name AS family_name,p.variant_label,p.price,p.stock,
+CAST(CASE WHEN img.status='attached' THEN img.id WHEN main.status='attached' THEN main.id END AS CHAR) AS asset_id
+FROM products p JOIN product_families f ON f.id=p.family_id
+LEFT JOIN product_media_assets img ON img.id=p.variant_asset_id LEFT JOIN product_media_assets main ON main.id=f.main_asset_id
+WHERE p.id IN (?) AND p.status='active' AND p.catalog_visibility='public' AND p.fulfillment_type='physical' AND f.status='active' AND f.product_kind='fixed_physical'`, [ids]);
+  }
+  return {
+    gifts: gifts.filter((g) => g.stock === null || g.stock >= g.quantity)
+      .map((g) => ({ id: g.id, name: g.name, membersOnly: g.membersOnly, minAmount: R.formatCents(g.minCents), giftName: g.giftName, quantity: g.quantity })),
+    addons: addons.map((a) => ({ a, s: skus.find((x) => x.sku_id === a.skuId) })).filter(({ a, s }) => s && Number(s.stock) > 0 && a.priceCents < R.cents(s.price))
+      .map(({ a, s }) => ({ id: a.id, name: a.name, membersOnly: a.membersOnly, minAmount: R.formatCents(a.minCents), addonPrice: R.formatCents(a.priceCents), limit: a.limit,
+        sku: { skuId: s.sku_id, familyId: s.family_id, familyName: s.family_name, label: s.variant_label || '', regularPrice: R.formatCents(R.cents(s.price)),
+          imageUrl: s.asset_id ? '/api/v2/catalog/assets/' + s.asset_id : null } })),
+  };
+}
+
 /**
  * Storefront lists kept in memory for COMBO_TTL_MS (one API process: pm2 fork, 1 instance): publicCombos (per product)
  * and publicEvents (活動專區, 選購指南). Saving a promotion in 後台 clears them at once; a product listed or taken off
@@ -404,8 +497,9 @@ function cachedPublicCombos(c, { familyId = null } = {}) {
   return cached('combos:' + (familyId === null ? '' : String(familyId)), () => publicCombos(c, { familyId }));
 }
 function cachedPublicEvents(c) { return cached('events', () => publicEvents(c)); }
+function cachedCartOffers(c) { return cached('cart-offers', async () => { const o = await publicCartOffers(c); return Object.assign([], { offers: o }); }).then((x) => x.offers); }
 /** Called after any promotion is saved, switched or deleted. */
 function clearComboCache() { cacheGeneration += 1; storefrontCache.clear(); }
 
 module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, activeThresholds, bestThreshold, activeBonuses, bestBonus, pointsWithBonus, APPLIED_KINDS, activeCombos, combosFor, publicCombos,
-  cachedPublicCombos, cachedPublicEvents, clearComboCache, COMBO_TTL_MS, publicEvents };
+  cachedPublicCombos, cachedPublicEvents, clearComboCache, activeGifts, bestGift, activeAddons, addonsFor, publicCartOffers, cachedCartOffers, COMBO_TTL_MS, publicEvents };

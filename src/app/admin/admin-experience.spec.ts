@@ -170,7 +170,7 @@ describe('admin information architecture and navigation', () => {
       '/admin/members', '/admin/points', '/admin/points-mall',
       '/admin/promotions', '/admin/coupons',
       '/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news',
-      '/admin/shipping-methods', '/admin/payment-settings', '/admin/notifications',
+      '/admin/shipping-methods', '/admin/payment-settings', '/admin/notifications', '/admin/security',
     ]);
     const titles = Array.from(f.nativeElement.querySelectorAll('.nav-section, .nav-single')).map((e) => (e as HTMLElement).textContent!.trim());
     expect(titles).toEqual(['訂單', '商品', '療程預約', '會員與點數', '行銷', '網站內容', '設定']);

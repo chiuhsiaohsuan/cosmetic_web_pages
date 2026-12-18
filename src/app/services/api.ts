@@ -11,13 +11,14 @@ export class ApiService {
 
   constructor(private http: HttpClient) {}
 
-  login(email: string, password: string, rememberMe: boolean) {
+  login(email: string, password: string, rememberMe: boolean, otp?: string) {
     return this.http.post(
       `${this.apiUrl}/login`,
       {
         email,
         password,
-        rememberMe
+        rememberMe,
+        ...(otp ? { otp } : {}),
       },
       {
         withCredentials: true
@@ -52,7 +53,8 @@ export class ApiService {
       birthday:string,
       password:string,
       phone:string,
-      email:string
+      email:string,
+      referralCode?:string
       ){
 
       return this.http.post(
@@ -62,7 +64,8 @@ export class ApiService {
           birthday,
           password,
           phone,
-          email
+          email,
+          ...(referralCode ? { referralCode } : {})
           }
       );
     }

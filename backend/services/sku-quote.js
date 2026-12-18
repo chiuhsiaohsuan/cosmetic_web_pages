@@ -208,13 +208,21 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
   if (total + shipping > M.MAX_CENTS) V.fail('SKU_CART_TOTAL_OVERFLOW', '報價金額超出範圍', 409);
   const release = calculationVersion(p) === RELEASE_CALCULATION_VERSION;
   // 優惠組合 (phase 5, release pricing only): 組合價 / 搭配優惠 come off the lines they use, before 滿額.
-  const combo = release ? await E.combosFor(c, cart.items, { isMember: cart.member !== false }) : null;
+  let combo = release ? await E.combosFor(c, cart.items, { isMember: cart.member !== false }) : null;
+  // 加價購 (075): a line discount like 優惠組合, decided on the goods after 優惠組合 (the add-on line itself not counted).
+  if (combo) {
+    const afterCombo = total - combo.lineCents.reduce((n, x) => n + x, 0n);
+    const addon = E.addonsFor(await E.activeAddons(c, cart.member !== false), cart.items, afterCombo, combo.lineCents);
+    if (addon.applied.length) combo = { applied: [...combo.applied, ...addon.applied], lineCents: combo.lineCents.map((x, i) => x + addon.lineCents[i]) };
+  }
   const priced = cart.items.map((x, i) => [x, i]).filter(([x]) => x.subtotal);
   const comboCents = combo ? combo.lineCents.reduce((n, x) => n + x, 0n) : 0n;
   const comboLines = comboCents ? priced.map(([, i]) => combo.lineCents[i]) : null;
   // 滿額優惠 (行銷活動 phase 3, release pricing only): goods at their (promotion) prices after 優惠組合, before shipping, decide it.
   const deal = release ? E.bestThreshold(await E.activeThresholds(c, cart.member !== false), total - comboCents, shipping) : null;
   let shippingFee = deal?.freeShipping ? '0.00' : listedShippingFee;
+  // 滿額贈 (075): decided on the same goods as 滿額優惠; the order takes it from the gift's stock.
+  const gift = release ? E.bestGift(await E.activeGifts(c, cart.member !== false), total - comboCents) : null;
   const threshold = deal ? { promotionId: deal.id, name: deal.name, membersOnly: deal.membersOnly, minAmount: M.formatCents(deal.minCents),
     discount: M.formatCents(deal.discountCents), freeShipping: deal.freeShipping, waivedShippingFee: deal.freeShipping ? listedShippingFee : '0.00' } : null;
   let pricing=release?require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines):null;
@@ -259,6 +267,7 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...(pricing?{pricing}:{}),
     ...combos,
     ...(threshold ? { threshold } : {}),
+    ...(gift ? { gift } : {}),
     ...(coupon ? { coupon, couponRequest } : {}),
   };
   const changed =
@@ -281,6 +290,7 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...(pricing?{pricing}:{}),
     ...combos,
     ...(threshold ? { threshold } : {}),
+    ...(gift ? { gift } : {}),
     ...(bonus ? { bonus } : {}),
     ...(coupon ? { coupon } : {}),
     ...(couponRejected ? { couponRejected } : {}),

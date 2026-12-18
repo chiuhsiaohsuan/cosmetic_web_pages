@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../enviroments/enviroment';
 
-export type PromotionKind = 'percent_off' | 'sale_price' | 'threshold' | 'bonus_points' | 'mix_match' | 'bundle';
+export type PromotionKind = 'percent_off' | 'sale_price' | 'threshold' | 'bonus_points' | 'mix_match' | 'bundle' | 'gift' | 'addon';
 export type PromotionStatus = 'scheduled' | 'active' | 'ended' | 'disabled';
 /** tag: 商品標籤 (搭配優惠 only, schema 059). */
 export interface PromotionTarget { type: 'division' | 'category' | 'family' | 'tag'; id: string; }
@@ -45,8 +45,17 @@ export interface PromotionInput {
   items?: BundleItem[];
   /** 搭配優惠 分區搭配 (065): 2-3 區; empty = one range (targets). */
   zones?: MixZone[];
+  /** 滿額贈 (075): the gift (packed by hand), how many per order, and how many are left (null = no limit). */
+  giftName?: string | null;
+  giftQuantity?: number | null;
+  giftStock?: number | null;
+  /** 加價購 (075): the option sold at addonPrice, up to addonLimit pieces per order. */
+  addonSkuId?: string | null;
+  addonPrice?: number | null;
+  addonLimit?: number | null;
 }
-export interface Promotion extends Required<Omit<PromotionInput, 'targets' | 'prices' | 'items' | 'zones'>> {
+type Extras075 = 'giftName' | 'giftQuantity' | 'giftStock' | 'addonSkuId' | 'addonPrice' | 'addonLimit';
+export interface Promotion extends Required<Omit<PromotionInput, 'targets' | 'prices' | 'items' | 'zones' | Extras075>>, Pick<PromotionInput, Extras075> {
   id: string;
   status: PromotionStatus;
   /** 後台 hint: why the storefront cannot show or use this live promotion today (products not on sale); null = fine. */
@@ -58,6 +67,8 @@ export interface Promotion extends Required<Omit<PromotionInput, 'targets' | 'pr
   items: BundleItemView[];
   /** Missing before 065. */
   zones?: MixZone[];
+  /** 加價購: the add-on option's name and current price. */
+  addonSku?: { skuId: string; familyName: string; label: string; regularPrice: number } | null;
 }
 export interface PreviewRow {
   familyId: string; familyName: string; skuId: string; code: string; label: string;
@@ -104,6 +115,8 @@ export const KIND_LABEL: Record<PromotionKind, string> = {
   bonus_points: '點數贈點',
   mix_match: '搭配優惠',
   bundle: '組合價',
+  gift: '滿額贈',
+  addon: '加價購',
 };
 export const STATUS_LABEL: Record<PromotionStatus, string> = { scheduled: '排程中', active: '進行中', ended: '已結束', disabled: '已停用' };
 
@@ -129,6 +142,10 @@ function body(p: Promotion): string {
       return `${p.scope === 'all' ? '全館' : `指定 ${p.targets.length} 個範圍`}任選 ${p.minQuantity} 件` + mixReward(p);
     case 'bundle':
       return `${p.items.reduce((n, x) => n + x.quantity, 0)} 件組合價 ${money(p.setPrice ?? 0)}`;
+    case 'gift':
+      return `滿 ${money(p.minAmount ?? 0)} 送「${p.giftName}」× ${p.giftQuantity ?? 1}` + (p.giftStock == null ? '' : `（剩 ${p.giftStock.toLocaleString('en-US')} 份）`);
+    case 'addon':
+      return `${p.minAmount ? `滿 ${money(p.minAmount)} ` : ''}加購「${p.addonSku ? p.addonSku.familyName + (p.addonSku.label ? ' ' + p.addonSku.label : '') : '規格 #' + p.addonSkuId}」${money(p.addonPrice ?? 0)}`;
   }
 }
 /** 搭配優惠 reward text: 「 9 折」「折 NT$ 200」「 NT$ 1,000」. */

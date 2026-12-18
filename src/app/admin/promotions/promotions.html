@@ -164,6 +164,8 @@
                   @case ('bonus_points') { 滿額加贈點數或點數加倍 }
                   @case ('mix_match') { 指定範圍任選 N 件享折扣或組合價 }
                   @case ('bundle') { 指定商品配成一組，以組合價販售 }
+                  @case ('gift') { 滿額送贈品（例如小樣） }
+                  @case ('addon') { 滿額可用優惠價加購指定商品 }
                 }
               </small>
             </label>
@@ -354,6 +356,67 @@
               </div>
               <label class="check"><input type="checkbox" name="freeShipping" [(ngModel)]="draft.freeShipping" /> 同時免運費</label>
               <p class="hint">以折扣後的商品金額（不含運費）判斷是否達到門檻；同一筆訂單只套用一個最划算的滿額優惠，可與特價、打折同時享有。</p>
+            </section>
+          }
+          @case ('gift') {
+            <section class="block">
+              <h3>滿額贈品</h3>
+              <div class="grid">
+                <label><span class="field-label">商品金額滿（NT$）<span class="req" aria-hidden="true">*</span></span>
+                  <input name="minAmount" type="number" min="1" step="1" [(ngModel)]="draft.minAmount" />
+                </label>
+                <label><span class="field-label">贈品名稱<span class="req" aria-hidden="true">*</span></span>
+                  <input name="giftName" [(ngModel)]="draft.giftName" maxlength="60" placeholder="例如：玫瑰保濕精華液 5ml 體驗瓶" />
+                </label>
+                <label><span class="field-label">每筆贈送數量</span>
+                  <input name="giftQuantity" type="number" min="1" max="10" step="1" [(ngModel)]="draft.giftQuantity" />
+                </label>
+                <label><span class="field-label">贈品數量（不限請留空）</span>
+                  <input name="giftStock" type="number" min="0" step="1" [(ngModel)]="draft.giftStock" />
+                </label>
+              </div>
+              <p class="hint">以折扣後的商品金額（不含運費、未扣滿額折抵與優惠券）判斷；同一筆訂單只送一份門檻最高的贈品。贈品數量送完就不再出現，取消的訂單會退回數量。贈品不另扣商品庫存，出貨時請依訂單上的「贈品」一起包裝。</p>
+            </section>
+          }
+          @case ('addon') {
+            <section class="block">
+              <h3>加價購商品</h3>
+              @if (draft.addon; as a) {
+                <p class="addon-picked">{{ a.familyName }}@if (a.label) { <small>{{ a.label }}</small> }@if (a.regularPrice) { ・原價 NT$ {{ a.regularPrice | money }} }
+                  <button type="button" class="secondary small" (click)="draft.addon = null">更換</button></p>
+              } @else {
+                <label><span class="field-label">選擇規格</span>
+                  <input type="search" name="addonSearch" [(ngModel)]="searchText" (ngModelChange)="queueSearch()" (focus)="browse()" placeholder="點一下列出所有商品，或輸入名稱搜尋" autocomplete="off" />
+                </label>
+                @if (searching()) { <p class="hint" role="status">搜尋中…</p> }
+                @if (searchResults().length) {
+                  <ul class="results">
+                    @for (f of searchResults(); track f.familyId) {
+                      <li class="bundle-result">
+                        <span>{{ f.name }}</span>
+                        <span class="sku-picks">
+                          @for (s of saleSkus(f); track s.skuId) {
+                            <button type="button" class="secondary small" (click)="pickAddon(f, s)">選擇{{ s.label ? '「' + s.label + '」' : '' }}</button>
+                          }
+                        </span>
+                      </li>
+                    }
+                    @if (searchMore()) { <li class="more-row"><button type="button" class="secondary small" (click)="showMore()" [disabled]="searching()">顯示更多商品</button></li> }
+                  </ul>
+                }
+              }
+              <div class="grid">
+                <label><span class="field-label">其他商品金額滿（NT$，不限請留空）</span>
+                  <input name="minAmount" type="number" min="0" step="1" [(ngModel)]="draft.minAmount" />
+                </label>
+                <label><span class="field-label">加購價（NT$）<span class="req" aria-hidden="true">*</span></span>
+                  <input name="addonPrice" type="number" min="1" step="1" [(ngModel)]="draft.addonPrice" />
+                </label>
+                <label><span class="field-label">每筆可加購數量</span>
+                  <input name="addonLimit" type="number" min="1" max="10" step="1" [(ngModel)]="draft.addonLimit" />
+                </label>
+              </div>
+              <p class="hint">購物車中其他商品（不含加購商品本身）的折扣後金額達到門檻時，這個規格以加購價計算，超過可加購數量的部分照原價。特價、打折或已用於優惠組合的商品不再套用。購物車頁會列出加購商品供顧客直接加入。</p>
             </section>
           }
           @case ('bonus_points') {

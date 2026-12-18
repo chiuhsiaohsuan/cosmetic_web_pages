@@ -61,7 +61,9 @@ export interface SkuQuote {
   coupon?: AppliedCoupon;
   couponRejected?: { message: string };
   /** 優惠組合 (組合價 / 搭配優惠) applied to this order, and each line's share (same order as lines). */
-  combos?: { promotionId: string; name: string; kind: 'bundle' | 'mix_match'; sets: number; discount: string }[];
+  combos?: { promotionId: string; name: string; kind: 'bundle' | 'mix_match' | 'addon'; sets: number; discount: string }[];
+  /** 滿額贈 (075): the gift packed with this order. */
+  gift?: { promotionId: string; name: string; giftName: string; quantity: number; minAmount: string };
   comboLines?: string[];
   /** 滿額優惠 applied to this order (行銷活動). */
   threshold?: { promotionId: string; name: string; membersOnly: boolean; minAmount: string; discount: string; freeShipping: boolean; waivedShippingFee: string };

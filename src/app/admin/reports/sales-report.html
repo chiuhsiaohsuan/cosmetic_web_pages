@@ -104,6 +104,45 @@
         } @else { <p class="empty">這段期間沒有售出的商品。</p> }
       </section>
     </div>
+
+    @if (d.customers; as c) {
+      <div class="split" [class.dim]="loading()">
+        <section class="panel" aria-labelledby="customers-title">
+          <h2 id="customers-title">會員分析</h2>
+          @if (c.members || c.guestOrders) {
+            <dl class="kpis">
+              <div><dt>下單會員</dt><dd>{{ c.members }} 位</dd></div>
+              <div><dt>回購率</dt><dd>{{ c.repeatRate }}%</dd></div>
+            </dl>
+            <div class="table-scroll"><table class="groups">
+              <thead><tr><th scope="col">類別</th><th scope="col">人數</th><th scope="col">訂單</th><th scope="col">營業額</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">新客</th><td>{{ c.newCustomers.members }}</td><td>{{ c.newCustomers.orders }}</td><td>NT$ {{ c.newCustomers.revenue | number: '1.0-0' }}</td></tr>
+                <tr><th scope="row">回購客</th><td>{{ c.returning.members }}</td><td>{{ c.returning.orders }}</td><td>NT$ {{ c.returning.revenue | number: '1.0-0' }}</td></tr>
+                <tr><th scope="row">訪客結帳</th><td>—</td><td>{{ c.guestOrders }}</td><td>NT$ {{ c.guestRevenue | number: '1.0-0' }}</td></tr>
+              </tbody>
+            </table></div>
+            <p class="note">新客：第一次購買落在這段期間的會員；回購客：這段期間之前就購買過。回購率：下單會員中購買超過一次的比例。</p>
+            <p class="coupon-line">使用優惠券的訂單 <strong>{{ c.coupons.orders }}</strong> 筆，營業額 NT$ {{ c.coupons.revenue | number: '1.0-0' }}，共折抵 NT$ {{ c.coupons.discount | number: '1.0-0' }}。</p>
+          } @else { <p class="empty">這段期間沒有已付款的訂單。</p> }
+        </section>
+
+        <section class="panel" aria-labelledby="bands-title">
+          <h2 id="bands-title">客單價分布</h2>
+          @if (d.totals.orders) {
+            <ul class="bars">
+              @for (b of c.bands; track b.label) {
+                <li>
+                  <span class="name">{{ b.label }}</span>
+                  <span class="track">@if (b.orders) { <span class="fill" [style.width.%]="(b.orders / bandMax()) * 100"></span> }</span>
+                  <span class="value">{{ b.orders }} 筆<small>NT$ {{ b.revenue | number: '1.0-0' }}</small></span>
+                </li>
+              }
+            </ul>
+          } @else { <p class="empty">這段期間沒有已付款的訂單。</p> }
+        </section>
+      </div>
+    }
   } @else if (loading()) {
     <p role="status">正在載入…</p>
   }

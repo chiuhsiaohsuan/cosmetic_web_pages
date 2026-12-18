@@ -58,6 +58,14 @@
         <a class="forgot-password-link" routerLink="/forgot-password"> 忘記密碼? </a>
       </div>
     </div>
+    @if (otpStep()) {
+      <div class="input-group">
+        <label for="otp"><span class="field-label">驗證碼<span class="req" aria-hidden="true">*</span></span></label>
+        <input id="otp" name="otp" [(ngModel)]="otp" maxlength="12" inputmode="text" autocomplete="one-time-code"
+          placeholder="驗證器 App 上的 6 位數驗證碼，或備用碼" />
+        <p class="otp-hint">此帳號已開啟兩步驟驗證。手機不在身邊時，可改輸入一組備用碼。</p>
+      </div>
+    }
     <div class="remember-me">
       <label> <input type="checkbox" [(ngModel)]="rememberMe" name="rememberMe" />記住我 </label>
     </div>

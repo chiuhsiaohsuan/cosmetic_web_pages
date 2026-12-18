@@ -66,6 +66,11 @@
         </div>
 
         <div class="input-group">
+            <label for="referralCode">推薦碼<span class="optional">（選填）</span></label>
+            <input type="text" id="referralCode" [(ngModel)]="referralCode" name="referralCode" placeholder="好友分享的 8 碼推薦碼" maxlength="8" autocomplete="off" autocapitalize="characters">
+        </div>
+
+        <div class="input-group">
             <label for="password"><span class="field-label">密碼<span class="req" aria-hidden="true">*</span></span></label>
             <input type="password" id="password" [(ngModel)]="password" name="password" placeholder="至少 8 碼"
                 autocomplete="new-password" required (ngModelChange)="clearError('password')" (blur)="blur('password')"

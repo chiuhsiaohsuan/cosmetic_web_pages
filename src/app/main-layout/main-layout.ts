@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { Navbar } from '../navbar/navbar';
 import { Footer } from '../footer/footer';
 import { PromotionBar, PromotionSide } from '../shared/promotion-announcements';
+import { CookieConsent } from '../shared/analytics';
 
 
 @Component({
@@ -14,7 +15,8 @@ imports:[
   Navbar,
   Footer,
   PromotionBar,
-  PromotionSide
+  PromotionSide,
+  CookieConsent
 ],
 
 templateUrl:'./main-layout.html',

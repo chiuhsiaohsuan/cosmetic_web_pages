@@ -242,6 +242,7 @@
                 <dt>滿額優惠</dt>
                 <dd>{{ op.name }}{{ +op.discount > 0 ? '（−NT$ ' + (op.discount | money) + '）' : '' }}{{ op.freeShipping ? '・免運' : '' }}</dd>
               </div> }
+              @if (orderGift(d); as g) { <div><dt>滿額贈</dt><dd>{{ g.giftName }} × {{ g.quantity }}</dd></div> }
               <div><dt>退款</dt><dd>{{ refundLabel(d.order.refund_state) }}</dd></div>
             </dl>
             <h3 class="detail-title">購買內容</h3>

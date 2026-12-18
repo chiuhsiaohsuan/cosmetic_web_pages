@@ -1,3 +1,4 @@
+import { LoginHistory } from '../shared/login-history';
 import { MemberPageHeader } from './member-page-header';
 import { dialogs } from '../shared/dialog';
 import { DestroyRef } from '@angular/core';
@@ -15,7 +16,7 @@ import { phoneValid } from './address-fields';
 import { Router } from '@angular/router';
 @Component({
   selector: 'app-member',
-  imports: [MemberPageHeader, FormsModule, LineBinding, AddressBook, EmailChange],
+  imports: [MemberPageHeader, FormsModule, LineBinding, AddressBook, EmailChange, LoginHistory],
   templateUrl: './member.html',
   styleUrl: './member.css',
 })
