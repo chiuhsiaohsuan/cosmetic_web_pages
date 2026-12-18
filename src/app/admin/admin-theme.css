@@ -279,7 +279,7 @@ app-admin-layout .content .product-admin-table {
   min-width: 820px;
 }
 app-admin-layout .content .order-admin-table {
-  min-width: 1080px;
+  min-width: 990px;
 }
 app-admin-layout .content .table-text {
   display: block;

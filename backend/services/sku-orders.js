@@ -226,6 +226,8 @@ async function create(
         ...(q.result.threshold ? { orderPromotion: q.result.threshold } : {}),
         // 優惠券 of the whole order (its discount is spread into each line's paid amount like 滿額).
         ...(q.result.coupon ? { orderCoupon: q.result.coupon } : {}),
+        // 滿額贈 (075) of the whole order: packed with it, never priced or refunded.
+        ...(q.result.gift ? { orderGift: q.result.gift } : {}),
         imageUrl: s.imageUrl || f.imageUrl,
       },
     });
@@ -242,6 +244,7 @@ async function create(
   let pricingSnapshot=q.result.pricing;
   // 優惠組合: the same combos as the confirmed quote, or the buyer confirms again.
   if(V.digest(q.result.combos||null)!==V.digest(original.combos||null)||V.digest(q.result.comboLines||null)!==V.digest(original.comboLines||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','組合優惠已變更，請重新確認金額',409);
+  if(V.digest(q.result.gift||null)!==V.digest(original.gift||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','滿額贈品已變更，請重新確認',409);
   if(q.result.comboLines&&q.result.comboLines.length!==snapshots.length)V.fail('SKU_ORDER_TOTAL_MISMATCH','組合優惠快照不完整',503);
   if(V.digest(q.result.coupon||null)!==V.digest(original.coupon||null)||(original.couponRequest&&!q.couponApplied))V.fail('SKU_ORDER_TOTAL_MISMATCH',q.result.couponRejected?q.result.couponRejected.message+'，請重新確認金額':'優惠券已變更，請重新確認金額',409);
   if(policy.releaseVersion){const pricing=require('./commerce-policy').pricing(snapshots.map(({line})=>M.multiplyMoney(line.unitPrice,line.quantity)),q.result.shippingFee,policy.discountBps||0,q.result.threshold?M.parseMoneyToCents(q.result.threshold.discount):0n,q.result.comboLines?q.result.comboLines.map(x=>M.parseMoneyToCents(x)):null,q.couponApplied?q.couponApplied.discountCents:0n);if(V.digest(q.result.threshold||null)!==V.digest(original.threshold||null))V.fail('SKU_ORDER_TOTAL_MISMATCH','滿額優惠已變更，請重新確認金額',409);if(V.digest(pricing)!==V.digest(q.result.pricing)||V.digest(pricing)!==V.digest(original.pricing))V.fail('SKU_ORDER_TOTAL_MISMATCH','折扣或進位快照不符',503);pricingSnapshot=pricing;expectedTotal=pricing.total;}
@@ -280,6 +283,7 @@ async function create(
   // 點數贈點 (members): pinned on the order now, so later edits of the promotion never change what this order earns.
   const bonus=policy.releaseVersion&&buyer.member?require('./promotion-engine').bestBonus(await require('./promotion-engine').activeBonuses(c),M.parseMoneyToCents(pricingSnapshot.subtotal)):null;
   if(policy.releaseVersion)releaseTerms=await require('./commerce-orders').record(c,{orderId,kind:'physical',pricing:pricingSnapshot,bonus});
+  if(q.result.gift)await require('./order-gifts').record(c,orderId,q.result.gift);
   if(q.couponApplied)await require('./coupons').record(c,{orderId,owner,applied:q.couponApplied,discountCents:pricingSnapshot.couponDiscount?M.parseMoneyToCents(pricingSnapshot.couponDiscount):0n});
   else await require('./points-earn-policy').captureForNewOrder(c, orderId);
   for (const [itemIndex,{ line: l, snapshot: s }] of snapshots.entries()) {
@@ -465,6 +469,7 @@ async function cancel(c, owner, id, body, { key, notificationEnv = {},systemExpi
   );
   // 優惠券: cancelled before payment (checked above), so the coupon is given back.
   if (items.some((i) => json(i.product_snapshot)?.orderCoupon)) await require('./coupons').release(c, id);
+  if (items.some((i) => json(i.product_snapshot)?.orderGift)) await require('./order-gifts').release(c, id);
   await require('./in-app-notifications').enqueueNotification(
     c,
     {

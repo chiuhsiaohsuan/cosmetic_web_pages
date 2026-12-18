@@ -6,7 +6,7 @@ const T = require('../services/campaign-tags');
 const P = require('../services/promotions');
 const C = require('../services/coupons');
 
-const old = (e = 'ER_BAD_FIELD_ERROR') => async (sql) => { if (/campaign_tag|deleted_at/.test(sql)) throw Object.assign(Error('Unknown column'), { code: e }); return [[]]; };
+const old = (e = 'ER_BAD_FIELD_ERROR') => async (sql) => { if (/campaign_tag|deleted_at|gift_name/.test(sql)) throw Object.assign(Error('Unknown column'), { code: e }); return [[]]; };
 
 test('a tag is optional, trimmed, 20 characters at most and never markup', () => {
   const invalid = (m) => { throw Object.assign(Error(m), { code: 'X' }); };
@@ -27,6 +27,7 @@ test('a tag is optional, trimmed, 20 characters at most and never markup', () =>
 
 test('before 064: lists work without tags, saving a tag or deleting says the database is old', async () => {
   T._reset();
+  P._reset();
   const seen = [];
   const promos = { query: async (sql, args) => { seen.push(sql); return old()(sql, args); } };
   assert.deepEqual(await P.list(promos), []);
@@ -36,7 +37,7 @@ test('before 064: lists work without tags, saving a tag or deleting says the dat
   await assert.rejects(P.create(promos, { ...base, campaignTag: '開幕慶' }), { code: 'PROMOTION_SCHEMA_MISSING', status: 503 });
   // Without a tag a promotion is still saved the old way.
   const writes = [];
-  const saving = { query: async (sql, args) => { if (/campaign_tag|deleted_at/.test(sql)) throw Object.assign(Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' });
+  const saving = { query: async (sql, args) => { if (/campaign_tag|deleted_at|gift_name/.test(sql)) throw Object.assign(Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' });
     if (/^INSERT INTO promotions/.test(sql)) { writes.push([sql, args]); return [{ insertId: 9 }]; }
     if (/FROM promotions WHERE 1=1 AND id=/.test(sql)) return [[{ id: '9', name: '開幕慶', kind: 'threshold', starts_at: base.startsAt, ends_at: base.endsAt, updated_at: base.startsAt, is_enabled: 1, version: '1' }]];
     return [[]]; } };

@@ -25,7 +25,7 @@ describe('Register', () => {
 
   it('marks the required fields and labels the optional ones', () => {
     const labels = [...fixture.nativeElement.querySelectorAll('label')].map((l: HTMLElement) => l.textContent!.trim());
-    expect(labels).toEqual(['姓名*', '出生年月日（選填）', '電子郵件*', '電子郵件驗證碼*', '手機（選填）', '密碼*', '確認密碼*']);
+    expect(labels).toEqual(['姓名*', '出生年月日（選填）', '電子郵件*', '電子郵件驗證碼*', '手機（選填）', '推薦碼（選填）', '密碼*', '確認密碼*']);
   });
 
   it('an empty submit shows a message under each required field and focuses the first one', async () => {

@@ -13,6 +13,13 @@ export interface SalesReportData {
   series: SalesPoint[];
   methods: { method: string; revenue: number; orders: number }[];
   top: { familyId: string | null; name: string; quantity: number; revenue: number }[];
+  /** 會員分析 (missing from an older server). */
+  customers?: CustomerAnalysis;
+}
+export interface CustomerGroup { members: number; orders: number; revenue: number; }
+export interface CustomerAnalysis {
+  members: number; guestOrders: number; guestRevenue: number; newCustomers: CustomerGroup; returning: CustomerGroup; repeatRate: number;
+  bands: { label: string; orders: number; revenue: number }[]; coupons: { orders: number; revenue: number; discount: number };
 }
 
 /** A round axis top and its 4 steps for the largest value (0 → 1000 so an empty chart still has an axis). */
@@ -105,6 +112,7 @@ export class SalesReport {
   /** Readout position as a share of the chart width, kept inside the chart. */
   tipLeft = computed(() => { const c = this.hovered(); return c ? Math.min(85, Math.max(15, ((c.bandX + c.band / 2) / W) * 100)) : 0; });
   methodMax = computed(() => Math.max(1, ...(this.data()?.methods || []).map((m) => m.revenue)));
+  bandMax = computed(() => Math.max(1, ...(this.data()?.customers?.bands || []).map((b) => b.orders)));
   share(v: number) { const t = this.data()?.totals.revenue || 0; return t ? Math.round((v / t) * 1000) / 10 : 0; }
   key(e: KeyboardEvent) {
     const n = this.columns().length, i = this.hover();

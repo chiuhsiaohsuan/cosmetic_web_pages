@@ -431,6 +431,12 @@
     .verification-group button {
         width: 100%;
     }
+
+    /* stacked: the input keeps its own height (flex: 1 collapsed it to 0) */
+    .email-group input,
+    .verification-group input {
+        flex: none;
+    }
 }
 /* ========================================
    Required marks and field messages

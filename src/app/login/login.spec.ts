@@ -37,6 +37,22 @@ describe('Login', () => {
       http.expectNone(environment.apiUrl+'/me');http.verify();
     } finally { popup.mockRestore(); }
   });
+  it('後台兩步驟驗證: asks for the code once the password was right, then sends it with the password', async () => {
+    const popup = vi.spyOn(dialogs, 'alert').mockResolvedValue();
+    try {
+      const http = TestBed.inject(HttpTestingController);
+      component.email = 'admin@example.test'; component.password = 'synthetic-login-password'; component.login();
+      http.expectOne(environment.apiUrl + '/login').flush({ code: 'OTP_REQUIRED', otpRequired: true, message: '請輸入驗證碼' }, { status: 401, statusText: 'Unauthorized' });
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('#otp')).not.toBeNull();
+      expect(popup).not.toHaveBeenCalled();
+      component.otp = ' 123456 '; component.login();
+      const req = http.expectOne(environment.apiUrl + '/login');
+      expect(req.request.body.otp).toBe('123456');
+      req.flush({ code: 'OTP_INVALID', otpRequired: true, message: '驗證碼不正確，請重新輸入' }, { status: 401, statusText: 'Unauthorized' });
+      expect(popup).toHaveBeenCalledWith('驗證碼不正確，請重新輸入');
+    } finally { popup.mockRestore(); }
+  });
   it('retains a legitimate authentication error without exposing an undefined or non-string body',()=>{
     expect(loginFailureMessage({error:{message:'帳號或密碼錯誤'}})).toBe('帳號或密碼錯誤');
     for(const error of [null,undefined,{}, {error:null},{error:{message:{}}},{error:{message:''}},{error:{message:'x'.repeat(201)}}]){

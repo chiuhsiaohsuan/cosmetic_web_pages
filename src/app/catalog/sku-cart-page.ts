@@ -3,6 +3,7 @@ import { sumMoney, multiplyMoney, subtractMoney } from '../shared/money';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { PromotionAnnouncement, PromotionAnnouncementsApi, thresholdProgress } from '../shared/promotion-announcements';
 import { ComboOffer, PromotionCombosApi, comboHints } from '../shared/promotion-combos';
+import { CartOffers, CartOffersApi, AddonOffer, addonRows, giftProgress } from '../shared/cart-offers';
 import { CartService } from '../services/cart';
 import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { focusFirstInvalid } from '../shared/form-guard';
@@ -301,6 +302,27 @@ export class SkuCartPage {
       this.fillError.set('組合商品資料載入失敗，請稍後再試');
     } finally { this.filling.set(false); }
   }
+  // ---------- 滿額贈 / 加價購 (075): display only, checkout decides on the server ----------
+  private cartOffers = toSignal(inject(CartOffersApi).offers$, { initialValue: { gifts: [], addons: [] } as CartOffers });
+  readonly giftHint = computed(() => (this.store.lines().length ? giftProgress(this.cartOffers().gifts, Number(this.subtotal()), this.viewerIsMember()) : null));
+  readonly addons = computed(() => this.store.lines().length
+    ? addonRows(this.cartOffers().addons, this.store.lines().map((l) => ({ skuId: l.skuId, quantity: l.quantity, subtotal: Number(l.subtotal ?? 0) })), this.viewerIsMember())
+    : []);
+  readonly addingAddon = signal<string | null>(null);
+  readonly addonError = signal('');
+  async addAddon(a: AddonOffer) {
+    if (this.addingAddon()) return;
+    this.addingAddon.set(a.id); this.addonError.set('');
+    try {
+      const family = await firstValueFrom(this.api.family(a.sku.familyId)), sku = family.skus.find((s) => s.skuId === a.sku.skuId);
+      if (!sku) { this.addonError.set('加購商品目前無法購買'); return; }
+      this.store.add(family, sku, 1);
+      if (this.store.error()) this.addonError.set(this.store.error());
+    } catch {
+      this.addonError.set('加購商品資料載入失敗，請稍後再試');
+    } finally { this.addingAddon.set(null); }
+  }
+  comboLabel(kind: string) { return kind === 'bundle' ? '組合價' : kind === 'addon' ? '加價購' : '搭配優惠'; }
   regularSubtotal() { return sumMoney(this.store.lines().map(line => multiplyMoney(line.regularPrice ?? '0.00', line.quantity))); }
   discount() { return subtractMoney(this.regularSubtotal(), this.subtotal()); }
   /** Member and price-promotion savings: everything off the regular prices except 優惠組合 and 滿額 (shown on their own lines). */

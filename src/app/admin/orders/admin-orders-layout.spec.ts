@@ -47,7 +47,7 @@ describe('order management layout and filter presentation', () => {
   }
   it('keeps the manual create route in the page header, and all controls in one filter card', () => {
     const { f } = setup();
-    expect(f.nativeElement.querySelector('.orders-page-header a').getAttribute('href')).toBe(
+    expect(f.nativeElement.querySelector('.orders-page-header a:not(.batch-toggle)').getAttribute('href')).toBe(
       '/admin/orders/add',
     );
     expect(f.nativeElement.querySelector('.order-filter-card input[name=orderId]')).toBeTruthy();
@@ -93,7 +93,7 @@ describe('order management layout and filter presentation', () => {
   });
   it('keeps release-mode empty guidance consistent with its available workflow', () => {
     const { f, c } = setup([], true);
-    expect(f.nativeElement.querySelector('.orders-page-header a').getAttribute('href')).toBe('/admin/payments');
+    expect(f.nativeElement.querySelector('.orders-page-header a:not(.batch-toggle)').getAttribute('href')).toBe('/admin/payments');
     expect(f.nativeElement.querySelector('.order-empty a').getAttribute('href')).toBe('/admin/payments');
     expect(f.nativeElement.querySelector('a[href="/admin/orders/add"]')).toBeNull();
     expect(f.nativeElement.querySelector('.order-empty').textContent).not.toContain('人工');

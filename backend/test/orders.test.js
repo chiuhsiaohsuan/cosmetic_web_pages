@@ -159,6 +159,7 @@ async function query(sql, args = []) {
   if (sql.startsWith('DELETE FROM cart_item WHERE id')) return [{ affectedRows: 0 }];
   // 優惠券 (063): these orders used no coupon, so cancelling releases nothing.
   if (sql.includes('FROM coupon_redemptions WHERE order_id=?')) return [[]];
+  if (sql.includes('FROM order_gifts WHERE order_id=?')) return [[]];
   throw new Error('Unexpected SQL: ' + sql);
 }
 function connection() {

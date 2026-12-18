@@ -2,7 +2,7 @@ import { Component, ElementRef, OnDestroy, inject, signal } from '@angular/core'
 import { dialogs } from '../shared/dialog';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../services/api';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { normalizeEmail } from '../services/email-policy';
 import { validResetPassword } from '../shared/password-reset';
 import { focusFirstInvalid } from '../shared/form-guard';
@@ -11,6 +11,19 @@ type Field = 'name' | 'birthday' | 'email' | 'code' | 'phone' | 'password' | 'co
 const CODE_PATTERN = /^\d{6}$/;
 const PHONE_PATTERN = /^09\d{8}$/;
 const RESEND_SECONDS = 60;
+const REFERRAL = /^[2-9A-HJKMNP-Z]{8}$/;
+const REFERRAL_KEY = 'referral-code';
+const REFERRAL_DAYS = 30;
+/** The referral code of the shared link (saved), or one saved from an earlier visit within REFERRAL_DAYS. */
+export function readReferral(fromLink: string | null): string {
+  const code = (fromLink ?? '').trim().toUpperCase();
+  try {
+    if (REFERRAL.test(code)) { localStorage.setItem(REFERRAL_KEY, JSON.stringify({ code, at: Date.now() })); return code; }
+    const saved = JSON.parse(localStorage.getItem(REFERRAL_KEY) || 'null');
+    if (saved && REFERRAL.test(saved.code) && Date.now() - saved.at < REFERRAL_DAYS * 86400e3) return saved.code;
+  } catch { /* storage off */ }
+  return REFERRAL.test(code) ? code : '';
+}
 
 /**
  * Member sign-up. Required: 姓名、電子郵件（含驗證碼）、密碼、確認密碼. Optional: 出生年月日、手機.
@@ -37,6 +50,8 @@ export class Register implements OnDestroy {
   password = '';
   phone = '';
   confirmPassword = '';
+  /** 推薦好友 (075): from the shared link (?ref=), kept for 30 days in case the visitor signs up later; editable. */
+  referralCode = readReferral(inject(ActivatedRoute).snapshot.queryParamMap.get('ref'));
 
   readonly today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   readonly errors = signal<Partial<Record<Field, string>>>({});
@@ -177,10 +192,12 @@ export class Register implements OnDestroy {
     }
 
     this.submitting.set(true);
-    this.api.register(this.name.trim(), this.birthday, this.password, this.phone.replace(/[\s-]/g, ''), normalizeEmail(this.email)!)
+    const referral = this.referralCode.trim().toUpperCase();
+    this.api.register(this.name.trim(), this.birthday, this.password, this.phone.replace(/[\s-]/g, ''), normalizeEmail(this.email)!, REFERRAL.test(referral) ? referral : undefined)
       .subscribe({
         next: () => {
           this.submitting.set(false);
+          try { localStorage.removeItem(REFERRAL_KEY); } catch { /* storage off */ }
           void this.dialog.alert('註冊成功，請使用電子郵件與密碼登入');
           this.router.navigate(['/login']);
         },

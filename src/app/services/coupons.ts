@@ -7,7 +7,7 @@ export type DiscountType = 'amount' | 'percent' | 'free_shipping';
 export interface CouponTerms { discountType: DiscountType; amountOff: number | null; percentOff: number | null; maxDiscount: number | null; minAmount: number | null; }
 export type WalletStatus = 'available' | 'used' | 'expired' | 'disabled';
 export interface WalletCoupon extends CouponTerms {
-  id: string; name: string; source: 'birthday' | 'first_order' | 'manual'; status: WalletStatus;
+  id: string; name: string; source: 'birthday' | 'first_order' | 'manual' | 'referral_welcome' | 'referral_reward'; status: WalletStatus;
   validFrom: string; validUntil: string; usedOrderId: string | null;
 }
 export interface Wallet { available: WalletCoupon[]; others: WalletCoupon[]; }
@@ -17,7 +17,7 @@ export type CouponChoice = { code: string } | { memberCouponId: string };
 export interface AppliedCoupon { couponId: string; memberCouponId: string | null; name: string; code: string | null; discountType: DiscountType; discount: string; shippingWaived: string; }
 
 export type CouponKind = 'code' | 'member';
-export type AutoIssue = 'none' | 'birthday' | 'first_order';
+export type AutoIssue = 'none' | 'birthday' | 'first_order' | 'referral_welcome' | 'referral_reward';
 export interface AdminCoupon extends CouponTerms {
   id: string; name: string; campaignTag: string; kind: CouponKind; code: string | null; autoIssue: AutoIssue; audience: 'all' | 'members';
   validDays: number | null; totalLimit: number | null; perBuyerLimit: number | null; startsAt: string; endsAt: string;
@@ -36,8 +36,9 @@ export interface CouponUsage {
 }
 export interface IssueResult { given: number; already: number; notFound: string[]; }
 
-export const SOURCE_LABEL: Record<WalletCoupon['source'], string> = { birthday: '生日券', first_order: '首購券', manual: '會員優惠券' };
-export const AUTO_LABEL: Record<AutoIssue, string> = { none: '後台手動發放', birthday: '生日券（生日月份自動發放）', first_order: '首購券（自動發給尚未購物的會員）' };
+export const SOURCE_LABEL: Record<WalletCoupon['source'], string> = { birthday: '生日券', first_order: '首購券', manual: '會員優惠券', referral_welcome: '推薦好友禮', referral_reward: '推薦好友獎勵' };
+export const AUTO_LABEL: Record<AutoIssue, string> = { none: '後台手動發放', birthday: '生日券（生日月份自動發放）', first_order: '首購券（自動發給尚未購物的會員）',
+  referral_welcome: '推薦好友・新會員券（以推薦碼註冊時發放）', referral_reward: '推薦好友・推薦人券（好友第一筆訂單完成時發放）' };
 
 const money = (n: number) => 'NT$' + n.toLocaleString('en-US');
 /** 15 → 「85 折」, 10 → 「9 折」 (the price paid, as Taiwanese shops say it). */

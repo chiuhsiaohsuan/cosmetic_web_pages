@@ -7,6 +7,7 @@
       <button type="button" class="admin-action-refresh batch-toggle" (click)="batchOpen.set(!batchOpen())" [attr.aria-expanded]="batchOpen()">綠界批次出貨</button>
       <button type="button" class="admin-action-refresh batch-toggle" (click)="codOpen.set(!codOpen())" [attr.aria-expanded]="codOpen()">代收對帳</button>
       <button type="button" class="admin-action-refresh batch-toggle" (click)="exportOpen.set(!exportOpen())" [attr.aria-expanded]="exportOpen()">匯出訂單</button>
+      <a class="admin-action-refresh batch-toggle" routerLink="/admin-print/packing" target="_blank" rel="noopener" title="列印所有待出貨訂單的揀貨單與出貨單（最多 100 筆）">列印出貨單</a>
       @if(releaseUI){<a class="admin-secondary-link admin-action-link" routerLink="/admin/payments">付款核對</a>}@else{<a class="admin-primary-link admin-action-create" routerLink="/admin/orders/add"
         ><span aria-hidden="true">＋</span> 新增訂單</a
       >}
@@ -391,6 +392,7 @@
           @if (selectedOrder(); as o) {
             <span class="admin-status" [attr.data-state]="o.order_status">{{ o.order_status }}</span>
             <span class="admin-status" [attr.data-state]="o.payment_method === 'points' ? 'points' : o.payment_status">{{ o.payment_method === 'points' ? '點數支付' : o.payment_status }}</span>
+            @if (o.payment_method !== 'points' && o.order_status !== '已取消') { <a class="print-slip" routerLink="/admin-print/packing" [queryParams]="{ ids: o.id }" target="_blank" rel="noopener">列印出貨單</a> }
           }
         </div>
         <button class="close-btn" (click)="closeDetailModal()" aria-label="關閉">×</button>

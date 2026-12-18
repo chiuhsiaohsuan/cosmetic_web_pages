@@ -46,6 +46,23 @@ function createAuthRouter({
 }) {
   const app = express.Router();
   const verificationCodes = new Map();
+  // 後台兩步驟驗證 (075): codes tried per admin (after the password was right), 10 per 15 minutes.
+  const otpTries = require('../services/guest-buyers').limiter(10, 15 * 60 * 1000);
+  // 登入紀錄 (075): best effort, never blocks signing in.
+  const Logins = require('../services/login-events');
+  const logLogin = (req, res, user, outcome, method = 'password') => typeof db.promise === 'function'
+    ? Logins.record(db.promise(), { userId: user.id, outcome, method, req, res, env }) : Promise.resolve({ newDevice: false });
+  const newDeviceAlert = (req, user, seen) => {
+    if (!seen.newDevice || user.role !== 'admin' || !transporter || !user.email) return;
+    const mail = Logins.newDeviceMail(user, req);
+    transporter.sendMail({ from: `"${env.MAIL_FROM_NAME}"<${env.MAIL_FROM}>`, to: user.email, subject: mail.subject, html: mail.html })
+      .catch((e) => console.error({ event: 'admin_new_device_mail_failed', code: e.code || 'UNKNOWN' }));
+  };
+  app.get('/me/login-events', verifyToken, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try { res.json(await Logins.recent(db.promise(), req.user.id, req)); }
+    catch { res.status(503).json({ message: '登入紀錄暫時無法載入' }); }
+  });
   app.use((req, res, next) => {
     if (
       req.method !== 'POST' ||
@@ -205,6 +222,8 @@ function createAuthRouter({
       }
       // 註冊完成後刪除驗證碼
       verificationCodes.delete(email);
+      // 推薦好友 (075): a code from the shared link links this member to the referrer. Never fails the registration.
+      if (req.body.referralCode && result?.insertId) require('../services/referrals').attach(db.promise(), result.insertId, req.body.referralCode).catch(() => {});
       res.json({
         success: true,
         message: '註冊成功',
@@ -271,12 +290,14 @@ function createAuthRouter({
         const checkPassword = await bcrypt.compare(password, user.password);
 
         if (!checkPassword) {
+          await logLogin(req, res, user, 'bad_password');
           return res.status(401).json({
             message: '帳號或密碼錯誤',
           });
         }
 
         if (user.status === 'disabled') {
+          await logLogin(req, res, user, 'disabled');
           return res.status(403).json({
             message: '帳號已停權，請聯絡管理員',
           });
@@ -294,7 +315,21 @@ function createAuthRouter({
           (!Number.isSafeInteger(Number(user.auth_version)) || user.auth_version == null)
         )
           return res.status(503).json({ message: '會員安全資料結構尚未準備完成' });
+        // 後台兩步驟驗證 (075): an admin who turned it on also gives the authenticator code (or a 備用碼).
+        if (user.role === 'admin' && typeof db.promise === 'function') {
+          if (req.body.otp && !otpTries(String(user.id))) return res.status(429).json({ code: 'OTP_RATE_LIMITED', message: '驗證碼嘗試次數過多，請 15 分鐘後再試' });
+          let otp;
+          try { otp = await require('../services/admin-totp').check(db.promise(), user.id, req.body.otp, env); }
+          catch (e) { console.error({ event: 'admin_totp_check_failed', code: e.code || 'UNKNOWN' }); return res.status(503).json({ message: '兩步驟驗證暫時無法完成，請稍後再試' }); }
+          if (otp.required && !otp.ok) {
+            const asked = typeof req.body.otp === 'string' && req.body.otp.trim();
+            if (asked) await logLogin(req, res, user, 'bad_code');
+            return res.status(401).json({ code: asked ? 'OTP_INVALID' : 'OTP_REQUIRED', otpRequired: true,
+              message: asked ? '驗證碼不正確，請重新輸入' : '請輸入驗證器 App 上的 6 位數驗證碼' });
+          }
+        }
         issueSession(res, user, rememberMe, versionedSession);
+        newDeviceAlert(req, user, await logLogin(req, res, user, 'ok'));
 
         res.json({
           message: '登入成功',
@@ -380,7 +415,7 @@ function createAuthRouter({
       db,
       'SELECT u.* FROM users u JOIN line_bindings b ON b.user_id=u.id WHERE b.line_user_id=? AND b.consent_at IS NOT NULL',
       [lineUserId],
-      (err, result) => {
+      async (err, result) => {
         if (res.headersSent) return;
         if (err) return res.status(503).json({ message: '登入服務暫時無法完成' });
         const user = result?.[0];
@@ -391,6 +426,7 @@ function createAuthRouter({
         if (versionedSession && (!Number.isSafeInteger(Number(user.auth_version)) || user.auth_version == null))
           return res.status(503).json({ message: '會員安全資料結構尚未準備完成' });
         issueSession(res, user, false, versionedSession);
+        await logLogin(req, res, user, 'ok', 'line');
         res.json({ message: '登入成功', user: { id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role } });
       },
     );

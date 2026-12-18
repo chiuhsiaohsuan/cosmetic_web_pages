@@ -47,7 +47,7 @@
 
     <hr>
 
-    <p class="privacy-link"><a routerLink="/privacy-policy">隱私權政策</a></p>
+    <p class="privacy-link"><a routerLink="/privacy-policy">隱私權政策</a>@if (analytics.enabled()) { <span aria-hidden="true"> / </span><button type="button" class="cookie-settings" (click)="analytics.reopen()">Cookie 設定</button> }</p>
 
     <p class="copyright">
         Copyright © 2026 All Rights Reserved.

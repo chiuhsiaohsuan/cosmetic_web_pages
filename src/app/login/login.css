@@ -349,3 +349,8 @@
         font-size: 23px;
     }
 }
+.otp-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #6b6b6b;
+}

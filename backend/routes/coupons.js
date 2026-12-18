@@ -10,6 +10,8 @@ const run = (fn) => async (req, res) => {
   catch (e) {
     if (e.status) return res.status(e.status).json({ code: e.code, message: e.message });
     if (missing(e)) return res.status(503).json({ code: 'COUPON_SCHEMA_MISSING', message: '資料庫尚未套用 063（優惠券）' });
+    // 075 adds the two 推薦好友 kinds; before it the value is refused as truncated.
+    if (e.code === 'WARN_DATA_TRUNCATED' && /auto_issue|source/.test(e.message || '')) return res.status(503).json({ code: 'COUPON_SCHEMA_MISSING', message: '資料庫尚未套用 075（推薦好友券）' });
     console.error('coupons failed:', e.code || e.message);
     res.status(503).json({ code: 'COUPONS_UNAVAILABLE', message: '優惠券暫時無法使用，請稍後再試' });
   }

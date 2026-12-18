@@ -37,7 +37,11 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
   if(!scope&&at.getTime()-lastCart>=600000){lastCart=at.getTime();const sent=await transaction(c=>require('./cart-reminders').run(c,{now:at}));if(sent)result.cartReminders=sent;}
   // 優惠券 (063): 生日券 in the birthday month and 首購券 to members with no order (all members; not in a scoped run),
   // at most every 10 minutes (a member opening 我的優惠券 gets a due coupon at once), and the 3-day 到期提醒.
-  if(!scope&&at.getTime()-lastCoupons>=600000){lastCoupons=at.getTime();const Coupons=require('./coupons');const [given,reminded]=await transaction(async c=>[await Coupons.issueAutomatic(c,{now:at}),await Coupons.remindExpiring(c,{now:at})]);if(given)result.couponsGiven=given;if(reminded)result.couponReminders=reminded;}
+  if(!scope&&at.getTime()-lastCoupons>=600000){lastCoupons=at.getTime();const Coupons=require('./coupons');const [given,reminded]=await transaction(async c=>[await Coupons.issueAutomatic(c,{now:at}),await Coupons.remindExpiring(c,{now:at})]);if(given)result.couponsGiven=given;if(reminded)result.couponReminders=reminded;
+   // 推薦好友 (075): the referrer's coupon once the new member's first order is completed.
+   const referrals=await transaction(c=>require('./referrals').rewardDue(c,{now:at}));if(referrals)result.referralRewards=referrals;
+   // 登入紀錄 (075): kept 90 days.
+   const purged=await transaction(c=>require('./login-events').purge(c)).catch(e=>{result.loginEventsError=e.code||'UNKNOWN';return 0;});if(purged)result.loginEventsPurged=purged;}
   // 綠界金流 (066): ask ECPay about payments whose result may have been missed, at most every 5 minutes (not in a scoped run).
   if(!scope&&at.getTime()-lastEcpay>=300000){const Ecpay=require('./ecpay-payments'),cfg=Ecpay.config(env);if(cfg.enabled){lastEcpay=at.getTime();try{const swept=await Ecpay.sweep(verifiedPool,cfg,{now:()=>at});if(swept.checked)result.ecpay=swept;}catch(e){result.ecpayError=e.code||'UNKNOWN';}}}
   if(env.POINTS_ENABLED!=='true')return {status:'processed',...result};

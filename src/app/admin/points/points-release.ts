@@ -85,7 +85,6 @@ const ISSUES: Record<string, string> = {
       <div><dt>退款</dt><dd>部分或全額退款時，依退款金額收回對應點數</dd></div>
       <div><dt>點數用途</dt><dd>兌換點數商城商品；可與一般商品合併結帳、一起寄送</dd></div>
     </dl>
-    <p class="hint footnote">滿額加贈、點數加倍、滿額免運、折扣等優惠活動將於上線後開放。</p>
   </section>
 </section>`,
 })

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { dialogs } from '../shared/dialog';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -38,6 +38,9 @@ export class Login {
   password = '';
   rememberMe = false;
   showPassword = false;
+  /** 後台兩步驟驗證: shown after the password was right for an admin who turned it on. */
+  otpStep = signal(false);
+  otp = '';
 
   constructor(
     private api: ApiService,
@@ -53,7 +56,9 @@ export class Login {
     const email = normalizeEmail(this.email);
     if (!email) { void this.dialog.alert('請輸入有效的 Email（最多 254 字元）'); return; }
     this.email = email;
-    this.api.login(this.email, this.password, this.rememberMe).subscribe({
+    const otp = this.otpStep() ? this.otp.trim() : '';
+    if (this.otpStep() && !otp) { void this.dialog.alert('請輸入驗證碼'); return; }
+    this.api.login(this.email, this.password, this.rememberMe, otp || undefined).subscribe({
       next: () => {
         this.api.getMe().subscribe({
           next: (res: any) => {
@@ -80,6 +85,12 @@ export class Login {
       },
 
       error: (err) => {
+        if (err?.status === 401 && err?.error?.otpRequired) {
+          const first = !this.otpStep();
+          this.otpStep.set(true);
+          this.otp = '';
+          if (first) { setTimeout(() => document.getElementById('otp')?.focus()); return; }
+        }
         void this.dialog.alert(loginFailureMessage(err));
       },
     });

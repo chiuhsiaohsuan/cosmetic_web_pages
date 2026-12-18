@@ -56,7 +56,7 @@ export class AdminCoupons {
   readonly filter = signal<'all' | Status>('all');
   readonly statusLabel = STATUS_LABEL;
   readonly autoLabel = AUTO_LABEL;
-  readonly autoKinds: AutoIssue[] = ['none', 'birthday', 'first_order'];
+  readonly autoKinds: AutoIssue[] = ['none', 'birthday', 'first_order', 'referral_welcome', 'referral_reward'];
   readonly terms = couponTerms;
   readonly when = taipeiText;
   readonly filters: { id: 'all' | Status; label: string }[] = [
@@ -117,7 +117,7 @@ export class AdminCoupons {
   /** 「限會員・每人 1 次・共 500 次」 or 「生日券・發放後 30 天內有效」. */
   rules(c: AdminCoupon) {
     if (c.kind === 'code') return [c.audience === 'members' ? '限會員' : '所有人（含訪客）', c.perBuyerLimit ? `每人限用 ${c.perBuyerLimit} 次` : '', c.totalLimit ? `共 ${c.totalLimit.toLocaleString('en-US')} 次` : ''].filter(Boolean).join('・');
-    return `${{ none: '手動發放', birthday: '生日券', first_order: '首購券' }[c.autoIssue]}・發放後 ${c.validDays} 天內有效`;
+    return `${{ none: '手動發放', birthday: '生日券', first_order: '首購券', referral_welcome: '推薦好友・新會員券', referral_reward: '推薦好友・推薦人券' }[c.autoIssue]}・發放後 ${c.validDays} 天內有效`;
   }
 
   // ---------- editor ----------

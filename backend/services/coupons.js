@@ -11,7 +11,7 @@ const CODE = /^[A-Z0-9]{4,20}$/;
 const ID = /^[1-9]\d{0,18}$/;
 const DAY = 86400000;
 const KINDS = ['code', 'member'];
-const AUTO = ['none', 'birthday', 'first_order'];
+const AUTO = ['none', 'birthday', 'first_order', 'referral_welcome', 'referral_reward']; // referral_*: 推薦好友 (075)
 const TYPES = ['amount', 'percent', 'free_shipping'];
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const PAGE = 20;
@@ -357,7 +357,8 @@ async function assertSingleAuto(c, v, id) {
   if (v.kind !== 'member' || v.autoIssue === 'none' || !v.isEnabled) return;
   const [[other]] = await c.query("SELECT c.name FROM coupons c WHERE c.kind='member' AND c.auto_issue=? AND c.is_enabled=1 AND c.id<>? AND c.ends_at>? AND c.starts_at<? LIMIT 1",
     [v.autoIssue, id || 0, sqlDate(v.startsAt), sqlDate(v.endsAt)]);
-  if (other) V.fail('COUPON_AUTO_TAKEN', `同一期間已有啟用中的${v.autoIssue === 'birthday' ? '生日券' : '首購券'}「${other.name}」，請先停用或錯開期間`, 409);
+  const label = { birthday: '生日券', first_order: '首購券', referral_welcome: '推薦好友（新會員）券', referral_reward: '推薦好友（推薦人）券' }[v.autoIssue];
+  if (other) V.fail('COUPON_AUTO_TAKEN', `同一期間已有啟用中的${label}「${other.name}」，請先停用或錯開期間`, 409);
 }
 
 const VALUES = (v) => [v.name, v.code, v.autoIssue, v.audience, v.discountType, v.amountOff, v.percentOffBps, v.maxDiscount, v.minAmount, v.validDays,
@@ -461,4 +462,4 @@ ${utc('r.released_at')},u.role,u.email FROM coupon_redemptions r JOIN users u ON
   };
 }
 
-module.exports = { request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, remove, issue, usage, taipei, buyerKey };
+module.exports = { autoCoupon, give, terms, request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, remove, issue, usage, taipei, buyerKey };

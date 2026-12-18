@@ -76,6 +76,14 @@ app.post('/api/line/webhook', express.raw({type:'application/json',limit:'256kb'
 app.use('/api/logistics/ecpay', require('./routes/ecpay-logistics').createEcpayLogisticsRouter({pool:db.promise()}));
 // 綠界金流: ECPay's payment notices and the buyer's return; each checks the CheckMacValue of what it receives.
 app.use('/api/payments/ecpay', require('./routes/ecpay-payments').createEcpayPaymentProviderRouter({pool:db.promise()}));
+// 前台錯誤回報: page errors to the server log (own origin only, rate limited); before JSON parsing and CSRF (sendBeacon).
+app.use('/api/client-errors', require('./routes/client-errors').createClientErrorsRouter());
+// 流量分析 (GA4): the measurement ID from GA4_MEASUREMENT_ID; unset (the default) keeps analytics and its cookie banner off.
+app.get('/api/analytics/config', (_req, res) => {
+    const id = String(process.env.GA4_MEASUREMENT_ID || '').trim();
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ measurementId: /^G-[A-Z0-9]{4,15}$/.test(id) ? id : null });
+});
 app.use(express.json({ verify: require('./services/payment-money').verifyPaymentMoney }));
 app.use((req,res,next)=>req.commerceMoneyLexicalValid===false?res.status(400).json({code:'INTEGER_AMOUNT_REQUIRED',message:'售價與付款金額必須為整數元'}):next());
 app.use(cookieParser());
@@ -102,6 +110,8 @@ app.use('/api/v2',require('./routes/sku-cart').createSkuCartRouter({pool:db.prom
 app.use('/api/v2',require('./routes/sku-orders').createSkuOrderRouter({pool:db.promise(),verifyToken,env:skuProduction?.orderEnv || skuOrderEnv,executionApproved:skuProduction ? skuProduction.on.orderLookup : skuOrderApproved,lookupApproved:skuProduction ? skuProduction.on.orderLookup : skuLookupApproved,cancelApproved:skuProduction ? skuProduction.on.orderCancel : null,policy:effectiveShippingPolicy,quoteKey:skuProduction?.quoteKey || skuQuoteKey,notificationEnv:commercePolicy.enabled()?process.env:{IN_APP_NOTIFICATIONS_ENABLED:'false',LINE_OFFICIAL_ENABLED:'false'}}));
 app.use('/api/v2',require('./routes/sku-points').createSkuPointsRouter({pool:db.promise(),verifyToken,verifyAdmin}));
 app.use('/api/v2/restock',require('./routes/restock').createRestockRouter({pool:db.promise(),verifyToken})); // 到貨通知 (schema 072)
+app.use('/api/admin/security',require('./routes/admin-security').createAdminSecurityRouter({pool:db.promise(),verifyToken,verifyAdmin})); // 兩步驟驗證 (schema 075)
+app.use('/api/member/referral',require('./routes/referrals').createReferralRouter({pool:db.promise(),verifyToken})); // 推薦好友 (schema 075)
 app.use('/api/v2/favorites',require('./routes/favorites').createFavoritesRouter({pool:db.promise(),verifyToken})); // 收藏清單 (schema 074)
 app.use('/api/v2/admin/stock-alerts',require('./routes/stock-alerts').createStockAlertsRouter({pool:db.promise(),verifyToken,verifyAdmin}));
 app.use('/api/line', require('./routes/line').router);

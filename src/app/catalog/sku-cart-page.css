@@ -466,3 +466,21 @@ p.in-app-hint { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8
 .line-remove svg { width: 20px; height: 20px; fill: currentColor; }
 .line-remove:hover:not(:disabled) { color: #2f3a31; background: #eff3eb; }
 @media (max-width: 768px) { .line .description { padding-right: 30px; } }
+/* 加價購 (075): add-on options under the cart. */
+.addons { margin: 16px 0 0; padding: 12px 16px; border: 1px solid var(--line, #e2e6dc); border-radius: 10px; background: #fff; }
+.addons h3 { margin: 0 0 8px; font-size: 15px; }
+.addons ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.addons li { display: grid; grid-template-columns: 56px 1fr auto auto; align-items: center; gap: 12px; }
+.addons img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #f4f6f1; }
+.addon-name small { display: block; color: var(--text-secondary, #667); font-size: 12px; }
+.addon-price { white-space: nowrap; }
+.addon-price s { color: var(--text-secondary, #667); font-size: 12px; margin-right: 6px; }
+.addon-price strong { color: var(--color-brand-strong); }
+.addon-action small { color: var(--text-secondary, #667); font-size: 12px; }
+@media (max-width: 600px) {
+  .addons li { grid-template-columns: 56px 1fr auto; row-gap: 6px; }
+  .addons li > img { grid-row: span 2; align-self: start; }
+  .addon-name { grid-column: 2 / 4; }
+  .addon-price { grid-column: 2; }
+  .addon-action { grid-column: 3; }
+}

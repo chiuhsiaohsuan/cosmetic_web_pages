@@ -11,6 +11,7 @@ export const MEMBER_NAVIGATION = [
   {url:'/member/skin-records',label:'肌膚檢測紀錄',description:'了解每一次變化',icon:'M12 3C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-12Z M9 16a3 3 0 0 0 3 3'},
   {url:'/member/points',label:'我的點數',description:'回饋、效期與使用紀錄',icon:'M12 3 15 9l6 1-4.5 4.5 1 6.5L12 18l-5.5 3 1-6.5L3 10l6-1 3-6Z'},
   {url:'/member/coupons',label:'我的優惠券',description:'生日券、首購券與會員優惠',icon:'M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Z M15 7v12'},
+  {url:'/member/referral',label:'推薦好友',description:'分享推薦碼，好友與您都有優惠',icon:'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M2 20a6 6 0 0 1 12 0 M14 14.5A6 6 0 0 1 22 20'},
   {url:'/member/favorites',label:'我的收藏',description:'喜歡的商品都在這裡',icon:'M12 20.5 4.6 13.3a4.8 4.8 0 0 1 0-6.8 4.7 4.7 0 0 1 6.7 0l.7.7.7-.7a4.7 4.7 0 0 1 6.7 0 4.8 4.8 0 0 1 0 6.8Z'},
   {url:'/member/notifications',label:'通知中心',description:'重要消息，安心掌握',icon:'M6 9a6 6 0 0 1 12 0c0 6 3 6 3 8H3c0-2 3-2 3-8 M10 21h4'},
 ];

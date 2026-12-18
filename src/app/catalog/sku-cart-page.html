@@ -195,6 +195,32 @@
         @else if (h.reached) { 已達「{{ h.reached.name }}」（{{ h.reached.text }}），結帳時自動折抵。 }
       </p>
     }
+    @if (!checkout() && giftHint(); as g) {
+      <p class="threshold-hint gift-hint" role="status">
+        @if (g.reached) { 已達滿額贈，結帳時附贈「{{ g.reached.giftName }}」× {{ g.reached.quantity }}。 }
+        @if (g.next) { 再買 <strong>NT$ {{ g.next.missing | number: '1.0-0' }}</strong> 即可獲得「{{ g.next.gift.giftName }}」。 }
+      </p>
+    }
+    @if (!checkout() && addons().length) {
+      <section class="addons" aria-labelledby="addons-title">
+        <h3 id="addons-title">加價購</h3>
+        <ul>
+          @for (r of addons(); track r.offer.id) {
+            <li>
+              <img [src]="r.offer.sku.imageUrl || '/catalog-placeholder.svg'" alt="" loading="lazy" width="56" height="56" />
+              <span class="addon-name">{{ r.offer.sku.familyName }}@if (r.offer.sku.label) { <small>{{ r.offer.sku.label }}</small> }</span>
+              <span class="addon-price"><s>NT$ {{ r.offer.sku.regularPrice | number: '1.0-0' }}</s> <strong>NT$ {{ r.offer.addonPrice | number: '1.0-0' }}</strong></span>
+              <span class="addon-action">
+                @if (r.missing > 0) { <small>再買 NT$ {{ r.missing | number: '1.0-0' }} 即可加購</small> }
+                @else if (r.full) { <small>已加入（每筆限 {{ r.offer.limit }} 件）</small> }
+                @else { <button type="button" class="secondary small" (click)="addAddon(r.offer)" [disabled]="addingAddon() !== null || store.busy() || store.loading()">{{ addingAddon() === r.offer.id ? '加入中…' : '加入購物車' }}</button> }
+              </span>
+            </li>
+          }
+        </ul>
+        @if (addonError()) { <p class="fill-error" role="alert">{{ addonError() }}</p> }
+      </section>
+    }
     @if (!checkout() && comboHint(); as h) {
       <p class="threshold-hint combo-hint" role="status">
         @if (h.reached.length) { 已符合{{ h.reached.join('、') }}，結帳時自動折抵。 }
@@ -428,7 +454,7 @@
               </div>
               @for (c of q.combos ?? []; track c.promotionId) {
                 <div class="combo-line">
-                  <dt>{{ c.kind === 'bundle' ? '組合價' : '搭配優惠' }}（{{ c.name }}{{ c.sets > 1 ? ' × ' + c.sets + ' 組' : '' }}）</dt>
+                  <dt>{{ comboLabel(c.kind) }}（{{ c.name }}{{ c.sets > 1 ? ' × ' + c.sets + (c.kind === 'addon' ? ' 件' : ' 組') : '' }}）</dt>
                   <dd>− NT$ {{ c.discount | number: '1.0-0' }}</dd>
                 </div>
               }
@@ -439,6 +465,12 @@
                     <dd>− NT$ {{ t.discount | number: '1.0-0' }}</dd>
                   </div>
                 }
+              }
+              @if (q.gift; as g) {
+                <div class="gift-line">
+                  <dt>滿額贈（{{ g.name }}）</dt>
+                  <dd>{{ g.giftName }} × {{ g.quantity }}</dd>
+                </div>
               }
               @if (q.coupon; as c) {
                 @if (+c.discount > 0) {

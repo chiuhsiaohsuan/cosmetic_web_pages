@@ -717,7 +717,7 @@
   overflow: auto;
 }
 .orders-page .order-admin-table {
-  min-width: 1080px !important;
+  min-width: 990px !important;
   width: 100%;
   border-radius: 0;
   table-layout: fixed;
@@ -923,17 +923,18 @@
 /* 編號 · 類型 · 會員 · 收件人 · 寄送方式 · 金額 · 付款方式 · 付款狀態 · 訂單狀態 · 建立時間 · 操作 */
 .orders-page .order-admin-table :is(th, td) { padding-left: 8px !important; padding-right: 8px !important; }
 .orders-page .order-admin-table td { overflow-wrap: normal; }
-.orders-page .order-admin-table :is(th, td):nth-child(1) { width: 64px; }
-.orders-page .order-admin-table :is(th, td):nth-child(2) { width: 112px; }
-.orders-page .order-admin-table :is(th, td):nth-child(3) { width: 104px; }
-.orders-page .order-admin-table :is(th, td):nth-child(4) { width: 88px; }
-.orders-page .order-admin-table :is(th, td):nth-child(5) { width: 150px; }
-.orders-page .order-admin-table :is(th, td):nth-child(6) { width: 96px; white-space: nowrap; }
+/* Column widths add up to the 990px minimum, so at 1360px the 操作 column fits without scrolling. */
+.orders-page .order-admin-table :is(th, td):nth-child(1) { width: 134px; }
+.orders-page .order-admin-table :is(th, td):nth-child(2) { width: 84px; }
+.orders-page .order-admin-table :is(th, td):nth-child(3) { width: 76px; }
+.orders-page .order-admin-table :is(th, td):nth-child(4) { width: 84px; }
+.orders-page .order-admin-table :is(th, td):nth-child(5) { width: 76px; }
+.orders-page .order-admin-table :is(th, td):nth-child(6) { width: 92px; white-space: nowrap; }
 .orders-page .order-admin-table :is(th, td):nth-child(7) { width: 84px; }
 .orders-page .order-admin-table :is(th, td):nth-child(8) { width: 84px; }
-.orders-page .order-admin-table :is(th, td):nth-child(9) { width: 84px; }
-.orders-page .order-admin-table :is(th, td):nth-child(10) { width: 100px; white-space: nowrap; }
-.orders-page .order-admin-table :is(th, td):nth-child(11) { width: 108px; overflow: visible; }
+.orders-page .order-admin-table :is(th, td):nth-child(9) { width: 88px; }
+.orders-page .order-admin-table :is(th, td):nth-child(10) { width: 92px; white-space: nowrap; }
+.orders-page .order-admin-table :is(th, td):nth-child(11) { width: 96px; overflow: visible; }
 .orders-page .order-admin-table .admin-status {
   box-sizing: border-box;
   max-width: 100%;
@@ -959,21 +960,13 @@
 /* Order list: middle-aligned cells, tags on one line, compact amount, payment and time. */
 .orders-page .order-admin-table :is(th, td) { vertical-align: middle; }
 .orders-page .order-admin-table td { padding-top: 14px; padding-bottom: 14px; }
-.orders-page .order-admin-table .order-id-link { min-height: 32px; font-size: 15px; }
+.orders-page .order-admin-table .order-id-link { min-height: 32px; font-size: 15px; white-space: nowrap; }
 .order-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .order-tags .order-kind { display: inline-block; margin: 0; }
 .order-tags .linked-kind { margin-left: 0; }
 .orders-page .order-admin-table .amount { font-weight: 600; font-variant-numeric: tabular-nums; }
 .orders-page .order-admin-table small { margin: 4px 0 0; }
 .orders-page .order-admin-table .admin-status + small { margin-top: 6px; }
-.orders-page .order-admin-table :is(th, td):nth-child(1) { width: 15%; }
-.orders-page .order-admin-table :is(th, td):nth-child(2) { width: 13%; }
-.orders-page .order-admin-table :is(th, td):nth-child(3) { width: 10%; }
-.orders-page .order-admin-table :is(th, td):nth-child(4) { width: 13%; }
-.orders-page .order-admin-table :is(th, td):nth-child(5) { width: 10%; }
-.orders-page .order-admin-table :is(th, td):nth-child(6) { width: 13%; }
-.orders-page .order-admin-table :is(th, td):nth-child(7) { width: 12%; }
-.orders-page .order-admin-table :is(th, td):nth-child(8) { width: 14%; }
 
 /* ---- Order detail dialog ---- */
 .detail-modal { width: min(94vw, 880px); padding: 0; background: #f6f7f4; }
@@ -1064,3 +1057,4 @@
 .guest-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #f3ece1; color: #7a5a2e; font-size: 12px; }
 /* 合併付款: jump to another order of the group */
 :host .link-btn { display: inline; min-height: 0; padding: 0 !important; border: 0 !important; background: none !important; color: var(--admin-primary) !important; text-decoration: underline; text-underline-offset: 3px; font: inherit; cursor: pointer; }
+.print-slip { margin-left: 8px; font-size: 13px; }

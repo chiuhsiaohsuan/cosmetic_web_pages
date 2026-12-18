@@ -6,7 +6,7 @@
 const R = require('./promotion-rules');
 const T = require('./campaign-tags');
 
-const KINDS = ['percent_off', 'sale_price', 'threshold', 'bonus_points', 'mix_match', 'bundle'];
+const KINDS = ['percent_off', 'sale_price', 'threshold', 'bonus_points', 'mix_match', 'bundle', 'gift', 'addon']; // gift / addon: 075
 const MAX_BUNDLE_ITEMS = 10;
 const TARGET_TYPES = ['division', 'category', 'family', 'tag']; // tag: 打折 and 搭配優惠 (059)
 const MAX_TARGETS = 200, MAX_PRICES = 500, PREVIEW_ROWS = 500, MAX_ZONES = 3;
@@ -23,7 +23,24 @@ badge_text,banner_text,side_title,side_text,is_enabled,CAST(version AS CHAR) AS 
 DATE_FORMAT(starts_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS starts_at,DATE_FORMAT(ends_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS ends_at,
 DATE_FORMAT(updated_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS updated_at`;
 // 064 adds campaign_tag and deleted_at; deleted promotions are not listed or edited in 後台.
-const rowSql = (tagged) => (tagged ? `${ROW},campaign_tag FROM promotions WHERE deleted_at IS NULL` : `${ROW} FROM promotions WHERE 1=1`);
+const rowSql = (tagged, extras = false) => {
+  const cols = extras ? `${ROW},gift_name,gift_quantity,gift_stock,CAST(addon_sku_id AS CHAR) AS addon_sku_id,addon_price,addon_limit` : ROW;
+  return tagged ? `${cols},campaign_tag FROM promotions WHERE deleted_at IS NULL` : `${cols} FROM promotions WHERE 1=1`;
+};
+// 滿額贈 / 加價購 (075): their columns exist once 075 is applied.
+let extrasReady = false;
+async function has075(c) {
+  if (extrasReady) return true;
+  try {
+    await c.query('SELECT gift_name FROM promotions LIMIT 0');
+    extrasReady = true;
+    return true;
+  } catch (e) {
+    if (e.code === 'ER_BAD_FIELD_ERROR') return false;
+    throw e;
+  }
+}
+const schema075 = () => Object.assign(Error('資料庫尚未套用 075（滿額贈與加價購）'), { code: 'PROMOTION_SCHEMA_MISSING', status: 503 });
 const iso = (v) => new Date(v).toISOString();
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 
@@ -39,6 +56,8 @@ function toPromotion(r, targets, prices, now, items = [], zones = []) {
     percentOffBps: num(r.percent_off_bps), minAmount: num(r.min_amount), discountAmount: num(r.discount_amount),
     freeShipping: Number(r.free_shipping) === 1, bonusPoints: num(r.bonus_points), pointsMultiplier: num(r.points_multiplier),
     minQuantity: num(r.min_quantity), setPrice: num(r.set_price),
+    giftName: r.gift_name || '', giftQuantity: num(r.gift_quantity), giftStock: num(r.gift_stock),
+    addonSkuId: r.addon_sku_id || null, addonPrice: num(r.addon_price), addonLimit: num(r.addon_limit), addonSku: r.addonSku || null,
     badgeText: r.badge_text || '', bannerText: r.banner_text || '', sideTitle: r.side_title || '', sideText: r.side_text || '',
     startsAt: iso(r.starts_at), endsAt: iso(r.ends_at), enabled: Number(r.is_enabled) === 1, version: r.version, updatedAt: iso(r.updated_at),
     targets: targets.map((t) => ({ type: t.target_type, id: String(t.target_id) })),
@@ -54,8 +73,9 @@ function toPromotion(r, targets, prices, now, items = [], zones = []) {
 }
 
 async function list(c, { now = Date.now() } = {}) {
-  const [rows] = await c.query(`${rowSql(await T.has064(c, 'promotions'))} ORDER BY starts_at DESC,id DESC`);
+  const [rows] = await c.query(`${rowSql(await T.has064(c, 'promotions'), await has075(c))} ORDER BY starts_at DESC,id DESC`);
   if (!rows.length) return [];
+  await addonNames(c, rows);
   const ids = rows.map((r) => r.id);
   const [targets] = await c.query('SELECT CAST(promotion_id AS CHAR) AS promotion_id,target_type,CAST(target_id AS CHAR) AS target_id FROM promotion_targets WHERE promotion_id IN (?) ORDER BY target_type,target_id', [ids]);
   const [prices] = await c.query('SELECT CAST(promotion_id AS CHAR) AS promotion_id,sku_id,price FROM promotion_sku_prices WHERE promotion_id IN (?) ORDER BY sku_id', [ids]);
@@ -110,13 +130,25 @@ WHERE ${GENERAL_SKU} AND NOT EXISTS (SELECT 1 FROM business_divisions d WHERE d.
 }
 async function get(c, id, { now = Date.now() } = {}) {
   if (typeof id !== 'string' || !ID.test(id)) fail('PROMOTION_NOT_FOUND', '找不到活動', 404);
-  const [[r]] = await c.query(`${rowSql(await T.has064(c, 'promotions'))} AND id=?`, [id]);
+  const [[r]] = await c.query(`${rowSql(await T.has064(c, 'promotions'), await has075(c))} AND id=?`, [id]);
   if (!r) fail('PROMOTION_NOT_FOUND', '找不到活動', 404);
+  await addonNames(c, [r]);
   const [targets] = await c.query('SELECT target_type,CAST(target_id AS CHAR) AS target_id FROM promotion_targets WHERE promotion_id=? ORDER BY target_type,target_id', [id]);
   const [prices] = await c.query('SELECT sku_id,price FROM promotion_sku_prices WHERE promotion_id=? ORDER BY sku_id', [id]);
   const [items] = await c.query(`SELECT CAST(b.promotion_id AS CHAR) AS promotion_id,b.sku_id,b.quantity,f.name AS family_name,p.variant_label,p.price,p.member_price
 FROM promotion_bundle_items b JOIN products p ON p.id=b.sku_id JOIN product_families f ON f.id=p.family_id WHERE b.promotion_id=? ORDER BY b.sku_id`, [id]);
   return toPromotion(r, targets, prices, now, items, await readZones(c, [id]));
+}
+
+/** 加價購: the add-on option's product name, option label and current price, for the editor and the list. */
+async function addonNames(c, rows) {
+  const ids = [...new Set(rows.map((r) => r.addon_sku_id).filter(Boolean))];
+  if (!ids.length) return;
+  const [skus] = await c.query(`SELECT CAST(p.id AS CHAR) AS id,f.name AS family_name,p.variant_label,p.price FROM products p JOIN product_families f ON f.id=p.family_id WHERE p.id IN (?)`, [ids]);
+  for (const r of rows) {
+    const s = skus.find((x) => x.id === r.addon_sku_id);
+    if (s) r.addonSku = { skuId: s.id, familyName: s.family_name, label: s.variant_label || '', regularPrice: Number(R.cents(s.price) / 100n) };
+  }
 }
 
 // ---------- 分區搭配 (065) ----------
@@ -165,7 +197,8 @@ const sqlTime = (d) => d.toISOString().replace('T', ' ').replace('Z', '');
 function input(body, { update = false } = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) invalid('資料格式不正確');
   const allowed = ['name', 'kind', 'scope', 'audience', 'percentOffBps', 'minAmount', 'discountAmount', 'freeShipping', 'bonusPoints', 'pointsMultiplier',
-    'badgeText', 'bannerText', 'sideTitle', 'sideText', 'startsAt', 'endsAt', 'enabled', 'targets', 'prices', 'minQuantity', 'setPrice', 'items', 'campaignTag', 'zones', ...(update ? ['expectedVersion'] : [])];
+    'badgeText', 'bannerText', 'sideTitle', 'sideText', 'startsAt', 'endsAt', 'enabled', 'targets', 'prices', 'minQuantity', 'setPrice', 'items', 'campaignTag', 'zones',
+    'giftName', 'giftQuantity', 'giftStock', 'addonSkuId', 'addonPrice', 'addonLimit', ...(update ? ['expectedVersion'] : [])];
   for (const k of Object.keys(body)) if (!allowed.includes(k)) invalid(`不支援的欄位：${k}`);
   if (update && (typeof body.expectedVersion !== 'string' || !ID.test(body.expectedVersion))) invalid('缺少版本資訊，請重新整理後再試');
   if (!KINDS.includes(body.kind)) invalid('請選擇活動類型');
@@ -175,6 +208,7 @@ function input(body, { update = false } = {}) {
   const p = {
     name: text(body.name, 60, '活動名稱', { required: true }), campaignTag: T.tag(body.campaignTag, invalid), kind: body.kind, scope: 'all', audience: 'all',
     percentOffBps: null, minAmount: null, discountAmount: null, freeShipping: false, bonusPoints: null, pointsMultiplier: null, minQuantity: null, setPrice: null,
+    giftName: null, giftQuantity: null, giftStock: null, addonSkuId: null, addonPrice: null, addonLimit: null,
     badgeText: text(body.badgeText, 20, '商品標籤'), bannerText: text(body.bannerText, 80, '公告列文字'),
     sideTitle: text(body.sideTitle, 30, '提示卡標題'), sideText: text(body.sideText, 60, '提示卡內容'),
     startsAt, endsAt, enabled: body.enabled, targets: [], prices: [], items: [], zones: [],
@@ -243,6 +277,19 @@ function input(body, { update = false } = {}) {
       p.items.push({ skuId: x.skuId, quantity: int(x.quantity, 1, 20, '組合數量') });
     }
     if (p.items.length === 1 && p.items[0].quantity === 1) invalid('組合至少要有 2 件商品');
+  } else if (p.kind === 'gift') {
+    // 滿額贈: a gift packed by hand (not a product option); giftStock empty = no limit.
+    p.minAmount = int(body.minAmount, 1, 10000000, '滿額門檻');
+    p.giftName = text(body.giftName, 60, '贈品名稱', { required: true });
+    p.giftQuantity = int(body.giftQuantity ?? 1, 1, 10, '每筆贈送數量');
+    if (body.giftStock !== null && body.giftStock !== undefined) p.giftStock = int(body.giftStock, 0, 1000000, '贈品數量');
+  } else if (p.kind === 'addon') {
+    // 加價購: one product option at addonPrice (up to addonLimit pieces) when the rest of the goods reach minAmount.
+    p.minAmount = int(body.minAmount ?? 0, 0, 10000000, '滿額門檻');
+    if (typeof body.addonSkuId !== 'string' || !ID.test(body.addonSkuId)) invalid('請選擇加購的商品規格');
+    p.addonSkuId = body.addonSkuId;
+    p.addonPrice = int(body.addonPrice, 1, 1000000, '加購價');
+    p.addonLimit = int(body.addonLimit ?? 1, 1, 10, '每筆可加購數量');
   } else if (p.kind === 'threshold') {
     p.minAmount = int(body.minAmount, 1, 10000000, '滿額門檻');
     if (typeof body.freeShipping !== 'boolean') invalid('免運設定格式不正確');
@@ -295,6 +342,12 @@ WHERE p.id IN (?) AND p.catalog_visibility='public' AND p.fulfillment_type='phys
       if (BigInt(x.price) * 100n >= regular) invalid(`特價須低於原價（規格 #${x.skuId}）`);
     }
   }
+  if (p.addonSkuId) {
+    const [[row]] = await c.query(`SELECT p.price FROM products p JOIN product_families f ON f.id=p.family_id
+WHERE p.id=? AND p.catalog_visibility='public' AND p.fulfillment_type='physical' AND f.product_kind='fixed_physical'`, [p.addonSkuId]);
+    if (!row) invalid('加購的規格不存在或不能參加活動（療程與點數商城商品不適用）');
+    if (BigInt(p.addonPrice) * 100n >= R.cents(row.price)) invalid(`加購價須低於原價（NT$ ${R.formatCents(R.cents(row.price)).replace(/\.00$/, '')}）`);
+  }
   if (p.items.length) {
     const ids = p.items.map((x) => x.skuId);
     const [rows] = await c.query(`SELECT CAST(p.id AS CHAR) AS id,p.price FROM products p JOIN product_families f ON f.id=p.family_id
@@ -323,6 +376,13 @@ async function transaction(pool, work) {
 }
 const columns = (p) => [p.name, p.kind, p.scope, p.audience, p.percentOffBps, p.minAmount, p.minQuantity, p.discountAmount, p.setPrice, p.freeShipping ? 1 : 0, p.bonusPoints, p.pointsMultiplier,
   p.badgeText, p.bannerText, p.sideTitle, p.sideText, sqlTime(p.startsAt), sqlTime(p.endsAt), p.enabled ? 1 : 0];
+const extraColumns = (p) => [p.giftName, p.giftQuantity, p.giftStock, p.addonSkuId === null ? null : Number(p.addonSkuId), p.addonPrice, p.addonLimit];
+/** Whether 075's columns are written: before 075 a 滿額贈 / 加價購 cannot be saved (others save as before). */
+async function extrasColumns(c, p) {
+  if (await has075(c)) return true;
+  if (p.kind === 'gift' || p.kind === 'addon') throw schema075();
+  return false;
+}
 async function writeLists(c, id, p) {
   await c.query('DELETE FROM promotion_targets WHERE promotion_id=?', [id]);
   await c.query('DELETE FROM promotion_sku_prices WHERE promotion_id=?', [id]);
@@ -346,10 +406,10 @@ async function create(pool, body, { now = Date.now() } = {}) {
   const p = input(body);
   const id = await transaction(pool, async (c) => {
     await checkReferences(c, p);
-    const tagged = await tagColumns(c, p);
+    const tagged = await tagColumns(c, p), extras = await extrasColumns(c, p);
     const [r] = await c.query(`INSERT INTO promotions(${tagged ? 'campaign_tag,' : ''}name,kind,scope,audience,percent_off_bps,min_amount,min_quantity,discount_amount,set_price,free_shipping,bonus_points,points_multiplier,
-badge_text,banner_text,side_title,side_text,starts_at,ends_at,is_enabled,version,created_at,updated_at)
-VALUES(${tagged ? '?,' : ''}?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [...(tagged ? [p.campaignTag] : []), ...columns(p)]);
+badge_text,banner_text,side_title,side_text,starts_at,ends_at,is_enabled,${extras ? 'gift_name,gift_quantity,gift_stock,addon_sku_id,addon_price,addon_limit,' : ''}version,created_at,updated_at)
+VALUES(${tagged ? '?,' : ''}?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,${extras ? '?,?,?,?,?,?,' : ''}1,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [...(tagged ? [p.campaignTag] : []), ...columns(p), ...(extras ? extraColumns(p) : [])]);
     const newId = String(r.insertId);
     await writeLists(c, newId, p);
     return newId;
@@ -362,7 +422,7 @@ async function update(pool, id, body, { now = Date.now() } = {}) {
   if (typeof id !== 'string' || !ID.test(id)) fail('PROMOTION_NOT_FOUND', '找不到活動', 404);
   const p = input(body, { update: true });
   await transaction(pool, async (c) => {
-    const tagged = await tagColumns(c, p);
+    const tagged = await tagColumns(c, p), extras = await extrasColumns(c, p);
     const [[row]] = await c.query(`SELECT kind,CAST(version AS CHAR) AS version FROM promotions WHERE id=?${tagged ? ' AND deleted_at IS NULL' : ''} FOR UPDATE`, [id]);
     if (!row) fail('PROMOTION_NOT_FOUND', '找不到活動', 404);
     if (row.version !== body.expectedVersion) fail('PROMOTION_VERSION_CONFLICT', '活動已被修改，請重新整理後再試', 409);
@@ -370,7 +430,8 @@ async function update(pool, id, body, { now = Date.now() } = {}) {
     if (row.kind !== p.kind) invalid('活動類型建立後不能變更，請另建新活動');
     await checkReferences(c, p);
     await c.query(`UPDATE promotions SET ${tagged ? 'campaign_tag=?,' : ''}name=?,kind=?,scope=?,audience=?,percent_off_bps=?,min_amount=?,min_quantity=?,discount_amount=?,set_price=?,free_shipping=?,bonus_points=?,points_multiplier=?,
-badge_text=?,banner_text=?,side_title=?,side_text=?,starts_at=?,ends_at=?,is_enabled=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=?`, [...(tagged ? [p.campaignTag] : []), ...columns(p), id]);
+badge_text=?,banner_text=?,side_title=?,side_text=?,starts_at=?,ends_at=?,is_enabled=?,${extras ? 'gift_name=?,gift_quantity=?,gift_stock=?,addon_sku_id=?,addon_price=?,addon_limit=?,' : ''}version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=?`,
+      [...(tagged ? [p.campaignTag] : []), ...columns(p), ...(extras ? extraColumns(p) : []), id]);
     await writeLists(c, id, p);
   });
   changed();
@@ -454,7 +515,7 @@ AND starts_at<? AND ends_at>? ORDER BY starts_at,id`, [sqlTime(p.endsAt), sqlTim
   };
 }
 
-const _reset = () => { zonesReady = false; };
+const _reset = () => { zonesReady = false; extrasReady = false; };
 /**
  * 搭配優惠 range check for 後台 (065): for the whole range or each 區, how many products are on sale now, a few of their
  * names, and how many are priced by a running 打折 / 特價 for everyone or for members (those items never count toward a
