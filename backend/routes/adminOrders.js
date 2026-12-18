@@ -31,6 +31,8 @@ router.post('/logistics/book-batch', s.run((req) => Logistics.bookMany(s.pool, r
 router.post('/logistics/print-batch', s.run((req) => Logistics.printMany(s.pool, req.body)));
 // 訂單匯出: orders placed in a Taipei date range, one row each, for the admin's CSV / Excel file (read only).
 router.get('/export', s.run((req) => require('../services/order-export').exportOrders(s.pool, req.query)));
+// 銷售報表: paid, not cancelled orders in a Taipei date range — totals, each day / month, payment methods, best sellers.
+router.get('/sales-report', s.run((req) => require('../services/sales-report').report(s.pool, req.query)));
 router.get(
   '/',
   s.run(async (req) => {

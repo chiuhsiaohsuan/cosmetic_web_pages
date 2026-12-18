@@ -4,6 +4,7 @@ import { ProductLd } from './product-ld';
 import { RouterLink } from '@angular/router';
 import { ProductReviewsApi, PublicReview, ReviewSummary } from '../services/product-reviews';
 import { ReviewStars } from '../shared/review-stars';
+import { ReviewPhotos } from '../shared/review-photos';
 
 /**
  * 商品頁 › 顧客評論 (schema 062): the score of every review's stars (sent stars count at once) and the written reviews
@@ -12,7 +13,7 @@ import { ReviewStars } from '../shared/review-stars';
  */
 @Component({
   selector: 'app-product-reviews',
-  imports: [ReviewStars, DatePipe, RouterLink],
+  imports: [ReviewStars, DatePipe, RouterLink, ReviewPhotos],
   template: `
     @if (summary(); as s) {
       @if (s.count) {
@@ -50,6 +51,7 @@ import { ReviewStars } from '../shared/review-stars';
                   <time [attr.datetime]="r.createdAt">{{ r.createdAt | date: 'yyyy/MM/dd' : 'Asia/Taipei' }}</time>
                 </div>
                 <p class="body">{{ r.body }}</p>
+                <app-review-photos [ids]="r.photos || []" />
                 @if (r.reply) { <div class="reply"><strong>品牌回覆</strong><p>{{ r.reply }}</p></div> }
               </li>
             }

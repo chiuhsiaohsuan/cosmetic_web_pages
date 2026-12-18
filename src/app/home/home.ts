@@ -22,7 +22,7 @@ import { catchError, map, of, switchMap } from 'rxjs';
 export class Home implements OnInit, OnDestroy {
   private banners = inject(HomeBannerService);
   private destroy = inject(DestroyRef);
-  slides = signal(DEFAULT_HOME_BANNERS.map(b => ({id: b.id, src: this.banners.imageUrl(b.image), alt: b.alt})));
+  slides = signal((this.banners.remembered() ?? DEFAULT_HOME_BANNERS).map(b => ({id: b.id, src: this.banners.imageUrl(b.image), alt: b.alt})));
   environment = environment;
   private catalog = inject(CatalogApi);
   products = signal<any[]>([]);
@@ -60,6 +60,9 @@ export class Home implements OnInit, OnDestroy {
     this.startAutoplay();
     this.banners.publicList().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: data => {
+        if (data.items.length) this.banners.remember(data.items);
+        const next = data.items.map(b => this.banners.imageUrl(b.image)).join('\n');
+        if (next === this.slides().map(x => x.src).join('\n')) return; // already showing these (remembered from last visit)
         this.slides.set(data.items.map(b => ({id: b.id, src: this.banners.imageUrl(b.image), alt: b.alt})));
         this.currentSlide.set(0); this.restartAutoplay();
       },

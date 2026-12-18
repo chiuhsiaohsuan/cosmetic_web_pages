@@ -9,6 +9,7 @@ function fakePool(handlers) {
   const query = async (sql, args = []) => {
     log.push({ sql, args });
     for (const [re, fn] of handlers) if (re.test(sql)) return fn(sql, args);
+    if (/FROM product_review_photos WHERE review_id IN/.test(sql)) return [[]]; // 評論照片 (074): none unless a test says so
     throw Error('unexpected SQL: ' + sql.slice(0, 80));
   };
   const conn = { query, beginTransaction: async () => log.push({ sql: 'BEGIN' }), commit: async () => log.push({ sql: 'COMMIT' }),
@@ -57,7 +58,7 @@ test('written reviews wait for checking; stars only are shown at once (nothing t
   ]);
   const p = sent('pending');
   const { review } = await S.submit(p, member, { ...ok, displayName: '小美' });
-  assert.deepEqual(review, { id: '5', rating: 5, body: '保濕效果很好，質地清爽', displayName: '小美', status: 'pending', reason: null,
+  assert.deepEqual(review, { photos: [], id: '5', rating: 5, body: '保濕效果很好，質地清爽', displayName: '小美', status: 'pending', reason: null,
     reply: null, createdAt: '2026-12-10T02:00:00.123Z', version: '1' });
   assert.equal(p.log[1].args[6], 'pending');
   assert.match(p.log[1].sql, /NULL,UTC_TIMESTAMP\(3\),UTC_TIMESTAMP\(3\)\)/); // not reviewed yet
@@ -74,15 +75,15 @@ test('a member may change a review at any time: new stars count at once, unchang
   // Same text, new score: an approved text stays on the page.
   const a = editing(row({ status: 'approved', reviewed_at: '2026-12-10T03:00:00.000000Z' }));
   await S.edit(a, 2, '5', { version: '1', rating: 2, body: '保濕效果很好，質地清爽' });
-  assert.deepEqual(a.log[1].args.slice(0, 6), [2, '保濕效果很好，質地清爽', null, 'approved', null, null]);
+  assert.deepEqual(a.log[2].args.slice(0, 6), [2, '保濕效果很好，質地清爽', null, 'approved', null, null]);
   // Changed text of a sent-back review: back to waiting, the reason is cleared.
   const b = editing(row({ status: 'rejected', reason_code: 'medical', reviewed_at: '2026-12-10T03:00:00.000000Z' }));
   await S.edit(b, 2, '5', { version: '1', rating: 4, body: '香味很舒服，吸收快速，不黏膩' });
-  assert.deepEqual(b.log[1].args.slice(3, 6), ['pending', null, null]);
+  assert.deepEqual(b.log[2].args.slice(3, 6), ['pending', null, null]);
   // Text removed: stars only, shown at once.
   const c = editing(row({ status: 'hidden', reason_code: 'abusive', reviewed_at: '2026-12-10T03:00:00.000000Z' }));
   await S.edit(c, 2, '5', { version: '1', rating: 1, body: '' });
-  assert.deepEqual(c.log[1].args.slice(1, 6), [null, null, 'approved', null, null]);
+  assert.deepEqual(c.log[2].args.slice(1, 6), [null, null, 'approved', null, null]);
   const stale = fakePool([[/^\s*SELECT/, () => [[row()]]], [/^\s*UPDATE/, () => [{ affectedRows: 0 }]]]);
   await assert.rejects(S.edit(stale, 2, '5', { version: '1', rating: 3, body: '' }), { code: 'REVIEW_VERSION' });
   await assert.rejects(S.edit(fakePool([[/^\s*SELECT/, () => [[]]]]), 2, '5', { version: '1', rating: 3 }), { code: 'REVIEW_NOT_FOUND' });
@@ -99,7 +100,7 @@ test('商品頁: the score counts every review\'s stars whatever happened to its
   assert.doesNotMatch(p.log[0].sql, /WHERE family_id=\? AND status/); // every status counts toward the score
   assert.match(p.log[1].sql, /status='approved' AND body IS NOT NULL/);
   assert.deepEqual(r.items[0], { id: '9', rating: 5, body: '保濕效果很好，質地清爽', name: '匿名', verified: true,
-    createdAt: '2026-12-10T02:00:00.000Z', reply: '謝謝您的支持', repliedAt: '2026-12-10T03:00:00.000Z' });
+    createdAt: '2026-12-10T02:00:00.000Z', reply: '謝謝您的支持', repliedAt: '2026-12-10T03:00:00.000Z', photos: [] });
   // Stars but no shown text: the score is there, no list query runs; an unknown sort falls back to newest.
   const starsOnly = fakePool([[/GROUP BY rating/, () => [[{ rating: 2, n: 1, texts: 0 }]]]]);
   assert.deepEqual((await S.publicList(starsOnly, '7', { sort: 'x; DROP' })).summary, { count: 1, average: 2, stars: [0, 1, 0, 0, 0], texts: 0 });
@@ -195,4 +196,52 @@ test('before 062 is applied the storefront shows no reviews and member / admin p
     const adm = await fetch(base + '/a?status=pending');
     assert.equal((await adm.json()).message, '資料庫尚未套用 062（商品評論）');
   } finally { server.close(); }
+});
+
+test('評論照片: up to 3 under a written review of one\'s own; a new picture sends the review back to 待審核', async () => {
+  const adding = (old, n = 0) => fakePool([
+    [/FROM product_reviews WHERE id=\? AND user_id=\? FOR UPDATE/, () => [[old]]],
+    [/COUNT\(\*\) AS n FROM product_review_photos/, () => [[{ n }]]],
+    [/INSERT INTO product_review_photos/, () => [{ insertId: 11 }]],
+    [/UPDATE product_reviews SET status='pending'/, () => [{ affectedRows: 1 }]],
+    [/FROM product_reviews WHERE id=\?$/, () => [[{ ...old, status: 'pending', version: 2 }]]],
+    [/FROM product_review_photos WHERE review_id IN/, () => [[{ id: 11, review_id: 5 }]]],
+  ]);
+  const p = adding(row({ status: 'approved', reviewed_at: '2026-12-10T03:00:00.000000Z' }));
+  const { review } = await S.addPhoto(p, 2, '5', { version: '1' }, 'review-photos/a.webp');
+  assert.equal(review.status, 'pending');
+  assert.deepEqual(review.photos, ['11']);
+  assert.ok(p.log.some((x) => x.sql === 'COMMIT'));
+  await assert.rejects(S.addPhoto(adding(row(), 3), 2, '5', { version: '1' }, 'review-photos/a.webp'), /最多 3 張/);
+  await assert.rejects(S.addPhoto(adding(row({ body: null, status: 'approved' })), 2, '5', { version: '1' }, 'review-photos/a.webp'), /先寫下使用心得/);
+  await assert.rejects(S.addPhoto(adding(row({ version: 4 })), 2, '5', { version: '1' }, 'review-photos/a.webp'), { code: 'REVIEW_VERSION' });
+  await assert.rejects(S.addPhoto(adding(undefined), 2, '5', { version: '1' }, 'review-photos/a.webp'), { code: 'REVIEW_NOT_FOUND' });
+  // A review with pictures keeps its text.
+  const withPhoto = fakePool([
+    [/^\s*SELECT .* FROM product_reviews WHERE id=\? AND user_id=\?/s, () => [[row()]]],
+    [/FROM product_review_photos WHERE review_id IN/, () => [[{ id: 11, review_id: 5 }]]],
+  ]);
+  await assert.rejects(S.edit(withPhoto, 2, '5', { version: '1', rating: 3, body: '' }), /保留使用心得/);
+});
+
+test('評論照片 are shown to anyone only once approved; to the writer and 後台 at any time; removing one keeps the status', async () => {
+  const pic = (status) => fakePool([[/FROM product_review_photos p JOIN product_reviews r/, () => [[{ stored_path: 'review-photos/a.webp', status, user_id: 2 }]]]]);
+  assert.deepEqual(await S.photoFile(pic('approved'), '11'), { path: 'review-photos/a.webp', approved: true });
+  assert.equal(await S.photoFile(pic('pending'), '11'), null);
+  assert.equal(await S.photoFile(pic('pending'), '11', { userId: 3 }), null);
+  assert.ok(await S.photoFile(pic('pending'), '11', { userId: 2 }));
+  assert.ok(await S.photoFile(pic('rejected'), '11', { admin: true }));
+  const missing = { query: async () => { throw Object.assign(Error("Table 'product_review_photos' doesn't exist"), { code: 'ER_NO_SUCH_TABLE' }); } };
+  assert.equal(await S.photoFile(missing, '11'), null);
+  const p = fakePool([
+    [/SELECT id,version FROM product_reviews/, () => [[{ id: 5, version: 2 }]]],
+    [/SELECT stored_path FROM product_review_photos/, () => [[{ stored_path: 'review-photos/a.webp' }]]],
+    [/DELETE FROM product_review_photos/, () => [{ affectedRows: 1 }]],
+    [/UPDATE product_reviews SET version/, () => [{ affectedRows: 1 }]],
+    [/FROM product_reviews WHERE id=\?$/, () => [[row({ status: 'approved', version: 3, reviewed_at: '2026-12-10T03:00:00.000000Z' })]]],
+  ]);
+  const out = await S.removePhoto(p, 2, '5', '11', { version: '2' });
+  assert.deepEqual(out.oldImages, ['review-photos/a.webp']);
+  assert.equal(out.review.status, 'approved');
+  assert.ok(!p.log.some((x) => /status=/.test(x.sql) && /UPDATE/.test(x.sql)));
 });

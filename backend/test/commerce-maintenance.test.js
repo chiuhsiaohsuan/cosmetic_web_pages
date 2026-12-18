@@ -28,7 +28,7 @@ async function setup({reported=false,failure=false}={}){
 }
 test('midnight unpaid expiration uses existing cancellation, restores stock exactly once and sends nothing',async()=>{
  const x=await setup();const first=await x.worker.maintenance();assert.equal(first.expiredOrders.length,1);assert.equal(x.f.state.orders[0].order_status,'已取消');assert.equal(x.f.state.products[0].stock,x.beforeStock+1);const movements=x.f.state.movements.length;
- assert.equal((await x.worker.maintenance()).expiredOrders.length,0);assert.equal(x.f.state.movements.length,movements);assert.equal(x.pointQueries(),0);assert.equal(x.checks(),7);// 3 + one 優惠券 issuing pass (063; at most every 10 minutes) + 匯款期限提醒 each run (2) + one 到貨通知 pass (072; at most every 5 minutes)
+ assert.equal((await x.worker.maintenance()).expiredOrders.length,0);assert.equal(x.f.state.movements.length,movements);assert.equal(x.pointQueries(),0);assert.equal(x.checks(),8);// 3 + one 優惠券 issuing pass (063; at most every 10 minutes) + 匯款期限提醒 each run (2) + one 到貨通知 pass (072; at most every 5 minutes) + one 購物車遺留提醒 pass (074; at most every 10 minutes)
 });
 test('timely reported bank payment stays on hold for manual review after the cutoff',async()=>{
  const x=await setup({reported:true});assert.equal((await x.worker.maintenance()).expiredOrders.length,0);assert.equal(x.f.state.orders[0].order_status,'待付款');assert.equal(x.f.state.products[0].stock,x.beforeStock);

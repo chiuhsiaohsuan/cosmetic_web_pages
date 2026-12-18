@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminReview, ProductReviewsApi, REASON_CODES, REASONS, ReasonCode, ReviewAction, ReviewStatus, STATUS_LABEL } from '../../services/product-reviews';
 import { ReviewStars } from '../../shared/review-stars';
+import { ReviewPhotos } from '../../shared/review-photos';
 
 import { OrderNoPipe } from '../../shared/order-no';
 /**
@@ -14,7 +15,7 @@ import { OrderNoPipe } from '../../shared/order-no';
  */
 @Component({
   selector: 'app-admin-reviews',
-  imports: [OrderNoPipe, DatePipe, FormsModule, RouterLink, ReviewStars],
+  imports: [OrderNoPipe, DatePipe, FormsModule, RouterLink, ReviewStars, ReviewPhotos],
   templateUrl: './admin-reviews.html',
   styleUrl: './admin-reviews.css',
 })

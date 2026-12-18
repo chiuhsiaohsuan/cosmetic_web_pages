@@ -164,7 +164,7 @@ describe('admin information architecture and navigation', () => {
     f.detectChanges();
     const links = Array.from(f.nativeElement.querySelectorAll('.admin-nav a')) as HTMLAnchorElement[];
     expect(links.map(a => a.getAttribute('href'))).toEqual([
-      '/admin/orders', '/admin/payments', '/admin/refunds',
+      '/admin/orders', '/admin/payments', '/admin/refunds', '/admin/exchanges', '/admin/sales-report',
       '/admin/products', '/admin/reviews', '/admin/product-categories',
       '/admin/service-schedule',
       '/admin/members', '/admin/points', '/admin/points-mall',

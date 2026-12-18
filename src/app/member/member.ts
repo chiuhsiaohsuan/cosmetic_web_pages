@@ -93,7 +93,8 @@ export class Member {
       location.hash === '#line'
     )
       this.section.set('line');
-    else if (location.hash === '#addresses') this.section.set('addresses');
+    // #addresses, or ?section=addresses when the 綠界 store map sends the member back with a store.
+    else if (location.hash === '#addresses' || new URLSearchParams(location.search).get('section') === 'addresses') this.section.set('addresses');
   }
   private profileSnapshot() {
     return JSON.stringify({ name: this.user().name, phone: this.user().phone, birthday: this.user().birthday });

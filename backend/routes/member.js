@@ -114,6 +114,12 @@ function createMemberRouter({ pool, verifyToken, env = process.env, service, mai
     '/addresses/:id/default',
     handle('MEMBER_ADDRESSES_ENABLED', (s, c, req) => s.setDefault(c, req.params.id, req.body)),
   );
+  // 常用超商取貨門市 (schema 073), under the same switch as the home addresses.
+  const Stores = require('../services/member-stores');
+  router.get('/store-addresses', handle('MEMBER_ADDRESSES_ENABLED', (s, c) => Stores.list(pool, c.userId)));
+  router.post('/store-addresses', handle('MEMBER_ADDRESSES_ENABLED', (s, c, req) => Stores.create(pool, c.userId, req.body)));
+  router.put('/store-addresses/:id', handle('MEMBER_ADDRESSES_ENABLED', (s, c, req) => Stores.update(pool, c.userId, req.params.id, req.body)));
+  router.delete('/store-addresses/:id', handle('MEMBER_ADDRESSES_ENABLED', (s, c, req) => Stores.remove(pool, c.userId, req.params.id, req.body)));
   router.post(
     '/email-change',
     handle('MEMBER_EMAIL_CHANGE_ENABLED', (s, c, req) => s.startEmail(c, req.body)),

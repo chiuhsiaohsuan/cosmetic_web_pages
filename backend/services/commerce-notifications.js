@@ -56,4 +56,16 @@ TITLES.payment_due_soon='匯款期限即將到期';
 // 到貨通知 (072): a SKU the member asked about is back in stock (in-app; LINE only if COMMERCE_LINE_KINDS lists it).
 TEMPLATES.restock_available='您登記到貨通知的商品已補貨，數量有限，歡迎選購。';
 TITLES.restock_available='到貨通知：商品已補貨';
+// 購物車遺留提醒 (074): goods left in the cart for a day without checking out (once per cart content; in-app only).
+TEMPLATES.cart_reminder='您的購物車還有商品尚未結帳，庫存與優惠以結帳時為準，歡迎回來完成訂購。';
+TITLES.cart_reminder='購物車還有商品未結帳';
+// 換貨申請 (074): each step of a member's exchange request (in-app; LINE only if COMMERCE_LINE_KINDS lists it).
+TEMPLATES.exchange_requested='已收到換貨申請，客服確認後會通知您。';
+TITLES.exchange_requested='已收到換貨申請';
+TEMPLATES.exchange_approved='換貨申請已核准，請依訂單明細中的說明寄回商品。';
+TITLES.exchange_approved='換貨申請已核准';
+TEMPLATES.exchange_rejected='換貨申請未核准，請至訂單明細查看說明。';
+TITLES.exchange_rejected='換貨申請未核准';
+TEMPLATES.exchange_completed='換貨商品已寄出，請留意收件。';
+TITLES.exchange_completed='換貨商品已寄出';
 module.exports={TEMPLATES,TITLES,notificationTitle,enqueue,recordInApp,notificationText};

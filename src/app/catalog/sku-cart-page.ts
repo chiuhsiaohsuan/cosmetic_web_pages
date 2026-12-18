@@ -1,7 +1,7 @@
 import { contactOf } from '../shared/member-contact';
 import { sumMoney, multiplyMoney, subtractMoney } from '../shared/money';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { PromotionAnnouncement, PromotionAnnouncementsApi } from '../shared/promotion-announcements';
+import { PromotionAnnouncement, PromotionAnnouncementsApi, thresholdProgress } from '../shared/promotion-announcements';
 import { ComboOffer, PromotionCombosApi, comboHints } from '../shared/promotion-combos';
 import { CartService } from '../services/cart';
 import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
@@ -23,15 +23,18 @@ import { CatalogApi } from './catalog-api';
 import { SkuCartStore } from './sku-cart';
 import { AddressFields, emptyAddress, addressErrors, phoneValid } from '../member/address-fields';
 import { DeliveryOption, QuoteRecipient } from './sku-cart';
-import { MemberApi, RecipientAddress } from '../member/member-api';
+import { MemberApi, RecipientAddress, StoreAddress } from '../member/member-api';
 const emptyStore = () => ({ recipientName: '', phone: '', storeId: '', storeName: '', storeAddress: '' });
 import { SkuOrderPreview } from './sku-order-preview';
 import { Checkout } from '../checkout/checkout';
+import { ConfirmRemove } from '../shared/confirm-remove';
+import { FavoritesStore } from './favorites';
+import { RecentlyViewedStrip } from './product-strip';
 import { CouponsApi, WalletCoupon, couponTerms } from '../services/coupons';
 import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-payment';
 @Component({
   selector: 'app-sku-cart-page',
-  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, AddressFields, SkuOrderPreview],
+  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, AddressFields, SkuOrderPreview, ConfirmRemove, RecentlyViewedStrip],
   templateUrl: './sku-cart-page.html',
   styleUrl: './sku-cart-page.css',
 })
@@ -44,6 +47,26 @@ export class SkuCartPage {
   mallApi = inject(PointsMallCheckoutApi);
   // Treatments: same cart page, their own checkout (one treatment order each; no shipping).
   services = inject(ServiceCartStore);
+  /** The line waiting for 移除商品 to be confirmed (trash icon on the line, or − at quantity 1). */
+  readonly removing = signal<{ kind: 'sku' | 'mall' | 'service'; id: string; name: string; familyId?: string | null } | null>(null);
+  askRemove(kind: 'sku' | 'mall' | 'service', id: string, name: string, familyId: string | null = null) { this.removing.set({ kind, id, name, familyId }); }
+  readonly favorites = inject(FavoritesStore);
+  /** 移入收藏 is offered for a member's product line (one that belongs to a product page). */
+  removingCanFavorite() { const r = this.removing(); return !!r && r.kind === 'sku' && !!r.familyId && this.favorites.member(); }
+  /** 移入收藏: saved to 我的收藏 first; the line leaves the cart only once that worked. */
+  async moveToFavorites() {
+    const r = this.removing();
+    this.removing.set(null);
+    if (!r?.familyId) return;
+    if (await this.favorites.set(r.familyId, true)) this.store.set(r.id, 0);
+  }
+  confirmRemove() {
+    const r = this.removing();
+    this.removing.set(null);
+    if (r?.kind === 'sku') this.store.set(r.id, 0);
+    else if (r?.kind === 'mall') this.mall.set(r.id, 0);
+    else if (r) this.services.remove(r.id);
+  }
   private auth = inject(AuthService);
   readonly guest = inject(GuestCheckoutService);
   readonly guestBusy = signal(false);
@@ -126,6 +149,26 @@ export class SkuCartPage {
   private cd = inject(ChangeDetectorRef);
   /** The member's 常用收件地址, offered (and the default one filled in) on the checkout form. */
   readonly savedAddresses = signal<RecipientAddress[]>([]);
+  /** 常用超商門市 saved in 會員中心 (schema 073); offered for store pickup of the same chain. */
+  readonly savedStores = signal<StoreAddress[]>([]);
+  savedStoreId = '';
+  storesForMethod() { const s = this.ecpayService(); return this.savedStores().filter((x) => x.service === s); }
+  useSavedStore(id: string) {
+    this.savedStoreId = id;
+    const s = this.savedStores().find((x) => x.id === id);
+    if (!s) return;
+    this.storePickup = { recipientName: s.recipientName, phone: s.phone, storeId: s.storeId, storeName: s.storeName, storeAddress: s.storeAddress };
+    this.pickedService = s.service;
+    this.storeNotice.set('');
+    this.store.invalidateQuote();
+    this.addressError = '';
+  }
+  /** A store-pickup method chosen with no store on the form yet: start from the first saved store of that chain. */
+  private offerSavedStore() {
+    if (!this.ecpayStore() || this.storePickup.storeId) return;
+    const first = this.storesForMethod()[0];
+    if (first?.id) this.useSavedStore(first.id);
+  }
   savedAddressId = '';
   // Methods mode: the chosen admin-managed shipping method and, for store pickup, the store details.
   deliveryCode = '';
@@ -192,6 +235,8 @@ export class SkuCartPage {
     this.store.invalidateQuote();
     this.mallQuote.set(null);
     this.addressError = '';
+    this.savedStoreId = '';
+    this.offerSavedStore();
   }
   updateStore(field: keyof ReturnType<typeof emptyStore>, value: string) {
     this.storePickup = { ...this.storePickup, [field]: value };
@@ -224,17 +269,7 @@ export class SkuCartPage {
    */
   readonly thresholdHint = computed(() => {
     if (!this.store.lines().length) return null;
-    const goods = Number(this.subtotal());
-    const list = this.announcements().filter((a) => a.threshold && (this.viewerIsMember() || !a.membersOnly)).map((a) => ({ ...a.threshold!, name: a.name }));
-    if (!list.length) return null;
-    const text = (t: { discountAmount: number; freeShipping: boolean }) =>
-      [t.discountAmount ? '折 NT$ ' + t.discountAmount.toLocaleString('en-US') : '', t.freeShipping ? '免運' : ''].filter(Boolean).join('・');
-    const reached = list.filter((t) => goods >= t.minAmount).sort((a, b) => b.discountAmount - a.discountAmount || Number(b.freeShipping) - Number(a.freeShipping))[0];
-    const next = list.filter((t) => goods < t.minAmount).sort((a, b) => a.minAmount - b.minAmount)[0];
-    return {
-      reached: reached ? { name: reached.name, text: text(reached) } : null,
-      next: next ? { name: next.name, text: text(next), missing: next.minAmount - goods } : null,
-    };
+    return thresholdProgress(this.announcements(), Number(this.subtotal()), this.viewerIsMember());
   });
   private combos = toSignal(inject(PromotionCombosApi).all$, { initialValue: [] as ComboOffer[] });
   /** The 優惠組合 page lists 組合價 only: link it only while one runs. */
@@ -429,10 +464,21 @@ export class SkuCartPage {
   private prefill(epoch: number) {
     this.savedAddresses.set([]);
     this.savedAddressId = '';
+    this.savedStores.set([]);
+    this.savedStoreId = '';
     const me = this.memberContact();
     if (!me) return;
     this.storePickup = { ...this.storePickup, recipientName: me.name, phone: me.phone };
     if (!this.memberApi.features.addresses) return;
+    this.memberApi.storeAddresses().subscribe({
+      next: (list) => {
+        if (epoch !== this.store.identityEpoch()) return;
+        this.savedStores.set(list);
+        this.offerSavedStore();
+        this.cd.markForCheck();
+      },
+      error: () => this.savedStores.set([]),
+    });
     this.memberApi.addresses().subscribe({
       next: (list) => {
         if (epoch !== this.store.identityEpoch()) return;

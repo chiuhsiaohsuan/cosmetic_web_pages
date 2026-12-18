@@ -15,12 +15,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { finalize, Subscription } from 'rxjs';
+import { BuyAgain } from './buy-again';
 import { OrderService, Order } from '../services/order';
 import { ORDER_CATEGORIES, OrderCategory, categoryFor } from './order-category';
 
 @Component({
   selector: 'app-orders',
-  imports: [MemberPageHeader, DatePipe, CurrencyPipe, RouterLink, FormsModule],
+  imports: [BuyAgain, MemberPageHeader, DatePipe, CurrencyPipe, RouterLink, FormsModule],
   templateUrl: './orders.html',
   styleUrl: './orders.css',
 })
@@ -60,6 +61,9 @@ export class Orders {
     this.filteredOrders().slice((this.page() - 1) * this.pageSize, this.page() * this.pageSize),
   );
   selectedOrder = signal<Order | null>(null);
+  // ---------- 再買一次 ----------
+  /** 再買一次 for a goods order (not a points redemption). */
+  canBuyAgain(o: Order) { return !o.redemption && o.payment_method !== 'points'; }
   detailId = signal<number | null>(null);
   detailLoading = signal(false);
   detailError = signal('');

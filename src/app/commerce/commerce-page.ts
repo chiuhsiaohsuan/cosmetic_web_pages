@@ -1,4 +1,6 @@
 import { OrderReviews } from './order-reviews';
+import { OrderExchange } from './order-exchange';
+import { BuyAgain } from '../orders/buy-again';
 import { RefundRequestDialog } from './refund-request';
 import { contactOf } from '../shared/member-contact';
 import { OrderShipping } from './order-shipping';
@@ -38,7 +40,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [OrderNoPipe, MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, MemberPageHeader, ProductContent, ProductFacts, OrderShipping, PayNumber, OrderReviews, RefundRequestDialog],
+  selector: 'app-commerce-page', imports: [OrderNoPipe, MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, MemberPageHeader, ProductContent, ProductFacts, OrderShipping, PayNumber, OrderReviews, OrderExchange, BuyAgain, RefundRequestDialog],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {

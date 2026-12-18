@@ -426,10 +426,17 @@ export class SkuCartStore {
     this.pendingMerge.set(false);
     this.message.set('已略過訪客清單');
   }
-  private write(path: string, body: object, merge = false) {
+  /** 再買一次: several SKUs at once; each quantity is the new total for that SKU. Resolves true once saved. */
+  setMany(items: { skuId: string; quantity: number }[]): Promise<boolean> {
+    if (this.orderPending() || this.busy() || !this.enabled() || !this.owner || !items.length) return Promise.resolve(false);
+    this.quote.set(null);
+    return this.write('/cart/merge', { items, expectedRevision: this.revision() });
+  }
+  private write(path: string, body: object, merge = false): Promise<boolean> {
     const owner = this.owner,
       e = this.epoch;
-    if (!owner || !this.revision() || this.unknownRequest()) return;
+    if (!owner || !this.revision() || this.unknownRequest()) return Promise.resolve(false);
+    return new Promise<boolean>((done) => {
     this.busy.set(true);
     this.error.set('');
     this.quote.set(null);
@@ -440,7 +447,7 @@ export class SkuCartStore {
       })
       .subscribe({
         next: (r) => {
-          if (!this.current(owner, e)) return;
+          if (!this.current(owner, e)) { done(false); return; }
           this.busy.set(false);
           try {
             validateCart(r, owner);
@@ -451,13 +458,16 @@ export class SkuCartStore {
               this.pendingMerge.set(false);
             }
             this.message.set(merge ? '已將先前加入的商品併入購物車' : '購物車已更新');
+            done(true);
           } catch {
             this.unknownRequest.set(requestKey);
             this.unknownMerge = merge;
             this.error.set('更新結果無法驗證，請重新讀取');
+            done(false);
           }
         },
         error: (err) => {
+          done(false);
           if (this.current(owner, e)) {
             this.busy.set(false);
             if (err.status === 0 || err.error?.outcome === 'unknown') {
@@ -472,6 +482,7 @@ export class SkuCartStore {
           }
         },
       });
+    });
   }
   lookupUnknown() {
     const key = this.unknownRequest(),

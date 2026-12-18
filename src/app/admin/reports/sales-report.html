@@ -1,0 +1,110 @@
+<section class="sales-report">
+  <header class="page-header">
+    <div>
+      <h1>銷售報表</h1>
+      <p class="lead">計算已付款且未取消的訂單，以付款日（台灣時間）歸入每一天；點數兌換不列入營業額。退款以核准日計算。</p>
+    </div>
+  </header>
+
+  <form class="range" (ngSubmit)="custom()" aria-label="報表期間">
+    <div class="presets" role="group" aria-label="快速選擇期間">
+      @for (p of presets; track p.id) {
+        <button type="button" [class.secondary]="preset() !== p.id" [attr.aria-pressed]="preset() === p.id" (click)="pick(p.id)">{{ p.label }}</button>
+      }
+    </div>
+    <label>起<input name="from" type="date" [(ngModel)]="from" required /></label>
+    <label>迄<input name="to" type="date" [(ngModel)]="to" required /></label>
+    <button type="submit" [disabled]="loading()">查詢</button>
+    <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading()" aria-label="重新整理報表" title="重新整理報表">↻</button>
+  </form>
+
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+
+  @if (data(); as d) {
+    <div class="tiles" [class.dim]="loading()">
+      <div class="tile"><span>營業額</span><strong>NT$ {{ d.totals.revenue | number: '1.0-0' }}</strong></div>
+      <div class="tile"><span>訂單數</span><strong>{{ d.totals.orders | number }}</strong></div>
+      <div class="tile"><span>平均客單價</span><strong>NT$ {{ d.totals.average | number }}</strong></div>
+      <div class="tile"><span>已核准退款</span><strong>NT$ {{ d.totals.refunds | number: '1.0-0' }}</strong><small>{{ d.totals.refundCount }} 筆</small></div>
+      <div class="tile"><span>扣除退款後</span><strong>NT$ {{ d.totals.net | number: '1.0-0' }}</strong></div>
+    </div>
+
+    <section class="panel" aria-labelledby="trend-title" [class.dim]="loading()">
+      <h2 id="trend-title">{{ d.unit === 'month' ? '每月營業額' : '每日營業額' }}</h2>
+      <div class="chart-scroll"><div class="chart" (mouseleave)="hover.set(null)">
+        <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" role="img" tabindex="0" (keydown)="key($event)" (blur)="hover.set(null)"
+          [attr.aria-label]="(d.unit === 'month' ? '每月' : '每日') + '營業額長條圖，可用左右鍵逐一查看；完整數字見下方表格'">
+          @for (t of ticks(); track $index) {
+            <line class="grid" [attr.x1]="L" [attr.x2]="W - 12" [attr.y1]="y(t)" [attr.y2]="y(t)" />
+            <text class="axis" [attr.x]="L - 8" [attr.y]="y(t) + 4" text-anchor="end">{{ money(t) }}</text>
+          }
+          @for (c of columns(); track c.period) {
+            @if (hover() === c.i) { <rect class="band" [attr.x]="c.bandX" [attr.y]="T" [attr.width]="c.band" [attr.height]="H - T - B" /> }
+            @if (c.h > 0) { <path class="col" [attr.d]="path(c)" /> }
+            @if (c.label) { <text class="axis" [attr.x]="c.i === columns().length - 1 ? c.bandX + c.band : c.bandX + c.band / 2" [attr.y]="H - 8" [attr.text-anchor]="c.i === columns().length - 1 ? 'end' : 'middle'">{{ c.label }}</text> }
+            <rect class="hit" [attr.x]="c.bandX" [attr.y]="T" [attr.width]="c.band" [attr.height]="H - T - B" (pointerenter)="hover.set(c.i)" />
+          }
+        </svg>
+        @if (hovered(); as c) {
+          <div class="tip" role="status" [style.left.%]="tipLeft()">
+            <span class="when">{{ long(c.period) }}</span>
+            <strong>NT$ {{ c.revenue | number: '1.0-0' }}</strong>
+            <span>{{ c.orders }} 筆訂單</span>
+          </div>
+        }
+      </div></div>
+      <details class="table-view">
+        <summary>以表格檢視</summary>
+        <table>
+          <thead><tr><th scope="col">{{ d.unit === 'month' ? '月份' : '日期' }}</th><th scope="col">營業額</th><th scope="col">訂單數</th></tr></thead>
+          <tbody>
+            @for (p of d.series; track p.period) {
+              <tr><td>{{ long(p.period) }}</td><td>NT$ {{ p.revenue | number: '1.0-0' }}</td><td>{{ p.orders }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <div class="split" [class.dim]="loading()">
+      <section class="panel" aria-labelledby="methods-title">
+        <h2 id="methods-title">付款方式</h2>
+        @if (d.methods.length) {
+          <ul class="bars">
+            @for (m of d.methods; track m.method) {
+              <li>
+                <span class="name">{{ m.method }}</span>
+                <span class="track"><span class="fill" [style.width.%]="(m.revenue / methodMax()) * 100"></span></span>
+                <span class="value">NT$ {{ m.revenue | number: '1.0-0' }}・{{ share(m.revenue) }}%<small>{{ m.orders }} 筆</small></span>
+              </li>
+            }
+          </ul>
+        } @else { <p class="empty">這段期間沒有已付款的訂單。</p> }
+      </section>
+
+      <section class="panel" aria-labelledby="top-title">
+        <h2 id="top-title">熱銷商品</h2>
+        @if (d.top.length) {
+          <div class="table-scroll"><table class="top">
+            <thead><tr><th scope="col">#</th><th scope="col">商品</th><th scope="col">數量</th><th scope="col">銷售額</th></tr></thead>
+            <tbody>
+              @for (t of d.top; track $index) {
+                <tr>
+                  <td>{{ $index + 1 }}</td>
+                  <td class="product">
+                    @if (t.familyId) { <a [routerLink]="['/products/family', t.familyId]" target="_blank">{{ t.name }}</a> } @else { {{ t.name }} }
+                  </td>
+                  <td>{{ t.quantity | number }}</td>
+                  <td>NT$ {{ t.revenue | number: '1.0-0' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table></div>
+          <p class="note">銷售額為商品原價小計（未扣優惠券與組合折扣）。</p>
+        } @else { <p class="empty">這段期間沒有售出的商品。</p> }
+      </section>
+    </div>
+  } @else if (loading()) {
+    <p role="status">正在載入…</p>
+  }
+</section>

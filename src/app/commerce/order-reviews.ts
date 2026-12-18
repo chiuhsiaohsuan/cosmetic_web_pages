@@ -1,7 +1,8 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { BODY_MAX, BODY_MIN, MyReview, NAME_MAX, ProductReviewsApi, ReviewableItem, charCount } from '../services/product-reviews';
+import { ReviewPhotos } from '../shared/review-photos';
+import { BODY_MAX, BODY_MIN, MyReview, NAME_MAX, PHOTO_MAX, ProductReviewsApi, ReviewableItem, charCount } from '../services/product-reviews';
 import { ReviewStars } from '../shared/review-stars';
 
 interface Draft { familyId: string; reviewId: string | null; version: string | null; rating: number; body: string; displayName: string; }
@@ -14,7 +15,7 @@ interface Draft { familyId: string; reviewId: string | null; version: string | n
  */
 @Component({
   selector: 'app-order-reviews',
-  imports: [FormsModule, ReviewStars, RouterLink],
+  imports: [FormsModule, ReviewStars, RouterLink, ReviewPhotos],
   template: `
     @if (items().length) {
       <section class="order-reviews" aria-labelledby="order-reviews-title">
@@ -44,6 +45,16 @@ interface Draft { familyId: string; reviewId: string | null; version: string | n
                     <app-review-stars [rating]="r.rating" />
                     <span class="by">{{ r.displayName || '匿名' }}</span>
                     @if (r.body) { <p>{{ r.body }}</p> }
+                    <app-review-photos [ids]="r.photos || []" scope="member" [removable]="true" [busy]="photoBusy() === it.familyId"
+                      (remove)="removePhoto(it, $event)" />
+                    @if (r.body && (r.photos?.length || 0) < PHOTO_MAX) {
+                      <label class="add-photo" [class.busy]="photoBusy() === it.familyId">
+                        <input type="file" accept="image/jpeg,image/png,image/webp" [disabled]="!!photoBusy()" (change)="addPhoto(it, $event)" />
+                        {{ photoBusy() === it.familyId ? '上傳中…' : '＋ 加入照片' }}
+                      </label>
+                      <small class="photo-hint">最多 {{ PHOTO_MAX }} 張，每張 5 MB 以內；加入照片後心得會重新審核。</small>
+                    }
+                    @if (photoError() && photoBusy() === null && photoFor() === it.familyId) { <p class="error" role="alert">{{ photoError() }}</p> }
                     @if (r.reason) { <p class="reason">{{ r.status === 'hidden' ? '隱藏原因' : '未通過原因' }}：{{ r.reason }}</p> }
                     @if (r.reply) { <p class="reply"><strong>品牌回覆</strong>{{ r.reply }}</p> }
                   </div>
@@ -88,7 +99,11 @@ interface Draft { familyId: string; reviewId: string | null; version: string | n
 export class OrderReviews {
   orderId = input.required<string>();
   private api = inject(ProductReviewsApi);
-  readonly BODY_MIN = BODY_MIN; readonly BODY_MAX = BODY_MAX; readonly NAME_MAX = NAME_MAX;
+  readonly BODY_MIN = BODY_MIN; readonly BODY_MAX = BODY_MAX; readonly NAME_MAX = NAME_MAX; readonly PHOTO_MAX = PHOTO_MAX;
+  /** 評論照片: the product whose picture is being sent or removed, and the last picture error (shown under that product). */
+  photoBusy = signal<string | null>(null);
+  photoFor = signal<string | null>(null);
+  photoError = signal('');
   items = signal<ReviewableItem[]>([]);
   draft = signal<Draft | null>(null);
   busy = signal(false);
@@ -103,6 +118,33 @@ export class OrderReviews {
         this.api.mine(id).subscribe({ next: (r) => { if (id === this.orderId()) this.items.set(r.items); }, error: () => this.items.set([]) });
       });
     });
+  }
+  addPhoto(it: ReviewableItem, event: Event) {
+    const el = event.target as HTMLInputElement;
+    const file = el.files?.[0];
+    el.value = '';
+    const r = it.review;
+    if (!file || !r || this.photoBusy()) return;
+    this.photoFor.set(it.familyId); this.photoError.set(''); this.notice.set('');
+    if (file.size > 5 * 1024 * 1024) return this.photoError.set('每張照片不得超過 5 MB');
+    this.photoBusy.set(it.familyId);
+    this.api.addPhoto(r.id, r.version, file).subscribe({
+      next: ({ review }) => { this.replace(it.familyId, review); this.photoBusy.set(null); this.notice.set('照片已加入，心得與照片審核通過後會顯示在商品頁。'); },
+      error: (e) => { this.photoBusy.set(null); this.photoError.set(e?.error?.message || '照片暫時無法上傳，請稍後再試'); },
+    });
+  }
+  removePhoto(it: ReviewableItem, photoId: string) {
+    const r = it.review;
+    if (!r || this.photoBusy()) return;
+    this.photoFor.set(it.familyId); this.photoError.set(''); this.notice.set('');
+    this.photoBusy.set(it.familyId);
+    this.api.removePhoto(r.id, photoId, r.version).subscribe({
+      next: ({ review }) => { this.replace(it.familyId, review); this.photoBusy.set(null); },
+      error: (e) => { this.photoBusy.set(null); this.photoError.set(e?.error?.message || '照片暫時無法移除，請稍後再試'); },
+    });
+  }
+  private replace(familyId: string, review: MyReview) {
+    this.items.set(this.items().map((x) => (x.familyId === familyId ? { ...x, review } : x)));
   }
   statusText(r: MyReview) {
     if (!r.body) return '評分已計入';

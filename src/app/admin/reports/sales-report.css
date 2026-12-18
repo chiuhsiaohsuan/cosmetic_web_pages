@@ -1,0 +1,51 @@
+.sales-report { --series-1: #257de0; --text-primary: var(--admin-ink, #31483a); --text-secondary: var(--admin-muted, #687761);
+  --line: var(--admin-border, #e1e7dd); display: grid; gap: 16px; }
+.page-header h1 { margin: 0 0 4px; }
+.lead { margin: 0; color: var(--text-secondary); }
+.range { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-right: 6px; }
+.range label { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); }
+.dim { opacity: .55; transition: opacity .15s; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; text-align: left; }
+.tile span, .tile small { color: var(--text-secondary); font-size: 13px; }
+.tile strong { color: var(--text-primary); font-size: 22px; font-variant-numeric: tabular-nums; }
+.panel { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; min-width: 0; }
+.panel h2 { margin: 0 0 12px; font-size: 16px; color: var(--text-primary); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; outline-offset: 2px; }
+.grid { stroke: var(--line); stroke-width: 1; }
+.axis { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.col { fill: var(--series-1); }
+.band { fill: #f0f4eb; }
+.hit { fill: transparent; cursor: crosshair; }
+.tip { position: absolute; top: 0; transform: translateX(-50%); display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; box-shadow: 0 4px 14px rgb(0 0 0 / .08); color: var(--text-primary); font-size: 13px;
+  pointer-events: none; white-space: nowrap; text-align: left; }
+.tip strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.tip span { color: var(--text-secondary); }
+.table-view { margin-top: 10px; }
+.table-view summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+.table-view table { margin-top: 8px; max-height: 320px; overflow: auto; display: block; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: center; font-variant-numeric: tabular-nums; }
+th { color: var(--text-secondary); font-weight: 600; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.bars li { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 10px; }
+.bars .name { color: var(--text-primary); font-size: 14px; text-align: left; }
+.track { height: 16px; }
+.fill { display: block; height: 16px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--series-1); }
+.value { color: var(--text-primary); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.value small { display: block; color: var(--text-secondary); font-size: 12px; }
+.top td.product { text-align: left; }
+.note, .empty { margin: 8px 0 0; color: var(--text-secondary); font-size: 13px; }
+/* Phones: the chart keeps a readable size and scrolls sideways; table cells other than the name stay on one line. */
+.chart-scroll { overflow-x: auto; }
+.chart { min-width: 560px; }
+.top th, .top td { white-space: nowrap; }
+.top td.product { white-space: normal; min-width: 8em; }
+@media (max-width: 600px) { .bars li { grid-template-columns: 84px 1fr auto; } }
+.split > * { min-width: 0; }
+.table-scroll { overflow-x: auto; }
+@media (max-width: 600px) { .split { grid-template-columns: minmax(0, 1fr); } .top th, .top td { padding: 6px; } }

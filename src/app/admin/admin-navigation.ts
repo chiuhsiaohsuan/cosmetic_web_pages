@@ -45,6 +45,18 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         description: '登錄已完成的退款或拒絕申請',
       },
       {
+        label: '換貨申請',
+        path: '/admin/exchanges',
+        icon: 'orders',
+        description: '核准換貨、通知寄回與寄出新品',
+      },
+      {
+        label: '銷售報表',
+        path: '/admin/sales-report',
+        icon: 'overview',
+        description: '營業額、訂單數、付款方式與熱銷商品',
+      },
+      {
         label: '療程時段與預約',
         path: '/admin/service-schedule',
         icon: 'readiness',
@@ -147,7 +159,7 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
  * ADMIN_GROUPS above). Every page appears in exactly one section; the breadcrumb names this section too.
  */
 export const SIDEBAR_SECTIONS: ReadonlyArray<{ label: string; paths: string[] }> = [
-  { label: '訂單', paths: ['/admin/orders', '/admin/payments', '/admin/refunds'] },
+  { label: '訂單', paths: ['/admin/orders', '/admin/payments', '/admin/refunds', '/admin/exchanges', '/admin/sales-report'] },
   { label: '商品', paths: ['/admin/products', '/admin/reviews', '/admin/product-categories'] },
   { label: '療程預約', paths: ['/admin/service-schedule'] },
   { label: '會員與點數', paths: ['/admin/members', '/admin/points', '/admin/points-mall'] },

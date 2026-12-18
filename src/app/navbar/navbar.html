@@ -213,12 +213,14 @@
         }
 
         @if(!isAdmin()){
+        <app-nav-search />
         <app-notification-bell />
+        <div class="cart-wrap" (mouseenter)="openCart()" (mouseleave)="leaveCart()" (focusin)="cartFocusIn($event)" (focusout)="cartFocusOut($event)" (keydown.escape)="closeCart()">
         <a
             class="cart-link"
             routerLink="/cart"
             aria-label="購物車"
-            (click)="closeMenu()">
+            (click)="closeMenu(); closeCart()">
 
             <svg viewBox="0 0 24 24">
 
@@ -235,6 +237,8 @@
             }
 
         </a>
+        @if (cartOpen() && miniCartReady()) { <app-mini-cart (leave)="closeCart()" (settled)="cartSettled()" /> }
+        </div>
         }
 
     </div>

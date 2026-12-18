@@ -1,3 +1,4 @@
+import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
@@ -14,7 +15,7 @@ describe('commerce task sections', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { getUser: () => ({ id: 1, role }) } },
+        { provide: AuthService, useValue: { getUser: () => ({ id: 1, role }), loginStatus$: of(true) } },
       ],
     });
     const f = TestBed.createComponent(CommercePage);
@@ -125,6 +126,7 @@ describe('commerce task sections', () => {
     await f.whenStable();f.detectChanges();
     // A shipped order asks which of its products the member may review (商品評論, 062).
     h.expectOne((r)=>r.url.endsWith('/member/reviews/order/42')).flush({items:[]});
+    h.expectOne((r)=>r.url.endsWith('/member/exchanges/order/42')).flush({eligible:false,deadline:null,items:[],requests:[]});
     const dialog=f.nativeElement.querySelector('dialog.order-dialog') as HTMLDialogElement;
     expect(dialog.hasAttribute('open')).toBe(true);expect(dialog.classList.contains('inline')).toBe(false);expect(dialog.querySelector('#order-detail')).not.toBeNull();
     const text=f.nativeElement.querySelector('#order-detail').textContent;

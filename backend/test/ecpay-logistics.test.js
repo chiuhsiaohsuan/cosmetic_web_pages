@@ -441,6 +441,16 @@ test('store map for a closed pickup store: the order goes to ECPay as ExtraData 
   assert.match((await post({ ...store, ExtraData: '//evil.test' })).headers.get('location'), /^https:\/\/shop\.example\.test\/checkout\?cvs=/);
 });
 
+test('store map from 會員中心 (常用超商門市): ExtraData m, the reply returns to the member address page', async (t) => {
+  const base = await serve(t);
+  assert.match(await (await fetch(base + '/map?service=FAMIC2C&order=m')).text(), /name="ExtraData" value="m"/);
+  assert.doesNotMatch(await (await fetch(base + '/map?service=FAMIC2C&order=mx')).text(), /ExtraData/);
+  const post = (fields) => fetch(base + '/map-reply', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString() });
+  const store = { MerchantID: '2000933', LogisticsSubType: 'FAMIC2C', CVSStoreID: '006598', CVSStoreName: '全家門市', ExtraData: 'm' };
+  assert.match((await post(store)).headers.get('location'), /^https:\/\/shop\.example\.test\/member\/profile\?section=addresses&cvs=/);
+  assert.equal((await post({ ...store, CVSStoreID: '' })).headers.get('location'), 'https://shop.example.test/member/profile?section=addresses&cvsError=1');
+});
+
 test('notify: answers ECPay in plain text; a failure asks ECPay to send again', async (t) => {
   const seen = [];
   const base = await serve(t, { notify: async (_pool, fields) => { seen.push(fields); if (fields.RtnCode === 'boom') throw Error('db'); return '1|OK'; } });

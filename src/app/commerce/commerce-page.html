@@ -251,6 +251,7 @@
                 <span>單價 NT$ {{ i.price | money }}</span>
               </li> }
             </ul>
+            @if (!admin() && d.order.kind === 'physical' && d.order.payment_method !== 'points') { <app-buy-again [items]="d.items" /> }
             @if (d.payments?.length) {
               <h3 class="detail-title">付款紀錄</h3>
               <ul class="detail-list">
@@ -350,6 +351,9 @@
                 <app-refund-request [detail]="d" [busy]="busy()" [unknown]="unknown()" [error]="error()" [byCard]="paidByCard(d.order)"
                   (submitted)="requestRefund(d, $event)" (invalid)="error.set($event)" (closed)="closeRefund()" />
               }
+            }
+            @if (!admin() && user() && d.order.kind === 'physical' && (d.order.order_status === '已出貨' || d.order.order_status === '已完成')) {
+              <app-order-exchange [orderId]="'' + d.order.order_id" />
             }
             @if (d.order.kind === 'service' && d.order.payment_status === '已付款' && d.order.refund_state !== 'full') {
               @if (cap.lineBookingUrl) { <a [href]="cap.lineBookingUrl" target="_blank" rel="noopener noreferrer">透過官方 LINE 預約，請提供訂單編號</a> }
