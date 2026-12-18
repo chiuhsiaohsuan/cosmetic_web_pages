@@ -128,7 +128,7 @@
         <div class="section-heading"><h2>進行中的療程</h2><button type="button" class="text-button refresh-btn" (click)="load()" [disabled]="busy()||unknown()" aria-label="更新狀態" title="更新狀態">↻</button></div>
         @for(o of activeTreatments();track o.order_id){
           <article class="request-card"><div class="request-top"><h3>{{treatmentName(o)}}</h3><span class="status-badge">{{treatmentState(o)==='available'?'可預約':treatmentState(o)==='pending'?'待確認':treatmentState(o)==='scheduled'?'已預約':treatmentState(o)==='completed'?'已完成':'待客服確認'}}</span></div>
-            <p>購買訂單 #{{o.order_id}} · 已核對收款</p>
+            <p>購買訂單 {{ o | orderNo }} · 已核對收款</p>
             @if(o.starts_at){<p>預約時間：{{o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800'}}（台灣時間）</p>}
             @if(treatmentState(o)==='available'){<button type="button" class="primary-button" (click)="openTreatment(o)" [disabled]="busy()||unknown()">選擇預約時段 →</button>}
             @else if(treatmentState(o)==='pending'||treatmentState(o)==='scheduled'){<button type="button" class="secondary-button" (click)="openTreatment(o)" [disabled]="busy()||unknown()">查看預約進度 →</button>}
@@ -195,7 +195,7 @@
                       [(ngModel)]="orderId"
                       (ngModelChange)="chooseOrder()" /><span class="option-copy"
                       ><strong>{{ o.name }}</strong
-                      ><small>訂單 #{{ o.id }}<span class="paid-label">已付款</span></small></span
+                      ><small>訂單 {{ o | orderNo }}<span class="paid-label">已付款</span></small></span
                     ><span class="radio-mark" aria-hidden="true"></span
                   ></label>
                 }
@@ -311,7 +311,7 @@
           @for (r of filteredRequests(); track r.id) {
             <article class="request-card">
               <div class="request-top">
-                <span class="request-reference">訂單 #{{ r.order_id }}</span
+                <span class="request-reference">訂單 {{ r | orderNo }}</span
                 ><span class="status-badge" [attr.data-status]="r.status">{{
                   statusLabel(r.status)
                 }}</span>

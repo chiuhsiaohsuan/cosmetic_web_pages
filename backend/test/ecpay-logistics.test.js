@@ -160,7 +160,8 @@ function database({ order = {}, logistics = {}, shipment = null, points = null, 
       }
       if (sql.startsWith('UPDATE orders SET receiver_address=?')) { db.order.receiver_address = a[0]; return [{ affectedRows: 1 }]; }
       if (sql.startsWith('INSERT INTO member_notifications')) { db.notices.push({ userId: a[0], kind: a[2], reference: a[4] }); return [{ affectedRows: 1 }]; }
-      if (sql.startsWith('SELECT order_id,status_code FROM order_logistics')) return [db.logistics.logistics_id ? [{ order_id: 41, status_code: db.logistics.status_code }] : []];
+      if (sql.startsWith('SELECT order_id,status_code FROM order_logistics')) return [db.logistics.logistics_id && db.logistics.last_error !== a[1] ? [{ order_id: 41, status_code: db.logistics.status_code }] : []];
+      if (sql.startsWith('UPDATE order_logistics SET last_error=NULL')) { if (db.logistics.last_error !== a[1]) return [{ affectedRows: 0 }]; db.logistics.last_error = null; db.logistics.version++; return [{ affectedRows: 1 }]; }
       if (sql.startsWith('UPDATE order_logistics SET last_error')) {
         if (db.logistics.merchant_trade_no !== a[a.length - 1]) return [{ affectedRows: 0 }];
         db.logistics.last_error = a[0]; if (sql.includes('merchant_trade_no=NULL')) db.logistics.merchant_trade_no = null; db.logistics.version++;
@@ -172,6 +173,7 @@ function database({ order = {}, logistics = {}, shipment = null, points = null, 
       }
       if (sql.startsWith('UPDATE order_logistics SET status_code')) {
         Object.assign(db.logistics, { status_code: a[0], status_message: a[1], status_at: a[2], version: db.logistics.version + 1 });
+        if (sql.includes('last_error=IF(last_error=?,NULL,last_error)') && db.logistics.last_error === a[3]) db.logistics.last_error = null;
         return [{ affectedRows: 1 }];
       }
       if (sql.startsWith('INSERT IGNORE INTO order_logistics_events')) {
@@ -369,8 +371,18 @@ test('refresh: ECPay has no such parcel → refused, the last status kept and no
   const fake = ecpay(() => ({ text: '0|找不到該筆物流訂單' }));
   await assert.rejects(L.refresh(db.pool, 41, { env: ENV, fetchImpl: fake.fetchImpl }), { code: 'LOGISTICS_NOT_FOUND', status: 404 });
   assert.deepEqual([db.logistics.status_code, db.logistics.status_message, db.events.length], [before.status_code, before.status_message, events]);
+  // Marked, shown to the admin, and no longer asked about automatically.
+  assert.equal(db.logistics.last_error, L.NOT_FOUND);
+  const v = L.view(db.logistics, { admin: true });
+  assert.deepEqual([v.notFound, v.lastError], [true, null]);
   const r = await L.refreshStale(db.pool, { env: ENV, fetchImpl: fake.fetchImpl });
-  assert.deepEqual([r.checked, r.changed, r.failed], [0, 0, 1]);
+  assert.deepEqual([r.checked, r.changed, r.failed], [0, 0, 0]);
+  assert.equal(fake.calls.length, 1);
+  // Asked again by hand and found: the mark is cleared and automatic checks resume.
+  const found = ecpay(() => ({ text: new URLSearchParams(E.signed(cfg, { AllPayLogisticsID: '3882489', LogisticsStatus: '2068' })).toString() }));
+  await L.refresh(db.pool, 41, { env: ENV, fetchImpl: found.fetchImpl });
+  assert.equal(db.logistics.last_error, null);
+  assert.equal(L.view(db.logistics, { admin: true }).notFound, false);
 });
 
 test('the label is a signed form for the admin\'s browser', async () => {
@@ -427,6 +439,16 @@ test('store map for a closed pickup store: the order goes to ECPay as ExtraData 
   assert.match((await post({ ...store, ExtraData: 'p27' })).headers.get('location'), /^https:\/\/shop\.example\.test\/member\/points\/mall\/orders\/27\?cvs=/);
   assert.equal((await post({ ...store, CVSStoreID: '', ExtraData: 'p27' })).headers.get('location'), 'https://shop.example.test/member/points/mall/orders/27?cvsError=1');
   assert.match((await post({ ...store, ExtraData: '//evil.test' })).headers.get('location'), /^https:\/\/shop\.example\.test\/checkout\?cvs=/);
+});
+
+test('store map from 會員中心 (常用超商門市): ExtraData m, the reply returns to the member address page', async (t) => {
+  const base = await serve(t);
+  assert.match(await (await fetch(base + '/map?service=FAMIC2C&order=m')).text(), /name="ExtraData" value="m"/);
+  assert.doesNotMatch(await (await fetch(base + '/map?service=FAMIC2C&order=mx')).text(), /ExtraData/);
+  const post = (fields) => fetch(base + '/map-reply', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString() });
+  const store = { MerchantID: '2000933', LogisticsSubType: 'FAMIC2C', CVSStoreID: '006598', CVSStoreName: '全家門市', ExtraData: 'm' };
+  assert.match((await post(store)).headers.get('location'), /^https:\/\/shop\.example\.test\/member\/profile\?section=addresses&cvs=/);
+  assert.equal((await post({ ...store, CVSStoreID: '' })).headers.get('location'), 'https://shop.example.test/member/profile?section=addresses&cvsError=1');
 });
 
 test('notify: answers ECPay in plain text; a failure asks ECPay to send again', async (t) => {

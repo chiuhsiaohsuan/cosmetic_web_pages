@@ -29,6 +29,10 @@ router.get('/cod-collections', s.run((req) => Logistics.codCollections(s.pool, r
 router.post('/cod-collections/reconcile', s.run((req) => Logistics.codReconcile(s.pool, req.body || {})));
 router.post('/logistics/book-batch', s.run((req) => Logistics.bookMany(s.pool, req.body)));
 router.post('/logistics/print-batch', s.run((req) => Logistics.printMany(s.pool, req.body)));
+// 訂單匯出: orders placed in a Taipei date range, one row each, for the admin's CSV / Excel file (read only).
+router.get('/export', s.run((req) => require('../services/order-export').exportOrders(s.pool, req.query)));
+// 銷售報表: paid, not cancelled orders in a Taipei date range — totals, each day / month, payment methods, best sellers.
+router.get('/sales-report', s.run((req) => require('../services/sales-report').report(s.pool, req.query)));
 router.get(
   '/',
   s.run(async (req) => {
@@ -56,7 +60,7 @@ router.get(
     if (!Object.hasOwn(types, type)) s.fail('無效訂單類型');
     let where = filters[scope] + types[type];
     const args = type === 'cod_returned' ? [require('../services/payment-settings').COD_RETURN_REASON] : [];
-    if(req.query.order_id){where+=' AND id=?';args.push(require('../services/admin-id-filter').adminId(req.query.order_id));}
+    if(req.query.order_id){const no=require('../services/admin-id-filter').orderNoPrefix(req.query.order_id);if(no){where+=' AND order_no LIKE ?';args.push(no+'%');}else{where+=' AND id=?';args.push(require('../services/admin-id-filter').adminId(req.query.order_id));}}
     // Delivery counts follow every filter except the delivery one, so the chips show what each choice would list.
     const baseWhere = where, baseArgs = [...args];
     const delivery = req.query.delivery;

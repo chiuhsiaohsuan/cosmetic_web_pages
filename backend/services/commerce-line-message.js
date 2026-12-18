@@ -17,12 +17,15 @@ const money = (n) => 'NT$ ' + Math.round(Number(n) || 0).toLocaleString('en-US')
 async function orderFacts(c, orderId) {
   const [[o]] = await c.query('SELECT id,total_amount,payment_method FROM orders WHERE id=?', [orderId]);
   if (!o) return null;
+  o.ref = await require('./order-numbers').refOf(c, orderId); // 訂單編號 (#id before 071)
   const [items] = await c.query('SELECT product_name_snapshot AS name,sku_label_snapshot AS label,quantity FROM order_items WHERE order_id=? ORDER BY id', [orderId]);
   const [[terms]] = await c.query("SELECT kind,DATE_FORMAT(payment_due_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS payment_due_at FROM commerce_order_terms WHERE order_id=?", [orderId]);
   const [[ship]] = await c.query('SELECT carrier_name,tracking_number FROM shipments WHERE order_id=? ORDER BY id DESC LIMIT 1', [orderId]);
   let logistics = null;
   try { [[logistics]] = await c.query('SELECT subtype,store_name,store_address FROM order_logistics WHERE order_id=?', [orderId]); } catch { /* before schema 061 */ }
-  return { order: o, items, terms, ship, logistics };
+  let group = null;
+  try { [[group]] = await c.query('SELECT group_id FROM order_payment_groups WHERE order_id=?', [orderId]); } catch { /* before schema 052 */ }
+  return { order: o, items, terms, ship, logistics, group: group || null };
 }
 function goodsLine(items) {
   const named = items.filter((i) => i.name);
@@ -49,7 +52,7 @@ async function lineMessage(c, event, payload) {
   switch (event.kind) {
     case 'order_created': {
       const f = orderId && await orderFacts(c, orderId); if (!f) return null;
-      const lines = ['【訂單成立】', '感謝您的訂購！', '訂單編號：#' + orderId];
+      const lines = ['【訂單成立】', '感謝您的訂購！', '訂單編號：' + f.order.ref];
       const goods = goodsLine(f.items); if (goods) lines.push(goods);
       if (f.order.payment_method === 'cash_on_delivery') {
         lines.push('取件時付款：' + money(f.order.total_amount), '', '付款方式為超商取貨付款：包裹送達門市後會以簡訊通知您，請於取件時在門市付款。');
@@ -60,10 +63,19 @@ async function lineMessage(c, event, payload) {
       lines.push('', '請於期限內完成匯款，匯款後至訂單頁回報匯款資訊，我們核對入帳後會再通知您。');
       return { lines, path: orderPath, linkLabel: '查看訂單與匯款資訊' };
     }
+    case 'payment_due_soon': {
+      const f = orderId && await orderFacts(c, orderId); if (!f) return null;
+      const due = f.terms?.payment_due_at ? taipei(P.fromSql(f.terms.payment_due_at)) : '';
+      const lines = ['【匯款期限提醒】', `訂單 ${f.order.ref} 尚未完成付款${due ? '，匯款期限為 ' + due : ''}。`];
+      if (f.group) lines.push('此訂單與其他訂單合併匯款，請依訂單頁顯示的合計金額匯款。');
+      else lines.push('應付金額：' + money(f.order.total_amount));
+      lines.push('', '請於期限前完成匯款並至訂單頁回報匯款資訊，逾期訂單將自動取消。');
+      return { lines, path: orderPath, linkLabel: '查看訂單與匯款資訊' };
+    }
     case 'payment_confirmed': {
       const f = orderId && await orderFacts(c, orderId); if (!f) return null;
-      if (f.order.payment_method === 'cash_on_delivery') return { lines: ['【已確認收款】', `訂單 #${orderId} 已於門市取件並付款 ${money(f.order.total_amount)}，謝謝您！`], path: orderPath, linkLabel: '查看訂單' };
-      const lines = ['【已確認收款】', `訂單 #${orderId} 的款項 ${money(f.order.total_amount)} 已確認入帳，謝謝您！`];
+      if (f.order.payment_method === 'cash_on_delivery') return { lines: ['【已確認收款】', `訂單 ${f.order.ref} 已於門市取件並付款 ${money(f.order.total_amount)}，謝謝您！`], path: orderPath, linkLabel: '查看訂單' };
+      const lines = ['【已確認收款】', `訂單 ${f.order.ref} 的款項 ${money(f.order.total_amount)} 已確認入帳，謝謝您！`];
       lines.push(f.terms?.kind === 'service' ? '療程預約進度可至會員中心查看。' : '我們將盡快為您安排出貨，出貨時會再通知您。');
       return { lines, path: orderPath, linkLabel: '查看訂單' };
     }
@@ -71,7 +83,7 @@ async function lineMessage(c, event, payload) {
     case 'redemption_dispatched': {
       const f = orderId && await orderFacts(c, orderId); if (!f) return null;
       const redemption = event.kind === 'redemption_dispatched';
-      const lines = [redemption ? '【兌換商品已出貨】' : '【訂單已出貨】', (redemption ? `兌換單 #${orderId}` : `訂單 #${orderId}`) + ' 已交寄。', ...parcelLines(f)];
+      const lines = [redemption ? '【兌換商品已出貨】' : '【訂單已出貨】', (redemption ? `兌換單 ${f.order.ref}` : `訂單 ${f.order.ref}`) + ' 已交寄。', ...parcelLines(f)];
       if (f.logistics?.store_name) lines.push('', '包裹送達門市後，物流業者會以簡訊通知您取件。');
       return { lines, path: redemption ? redemptionPath : orderPath, linkLabel: '查看配送進度' };
     }
@@ -80,7 +92,7 @@ async function lineMessage(c, event, payload) {
       const f = orderId && await orderFacts(c, orderId); if (!f) return null;
       const redemption = event.kind === 'redemption_store_closed';
       const store = f.logistics?.store_name ? `原取件門市「${f.logistics.store_name}」` : '原取件門市';
-      return { lines: ['【請重新選擇取件門市】', `${redemption ? '兌換單' : '訂單'} #${orderId} 的${store}已暫停營業或關轉，包裹無法送達。`,
+      return { lines: ['【請重新選擇取件門市】', `${redemption ? '兌換單' : '訂單'} ${f.order.ref} 的${store}已暫停營業或關轉，包裹無法送達。`,
         '請點下方連結重新選擇取件門市，我們會改送到新門市。'], path: redemption ? redemptionPath : orderPath, linkLabel: '重新選擇門市' };
     }
     case 'appointment_reminder': {

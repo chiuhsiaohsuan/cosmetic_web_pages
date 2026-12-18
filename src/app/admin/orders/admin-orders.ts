@@ -15,14 +15,16 @@ import { AdminLogisticsPanel } from './admin-logistics-panel';
 import { logisticsStageLabel } from './logistics-stage';
 import { AdminLogisticsBatch } from './admin-logistics-batch';
 import { AdminCodReport } from './admin-cod-report';
+import { AdminOrderExport } from './admin-order-export';
 
 /** Order types the list accepts from ?type= (the 訂單類型 select). */
 const ORDER_TYPES = ['cash', 'points_redemption', 'cod', 'cod_awaiting', 'cod_returned'];
 import { AFTER_DISPATCH_STATUSES, CARRIERS, CarrierPreset, carrierForDelivery } from './carriers';
 
+import { OrderNoPipe, orderRef } from '../../shared/order-no';
 @Component({
   selector: 'app-admin-orders',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, AdminLogisticsPanel, AdminLogisticsBatch, AdminCodReport],
+  imports: [OrderNoPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, AdminLogisticsPanel, AdminLogisticsBatch, AdminCodReport, AdminOrderExport],
   templateUrl: './admin-orders.html',
   styleUrl: './admin-orders.css',
 })
@@ -498,8 +500,8 @@ export class AdminOrders implements OnDestroy {
     }
     if (!this.canConfirmPayment(order)) return;
     if (!(await this.dialog.confirm(order.payment_method === 'cash_on_delivery'
-      ? `確認訂單 #${order.id} 已依物流收現 / 結算紀錄收到 ${order.total_amount} 元？`
-      : `確認訂單 #${order.id} 已核對銀行入帳 ${order.total_amount} 元？`, { title: '確認收款', okText: '確認收款' }))) return;
+      ? `確認訂單 ${orderRef(order)} 已依物流收現 / 結算紀錄收到 ${order.total_amount} 元？`
+      : `確認訂單 ${orderRef(order)} 已核對銀行入帳 ${order.total_amount} 元？`, { title: '確認收款', okText: '確認收款' }))) return;
     if (this.saving() || order.payment_status === status) return;
 
     this.saving.set(true);
@@ -595,6 +597,7 @@ export class AdminOrders implements OnDestroy {
   /** 綠界批次出貨 panel (several orders booked / printed at once). */
   batchOpen = signal(false);
   codOpen = signal(false);
+  exportOpen = signal(false);
   reloadAfterBatch() { if (this.selectedOrder()) this.reloadSelected(); else this.loadOrders(); }
   /** 綠界物流 changed the order (booked, status refreshed): read it again and refresh the list. */
   reloadSelected() {

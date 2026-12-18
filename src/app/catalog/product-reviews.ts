@@ -1,10 +1,10 @@
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
-import { DatePipe, DOCUMENT } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { ProductLd } from './product-ld';
 import { RouterLink } from '@angular/router';
 import { ProductReviewsApi, PublicReview, ReviewSummary } from '../services/product-reviews';
 import { ReviewStars } from '../shared/review-stars';
-
-const LD_ID = 'product-review-ld';
+import { ReviewPhotos } from '../shared/review-photos';
 
 /**
  * 商品頁 › 顧客評論 (schema 062): the score of every review's stars (sent stars count at once) and the written reviews
@@ -13,7 +13,7 @@ const LD_ID = 'product-review-ld';
  */
 @Component({
   selector: 'app-product-reviews',
-  imports: [ReviewStars, DatePipe, RouterLink],
+  imports: [ReviewStars, DatePipe, RouterLink, ReviewPhotos],
   template: `
     @if (summary(); as s) {
       @if (s.count) {
@@ -51,6 +51,7 @@ const LD_ID = 'product-review-ld';
                   <time [attr.datetime]="r.createdAt">{{ r.createdAt | date: 'yyyy/MM/dd' : 'Asia/Taipei' }}</time>
                 </div>
                 <p class="body">{{ r.body }}</p>
+                <app-review-photos [ids]="r.photos || []" />
                 @if (r.reply) { <div class="reply"><strong>品牌回覆</strong><p>{{ r.reply }}</p></div> }
               </li>
             }
@@ -74,7 +75,7 @@ export class ProductReviews {
   familyId = input.required<string>();
   name = input('');
   private api = inject(ProductReviewsApi);
-  private doc = inject(DOCUMENT);
+  private ld = inject(ProductLd);
   summary = signal<ReviewSummary | null>(null);
   items = signal<PublicReview[]>([]);
   sort = signal('new');
@@ -84,9 +85,9 @@ export class ProductReviews {
   constructor() {
     effect(() => {
       const id = this.familyId();
-      untracked(() => { this.sort.set('new'); this.load(id, 1, false); });
+      untracked(() => { this.ld.setRating('', null); this.sort.set('new'); this.load(id, 1, false); });
     });
-    inject(DestroyRef).onDestroy(() => this.doc.getElementById(LD_ID)?.remove());
+    inject(DestroyRef).onDestroy(() => this.ld.setRating('', null));
   }
   resort(sort: string) { this.sort.set(sort); this.load(this.familyId(), 1, false); }
   more() { this.load(this.familyId(), this.page() + 1, true); }
@@ -105,15 +106,6 @@ export class ProductReviews {
       error: () => { this.loading.set(false); if (!append) this.summary.set(null); },
     });
   }
-  private structuredData(s: ReviewSummary) {
-    this.doc.getElementById(LD_ID)?.remove();
-    if (!s.count || s.average == null || !this.name()) return;
-    const el = this.doc.createElement('script');
-    el.type = 'application/ld+json';
-    el.id = LD_ID;
-    el.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: this.name(),
-      aggregateRating: { '@type': 'AggregateRating', ratingValue: s.average, reviewCount: s.count, bestRating: 5, worstRating: 1 } })
-      .replace(/</g, '\\u003c');
-    this.doc.head.appendChild(el);
-  }
+  private structuredData(s: ReviewSummary) { this.ld.setRating(this.name(), s.count && s.average != null ? { average: s.average, count: s.count } : null); }
+
 }

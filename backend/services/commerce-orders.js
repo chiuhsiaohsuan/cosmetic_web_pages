@@ -190,7 +190,7 @@ async function cancel(c,actor,id,body,key,now=new Date()){
  // One request key per order of the group, derived from the member's key (a retry replays every one of them).
  const results=[];
  for(const x of cash)results.push(await cancelOne(c,actor,x,body,x===id?key:String(key).slice(0,80)+'-g'+x,now));
- return {...results[cash.indexOf(id)],groupId:group.groupId,cancelledOrderIds:cash,mallCancels:group.parts.filter(p=>p.kind==='points_shipping').map(p=>p.orderId)};
+ return {...results[cash.indexOf(id)],groupId:group.groupId,cancelledOrderIds:cash,mallCancels:group.parts.filter(p=>p.kind==='points_shipping').map(p=>p.orderId),mallOrderIds:group.parts.filter(p=>p.kind==='points_shipping').map(p=>p.orderId)};
 }
 async function cancelOne(c,actor,id,body,key,now){
  const {order,terms}=await S.locked(c,id,actor);

@@ -27,7 +27,7 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.get('/orders',work(async(c,req)=>{
   // Admin 付款核對 search (?orderId=): that order and the rest of its 合併付款 group, however old.
   const admin=req.user.role==='admin';let search=null;
-  if(admin&&req.query.orderId!==undefined){const id=V.id(String(req.query.orderId),'sku');search=[id,...((await Groups.forOrders(c,[id])).get(id)?.orderIds||[])];}
+  if(admin&&req.query.orderId!==undefined){const no=String(req.query.orderId).trim().toUpperCase();let id;if(/^[0-9]{6}[2-9A-HJKMNP-Z]{6}$/.test(no)){const [[r]]=await c.query('SELECT CAST(id AS CHAR) AS id FROM orders WHERE order_no=?',[no]);if(!r)return {items:[]};id=r.id;}else id=V.id(String(req.query.orderId),'sku');search=[id,...((await Groups.forOrders(c,[id])).get(id)?.orderIds||[])];}
   const [rows]=await c.query('SELECT o.id,o.order_status,o.payment_status,o.payment_method,o.total_amount,o.receiver_name,t.*,CAST(a.id AS CHAR) AS appointment_id,CAST(a.version AS CHAR) AS appointment_version,a.status AS appointment_status'+S.dateColumns('t',['created_at','payment_due_at','reported_at','bank_received_at','completed_at'])+S.dateColumns('a',['starts_at','ends_at'])+' FROM commerce_order_terms t JOIN orders o ON o.id=t.order_id LEFT JOIN service_appointments a ON a.order_id=o.id'+(admin?(search?' WHERE o.id IN (?)':''):' WHERE o.user_id=?')+' ORDER BY o.id DESC LIMIT 100',admin?(search?[search]:[]):[req.user.id]);
   const groups=await Groups.forOrders(c,rows.map(r=>String(r.order_id??r.id)));
   // 綠界金流 (066): how the order is being paid online (paid, or a number waiting to be paid), for the 付款方式 column.

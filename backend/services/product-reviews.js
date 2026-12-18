@@ -12,6 +12,9 @@ const ID = /^[1-9]\d{0,18}$/;
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 const chars = (s) => Array.from(s).length;
 const PAGE = 10;
+/** 評論照片 (schema 074): at most this many pictures under one written review. */
+const MAX_PHOTOS = 3;
+const photosMissing = (e) => e && e.code === 'ER_NO_SUCH_TABLE' && /product_review_photos/.test(e.message || '');
 /** The only reasons a written review is sent back or hidden (評論刊登規範); the member sees the label. */
 const REASONS = Object.freeze({
   medical: '含醫療效能或療效用語',
@@ -68,8 +71,24 @@ const ELIGIBLE = `SELECT CAST(oi.family_id_snapshot AS CHAR) AS family_id, MIN(o
  WHERE o.id=? AND o.user_id=? AND o.shipped_at IS NOT NULL AND o.order_status<>'已取消' AND o.payment_method<>'points'
  AND f.product_kind='fixed_physical'`;
 
-function memberView(r) {
+/** Picture ids of each review (oldest first); before 074 there are none. */
+async function photosOf(pool, ids) {
+  const out = new Map();
+  if (!ids.length) return out;
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, review_id FROM product_review_photos WHERE review_id IN (${ids.map(() => '?').join(',')}) ORDER BY review_id, id`, ids);
+    for (const r of rows) {
+      const k = String(r.review_id);
+      if (!out.has(k)) out.set(k, []);
+      out.get(k).push(String(r.id));
+    }
+  } catch (e) { if (!photosMissing(e)) throw e; }
+  return out;
+}
+function memberView(r, photos = []) {
   return {
+    photos,
     id: String(r.id), rating: Number(r.rating), body: r.body, displayName: r.display_name, status: r.status,
     reason: reasonText(r), reply: r.reply, createdAt: iso(r.created_at), version: String(r.version),
   };
@@ -84,7 +103,9 @@ async function mine(pool, userId, orderId) {
   if (!items.length) return { items: [] };
   const [rows] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE order_id=? AND user_id=?`, [o, userId]);
   const by = new Map(rows.map((r) => [String(r.family_id), r]));
-  return { items: items.map((x) => ({ familyId: x.family_id, name: x.name, review: by.has(x.family_id) ? memberView(by.get(x.family_id)) : null })) };
+  const photos = await photosOf(pool, rows.map((r) => String(r.id)));
+  const view = (r) => memberView(r, photos.get(String(r.id)) || []);
+  return { items: items.map((x) => ({ familyId: x.family_id, name: x.name, review: by.has(x.family_id) ? view(by.get(x.family_id)) : null })) };
 }
 
 async function submit(pool, user, body = {}) {
@@ -114,6 +135,8 @@ async function edit(pool, userId, reviewId, body = {}) {
   const rid = id(reviewId), ver = version(body.version), v = input(body);
   const [[old]] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE id=? AND user_id=?`, [rid, userId]);
   if (!old) fail(404, 'REVIEW_NOT_FOUND', '找不到這則評論');
+  const photos = (await photosOf(pool, [rid])).get(rid) || [];
+  if (!v.body && photos.length) invalid('有照片的評論需保留使用心得，或先移除照片');
   const sameText = (old.body ?? null) === v.body;
   let set;
   if (sameText) set = { status: old.status, reviewed: 'reviewed_at', reasonCode: old.reason_code, reasonNote: old.reason_note };
@@ -124,7 +147,77 @@ async function edit(pool, userId, reviewId, body = {}) {
     [v.rating, v.body, v.displayName, set.status, set.reasonCode, set.reasonNote, rid, userId, ver]);
   if (!r.affectedRows) fail(409, 'REVIEW_VERSION', '評論已有變更，請重新整理後再試');
   const [[row]] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE id=? AND user_id=?`, [rid, userId]);
-  return { review: memberView(row) };
+  return { review: memberView(row, photos) };
+}
+
+/**
+ * 評論照片: a member adds a picture (already saved by the uploader as storedPath) to a written review of their own.
+ * The picture has not been checked yet, so the review goes back to 待審核 (its stars still count).
+ */
+async function addPhoto(pool, userId, reviewId, body = {}, storedPath) {
+  const rid = id(reviewId), ver = version(body.version);
+  if (!storedPath) invalid('請選擇照片');
+  const c = await pool.getConnection();
+  try {
+    await c.beginTransaction();
+    const [[old]] = await c.query(`SELECT ${COLS} FROM product_reviews WHERE id=? AND user_id=? FOR UPDATE`, [rid, userId]);
+    if (!old) fail(404, 'REVIEW_NOT_FOUND', '找不到這則評論');
+    if (String(old.version) !== ver) fail(409, 'REVIEW_VERSION', '評論已有變更，請重新整理後再試');
+    if (!old.body) invalid('請先寫下使用心得，再加入照片');
+    const [[n]] = await c.query('SELECT COUNT(*) AS n FROM product_review_photos WHERE review_id=?', [rid]);
+    if (Number(n.n) >= MAX_PHOTOS) invalid(`每則評論最多 ${MAX_PHOTOS} 張照片`);
+    await c.query('INSERT INTO product_review_photos(review_id,stored_path,created_at) VALUES(?,?,UTC_TIMESTAMP(3))', [rid, storedPath]);
+    await c.query(
+      `UPDATE product_reviews SET status='pending',reason_code=NULL,reason_note=NULL,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=?`, [rid]);
+    const [[row]] = await c.query(`SELECT ${COLS} FROM product_reviews WHERE id=?`, [rid]);
+    const photos = (await photosOf(c, [rid])).get(rid) || [];
+    await c.commit();
+    return { review: memberView(row, photos) };
+  } catch (e) {
+    await c.rollback().catch(() => {});
+    if (photosMissing(e)) fail(503, 'REVIEW_PHOTOS_UNAVAILABLE', '資料庫尚未套用 074（評論照片）');
+    throw e;
+  } finally { c.release(); }
+}
+
+/** The member takes a picture off their review; the rest of the review keeps its status. Returns the file to delete. */
+async function removePhoto(pool, userId, reviewId, photoId, body = {}) {
+  const rid = id(reviewId), pid = id(photoId, '照片'), ver = version(body.version);
+  const c = await pool.getConnection();
+  try {
+    await c.beginTransaction();
+    const [[old]] = await c.query('SELECT id,version FROM product_reviews WHERE id=? AND user_id=? FOR UPDATE', [rid, userId]);
+    if (!old) fail(404, 'REVIEW_NOT_FOUND', '找不到這則評論');
+    if (String(old.version) !== ver) fail(409, 'REVIEW_VERSION', '評論已有變更，請重新整理後再試');
+    const [[photo]] = await c.query('SELECT stored_path FROM product_review_photos WHERE id=? AND review_id=?', [pid, rid]);
+    if (!photo) fail(404, 'REVIEW_PHOTO_NOT_FOUND', '找不到這張照片');
+    await c.query('DELETE FROM product_review_photos WHERE id=?', [pid]);
+    await c.query('UPDATE product_reviews SET version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=?', [rid]);
+    const [[row]] = await c.query(`SELECT ${COLS} FROM product_reviews WHERE id=?`, [rid]);
+    const photos = (await photosOf(c, [rid])).get(rid) || [];
+    await c.commit();
+    return { review: memberView(row, photos), oldImages: [photo.stored_path] };
+  } catch (e) {
+    await c.rollback().catch(() => {});
+    if (photosMissing(e)) fail(503, 'REVIEW_PHOTOS_UNAVAILABLE', '資料庫尚未套用 074（評論照片）');
+    throw e;
+  } finally { c.release(); }
+}
+
+/**
+ * The stored file of a picture, for whoever may see it: anyone once the review is approved, its writer, or 後台.
+ * Returns { path, approved } or null.
+ */
+async function photoFile(pool, photoId, { userId = null, admin = false } = {}) {
+  const pid = id(photoId, '照片');
+  try {
+    const [[r]] = await pool.query(
+      `SELECT p.stored_path, r.status, r.user_id FROM product_review_photos p JOIN product_reviews r ON r.id=p.review_id WHERE p.id=?`, [pid]);
+    if (!r) return null;
+    const approved = r.status === 'approved';
+    if (approved || admin || (userId != null && Number(r.user_id) === Number(userId))) return { path: r.stored_path, approved };
+    return null;
+  } catch (e) { if (photosMissing(e)) return null; throw e; }
 }
 
 const SORTS = { new: 'created_at DESC, id DESC', high: 'rating DESC, created_at DESC, id DESC', low: 'rating ASC, created_at DESC, id DESC' };
@@ -145,11 +238,12 @@ async function publicList(pool, familyId, { sort = 'new', page = 1 } = {}) {
   const [rows] = texts ? await pool.query(
     `SELECT id,rating,body,display_name,reply,${utc('replied_at')},${utc('created_at')} FROM product_reviews
      WHERE family_id=? AND status='approved' AND body IS NOT NULL ORDER BY ${order} LIMIT ? OFFSET ?`, [fid, PAGE, (p - 1) * PAGE]) : [[]];
+  const photos = await photosOf(pool, rows.map((r) => String(r.id)));
   return {
     summary: { count, average, stars, texts },
     page: p, pages: Math.max(1, Math.ceil(texts / PAGE)),
     items: rows.map((r) => ({ id: String(r.id), rating: Number(r.rating), body: r.body, name: r.display_name || '匿名', verified: true,
-      createdAt: iso(r.created_at), reply: r.reply, repliedAt: iso(r.replied_at) })),
+      createdAt: iso(r.created_at), reply: r.reply, repliedAt: iso(r.replied_at), photos: photos.get(String(r.id)) || [] })),
   };
 }
 
@@ -177,12 +271,14 @@ async function adminList(pool, { status = 'pending', page = 1 } = {}) {
     [status, size, (p - 1) * size]);
   const total = Object.fromEntries(STATUSES.map((s) => [s, 0]));
   for (const c of counts) total[c.status] = Number(c.n);
+  const photos = await photosOf(pool, rows.map((r) => String(r.id)));
   return {
     counts: total, page: p, pages: Math.max(1, Math.ceil(total[status] / size)),
     items: rows.map((r) => ({
       id: String(r.id), familyId: String(r.family_id), productName: r.product_name, slug: r.slug, orderId: String(r.order_id),
       rating: Number(r.rating), body: r.body, displayName: r.display_name, status: r.status, reasonCode: r.reason_code,
       reasonNote: r.reason_note, reply: r.reply, createdAt: iso(r.created_at), reviewedAt: iso(r.reviewed_at), version: String(r.version),
+      photos: photos.get(String(r.id)) || [],
     })),
   };
 }
@@ -230,4 +326,4 @@ async function reply(pool, reviewId, body = {}) {
   return { id: rid, reply: row.reply, version: String(row.version) };
 }
 
-module.exports = { REASONS, input, mine, submit, edit, publicList, summaries, adminList, decide, reply };
+module.exports = { REASONS, MAX_PHOTOS, input, addPhoto, removePhoto, photoFile, mine, submit, edit, publicList, summaries, adminList, decide, reply };

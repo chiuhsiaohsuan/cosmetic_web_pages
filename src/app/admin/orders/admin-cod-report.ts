@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { AdminOrderService, CodCheck, CodCheckItem, CodCollection } from '../../services/admin-order';
 import { csvCell, downloadText } from '../products/inventory-export';
 
+import { OrderNoPipe, orderRef } from '../../shared/order-no';
 /** YYYY-MM-DD in Taipei. */
 export function taipeiDate(at = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
@@ -19,7 +20,7 @@ export function codCsv(r: CodCollection): string {
     return `${p['year']}/${p['month']}/${p['day']} ${p['hour']}:${p['minute']}`;
   };
   const lines = [['取件時間', '訂單編號', '收件人', '物流', '門市', '託運單號', '綠界物流編號', '代收金額'].map(csvCell).join(',')];
-  for (const i of r.items) lines.push([time(i.collectedAt), i.orderId, i.receiverName, i.carrier, i.storeName, i.trackingNumber, i.logisticsId, i.amount].map(csvCell).join(','));
+  for (const i of r.items) lines.push([time(i.collectedAt), orderRef(i), i.receiverName, i.carrier, i.storeName, i.trackingNumber, i.logisticsId, i.amount].map(csvCell).join(','));
   lines.push(['合計', `${r.count} 筆`, '', '', '', '', '', r.total].map(csvCell).join(','));
   return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
@@ -30,7 +31,7 @@ export function codCsv(r: CodCollection): string {
  */
 @Component({
   selector: 'app-admin-cod-report',
-  imports: [FormsModule, DecimalPipe, DatePipe],
+  imports: [OrderNoPipe, FormsModule, DecimalPipe, DatePipe],
   template: `
     <section class="cod-report" aria-label="代收對帳">
       <header class="report-head">
@@ -58,7 +59,7 @@ export function codCsv(r: CodCollection): string {
                 @for (i of r.items; track i.orderId) {
                   <tr>
                     <td>{{ i.collectedAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</td>
-                    <td>#{{ i.orderId }}</td>
+                    <td>{{ i | orderNo }}</td>
                     <td>{{ i.receiverName }}</td>
                     <td>{{ i.carrier }}@if (i.storeName) {<small>{{ i.storeName }}</small>}</td>
                     <td>{{ i.trackingNumber || '—' }}@if (i.logisticsId) {<small>綠界 {{ i.logisticsId }}</small>}</td>

@@ -23,3 +23,4 @@
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .inline-box select { padding: 6px 8px; border: 1px solid #d6ddd1; border-radius: 8px; font: inherit; background: #fff; }
 .lead a { color: inherit; }
+.review-table td.no { white-space: nowrap; }

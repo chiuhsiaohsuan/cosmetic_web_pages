@@ -6,6 +6,8 @@ import {
   inject,
   ElementRef,
   DestroyRef,
+  computed,
+  viewChild,
 } from '@angular/core';
 import { RouterLink, Router, NavigationEnd } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -18,11 +20,13 @@ import { SkuCartStore } from '../catalog/sku-cart';
 import { NotificationBell, NotificationStore } from '../member/notifications';
 import { COMMERCE_RELEASE_UI } from '../commerce/commerce-features';
 import { CatalogApi } from '../catalog/catalog-api';
+import { MiniCart } from './mini-cart';
+import { NavSearch } from './nav-search';
 
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [RouterLink,NotificationBell],
+  imports: [RouterLink,NotificationBell,MiniCart,NavSearch],
   templateUrl: './navbar.html',
   styleUrl: './navbar.css',
 })
@@ -62,6 +66,19 @@ export class Navbar implements OnInit {
   private router = inject(Router);
   private skuCart = inject(SkuCartStore);
   cartCount = this.skuCart.count;
+  /** 迷你購物車 under the cart icon: desktop pointer only (a tap still goes straight to the cart page). */
+  cartOpen = signal(false);
+  miniCartReady = computed(() => this.skuCart.capabilityReady() && this.skuCart.enabled());
+  private readonly miniCart = viewChild(MiniCart);
+  private canHover() { return window.innerWidth > 1024 && window.matchMedia('(hover:hover)').matches; }
+  openCart() { if (this.canHover()) this.cartOpen.set(true); }
+  /** Opened from the keyboard too (Tab onto the cart icon), not by the focus a click leaves behind. */
+  cartFocusIn(event: FocusEvent) { if ((event.target as HTMLElement).matches?.(':focus-visible')) this.openCart(); }
+  leaveCart() { if (!this.miniCart()?.isConfirming()) this.cartOpen.set(false); }
+  /** After the 移除 confirmation: stay open only while the pointer is still over the cart. */
+  cartSettled() { if (!this.host.nativeElement.querySelector('.cart-wrap')?.matches(':hover')) this.cartOpen.set(false); }
+  cartFocusOut(event: FocusEvent) { if (!this.miniCart()?.isConfirming() && !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) this.cartOpen.set(false); }
+  closeCart() { if (!this.miniCart()?.isConfirming()) this.cartOpen.set(false); }
   /** 漢堡選單 */
   isMenuOpen = signal(false);
 

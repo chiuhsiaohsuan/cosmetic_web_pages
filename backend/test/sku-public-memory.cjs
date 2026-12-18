@@ -408,6 +408,11 @@ function fixture() {
     // 優惠券 (063): no coupon is set up in these fixtures, so the worker gives none.
     if (sql.includes("FROM coupons c WHERE c.kind='member' AND c.auto_issue=?")) return [[]];
     if (sql.includes('FROM member_coupons m JOIN coupons c ON c.id=m.coupon_id')) return [[]];
+    // 到貨通知 (072): nobody waits for a restock in these fixtures.
+    if (sql.includes('FROM restock_requests r JOIN products p')) return [[]];
+    // 購物車遺留提醒 (074): no carts waiting in these fixtures.
+    if (sql.includes('FROM cart_item ci JOIN users u')) return [[]];
+    if (sql.startsWith('SELECT user_id AS userId, cart_signature')) return [[]];
     throw Error('Unmocked public SQL: ' + sql);
   };
   return {

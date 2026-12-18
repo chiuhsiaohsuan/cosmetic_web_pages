@@ -23,6 +23,7 @@ export interface EcpayPayment {
   settled?: { note: string; at: string | null } | null;
   /** The order (or the first order of the 合併付款 group) it was paid for: in the unapplied list. */
   orderId?: string;
+  orderNo?: string | null;
 }
 /** The admin's word for a payment's state. */
 export function onlineStateLabel(p: EcpayPayment): string {

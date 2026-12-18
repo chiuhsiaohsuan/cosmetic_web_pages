@@ -981,3 +981,19 @@
 .submenu a.nav-group-title{font-weight:600;color:#304e3b;background:#f0f3ed;border-top:1px solid #e1e7dd;margin-top:6px}.submenu .nav-group-title span{float:right}
 
 .business-links{display:flex!important;width:350px;max-width:calc(100vw - 32px);padding:8px;top:100%;margin:0;overflow:auto}.business-links a{padding:16px!important;border-radius:6px}.business-links strong{display:block;font-size:15px;font-weight:500}.business-links small{display:block;font-size:12px;line-height:1.7;color:#6a7668;margin-top:5px;letter-spacing:.02em;white-space:normal}.product-disclosure .arrow-btn:focus-visible,.product-disclosure>a:focus-visible{outline:2px solid #65805e;outline-offset:4px}@media(max-width:1024px){.menu-item .business-links{position:static!important;transform:none!important;animation:none!important;width:100%;max-width:100%;box-sizing:border-box;padding:8px 16px;border:0}.menu-item .business-links a{padding:14px 18px!important;white-space:normal}.business-links::before{display:none}}
+
+/* 迷你購物車 anchor (2026-12-17) */
+.cart-wrap { position: relative; display: inline-flex; }
+
+/* Desktop widths up to 1440px: the search button made the right-hand icons run past the edge (cart cut off at
+   1280px), so the menu and icon gaps tighten here. Wider screens keep the original spacing. */
+@media (min-width: 1025px) and (max-width: 1440px) {
+    .menu { gap: clamp(18px, 1.9vw, 30px); }
+    .top-right { margin-left: 24px; gap: 14px; }
+}
+@media (min-width: 1025px) and (max-width: 1200px) {
+    :host { --header-padding: 24px; }
+    .menu { gap: 12px; }
+    .menu > a, .menu-item > a, .member-btn, .login-link { font-size: 13px; }
+    .top-right { margin-left: 12px; gap: 10px; }
+}

@@ -21,7 +21,7 @@ describe('商品評論', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => { http.verify(); document.getElementById('product-review-ld')?.remove(); });
+  afterEach(() => { http.verify(); document.getElementById('product-ld')?.remove(); });
 
   it('stars fill to the nearest half and read as text', () => {
     const f = TestBed.createComponent(ReviewStars);
@@ -37,7 +37,7 @@ describe('商品評論', () => {
     f.detectChanges();
     expect(f.nativeElement.querySelector('.reviews.empty')?.textContent).toContain('目前還沒有評論');
     expect(f.nativeElement.querySelector('.overview')).toBeNull();
-    expect(document.getElementById('product-review-ld')).toBeNull();
+    expect(document.getElementById('product-ld')).toBeNull();
 
     f.componentInstance.resort('high');
     http.expectOne(`${api}/reviews/family/7?sort=high&page=1`).flush({ summary, page: 1, pages: 2, items: [review] });
@@ -50,7 +50,7 @@ describe('商品評論', () => {
     expect(el.querySelector('.verified')!.textContent).toBe('已購買');
     expect(el.querySelector('.reply')!.textContent).toContain('謝謝您的分享');
     expect(el.querySelector('.note a')!.getAttribute('href')).toBe('/review-policy');
-    const ld = JSON.parse(document.getElementById('product-review-ld')!.textContent!);
+    const ld = JSON.parse(document.getElementById('product-ld')!.textContent!);
     expect(ld.aggregateRating).toEqual({ '@type': 'AggregateRating', ratingValue: 4.3, reviewCount: 3, bestRating: 5, worstRating: 1 });
     (el.querySelector('.more') as HTMLButtonElement).click();
     http.expectOne(`${api}/reviews/family/7?sort=high&page=2`).flush({ summary, page: 2, pages: 2, items: [{ ...review, id: '10' }] });
@@ -58,7 +58,7 @@ describe('商品評論', () => {
     expect(el.querySelectorAll('.list li').length).toBe(2);
     expect(el.querySelector('.more')).toBeNull();
     f.destroy();
-    expect(document.getElementById('product-review-ld')).toBeNull();
+    expect(document.getElementById('product-ld')).toBeNull();
   });
 
   it('商品頁: ratings without any shown text still show the score', () => {

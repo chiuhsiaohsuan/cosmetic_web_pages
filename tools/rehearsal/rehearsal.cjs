@@ -9,7 +9,7 @@
 //   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
 //   node tools/rehearsal/rehearsal.cjs ecpay-on               綠界物流 on ECPay's public stage merchant (applies 061 if missing)
-//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066 / 067 / 068 / 069 / 070 if missing)
+//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066–074 if missing)
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
 //   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
@@ -298,6 +298,38 @@ async function ecpayPayOn() {
     step('Apply 070-manual-followups.sql');
     docker(['cp', path.join(SCHEMA_DIR, '070-manual-followups.sql'), `${NAME.db}:/tmp/070-manual-followups.sql`]);
     exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/070-manual-followups.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
+    console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
+  }
+  const orderNos = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='orders' AND column_name='order_no'\"").stdout.trim();
+  if (orderNos !== '1') {
+    step('Apply 071-order-numbers.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '071-order-numbers.sql'), `${NAME.db}:/tmp/071-order-numbers.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/071-order-numbers.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
+    console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
+  }
+  const restock = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='restock_requests'\"").stdout.trim();
+  if (restock !== '1') {
+    step('Apply 072-restock-and-stock-alerts.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '072-restock-and-stock-alerts.sql'), `${NAME.db}:/tmp/072-restock-and-stock-alerts.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/072-restock-and-stock-alerts.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
+    console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
+  }
+  const storeBook = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='member_store_addresses'\"").stdout.trim();
+  if (storeBook !== '1') {
+    step('Apply 073-member-store-addresses.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '073-member-store-addresses.sql'), `${NAME.db}:/tmp/073-member-store-addresses.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/073-member-store-addresses.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
+    console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
+  }
+  const extras = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='member_favorites'\"").stdout.trim();
+  if (extras !== '1') {
+    step('Apply 074-member-extras.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '074-member-extras.sql'), `${NAME.db}:/tmp/074-member-extras.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/074-member-extras.sql');
     docker(['cp', path.join(SCHEMA_DIR, '900-verify-readonly.sql'), `${NAME.db}:/tmp/900-verify-readonly.sql`]);
     console.log('900:', exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/900-verify-readonly.sql | head -1').stdout.trim().slice(0, 160));
   }

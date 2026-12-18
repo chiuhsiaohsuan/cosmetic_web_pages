@@ -23,8 +23,9 @@ function safeText(value: string, limit: number): string {
 }
 type Review = { action: ShippingAdminAction; orderId: string; expectedVersion: string;
   amount?: string; bankReceivedAt?: string; reference?: string; carrierCode?: string; trackingNumber?: string };
+import { OrderNoPipe } from '../../shared/order-no';
 @Component({
-  selector: 'app-points-mall-shipping-orders', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe],
+  selector: 'app-points-mall-shipping-orders', imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, OrderNoPipe],
   styleUrl: '../../points-mall/redemption.css',
   template: `<main class="redeem"><a routerLink="/admin/points-mall">← 點數商城管理</a><h1>點數商城運費與配送核對</h1>
     @if(!canWrite()){<p class="notice" role="status">目前只供核對。核款、出貨及取消交易尚未開放，不會變更付款、庫存或點數。</p>}
@@ -36,7 +37,7 @@ type Review = { action: ShippingAdminAction; orderId: string; expectedVersion: s
         <button type="button" [disabled]="loading() || !validId()" (click)="load()">{{ loading() ? '讀取中…' : '讀取最新訂單' }}</button></section>
     }
     @if (order(); as o) {
-      <section aria-label="最新點數訂單"><h2>訂單 #{{ o.orderId }}</h2><p>核對版本 {{ o.version }} · SKU #{{ o.skuId }}</p>
+      <section aria-label="最新點數訂單"><h2>訂單 {{ o | orderNo }}</h2><p>核對版本 {{ o.version }} · SKU #{{ o.skuId }}</p>
         <p>{{ o.pointsEach | number }} 點 × {{ o.quantity }} 件 = {{ o.pointsSpent | number }} 點；商品現金金額 0 元。</p>
         <p>{{ deliveryLabel(o.deliveryCode) }} · 運費 {{ o.shippingFee | money }} 元 · {{ o.shippingPaymentStatus === 'paid' ? '已核款' : '未核款' }} · {{ statusLabel(o.fulfillmentStatus) }}</p>
         <p>{{ o.destination.recipientName }} · {{ o.destination.phone }}</p>

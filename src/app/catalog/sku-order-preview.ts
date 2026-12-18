@@ -11,6 +11,7 @@ import { MallCartStore } from '../points-mall/mall-cart';
 import { ServiceCartStore } from '../commerce/service-cart';
 import { GuestCheckoutService } from '../services/guest-checkout';
 import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-payment';
+import { OrderNoPipe } from '../shared/order-no';
 /** One line under each way to pay at checkout. */
 const PAY_NOTE: Record<string, string> = {
   bank_transfer: '下單後匯款並回報，確認收款後出貨',
@@ -21,7 +22,7 @@ const PAY_NOTE: Record<string, string> = {
 };
 @Component({
   selector: 'app-sku-order-preview',
-  imports: [FormsModule, DecimalPipe, RouterLink],
+  imports: [OrderNoPipe, FormsModule, DecimalPipe, RouterLink],
   template: `
     @if (enabled()) {
       <section class="order-preview">
@@ -72,7 +73,7 @@ const PAY_NOTE: Record<string, string> = {
         @if (mallError()) { <p role="alert" class="mall-error">{{ mallError() }} <a [routerLink]="['/orders']">查看我的訂單</a></p> }
         @if (result(); as r) {
           <div class="order-result">
-            <h4>訂單 #{{ r.orderId }}</h4>
+            <h4>訂單 {{ r | orderNo }}</h4>
             <p>
               {{ details()?.order_status || r.orderStatus }} ·
               {{ details()?.payment_status || r.paymentStatus }} · NT$
@@ -197,7 +198,7 @@ export class SkuOrderPreview {
   readonly mallResult = signal<{ orderId: string } | null>(null);
   readonly mallError = signal('');
   /** After the general order: create the linked redemption (points held until this order is paid). */
-  private async afterCreate(orderId: string) {
+  private async afterCreate(orderId: string, orderNo?: string | null) {
     // 優惠券 (063): used by this order; the next checkout starts without one.
     this.cart.coupon.set(null);
     const destination = this.mallDestination(), code = this.deliveryCode();
@@ -207,7 +208,7 @@ export class SkuOrderPreview {
         this.mallResult.set({ orderId: r.orderId });
       } catch (e) {
         const reason = (e as { error?: { code?: string } })?.error?.code || '';
-        this.mallError.set('一般商品訂單 #' + orderId + ' 已成立，但兌換商品未能一起送出' + (reason ? '（' + reason + '）' : '') +
+        this.mallError.set('一般商品訂單 ' + (orderNo || '#' + orderId) + ' 已成立，但兌換商品未能一起送出' + (reason ? '（' + reason + '）' : '') +
           '。兌換商品仍在購物車，可稍後單獨兌換。');
         return;
       }
@@ -412,7 +413,7 @@ export class SkuOrderPreview {
           this.cart.orderPending.set(false);
           this.save();
           this.read();
-          void this.afterCreate(r.orderId);
+          void this.afterCreate(r.orderId, (r as { orderNo?: string | null }).orderNo);
         },
         error: (err) => {
           if (e !== this.epoch) return;
@@ -481,7 +482,7 @@ export class SkuOrderPreview {
           else this.cancelled.set(true);
           this.save();
           this.read();
-          if (kind === 'create') void this.afterCreate(r.result.orderId);
+          if (kind === 'create') void this.afterCreate(r.result.orderId, (r.result as { orderNo?: string | null }).orderNo);
         },
         error: () => {
           if (e === this.epoch) {

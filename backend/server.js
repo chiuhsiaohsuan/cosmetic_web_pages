@@ -80,6 +80,7 @@ app.use(express.json({ verify: require('./services/payment-money').verifyPayment
 app.use((req,res,next)=>req.commerceMoneyLexicalValid===false?res.status(400).json({code:'INTEGER_AMOUNT_REQUIRED',message:'售價與付款金額必須為整數元'}):next());
 app.use(cookieParser());
 app.use('/api', require('./middleware/csrf'));
+app.use('/api', require('./middleware/order-numbers').orderNumbers({ pool: db.promise() })); // 訂單編號 next to order ids (schema 071)
 app.use(require('./middleware/commerce-legacy-boundary')());
 // Production configuration is separate from local test approvals; expiry fails closed.
 app.use('/api/v2', (req,res,next) => {
@@ -100,6 +101,9 @@ app.use('/api/v2',require('./routes/sku-public').createPublicCatalogRouter({pool
 app.use('/api/v2',require('./routes/sku-cart').createSkuCartRouter({pool:db.promise(),verifyToken,env:skuProduction?.cartEnv || skuCartEnv,cartApproved:skuProduction ? skuProduction.on.cart : skuCartApproved,quoteApproved:skuProduction ? skuProduction.on.quote : skuCartApproved,policy:effectiveShippingPolicy,quoteKey:skuProduction?.quoteKey || skuQuoteKey}));
 app.use('/api/v2',require('./routes/sku-orders').createSkuOrderRouter({pool:db.promise(),verifyToken,env:skuProduction?.orderEnv || skuOrderEnv,executionApproved:skuProduction ? skuProduction.on.orderLookup : skuOrderApproved,lookupApproved:skuProduction ? skuProduction.on.orderLookup : skuLookupApproved,cancelApproved:skuProduction ? skuProduction.on.orderCancel : null,policy:effectiveShippingPolicy,quoteKey:skuProduction?.quoteKey || skuQuoteKey,notificationEnv:commercePolicy.enabled()?process.env:{IN_APP_NOTIFICATIONS_ENABLED:'false',LINE_OFFICIAL_ENABLED:'false'}}));
 app.use('/api/v2',require('./routes/sku-points').createSkuPointsRouter({pool:db.promise(),verifyToken,verifyAdmin}));
+app.use('/api/v2/restock',require('./routes/restock').createRestockRouter({pool:db.promise(),verifyToken})); // 到貨通知 (schema 072)
+app.use('/api/v2/favorites',require('./routes/favorites').createFavoritesRouter({pool:db.promise(),verifyToken})); // 收藏清單 (schema 074)
+app.use('/api/v2/admin/stock-alerts',require('./routes/stock-alerts').createStockAlertsRouter({pool:db.promise(),verifyToken,verifyAdmin}));
 app.use('/api/line', require('./routes/line').router);
 app.use('/api/product-category-groups', require('./routes/category-groups').publicRouter);
 app.use('/api/admin/product-category-groups', require('./routes/category-groups').adminRouter);
@@ -160,6 +164,10 @@ const reviewRouters = require('./routes/product-reviews').createProductReviewRou
 app.use('/api/reviews', reviewRouters.publicRouter);
 app.use('/api/member/reviews', reviewRouters.member);
 app.use('/api/admin/reviews', reviewRouters.admin);
+// 換貨申請 (schema 074): members ask to exchange shipped goods; 後台 approves, turns down or marks done.
+const exchangeRouters = require('./routes/exchanges').createExchangeRouters({ pool: db.promise(), verifyToken, verifyAdmin });
+app.use('/api/member/exchanges', exchangeRouters.member);
+app.use('/api/admin/exchanges', exchangeRouters.admin);
 // 優惠券 (schema 063): 我的優惠券 and 後台 › 優惠券 (checkout applies a coupon through the quote).
 const couponRouters = require('./routes/coupons').createCouponRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/member/coupons', couponRouters.member);

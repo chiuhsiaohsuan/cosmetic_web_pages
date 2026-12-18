@@ -6,8 +6,9 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 import { taipeiInputToUtc } from './commerce-page';
+import { OrderNoPipe, orderRef } from '../shared/order-no';
 @Component({
- selector:'app-service-schedule',imports:[FormsModule,DatePipe],styleUrls:['../admin/commerce/commerce-admin.css','./service-schedule-page.css'],
+ selector:'app-service-schedule',imports: [OrderNoPipe, FormsModule,DatePipe],styleUrls:['../admin/commerce/commerce-admin.css','./service-schedule-page.css'],
  template:`<section class="admin-workspace schedule-page">
  <header class="page-header"><div><h1>療程時段與預約</h1><p class="sub">時間皆為台北時間。</p></div>
   <button type="button" class="refresh-btn secondary admin-action-refresh" [disabled]="busy()||unknown()" (click)="load()" aria-label="重新整理" title="重新整理">↻</button></header>
@@ -32,7 +33,7 @@ import { taipeiInputToUtc } from './commerce-page';
     <h2>會員預約申請</h2>
     @for(r of pendingRequests();track r.id){
      <article class="item">
-      <div class="item-main"><strong>訂單 #{{r.order_id}}</strong><span>{{when(r.starts_at,true)}} – {{r.ends_at | date:'HH:mm':'+0800'}}</span><small>保留至 {{r.expires_at | date:'MM/dd HH:mm':'+0800'}}，逾時自動釋放</small></div>
+      <div class="item-main"><strong>訂單 {{ r | orderNo }}</strong><span>{{when(r.starts_at,true)}} – {{r.ends_at | date:'HH:mm':'+0800'}}</span><small>保留至 {{r.expires_at | date:'MM/dd HH:mm':'+0800'}}，逾時自動釋放</small></div>
       <div class="item-actions">
        <button type="button" (click)="decide(r,true)">核准</button>
        <input [(ngModel)]="r.draftReason" maxlength="300" placeholder="拒絕原因（會員看得到）" aria-label="拒絕原因">
@@ -55,7 +56,7 @@ import { taipeiInputToUtc } from './commerce-page';
    </div>
    @for(o of visibleOrders();track o.id){
     <article class="item">
-     <div class="item-main"><strong>#{{o.id}} {{o.receiver_name}}</strong><span>{{serviceName(o.service_product_id)}}</span>
+     <div class="item-main"><strong>{{ o | orderNo }} {{o.receiver_name}}</strong><span>{{serviceName(o.service_product_id)}}</span>
       @if(o.appointment_status==='scheduled'){<span class="pill on">已預約 {{when(o.starts_at)}}</span>}@else{<span class="pill">尚未預約</span>}</div>
      <div class="item-actions">
       <button type="button" [class.secondary]="o.appointment_status==='scheduled'" (click)="pickOrder(o)">{{o.appointment_status==='scheduled'?'改期':'安排時段'}}</button>
@@ -212,7 +213,7 @@ export class ServiceSchedulePage {
  setupMissing(){const services=this.services().filter(p=>p.status==='active');return !this.resources().length||services.some(p=>!this.ruleFor(p.id)||!this.resources().some(r=>this.qualified(r.id,p.id)));}
  setQualified(resourceId:string,productId:string,active:boolean){this.qualificationResourceId=String(resourceId);this.qualificationProductId=String(productId);this.qualificationActive=active;return this.saveQualification();}
  pickOrder(o:any){this.orderId=String(o.id);this.slotId='';}
- async completeService(o:any){if(!(await this.dialog.confirm('確認訂單 #'+o.id+' 的療程已完成？完成後無法再預約或退款。',{title:'療程完成',okText:'確認完成'})))return;return this.mutate('/admin/orders/'+o.id+'/complete-service',{},'POST','');}
+ async completeService(o:any){if(!(await this.dialog.confirm('確認訂單 '+orderRef(o)+' 的療程已完成？完成後無法再預約或退款。',{title:'療程完成',okText:'確認完成'})))return;return this.mutate('/admin/orders/'+o.id+'/complete-service',{},'POST','');}
  /** Slots grouped by Taipei calendar day, in time order. */
  slotDays(){const days=new Map<string,any[]>();for(const s of [...this.slots()].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))){const key=new Date(Date.parse(s.starts_at)+8*3600000).toISOString().slice(0,10);if(!days.has(key))days.set(key,[]);days.get(key)!.push(s);}return [...days].map(([date,slots])=>({date:date+'T00:00:00+08:00',slots}));}
  ngOnInit(){void this.load();}

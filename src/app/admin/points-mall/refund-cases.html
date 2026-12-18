@@ -78,7 +78,7 @@
             <tbody>
               @for (item of items(); track item.refundId) {
                 <tr>
-                  <td>#{{ item.refundId }}</td><td>#{{ item.orderId }}</td><td>#{{ item.userId }}</td>
+                  <td>#{{ item.refundId }}</td><td>{{ item | orderNo }}</td><td>#{{ item.userId }}</td>
                   <td>#{{ item.sourceLotId }}</td><td>{{ item.unresolvedPoints }}</td>
                   <td>{{ item.remainingPoints }}</td>
                   <td>{{ item.createdAt | date:'yyyy/MM/dd HH:mm:ss':'GMT+8' }}</td>
@@ -131,7 +131,7 @@
           <h3>分類確認</h3>
           <p>退款 #{{ draft.refundId }} · {{ draft.entry.classification }} ·
             {{ draft.entry.points }} 點
-            @if (draft.entry.holdOrderId) { · 預留訂單 #{{ draft.entry.holdOrderId }} }
+            @if (draft.entry.holdOrderId) { · 預留訂單 {{ draft.entry | orderNo: 'holdOrderId' }} }
           </p>
           <p>{{ draft.entry.reason }}</p>
           <p>只追加歸屬紀錄，不會修改會員欠點。</p>

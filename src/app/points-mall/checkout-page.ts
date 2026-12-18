@@ -21,6 +21,7 @@ import {
   actionLabel, checkoutMessage, definiteFailure, orderStatusLabel, safeTrackingUrl,
 } from '../services/points-mall-checkout';
 
+import { OrderNoPipe, orderRefs } from '../shared/order-no';
 type Pending = { key: string; action: string; admin: boolean; orderId?: string };
 const taipeiLocal = (ms: number) => new Date(ms + 8 * 3_600_000).toISOString().slice(0, 19);
 type View = 'catalog' | 'list' | 'detail';
@@ -32,7 +33,7 @@ const ADMIN_FILTERS = [['awaiting_dispatch', '待出貨'], ['awaiting_review', '
 // prices, fees, stock or deadlines: it renders API values and the API's allowed actions.
 @Component({
   selector: 'app-points-checkout-page',
-  imports: [MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, AddressFields, StoreRepick],
+  imports: [OrderNoPipe, MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, AddressFields, StoreRepick],
   templateUrl: './checkout-page.html',
   styleUrl: './checkout-page.css',
 })
@@ -173,12 +174,12 @@ export class PointsCheckoutPage implements OnInit {
     this.busy.set(true); this.error.set(''); this.notice.set('');
     this.groupCancelKey ??= crypto.randomUUID();
     try {
-      const r = await firstValueFrom(this.http.post<{ groupId?: string; cancelledOrderIds?: string[]; mallCancels?: string[] }>(
+      const r = await firstValueFrom(this.http.post<{ groupId?: string; cancelledOrderIds?: string[]; mallCancels?: string[]; mallOrderIds?: string[]; mallOrderNos?: (string | null)[] }>(
         environment.apiUrl + '/commerce/orders/' + encodeURIComponent(cashId) + '/cancel', { reason }, { headers: { 'Idempotency-Key': this.groupCancelKey } }));
       this.groupCancelKey = null;
       const left = await cancelMallParts(this.api, r.mallCancels ?? [], reason);
-      if (left.length) this.error.set(mallCancelLeft(left));
-      this.notice.set(`合併付款 #${r.groupId ?? cashId} 的訂單 ${[...(r.cancelledOrderIds ?? []), ...(r.mallCancels ?? [])].map((x) => '#' + x).join('、')} 已取消。`);
+      if (left.length) this.error.set(mallCancelLeft(left, r));
+      this.notice.set(`合併付款 #${r.groupId ?? cashId} 的訂單 ${[...orderRefs(r, 'cancelledOrderIds'), ...(r.mallOrderIds ? orderRefs(r, 'mallOrderIds') : (r.mallCancels ?? []).map((x) => '#' + x))].join('、')} 已取消。`);
       this.selected.set(null);
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status >= 400 && e.status < 500) this.groupCancelKey = null;
@@ -389,7 +390,7 @@ export class PointsCheckoutPage implements OnInit {
   private completed(p: Pending, r: Record<string, unknown>) {
     this.clearPending(); this.busy.set(false); this.selected.set(null); this.quote.set(null);
     const id = String(r['orderId'] ?? p.orderId ?? '');
-    this.notice.set(`${p.action === 'redeem' ? '兌換已成立' : this.label(p.action) + '完成'}：訂單 #${id}` +
+    this.notice.set(`${p.action === 'redeem' ? '兌換已成立' : this.label(p.action) + '完成'}：訂單 ${r['orderNo'] ? String(r['orderNo']) : '#' + id}` +
       (r['shippingRefundRequired'] ? '。運費現金退款需另行處理，系統未標示為已退款。' : '。'));
     if (p.action === 'redeem' && /^\d+$/.test(id)) { this.router.navigate(['/member/points/mall/orders', id]); return; }
     if (this.view !== 'catalog') this.reload();

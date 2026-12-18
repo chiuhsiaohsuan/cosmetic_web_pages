@@ -4,16 +4,17 @@ import { environment } from '../../enviroments/enviroment';
 
 /** 商品評論 (schema 062). */
 export type ReviewStatus = 'pending' | 'approved' | 'rejected' | 'hidden';
-export interface PublicReview { id: string; rating: number; body: string; name: string; verified: boolean; createdAt: string; reply: string | null; repliedAt: string | null; }
+export interface PublicReview { id: string; rating: number; body: string; name: string; verified: boolean; createdAt: string; reply: string | null; repliedAt: string | null; photos?: string[]; }
 /** count / average / stars: every review's stars; texts: written reviews shown on the page. */
 export interface ReviewSummary { count: number; average: number | null; stars: number[]; texts: number; }
 export interface ReviewPage { summary: ReviewSummary; page: number; pages: number; items: PublicReview[]; }
-export interface MyReview { id: string; rating: number; body: string | null; displayName: string | null; status: ReviewStatus; reason: string | null; reply: string | null; createdAt: string; version: string; }
+export interface MyReview { id: string; rating: number; body: string | null; displayName: string | null; status: ReviewStatus; reason: string | null; reply: string | null; createdAt: string; version: string; photos?: string[]; }
 export interface ReviewableItem { familyId: string; name: string; review: MyReview | null; }
 export interface ReviewInput { rating: number; body: string; displayName: string; }
 export interface AdminReview {
   id: string; familyId: string; productName: string; slug: string; orderId: string; rating: number; body: string; displayName: string | null;
   status: ReviewStatus; reasonCode: ReasonCode | null; reasonNote: string | null; reply: string | null; createdAt: string; reviewedAt: string | null; version: string;
+  photos?: string[];
 }
 export interface AdminReviewPage { counts: Record<ReviewStatus, number>; page: number; pages: number; items: AdminReview[]; }
 export type ReviewAction = 'approve' | 'reject' | 'hide' | 'show';
@@ -30,6 +31,8 @@ export const REASONS: Record<ReasonCode, string> = {
 };
 export const REASON_CODES = Object.keys(REASONS) as ReasonCode[];
 export const BODY_MIN = 10, BODY_MAX = 500, NAME_MAX = 20;
+/** 評論照片 (schema 074): at most this many pictures under a written review. */
+export const PHOTO_MAX = 3;
 /** Characters as the server (and MySQL) count them: an emoji is one. */
 export const charCount = (s: string) => Array.from(s.trim()).length;
 
@@ -48,6 +51,15 @@ export class ProductReviewsApi {
     return this.http.post<{ review: MyReview }>(`${this.base}/member/reviews`, { orderId, familyId, ...v });
   }
   edit(id: string, version: string, v: ReviewInput) { return this.http.put<{ review: MyReview }>(`${this.base}/member/reviews/${id}`, { version, ...v }); }
+  addPhoto(id: string, version: string, file: File) {
+    const form = new FormData();
+    form.append('version', version);
+    form.append('photo', file);
+    return this.http.post<{ review: MyReview }>(`${this.base}/member/reviews/${id}/photos`, form);
+  }
+  removePhoto(id: string, photoId: string, version: string) {
+    return this.http.delete<{ review: MyReview }>(`${this.base}/member/reviews/${id}/photos/${photoId}`, { params: { version } });
+  }
   adminList(status: ReviewStatus, page: number) { return this.http.get<AdminReviewPage>(`${this.base}/admin/reviews`, { params: { status, page } }); }
   decide(id: string, version: string, action: ReviewAction, reasonCode?: ReasonCode, reasonNote?: string) {
     return this.http.post<{ id: string; status: ReviewStatus; version: string }>(`${this.base}/admin/reviews/${id}/decision`, { version, action, reasonCode, reasonNote });

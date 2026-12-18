@@ -162,6 +162,9 @@
                   </li>
                 }
               </ul>
+              @if (canBuyAgain(detail)) {
+                <app-buy-again [items]="detail.items" />
+              }
               <div class="detail-grid">
                 <section>
                   <h3>收件資料</h3>

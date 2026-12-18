@@ -44,7 +44,7 @@ export interface OrderLogistics {
   statusAt: string | null;
   receiverName?: string; receiverPhone?: string; zip?: string | null; address?: string | null;
   logisticsId?: string | null; merchantTradeNo?: string | null; statusCode?: number | null; bookedAt?: string | null;
-  lastError?: string | null; needsNewStore?: boolean; canBook?: boolean; version?: string;
+  lastError?: string | null; /** 綠界 has no such parcel: automatic status checks stopped. */ notFound?: boolean; needsNewStore?: boolean; canBook?: boolean; version?: string;
   /** The pickup store closed and the member picked this one; it waits for ECPay (or the shop). */
   requestedStore?: { id: string; name: string; address: string | null } | null;
   storeChangedAt?: string | null; storeUpdateByApi?: boolean;

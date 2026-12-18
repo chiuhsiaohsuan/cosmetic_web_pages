@@ -336,7 +336,7 @@ test('合併付款: one payment for the group total; the cash orders are paid, t
   let { db, c } = fakeDb(setup);
   const f = (await E.start(c, member, 52, { method: 'Credit' }, { cfg, now: NOW })).fields;
   assert.equal(f.TotalAmount, '1860', '1280 + 500 + 80');
-  assert.equal(f.ItemName, '訂單 41、52、40');
+  assert.equal(f.ItemName, '訂單 #41、#52、#40', 'no 訂單編號 in this fake (before 071): #id');
   assert.equal(f.ClientBackURL, 'https://shop.example.test/orders?orderId=41');
   assert.deepEqual(db.locks, [41, 52, 40], 'cash orders ascending, then the redemption');
   assert.equal(db.payments[0].scope, 'group'); assert.equal(db.payments[0].order_id, '40'); assert.equal(db.payments[0].amount, 1860);

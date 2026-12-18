@@ -15,6 +15,22 @@ export interface PromotionAnnouncement {
   threshold?: { minAmount: number; discountAmount: number; freeShipping: boolean };
 }
 
+/**
+ * 滿額優惠 progress for a goods subtotal: the best threshold reached and the next one (with how much is missing and how
+ * far along the buyer is, 0–1). Only promotions this buyer may get (會員限定 for members). Display only.
+ */
+export function thresholdProgress(list: PromotionAnnouncement[], goods: number, member: boolean) {
+  const all = list.filter((a) => a.threshold && (member || !a.membersOnly)).map((a) => ({ ...a.threshold!, name: a.name }));
+  if (!all.length) return null;
+  const text = (t: { discountAmount: number; freeShipping: boolean }) =>
+    [t.discountAmount ? '折 NT$ ' + t.discountAmount.toLocaleString('en-US') : '', t.freeShipping ? '免運' : ''].filter(Boolean).join('・');
+  const reached = all.filter((t) => goods >= t.minAmount).sort((a, b) => b.discountAmount - a.discountAmount || Number(b.freeShipping) - Number(a.freeShipping))[0];
+  const next = all.filter((t) => goods < t.minAmount).sort((a, b) => a.minAmount - b.minAmount)[0];
+  return {
+    reached: reached ? { name: reached.name, text: text(reached) } : null,
+    next: next ? { name: next.name, text: text(next), missing: next.minAmount - goods, ratio: Math.max(0, Math.min(1, goods / next.minAmount)) } : null,
+  };
+}
 @Injectable({ providedIn: 'root' })
 export class PromotionAnnouncementsApi {
   private readonly http = inject(HttpClient);

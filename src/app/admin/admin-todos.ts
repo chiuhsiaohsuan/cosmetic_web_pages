@@ -14,8 +14,10 @@ const TODOS: Todo[] = [
   { key: 'shipping', label: '一般訂單待出貨', path: '/admin/orders', count: null, hint: '已收款，尚未出貨' },
   { key: 'mall', label: '兌換訂單待出貨', path: '/admin/points-mall/orders', count: null, hint: '點數商城兌換，尚未出貨' },
   { key: 'refunds', label: '待審核退款', path: '/admin/refunds', count: null, hint: '會員申請退款' },
+  { key: 'exchanges', label: '換貨待處理', path: '/admin/exchanges', count: null, hint: '待核准，或已核准待寄出新品', onlyWhenAny: true },
   { key: 'bookings', label: '預約申請', path: '/admin/service-schedule', count: null, hint: '等待確認的療程預約' },
   { key: 'reviews', label: '待審核評論', path: '/admin/reviews', count: null, hint: '會員評論的文字，等待審核後刊登' },
+  { key: 'stock', label: '庫存不足', path: '/admin/products/stock-alerts', count: null, hint: '販售中的規格已售完或低於門檻', onlyWhenAny: true },
   { key: 'online', label: '線上付款待處理', path: '/admin/payments', count: null, hint: '已付款但未入帳到訂單，需人工退款', onlyWhenAny: true },
   { key: 'cardRefunds', label: '刷退結果待確認', path: '/admin/refunds', count: null, hint: '未收到綠界回覆，請到綠界後台確認', onlyWhenAny: true },
 ];
@@ -74,6 +76,12 @@ export class AdminTodos {
       read('cardRefunds', async () => (await refunds).filter((r) => r.status === 'requested' && r.card_refund?.status === 'sending').length),
       // Paid at 綠界 but not on any order (cancelled meanwhile): refund it, then write down what was done (付款核對).
       read('online', async () => (await firstValueFrom(this.http.get<{ items: unknown[] }>(api + '/ecpay/admin/unapplied').pipe(timeout(15000)))).items.length),
+      read('stock', async () => (await firstValueFrom(this.http.get<{ items: unknown[] }>(environment.apiUrl + '/v2/admin/stock-alerts').pipe(timeout(15000)))).items.length),
+      // 換貨申請 (074): waiting for a decision, or approved and waiting for the replacement to be sent.
+      read('exchanges', async () => {
+        const r = await firstValueFrom(this.http.get<{ counts: Record<string, number> }>(environment.apiUrl + '/admin/exchanges', { params: { status: 'requested' } }).pipe(timeout(15000)));
+        return (r.counts['requested'] ?? 0) + (r.counts['approved'] ?? 0);
+      }),
       read('reviews', async () => (await firstValueFrom(this.injector.get(ProductReviewsApi).adminList('pending', 1).pipe(timeout(15000)))).counts.pending),
       (async () => {
         try {

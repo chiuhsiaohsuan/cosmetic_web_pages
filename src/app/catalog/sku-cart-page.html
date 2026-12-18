@@ -6,9 +6,7 @@
       <p>數量與價格於結帳時再次確認</p>
     </div>
     <div class="cart-actions">
-      <button (click)="store.load()" [disabled]="store.busy() || store.loading()">
-        重新整理清單
-      </button>
+      <button class="refresh-btn" aria-label="重新整理清單" title="重新整理清單" (click)="store.load()" [disabled]="store.busy() || store.loading()">↻</button>
       <a routerLink="/products">繼續選購</a>
     </div>
   </header>
@@ -42,12 +40,14 @@
       <h2>購物車尚無商品</h2>
       <a routerLink="/products">探索商品與服務</a>
     </div>
+    <app-recently-viewed />
   } @else {
     @if (store.lines().length) {
     <h2 class="cart-section-title">一般商品</h2>
     <section class="items" aria-label="一般商品">
       @for (line of store.lines(); track line.skuId) {
         <article class="line" [attr.data-sku]="line.skuId">
+          <button type="button" class="line-remove" [attr.aria-label]="'移除 ' + line.name" title="移除" (click)="askRemove('sku', line.skuId, line.name, line.familyId)" [disabled]="store.busy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Zm4 2v8h2v-8h-2Zm4 0v8h2v-8h-2Z"/></svg></button>
           <img [src]="api.image(line.imageUrl)" [alt]="line.name + ' ' + line.label" loading="lazy" decoding="async" />
           <div class="description">
             <a [routerLink]="['/product', line.skuId]">{{ line.name }}</a>
@@ -76,8 +76,8 @@
           <div class="quantity">
             <button
               aria-label="減少數量"
-              (click)="store.set(line.skuId, line.quantity - 1)"
-              [disabled]="store.busy() || line.quantity <= 1"
+              (click)="line.quantity > 1 ? store.set(line.skuId, line.quantity - 1) : askRemove('sku', line.skuId, line.name, line.familyId)"
+              [disabled]="store.busy()"
             >
               −</button
             ><span>{{ line.quantity }}</span
@@ -93,9 +93,6 @@
             @if (line.subtotal !== null) {
               <span>小計</span><strong>NT$ {{ line.subtotal | number: '1.0-0' }}</strong>
             }
-            <button class="remove" (click)="store.set(line.skuId, 0)" [disabled]="store.busy()">
-              移除
-            </button>
           </div>
         </article>
       }
@@ -106,6 +103,7 @@
       <section class="items mall-items" aria-label="點數兌換商品">
         @for (m of mall.items(); track m.skuId) {
           <article class="line" [attr.data-mall-sku]="m.skuId">
+            <button type="button" class="line-remove" [attr.aria-label]="'移除 ' + m.name" title="移除" (click)="askRemove('mall', m.skuId, m.name)" [disabled]="mallBusy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Zm4 2v8h2v-8h-2Zm4 0v8h2v-8h-2Z"/></svg></button>
             <img [src]="mallApi.publicImage(m.imageId)" [alt]="m.name" loading="lazy" decoding="async" />
             <div class="description">
               <a [routerLink]="['/points-mall/item', m.skuId]">{{ m.name }}</a>
@@ -113,13 +111,12 @@
               <p class="member">{{ m.pointsEach | number }} 點</p>
             </div>
             <div class="quantity">
-              <button aria-label="減少數量" (click)="mall.set(m.skuId, m.quantity - 1)" [disabled]="m.quantity <= 1 || mallBusy()">−</button
+              <button aria-label="減少數量" (click)="m.quantity > 1 ? mall.set(m.skuId, m.quantity - 1) : askRemove('mall', m.skuId, m.name)" [disabled]="mallBusy()">−</button
               ><span>{{ m.quantity }}</span
               ><button aria-label="增加數量" (click)="mall.set(m.skuId, m.quantity + 1)" [disabled]="m.quantity >= m.perOrderLimit || mallBusy()">＋</button>
             </div>
             <div class="subtotal">
               <span>小計</span><strong>{{ m.pointsEach * m.quantity | number }} 點</strong>
-              <button class="remove" (click)="mall.set(m.skuId, 0)" [disabled]="mallBusy()">移除</button>
             </div>
           </article>
         }
@@ -138,6 +135,7 @@
       <section class="items service-items" aria-label="療程">
         @for (t of services.items(); track t.serviceId) {
           <article class="line">
+            <button type="button" class="line-remove" [attr.aria-label]="'移除 ' + t.name" title="移除" (click)="askRemove('service', t.serviceId, t.name)" [disabled]="serviceBusy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Zm4 2v8h2v-8h-2Zm4 0v8h2v-8h-2Z"/></svg></button>
             <img [src]="api.image(t.imageUrl)" [alt]="t.name" loading="lazy" decoding="async" />
             <div class="description">
               <a [routerLink]="['/services', t.serviceId]">{{ t.name }}</a>
@@ -147,7 +145,6 @@
             <div class="quantity fixed" aria-label="數量">1 次</div>
             <div class="subtotal">
               <span>小計</span><strong>NT$ {{ (t.memberPrice ?? t.price) | number: '1.0-0' }}</strong>
-              <button class="remove" (click)="services.remove(t.serviceId)" [disabled]="serviceBusy()">移除</button>
             </div>
           </article>
         }
@@ -256,7 +253,7 @@
         <a class="primary checkout-link" routerLink="/checkout">前往結帳</a>
       </aside>
     } @else if (checkout() && (store.lines().length || mall.items().length)) {
-      <a routerLink="/cart">返回購物車</a>
+      <a class="back-to-cart" routerLink="/cart">返回購物車</a>
       <section class="quote-panel">
         <h2>填寫收件資料</h2>
         <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
@@ -280,7 +277,19 @@
           <fieldset class="store-pickup">
             <legend>超商取貨門市</legend>
             @if (memberContact()) {
-              <div class="recipient-shortcuts"><button type="button" class="link-button" (click)="useMemberContact()">同會員資料</button></div>
+              <div class="recipient-shortcuts">
+                @if (ecpayStore() && storesForMethod().length) {
+                  <label class="saved-address">常用超商門市
+                    <select [ngModel]="savedStoreId" (ngModelChange)="useSavedStore($event)" name="savedStore">
+                      <option value="" disabled>請選擇常用門市</option>
+                      @for (s of storesForMethod(); track s.id) {
+                        <option [value]="s.id">{{ s.recipientName }} · {{ s.storeName }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                <button type="button" class="link-button" (click)="useMemberContact()">同會員資料</button>
+              </div>
             }
             <label><span class="field-label">取件人姓名<span class="req" aria-hidden="true">*</span></span>
               <input [ngModel]="storePickup.recipientName" (ngModelChange)="updateStore('recipientName', $event)" maxlength="50" autocomplete="name" required />
@@ -463,4 +472,6 @@
       </section>
     }
   }
+  <app-confirm-remove [name]="removing()?.name ?? null" [canFavorite]="removingCanFavorite()" (confirmed)="confirmRemove()" (favorite)="moveToFavorites()" (cancelled)="removing.set(null)" />
+  @if (favorites.error()) { <p class="error" role="alert">{{ favorites.error() }}</p> }
 </main>

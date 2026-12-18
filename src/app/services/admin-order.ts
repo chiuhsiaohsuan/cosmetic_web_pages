@@ -24,12 +24,17 @@ export interface CodCheck {
   from: string; to: string; checked: number; skipped: number; allocated: number; fees: number;
   counts: Record<CodCheckItem['state'], number>; items: CodCheckItem[];
 }
+export interface OrderExportRow {
+  orderNo: string; createdAt: string; orderStatus: string; paymentMethod: string; paymentStatus: string; paidAt: string; shippedAt: string; completedAt: string;
+  buyer: string; memberName: string; receiverName: string; receiverPhone: string; receiverEmail: string; delivery: string; address: string;
+  items: string; quantity: number; goods: number; shippingFee: number; discount: number; total: number; coupon: string; cancelReason: string;
+}
 export interface CodCollection {
   from: string;
   to: string;
   count: number;
   total: number;
-  items: { orderId: string; receiverName: string; amount: number; collectedAt: string; subtype: string; logisticsId: string; storeName: string; trackingNumber: string; carrier: string }[];
+  items: { orderId: string; orderNo?: string | null; receiverName: string; amount: number; collectedAt: string; subtype: string; logisticsId: string; storeName: string; trackingNumber: string; carrier: string }[];
 }
 
 @Injectable({
@@ -61,6 +66,11 @@ export class AdminOrderService {
     return this.http.post<StoreChange>(`${this.apiUrl}/${id}/logistics/store`, body, { withCredentials: true });
   }
   /** 代收對帳: 超商取貨付款 orders picked up between two Taipei dates (YYYY-MM-DD). */
+  /** 訂單匯出: orders placed in a Taipei date range, one row each. */
+  exportOrders(q: { from: string; to: string; payment: string; status: string }) {
+    const s = new URLSearchParams(q).toString();
+    return this.http.get<{ items: OrderExportRow[] }>(`${this.apiUrl}/export?${s}`, { withCredentials: true });
+  }
   codCollections(from: string, to: string) {
     return this.http.get<CodCollection>(`${this.apiUrl}/cod-collections?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { withCredentials: true });
   }

@@ -16,6 +16,7 @@ async function setup({reported=false,failure=false}={}){
   if(sql.includes('FROM commerce_audit_trigger_metadata'))return [[...['UPDATE','DELETE'].map(event=>({TRIGGER_NAME:'commerce_audit_no_'+event.toLowerCase(),ACTION_TIMING:'BEFORE',EVENT_MANIPULATION:event,EVENT_OBJECT_TABLE:'commerce_admin_audit',ACTION_ORIENTATION:'ROW',ACTION_STATEMENT:"BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Commerce audit is append-only'; END"}))]];
   if(sql.startsWith('SELECT t.order_id FROM commerce_order_terms'))return [[...f.state.orders.filter(o=>o.order_status==='待付款'&&o.payment_status==='未付款'&&!terms.reported_at).map(o=>({order_id:o.id}))]];
   if(sql==='SELECT * FROM orders WHERE id=? FOR UPDATE')return [f.state.orders.filter(o=>String(o.id)===String(a[0]))];
+  if(sql.startsWith('SELECT CAST(t.order_id AS CHAR) AS orderId'))return [[]]; // 匯款期限提醒: not what these tests are about
   if(sql.includes('FROM commerce_order_terms t'))return [[{...terms}]];
   if(sql.startsWith('INSERT INTO commerce_notifications'))return [{affectedRows:1}];
   if(sql.includes('FROM points_lots')){pointQueries++;return [[]];}
@@ -27,7 +28,7 @@ async function setup({reported=false,failure=false}={}){
 }
 test('midnight unpaid expiration uses existing cancellation, restores stock exactly once and sends nothing',async()=>{
  const x=await setup();const first=await x.worker.maintenance();assert.equal(first.expiredOrders.length,1);assert.equal(x.f.state.orders[0].order_status,'已取消');assert.equal(x.f.state.products[0].stock,x.beforeStock+1);const movements=x.f.state.movements.length;
- assert.equal((await x.worker.maintenance()).expiredOrders.length,0);assert.equal(x.f.state.movements.length,movements);assert.equal(x.pointQueries(),0);assert.equal(x.checks(),4);// 3 + one 優惠券 issuing pass (063; at most every 10 minutes)
+ assert.equal((await x.worker.maintenance()).expiredOrders.length,0);assert.equal(x.f.state.movements.length,movements);assert.equal(x.pointQueries(),0);assert.equal(x.checks(),8);// 3 + one 優惠券 issuing pass (063; at most every 10 minutes) + 匯款期限提醒 each run (2) + one 到貨通知 pass (072; at most every 5 minutes) + one 購物車遺留提醒 pass (074; at most every 10 minutes)
 });
 test('timely reported bank payment stays on hold for manual review after the cutoff',async()=>{
  const x=await setup({reported:true});assert.equal((await x.worker.maintenance()).expiredOrders.length,0);assert.equal(x.f.state.orders[0].order_status,'待付款');assert.equal(x.f.state.products[0].stock,x.beforeStock);

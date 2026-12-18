@@ -21,6 +21,17 @@ export interface RecipientAddress {
   postalCode: string;
   dataVersion: string;
 }
+/** 常用超商取貨門市 (schema 073): a store picked on the 綠界 map, with the pickup name and mobile. */
+export interface StoreAddress {
+  id?: string;
+  version?: number;
+  recipientName: string;
+  phone: string;
+  service: 'UNIMARTC2C' | 'FAMIC2C' | 'HILIFEC2C';
+  storeId: string;
+  storeName: string;
+  storeAddress: string;
+}
 export interface EmailChallenge {
   challengeId: string;
   expiresAt: string;
@@ -94,6 +105,23 @@ export class MemberApi {
           { expectedVersion: address.version },
           { withCredentials: true },
         )
+      : this.unavailable();
+  }
+  storeAddresses() {
+    return this.features.addresses
+      ? this.http.get<StoreAddress[]>(this.url + '/store-addresses', { withCredentials: true })
+      : this.unavailable();
+  }
+  saveStoreAddress(a: StoreAddress) {
+    if (!this.features.addresses) return this.unavailable();
+    const { id, version, ...fields } = a;
+    return id
+      ? this.http.put<StoreAddress>(this.url + '/store-addresses/' + id, { ...fields, expectedVersion: version }, { withCredentials: true })
+      : this.http.post<StoreAddress>(this.url + '/store-addresses', fields, { withCredentials: true });
+  }
+  deleteStoreAddress(a: StoreAddress) {
+    return this.features.addresses
+      ? this.http.delete(this.url + '/store-addresses/' + a.id, { body: { expectedVersion: a.version }, withCredentials: true })
       : this.unavailable();
   }
   startEmail(newEmail: string, password: string) {

@@ -8,6 +8,7 @@ import { Order } from '../../services/order';
 import { dialogs } from '../../shared/dialog';
 import { logisticsStage } from './logistics-stage';
 
+import { orderRef } from '../../shared/order-no';
 /**
  * 綠界物流 on the admin order page: book the parcel after payment, print the label, refresh the status.
  * ECPay's notices dispatch the order when the carrier has the parcel and keep the shipment's status current.
@@ -42,6 +43,7 @@ import { logisticsStage } from './logistics-stage';
             @if (s.delivered_at) { <div><dt>{{ l.storePickup ? '取件時間' : '送達時間' }}</dt><dd>{{ s.delivered_at | date: 'yyyy/MM/dd HH:mm' : '+0800' }}</dd></div> }
           }
         </dl>
+        @if (l.notFound) { <p class="logistics-error" role="alert">綠界查無這張物流單（可能是在測試環境建立的），已停止自動更新物流狀態。請到綠界後台確認；按 ↻ 可再查詢一次。</p> }
         @if (l.lastError) { <p class="logistics-error" role="alert">{{ l.needsNewStore ? '上次更換門市失敗' : '上次建立失敗' }}：{{ l.lastError }}</p> }
         @if (l.needsNewStore) {
           <div class="logistics-store-closed" role="alert">
@@ -206,7 +208,7 @@ export class AdminLogisticsPanel {
     if (!l || this.busy()) return;
     if (l.service === 'POST' && !(Number(this.form.weightKg) > 0 && Number(this.form.weightKg) <= 20)) { this.message.set('中華郵政須填寫包裹重量（0～20 公斤）。'); return; }
     const ok = await dialogs.confirm(
-      `將向綠界建立 ${l.carrier} 物流單（訂單 #${o.id}）。${l.booked ? '原物流單不再使用，請改用新的託運單號寄件。' : ''}`,
+      `將向綠界建立 ${l.carrier} 物流單（訂單 ${orderRef(o)}）。${l.booked ? '原物流單不再使用，請改用新的託運單號寄件。' : ''}`,
       { title: l.booked ? '重新建立物流單' : '建立綠界物流單', okText: '建立' },
     );
     if (!ok) return;
@@ -244,7 +246,7 @@ export class AdminLogisticsPanel {
     const o = this.order(), l = o.logistics, store = l?.requestedStore;
     if (!l || !store || this.busy()) return;
     const ok = await dialogs.confirm(
-      manual ? `確認已在綠界後台把訂單 #${o.id} 的取件門市改為「${store.name}」？` : `將請綠界把訂單 #${o.id} 的包裹改送到「${store.name}」。`,
+      manual ? `確認已在綠界後台把訂單 ${orderRef(o)} 的取件門市改為「${store.name}」？` : `將請綠界把訂單 ${orderRef(o)} 的包裹改送到「${store.name}」。`,
       { title: '更換取件門市', okText: manual ? '已更新' : '送出' },
     );
     if (!ok) return;

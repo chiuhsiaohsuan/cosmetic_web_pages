@@ -20,7 +20,7 @@
         @for (r of rows(); track r.id) {
           <li [class.open]="openId() === r.id">
             <button type="button" class="row-head" (click)="toggle(r)" [attr.aria-expanded]="openId() === r.id">
-              <span class="id">#{{ r.order_id }}</span>
+              <span class="id">{{ r | orderNo }}</span>
               <span class="kind"><span class="kind-tag">{{ statusLabel(r) }}</span>@if (r.card_refund_from && r.status === 'requested') { <span class="kind-tag wait-tag">{{ dayLabel(r.card_refund_from) }}可刷退</span> }</span>
               <span class="who">{{ r.reason }}</span>
               <span class="amount">NT$ {{ total(r) | number:'1.0-0' }}</span>

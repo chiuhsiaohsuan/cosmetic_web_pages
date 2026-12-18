@@ -61,7 +61,11 @@ a:focus-visible {
 /* Layout of the detail page: src/app/shared/storefront-detail.css (.sf-detail, shared with 療程 and 點數商城). */
 
 /* 行銷活動 on the product page */
-.sf-media { position: relative; }
+/* The 活動 badge sits in the picture's corner. The picture stays sticky beside the details on wide screens (as on the
+   shared detail layout) and flows normally on phones; "relative" alone kept the sticky top offset, which pushed the
+   picture 96px down over the product name on phones. */
+.sf-media { position: sticky; }
+@media (max-width: 767px) { .sf-media { position: relative; top: auto; } }
 .sf-price-tag.promo { background: var(--promo-gold-soft); color: var(--promo-gold-ink); }
 .sf-price-off { margin-left: 10px; padding: 2px 8px 1px; border: 1px solid #cdb98f; border-radius: 2px; color: var(--promo-gold-ink); font-family: var(--font-heading, serif); font-size: 12px; font-weight: 600; letter-spacing: .12em; vertical-align: middle; }
 .sf-price-sub.member-offer { color: var(--promo-gold-ink); }

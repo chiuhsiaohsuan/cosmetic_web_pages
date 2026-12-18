@@ -15,6 +15,7 @@ import {
   RefundReconciliationCase,
 } from '../../services/points-mall-refund-cases';
 
+import { OrderNoPipe } from '../../shared/order-no';
 type Review = { refundId: string; entry: RefundCaseEntry };
 type Pending = { refundId: string; key: string };
 const MAX_POINTS = 2147483647;
@@ -27,7 +28,7 @@ function positiveInt(value: string): number | null {
 
 @Component({
   selector: 'app-points-mall-refund-cases',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [OrderNoPipe, DatePipe, FormsModule, RouterLink],
   templateUrl: './refund-cases.html',
   styleUrl: './refund-cases.css',
 })

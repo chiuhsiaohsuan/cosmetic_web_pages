@@ -1,5 +1,5 @@
 {
-  "version": "cosmetic_v2-baseline-25",
+  "version": "cosmetic_v2-baseline-30",
   "schema": "cosmetic_v2",
   "host": "localhost",
   "appHost": "127.0.0.1",
@@ -9,10 +9,10 @@
     "sha256": "18f0622cc83e0ac58cdc3f59efb5ef883a99c3599aa3d0738b29741ee3f103cc"
   },
   "expect": {
-    "tables": 112,
-    "foreignKeys": 214,
-    "checks": 138,
-    "triggers": 55,
+    "tables": 121,
+    "foreignKeys": 227,
+    "checks": 145,
+    "triggers": 56,
     "views": 1,
     "routines": 1,
     "crossForeignKeys": 0,
@@ -26,8 +26,8 @@
   "grants": {
     "definer": 29,
     "mallTables": 55,
-    "siteTables": 113,
-    "siteWriteTables": 81,
+    "siteTables": 122,
+    "siteWriteTables": 90,
     "siteLockGrants": {
       "order_items": "UPDATE (`id`)",
       "commerce_refund_items": "UPDATE (`refund_id`)",
@@ -60,6 +60,11 @@
     "067-ecpay-mall-shipping.sql",
     "068-payment-settings.sql",
     "069-ecpay-card-refunds.sql",
+    "070-manual-followups.sql",
+    "071-order-numbers.sql",
+    "072-restock-and-stock-alerts.sql",
+    "073-member-store-addresses.sql",
+    "074-member-extras.sql",
     "900-verify-readonly.sql",
     "901-site-account-readonly.sql"
   ],
@@ -96,7 +101,12 @@
     "baseline-22 (2026-12-15): 066-ecpay-payments.sql adds 綠界金流 (ECPay AIO): ecpay_payments (one online payment attempt of an unpaid order: 信用卡 / ATM 虛擬帳號 / 超商代碼, its own MerchantTradeNo, amount, status started / awaiting_payment / paid / failed, ECPay's TradeNo and PaymentType, the ATM account or 超商代碼 and its deadline, card last 4 digits, simulated, applied_at = when it marked the order paid; scope 'group' reserved for 合併付款; +1 table, +2 FK to orders and users, +1 CHECK) and ecpay_payment_events (every CheckMacValue-verified notice, browser return and query, append-only; +1 table, +1 FK, +1 CHECK). Orders keep payment_method 'bank_transfer' (paid before fulfilment); a verified paid result marks the order paid like 確認收款. Grants: site SELECT/INSERT/UPDATE on ecpay_payments, SELECT/INSERT on ecpay_payment_events; mall none. No change to existing tables, prices, stock or points. 900 output must show tables 110, fk 212, checks 136; site grants 111 tables / 79 writable. 010-065 and 900/901 are unchanged.",
     "baseline-23 (2026-12-15): 067-ecpay-mall-shipping.sql lets a points-mall redemption pay its shipping fee through 綠界金流 (on its own, or with its 合併付款 group): new redemption state paid_online (payment_state CHECK replaced, same name: shipping paid, points and stock debited, no payments row; the payment is the ecpay_payments row) and mall SELECT on ecpay_payments and order_payment_groups (+2 mall tables). No new table, FK or CHECK. 900 output must show tables 110, fk 212, checks 136; mall grants 55 tables. 010-066 and 900/901 are unchanged.",
     "baseline-24 (2026-12-15): 068-payment-settings.sql adds 付款方式 settings: payment_method_settings (one row per way to pay the admin may switch on or off: bank_transfer, Credit / ATM / CVS of 綠界金流, cash_on_delivery = 超商取貨付款 collected by 綠界物流 C2C; no row = default, every way on except cash_on_delivery; +1 table, +1 CHECK). The server environment still decides what can work at all; a switch only narrows it. Grant: site SELECT/INSERT/UPDATE; mall none. No change to existing tables, prices, stock, orders or points. 900 output must show tables 111, fk 212, checks 137; site grants 112 tables / 80 writable. 010-067 and 900/901 are unchanged.",
-    "baseline-25 (2026-12-16): 069-ecpay-card-refunds.sql adds 線上刷退: ecpay_card_refunds (one row per 退款 sent back to the buyer's card through 綠界 CreditDetail/DoAction: the paid card payment, amount, the steps sent (R / N / E then N), ECPay's answer; status sending / done / failed, sending kept when no answer came back and never sent again; +1 table, +2 FK to commerce_refunds and ecpay_payments, +1 CHECK). Switched on by ECPAY_CARD_REFUND_ENABLED=true. Grant: site SELECT/INSERT/UPDATE; mall none. No change to existing tables, prices, stock, orders or points. 900 output must show tables 112, fk 214, checks 138; site grants 113 tables / 81 writable. 010-068 and 900/901 are unchanged."
+    "baseline-25 (2026-12-16): 069-ecpay-card-refunds.sql adds 線上刷退: ecpay_card_refunds (one row per 退款 sent back to the buyer's card through 綠界 CreditDetail/DoAction: the paid card payment, amount, the steps sent (R / N / E then N), ECPay's answer; status sending / done / failed, sending kept when no answer came back and never sent again; +1 table, +2 FK to commerce_refunds and ecpay_payments, +1 CHECK). Switched on by ECPAY_CARD_REFUND_ENABLED=true. Grant: site SELECT/INSERT/UPDATE; mall none. No change to existing tables, prices, stock, orders or points. 900 output must show tables 112, fk 214, checks 138; site grants 113 tables / 81 writable. 010-068 and 900/901 are unchanged.",
+    "baseline-26 (2026-12-16): 070-manual-followups.sql adds ecpay_payment_settlements (an online payment ECPay reports paid while the order was cancelled or paid another way; the admin records how it was settled) and commerce_refund_accounts (the bank account a member gives for a refund of a non-card order; admin only). Grants: site SELECT/INSERT on both; mall none. No change to existing tables, orders, stock or points. 900 output must show tables 114, fk 217, checks 140.",
+    "baseline-27 (2026-12-17): 071-order-numbers.sql adds orders.order_no (yymmdd in Taipei + 6 random characters without 0/O/1/I/L, e.g. 261217K7Q4M2; UNIQUE + format CHECK), fills it for existing orders by their order date, and adds trigger trg_orders_order_no (BEFORE INSERT, DEFINER cosmetic_v2_definer@localhost) that gives every new order its number. Definer gains SELECT, TRIGGER and UPDATE (order_no) on orders; site and mall accounts unchanged. orders.id stays the internal key. 900 output must show tables 114, fk 217, checks 141, triggers 56.",
+    "baseline-28 (2026-12-17): 072-restock-and-stock-alerts.sql adds restock_requests (到貨通知: one row per member and sold-out SKU; the worker notifies once when it is back in stock; +1 table, +2 FK) and stock_alert_settings (the admin's 低庫存 threshold for 今日待辦, one row; +1 table, +1 FK, +1 CHECK). Grants: site SELECT/INSERT/UPDATE/DELETE on restock_requests, SELECT/INSERT/UPDATE on stock_alert_settings; mall none. No change to existing tables. 900 output must show tables 116, fk 220, checks 142, triggers 56.",
+    "baseline-29 (2026-12-17): 073-member-store-addresses.sql adds member_store_addresses (會員中心 常用超商取貨門市: a store picked on the 綠界 map with the pickup name and mobile; at most 10 per member, checked by the API; +1 table, +1 FK, +2 CHECK). Grant: site SELECT/INSERT/UPDATE/DELETE; mall none. No change to existing tables. 900 output must show tables 117, fk 221, checks 144, triggers 56.",
+    "baseline-30 (2026-12-18): 074-member-extras.sql adds member_favorites (收藏清單: one row per member and product, at most 200 per member, checked by the API; +1 table, +2 FK), cart_reminders (購物車遺留提醒: the cart's content signature, when it was first seen and when the one reminder was sent; +1 table, +1 FK), product_review_photos (評論照片: up to 3 pictures under a written review, stored outside /uploads and shown once the review is approved; +1 table, +1 FK) and exchange_requests (換貨申請: lines and pieces of a shipped general-goods order, reason, wish, status requested / approved / rejected / completed / withdrawn and the admin's note; no money or stock moves; +1 table, +2 FK, +1 CHECK). Grants: site SELECT/INSERT/DELETE on member_favorites and product_review_photos, SELECT/INSERT/UPDATE/DELETE on cart_reminders, SELECT/INSERT/UPDATE on exchange_requests; mall none. No change to existing tables, prices, stock, orders or points. 900 output must show tables 121, fk 227, checks 145, triggers 56; site grants 122 tables / 90 writable."
   ],
   "files": {
     "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
@@ -126,6 +136,10 @@
     "067-ecpay-mall-shipping.sql": "e3a4c58613209b24d4843b3577621ffda4e10229ee9ca19d41b4c0b126ea4188",
     "068-payment-settings.sql": "61a5f72a1a0f87fecd504c60bdd4707560ffc0ba7c4efa86eb990a307f536dc7",
     "069-ecpay-card-refunds.sql": "f6062fe263fcaf312a2b23b2f027267c112b541deec185425b5e048ca2850a49",
-    "070-manual-followups.sql": "7bd5ef4daa86ece2bfa349ed75749d4e58c40a88d976ff684bb15a695785c0bd"
+    "070-manual-followups.sql": "7bd5ef4daa86ece2bfa349ed75749d4e58c40a88d976ff684bb15a695785c0bd",
+    "071-order-numbers.sql": "e9acaf03993a24b68b8551eb1bf4c62f9cdb00c4afe08718648d959daca989a0",
+    "072-restock-and-stock-alerts.sql": "0d8f1ace454fa89850fc882297a9ba31231a7f9867ffdff066a9a5e4c534c59d",
+    "073-member-store-addresses.sql": "f2f9848a6391a0cd2bd03e4529ca57c582e59e7f094cd7eb0e2f010afbbdfdab",
+    "074-member-extras.sql": "51ca7dc831339940d28a6cbd460da98c3553781e6bbb17d1c2a72ce7be6f2b9b"
   }
 }

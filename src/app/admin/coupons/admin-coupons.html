@@ -237,7 +237,7 @@
                 <tbody>
                   @for (r of u.items; track r.orderId) {
                     <tr>
-                      <td>#{{ r.orderId }}</td>
+                      <td>{{ r | orderNo }}</td>
                       <td>{{ r.buyer }}</td>
                       <td class="num">{{ r.discount ? 'NT$ ' + r.discount.toLocaleString('en-US') : '' }}{{ r.shippingWaived ? (r.discount ? '・' : '') + '免運 NT$ ' + r.shippingWaived : '' }}</td>
                       <td>{{ when(r.createdAt) }}</td>

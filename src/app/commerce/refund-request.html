@@ -2,7 +2,7 @@
 <!-- A second window over the order detail, so the long form does not stretch the detail. -->
 <dialog #refundDialog class="order-dialog refund-dialog" (close)="closed.emit()" (click)="backdrop($event)" aria-labelledby="refund-title">
   <section class="order-detail" aria-labelledby="refund-title">
-    <header class="detail-head"><h2 id="refund-title">申請退款・訂單 #{{ d.order.order_id }}</h2>
+    <header class="detail-head"><h2 id="refund-title">申請退款・訂單 {{ d.order | orderNo }}</h2>
       <button type="button" class="detail-close" (click)="close()" aria-label="關閉退款申請">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>關閉</button>
       </header>

@@ -2,6 +2,10 @@ import { multiplyMoney } from '../shared/money';
 import { ShareButtons } from '../shared/share-buttons';
 import { ProductContent, ProductFacts } from '../shared/product-content-v2';
 import { ProductReviews } from './product-reviews';
+import { RestockNotify } from './restock-notify';
+import { FavoriteButton } from './favorites';
+import { RecentlyViewed, RecentlyViewedStrip, RelatedProducts } from './product-strip';
+import { ProductLd, productData } from './product-ld';
 import { Component, computed, DestroyRef, effect, Injector, inject, signal, untracked } from '@angular/core';
 import { AuthService } from '../services/auth';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -27,13 +31,14 @@ import { ComboOffer, PromotionCombosApi } from '../shared/promotion-combos';
 import { divisionFor } from '../shared/business-divisions';
 @Component({
   selector: 'app-family-detail',
-  imports: [ProductContent, ProductFacts, ProductDetail, RouterLink, DecimalPipe, DatePipe, ComboCard, ShareButtons, ProductReviews],
+  imports: [ProductContent, ProductFacts, ProductDetail, RouterLink, DecimalPipe, DatePipe, ComboCard, ShareButtons, ProductReviews, RestockNotify, FavoriteButton, RelatedProducts, RecentlyViewedStrip],
   templateUrl: './family-detail.html',
   styleUrls: ['../product-detail/product-detail.css', './family-detail.css'],
 })
 export class FamilyDetail {
   private injector = inject(Injector);
   get skuCart(){return this.injector.get(SkuCartStore);}
+  private recent = inject(RecentlyViewed);
   ngOnInit(){this.skuCart.init();}
   addSku(){const f=this.family(),s=this.selected();if(f&&s)this.skuCart.add(f,s,this.quantity());}
   private auth = inject(AuthService);
@@ -116,7 +121,16 @@ export class FamilyDetail {
       : null;
   });
   subtotal = computed(() => Number(multiplyMoney(String(this.unitPrice()), this.quantity())));
+  private ld = inject(ProductLd);
   constructor() {
+    // schema.org Product (price, stock) for search engines; 顧客評論 adds its rating to the same element.
+    effect(() => {
+      const f = this.family();
+      untracked(() => this.ld.setProduct(f && f.productKind === 'fixed_physical' ? productData(f, (u) => this.api.image(u)) : null));
+    });
+    // 最近瀏覽 (kept in this browser), recorded once the product has loaded.
+    effect(() => { const f = this.family(); if (f) untracked(() => this.recent.record(f)); });
+    this.destroy.onDestroy(() => this.ld.setProduct(null));
     this.api.divisions().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (r) => this.liveDivisions.set(new Map(r.items.map((d) => [d.code, d.name]))),
       error: () => this.liveDivisions.set(new Map(['beauty', 'food', 'agriculture'].map((c) => [c, divisionFor(c)?.name ?? '']))),

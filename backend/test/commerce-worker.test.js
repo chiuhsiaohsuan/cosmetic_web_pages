@@ -98,13 +98,13 @@ test('scope mismatch returned by a query cannot call the sender',async()=>{
 test('maintenance candidates for orders and point lots are scoped before any mutations',async()=>{
  const f=fixture(),c=await f.options.pool.getConnection(),query=c.query;let candidates=0;
  c.query=async(sql,args)=>{
-  if(sql.startsWith('SELECT t.order_id')||sql.startsWith('SELECT CAST(l.id AS CHAR) AS lotId')){
+  if(sql.startsWith('SELECT t.order_id')||sql.startsWith('SELECT CAST(t.order_id AS CHAR) AS orderId')||sql.startsWith('SELECT CAST(l.id AS CHAR) AS lotId')){
    candidates++;assert.match(sql,/(o|l)\.user_id IN \(\?\) ORDER BY/);assert.equal(args.at(-1),'1');assert.equal((sql.match(/\?/g)||[]).length,args.length);return [[]];
   }
   return query(sql,args);
  };
  const worker=createWorker({...f.options,userIds:['1'],env:{...f.options.env,POINTS_ENABLED:'true'}});
- assert.equal((await worker.maintenance()).status,'processed');assert.equal(candidates,3);assert.equal(f.state.sends,0);
+ assert.equal((await worker.maintenance()).status,'processed');assert.equal(candidates,4);assert.equal(f.state.sends,0);
 });
 test('single-notification scope is applied to claim and stale updates',async()=>{
  const f=fixture(),c=await f.options.pool.getConnection(),query=c.query,id=f.state.event.id;

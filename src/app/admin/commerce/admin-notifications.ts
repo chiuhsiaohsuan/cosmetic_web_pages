@@ -4,13 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { CommerceAdminApi, CommerceHealth, CommerceNotification, NotificationFilter, commerceMessage } from './commerce-admin-api';
 import { lineQuotaText } from './commerce-health';
 
+import { OrderNoPipe } from '../../shared/order-no';
 const KIND: Record<string, string> = {
   order_created: '訂單成立', payment_confirmed: '確認收款', shipment_dispatched: '已出貨', shipment_updated: '配送資料更新',
   order_cancelled: '訂單取消', points_pending: '點數待生效', points_available: '點數生效', points_expiring_30: '點數 30 天內到期',
   points_expiring_7: '點數 7 天內到期', points_recovered: '點數回收', email_changed: '信箱變更', appointment_confirmed: '預約確認',
   appointment_cancelled: '預約取消', appointment_reminder: '預約提醒', refund_requested: '退款申請', refund_approved: '退款完成',
   refund_rejected: '退款拒絕', redemption_dispatched: '兌換商品出貨', redemption_updated: '兌換配送更新',
-  redemption_store_closed: '兌換門市關轉', pickup_store_closed: '訂單門市關轉', review_approved: '評論心得已公開', review_rejected: '評論心得未通過', review_hidden: '評論心得已隱藏', coupon_issued: '發放優惠券', coupon_expiring: '優惠券到期提醒',
+  redemption_store_closed: '兌換門市關轉', pickup_store_closed: '訂單門市關轉', review_approved: '評論心得已公開', review_rejected: '評論心得未通過', review_hidden: '評論心得已隱藏', coupon_issued: '發放優惠券', coupon_expiring: '優惠券到期提醒', payment_due_soon: '匯款期限提醒', restock_available: '到貨通知', cart_reminder: '購物車遺留提醒', exchange_requested: '換貨申請', exchange_approved: '換貨核准', exchange_rejected: '換貨未核准', exchange_completed: '換貨已寄出',
 };
 const STATUS: Record<string, string> = { pending: '等待寄送', processing: '寄送中', sent: '已寄出', mock_sent: '已寄出（測試）', suppressed: '不需寄送', unknown: '結果未確認', failed: '寄送失敗' };
 
@@ -22,7 +23,7 @@ const blank = (): NotificationFilter => ({ member: '', order: '', kind: '', from
 /** In-app delivery and LINE delivery are independent channels. 50 rows at a time, newest first, with filters. */
 @Component({
   selector: 'app-admin-notifications',
-  imports: [DatePipe, FormsModule],
+  imports: [OrderNoPipe, DatePipe, FormsModule],
   template: `
     <section class="admin-workspace commerce-admin">
       <header class="page-header"><div><h1>通知紀錄</h1></div>
@@ -30,7 +31,7 @@ const blank = (): NotificationFilter => ({ member: '', order: '', kind: '', from
       @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
       <form class="note-filters" (ngSubmit)="search()" aria-label="篩選通知紀錄">
         <label>會員<input name="member" [(ngModel)]="draft.member" maxlength="254" placeholder="Email 或會員編號" /></label>
-        <label>訂單編號<input name="order" [(ngModel)]="draft.order" maxlength="21" inputmode="numeric" placeholder="例如 12" /></label>
+        <label>訂單編號<input name="order" [(ngModel)]="draft.order" maxlength="21" autocomplete="off" placeholder="例如 261217K7Q4M2" /></label>
         <label>通知種類<select name="kind" [(ngModel)]="draft.kind"><option value="">全部</option>@for (k of kinds; track k[0]) {<option [value]="k[0]">{{ k[1] }}</option>}</select></label>
         <label>LINE 推播<select name="line" [(ngModel)]="draft.line">@for (l of lineFilters; track l.id) {<option [value]="l.id">{{ l.label }}</option>}</select></label>
         <fieldset class="period"><legend>期間（台北）</legend>
@@ -52,7 +53,7 @@ const blank = (): NotificationFilter => ({ member: '', order: '', kind: '', from
               @for (n of items(); track n.id) {
                 <tr><td class="when">{{ n.not_before | date:'yyyy/MM/dd HH:mm':'+0800' }}</td><td class="what">{{ kind(n) }}</td>
                   <td><span class="pick"><button type="button" class="link" (click)="only('member', $any(n).user_id)" title="只看這位會員的通知">會員 #{{ $any(n).user_id }}</button></span></td>
-                  <td>@if (n.order_id) {<span class="pick"><button type="button" class="link" (click)="only('order', n.order_id)" title="只看這筆訂單的通知">#{{ n.order_id }}</button></span>} @else {—}</td>
+                  <td>@if (n.order_id) {<span class="pick"><button type="button" class="link" (click)="only('order', n.order_id)" title="只看這筆訂單的通知">{{ n | orderNo }}</button></span>} @else {—}</td>
                   <td><span class="state" [attr.data-state]="n.inAppDelivered === true ? 'sent' : 'missing'">{{ n.inAppDelivered === true ? '已送達' : '未查到紀錄' }}</span></td>
                   <td><span class="state" [attr.data-state]="n.status">{{ status(n) }}</span></td></tr>
               }

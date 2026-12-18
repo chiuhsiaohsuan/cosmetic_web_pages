@@ -11,6 +11,7 @@ export interface HomeBanner {
   /** 後台: bytes of an uploaded picture saved before compression (null when fine). */
   largeBytes?: number | null;
 }
+const BANNER_CACHE = 'home-banners';
 export const DEFAULT_HOME_BANNERS: HomeBanner[] = [
   ...[1, 2, 3, 4].map((n) => ({
     id: String(n),
@@ -25,6 +26,19 @@ export const DEFAULT_HOME_BANNERS: HomeBanner[] = [
 @Injectable({ providedIn: 'root' })
 export class HomeBannerService {
   private http = inject(HttpClient);
+  /**
+   * The banners the home page showed last time (kept in this browser), so a returning visitor's first picture is
+   * the right one at once instead of a default that is then swapped (and downloaded twice). Null on a first visit.
+   */
+  remembered(): HomeBanner[] | null {
+    try {
+      const v = JSON.parse(localStorage.getItem(BANNER_CACHE) || 'null');
+      return Array.isArray(v) && v.length && v.every((b) => b && typeof b.id === 'string' && typeof b.image === 'string') ? v : null;
+    } catch { return null; }
+  }
+  remember(items: HomeBanner[]) {
+    try { localStorage.setItem(BANNER_CACHE, JSON.stringify(items.slice(0, 12).map(({ id, image, alt }) => ({ id, image, alt })))); } catch { /* private mode */ }
+  }
   publicList() {
     return this.http.get<{ items: HomeBanner[] }>(`${environment.apiUrl}/home-banners`);
   }

@@ -6,6 +6,7 @@ import { AdminOrderService } from '../../services/admin-order';
 import { PendingLogistics } from '../../services/order';
 import { dialogs } from '../../shared/dialog';
 
+import { OrderNoPipe } from '../../shared/order-no';
 const MAX = 20;
 const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立物流單', booked: '已建立，待寄件', unpaid: '待付款' };
 
@@ -15,7 +16,7 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
  */
 @Component({
   selector: 'app-admin-logistics-batch',
-  imports: [FormsModule],
+  imports: [OrderNoPipe, FormsModule],
   template: `
     <section class="logistics-batch" aria-label="綠界批次出貨">
       <header class="batch-head">
@@ -38,8 +39,8 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
             <tbody>
               @for (i of items(); track i.orderId) {
                 <tr [class.muted-row]="i.stage === 'unpaid'">
-                  <td>@if (i.stage !== 'unpaid') {<input type="checkbox" [checked]="!!picked()[i.orderId]" (change)="toggle(i.orderId)" [attr.aria-label]="'選取訂單 #' + i.orderId" />}</td>
-                  <td>#{{ i.orderId }}@if (i.redemption) {<small>點數兌換</small>}</td>
+                  <td>@if (i.stage !== 'unpaid') {<input type="checkbox" [checked]="!!picked()[i.orderId]" (change)="toggle(i.orderId)" [attr.aria-label]="'選取訂單 ' + (i | orderNo)" />}</td>
+                  <td>{{ i | orderNo }}@if (i.redemption) {<small>點數兌換</small>}</td>
                   <td>{{ i.carrier }}</td>
                   <td>{{ i.receiverName }}</td>
                   <td>{{ i.store ? i.store.name : i.address }}</td>
@@ -71,7 +72,7 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
       }
       @if (results().length) {
         <ul class="batch-results">
-          @for (r of results(); track r.orderId) { <li [class.err]="!r.ok">#{{ r.orderId }}：{{ r.ok ? '已建立，託運單號 ' + r.trackingNumber : r.message }}</li> }
+          @for (r of results(); track r.orderId) { <li [class.err]="!r.ok">{{ r | orderNo }}：{{ r.ok ? '已建立，託運單號 ' + r.trackingNumber : r.message }}</li> }
         </ul>
       }
       @if (message()) { <p role="status">{{ message() }}</p> }

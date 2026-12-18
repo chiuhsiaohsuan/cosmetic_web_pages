@@ -9,6 +9,7 @@ import { PointsMallCheckoutApi } from '../../services/points-mall-checkout';
 import { decideMallShipping } from '../../commerce/payment-group-mall';
 import { EcpayPayment, EcpayPaymentApi, onlineStateLabel, queryNotice } from '../../services/ecpay-payment';
 
+import { OrderNoPipe, orderRef, orderRefs } from '../../shared/order-no';
 type Filter = 'reported' | 'waiting' | 'paid';
 /** One row of the list: an order, or a 合併付款 group (its orders in this list; the group total is what the member pays). */
 export interface PayRow { key: string; lead: CommerceOrderRow; members: CommerceOrderRow[]; group: PaymentGroup | null }
@@ -28,7 +29,7 @@ function collapse(list: CommerceOrderRow[]): PayRow[] {
 /** Payment review: bank-transfer reports to confirm or send back, plus orders still waiting for payment. */
 @Component({
   selector: 'app-admin-payments',
-  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink],
+  imports: [OrderNoPipe, FormsModule, DatePipe, DecimalPipe, RouterLink],
   templateUrl: './admin-payments.html',
   styleUrl: './commerce-admin.css',
 })
@@ -45,7 +46,7 @@ export class AdminPayments {
     if (!parts.length) return '';
     try {
       const notReported = await decideMallShipping(this.injector.get(PointsMallCheckoutApi), parts, decision);
-      return notReported.length ? `兌換單 ${notReported.map((x) => '#' + x).join('、')} 的運費會員尚未回報，請到「兌換訂單」確認後處理。` : '';
+      return notReported.length ? `兌換單 ${notReported.map((x) => orderRef(parts.find((p) => String(p.orderId) === String(x)) ?? x)).join('、')} 的運費會員尚未回報，請到「兌換訂單」確認後處理。` : '';
     } catch (e) { return '一般訂單已處理，但兌換單運費核帳未完成，請到「點數商城 › 兌換訂單」處理：' + commerceMessage(e); }
   }
   readonly orders = signal<CommerceOrderRow[]>([]);
@@ -99,7 +100,7 @@ export class AdminPayments {
     if (!note) { this.error.set('請填寫處理方式，例如「已於綠界後台退刷」。'); return; }
     if (this.settling() || this.busy()) return;
     this.settling.set(p.id); this.error.set(''); this.notice.set('');
-    try { await this.ecpay.settle(p.id, note); this.notice.set(`訂單 #${p.orderId} 的線上付款已登錄處理方式。`); delete this.settleNotes[p.id]; await this.loadUnapplied(); }
+    try { await this.ecpay.settle(p.id, note); this.notice.set(`訂單 ${orderRef(p)} 的線上付款已登錄處理方式。`); delete this.settleNotes[p.id]; await this.loadUnapplied(); }
     catch (e) { this.error.set(commerceMessage(e, '登錄失敗，請重新整理頁面確認結果。')); }
     finally { this.settling.set(null); }
   }
@@ -125,7 +126,7 @@ export class AdminPayments {
   async search() {
     const id = this.searchText.trim().replace(/^#/, '');
     if (!id) { this.clearSearch(); return; }
-    if (!/^[1-9]\d{0,9}$/.test(id)) { this.error.set('請輸入訂單編號（數字）。'); return; }
+    if (!/^[1-9]\d{0,9}$/.test(id) && !/^[0-9]{6}[0-9A-Z]{6}$/i.test(id)) { this.error.set('請輸入完整的訂單編號，例如 261217K7Q4M2。'); return; }
     this.close(); this.searchId.set(id); await this.load();
   }
   clearSearch() { this.searchText = ''; if (!this.searchId()) return; this.searchId.set(null); this.close(); void this.load(); }
@@ -138,7 +139,7 @@ export class AdminPayments {
   /** Still waiting for payment (confirm / send back are offered). */
   canDecide(o: CommerceOrderRow) { return this.unpaid(o); }
   overdue(o: CommerceOrderRow) { return Date.parse(o.payment_due_at) <= Date.now(); }
-  idList(ids: string[]) { return ids.map((x) => '#' + x).join('、'); }
+  idList(g: unknown) { return orderRefs(g).join('、'); }
   kindLabel(o: { kind: string }) { return o.kind === 'service' ? '療程' : '商品'; }
   /** 商品 / 療程 of the row's orders, and 兌換 when a redemption's shipping fee is in the group. */
   kinds(r: PayRow): string[] {
@@ -186,8 +187,8 @@ export class AdminPayments {
       await this.api.confirmGroupPayment(g.groupId, received);
       const warn = await this.mallStep(g, { confirm: true, bankReceivedAt: received, reference: '合併匯款 #' + g.groupId });
       if (warn) throw Object.assign(new Error(warn), { groupWarning: true });
-    }, `合併匯款 #${g.groupId}（訂單 ${g.orderIds.map((x) => '#' + x).join('、')}）已確認收款。`);
-    else await this.run(() => this.api.confirmPayment(d.order.order_id, received), `訂單 #${d.order.order_id} 已確認收款。`);
+    }, `合併匯款 #${g.groupId}（訂單 ${orderRefs(g).join('、')}）已確認收款。`);
+    else await this.run(() => this.api.confirmPayment(d.order.order_id, received), `訂單 ${orderRef(d.order)} 已確認收款。`);
   }
   async reject() {
     const d = this.detail();
@@ -202,7 +203,7 @@ export class AdminPayments {
         if (warn) throw Object.assign(new Error(warn), { groupWarning: true });
       }, `合併匯款 #${g.groupId} 的付款回報已退回。`);
     }
-    else await this.run(() => this.api.rejectPayment(d.order.order_id, this.rejectReason.trim()), `訂單 #${d.order.order_id} 的付款回報已退回。`);
+    else await this.run(() => this.api.rejectPayment(d.order.order_id, this.rejectReason.trim()), `訂單 ${orderRef(d.order)} 的付款回報已退回。`);
   }
   private async run(action: () => Promise<unknown>, done: string) {
     this.busy.set(true); this.error.set(''); this.notice.set('');

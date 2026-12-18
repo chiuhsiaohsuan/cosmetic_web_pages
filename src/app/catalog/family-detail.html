@@ -73,6 +73,7 @@
                 <p class="sf-stock" [class.out]="s.availability !== 'available'" aria-live="polite">
                   {{ s.availability === 'available' ? '有現貨' : '已售完，暫時無法購買' }}
                 </p>
+                @if (s.availability !== 'available' && f.productKind === 'fixed_physical') { <app-restock-notify [skuId]="s.skuId" /> }
                 @if (quantity()) {
                   <p class="sf-subtotal" aria-live="polite">小計 <strong>NT$ {{ subtotal() | number: '1.0-0' }}</strong></p>
                 }
@@ -89,6 +90,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /><circle cx="9.5" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></svg>
                     @if (cartCount()) { <span class="sf-cart-count">{{ cartCount() > 99 ? '99+' : cartCount() }}</span> }
                   </a>
+                  <app-favorite-button class="sf-fav" [familyId]="f.familyId" [withText]="false" [square]="true" />
                 } @else {
                   <button class="sf-btn solid" disabled>
                     {{ f.productKind === 'fixed_physical' ? '商品展示・尚未開放下單' : '尚未開放線上預約' }}
@@ -124,6 +126,8 @@
         }
         <app-product-content class="sf-content" [layout]="f.contentLayout" [images]="galleryUrls()" [description]="f.description" [name]="f.name" [showAttributes]="false" />
         @if (f.productKind === 'fixed_physical') { <app-product-reviews [familyId]="f.familyId" [name]="f.name" /> }
+        <app-related-products [family]="f" />
+        <app-recently-viewed [exclude]="f.familyId" />
       }
     }
   </div>

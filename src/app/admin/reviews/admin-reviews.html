@@ -35,6 +35,7 @@
                 <td><app-review-stars [rating]="r.rating" /></td>
                 <td class="body">
                   <p>{{ r.body }}</p>
+                  <app-review-photos [ids]="r.photos || []" scope="admin" />
                   @if (r.reasonCode) { <p class="reason">{{ r.status === 'hidden' ? '隱藏原因' : '退回原因' }}：{{ reasonText(r) }}</p> }
                   @if (r.reply && open()?.id !== r.id) { <p class="reply"><strong>品牌回覆</strong>{{ r.reply }}</p> }
                   @if (open(); as o) {
@@ -63,7 +64,7 @@
                   }
                 </td>
                 <td>{{ r.displayName || '匿名' }}</td>
-                <td>#{{ r.orderId }}</td>
+                <td class="no">{{ r | orderNo }}</td>
                 <td>{{ r.createdAt | date: 'yyyy/MM/dd HH:mm' : 'Asia/Taipei' }}</td>
                 <td class="ops">
                   @switch (r.status) {

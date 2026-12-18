@@ -1,4 +1,5 @@
 'use strict';
+const { ref } = require('./order-numbers');
 // 訪客結帳 (guest checkout). A guest buys general goods without a member account:
 //   - each guest checkout creates a "guest buyer" user row (role 'guest') that can never sign in (random e-mail on the
 //     reserved .invalid domain, unknown random password). It lets the existing cart / quote / order / payment-report
@@ -52,10 +53,10 @@ const taipei = (iso) => {
 function orderMail({ order, items, dueAt, instructions, link }) {
   const lines = items.map((i) => `<li>${escapeHtml(i.name)}${i.label ? '（' + escapeHtml(i.label) + '）' : ''} × ${Number(i.quantity)}</li>`).join('');
   if (order.payment_method === 'cash_on_delivery') return {
-    subject: `訂單 #${order.id} 已成立（超商取貨付款）`,
+    subject: `訂單 ${ref(order.order_no, order.id)} 已成立（超商取貨付款）`,
     html: `<h2>感謝您的訂購</h2>
 <p>${escapeHtml(order.receiver_name)} 您好，您的訂單已成立：</p>
-<p>訂單編號：<strong>#${escapeHtml(order.id)}</strong><br>取件時付款：<strong>${money(order.total_amount)}</strong></p>
+<p>訂單編號：<strong>${escapeHtml(ref(order.order_no, order.id))}</strong><br>取件時付款：<strong>${money(order.total_amount)}</strong></p>
 <ul>${lines}</ul>
 <p>付款方式為超商取貨付款：包裹送達門市後，物流業者會以簡訊通知您，請於取件時在門市付款，包裹逾期未取會退回，訂單將自動取消。</p>
 <p><a href="${escapeHtml(link)}">查看訂單</a></p>
@@ -65,10 +66,10 @@ function orderMail({ order, items, dueAt, instructions, link }) {
     ? `<p style="white-space:pre-line;padding:12px;background:#f4f6f1;border-radius:8px">${escapeHtml(instructions)}</p>`
     : '<p>匯款資訊請洽客服確認，請勿自行匯款。</p>';
   return {
-    subject: `訂單 #${order.id} 已成立，請於期限內完成匯款`,
+    subject: `訂單 ${ref(order.order_no, order.id)} 已成立，請於期限內完成匯款`,
     html: `<h2>感謝您的訂購</h2>
 <p>${escapeHtml(order.receiver_name)} 您好，您的訂單已成立：</p>
-<p>訂單編號：<strong>#${escapeHtml(order.id)}</strong><br>應付金額：<strong>${money(order.total_amount)}</strong>${dueAt ? `<br>匯款期限：<strong>${escapeHtml(taipei(dueAt))}</strong>（台北時間）` : ''}</p>
+<p>訂單編號：<strong>${escapeHtml(ref(order.order_no, order.id))}</strong><br>應付金額：<strong>${money(order.total_amount)}</strong>${dueAt ? `<br>匯款期限：<strong>${escapeHtml(taipei(dueAt))}</strong>（台北時間）` : ''}</p>
 <ul>${lines}</ul>
 <h3>匯款資訊</h3>${bank}
 <p>完成匯款後，請點下方連結回到訂單頁回報匯款資料（匯款人、帳號末五碼），我們核對後會安排出貨：</p>

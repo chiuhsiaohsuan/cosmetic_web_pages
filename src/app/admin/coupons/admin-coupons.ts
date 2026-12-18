@@ -9,6 +9,7 @@ import {
   AUTO_LABEL, AdminCoupon, AutoIssue, CouponInput, CouponKind, CouponUsage, CouponsApi, DiscountType, IssueResult, couponTerms,
 } from '../../services/coupons';
 
+import { OrderNoPipe } from '../../shared/order-no';
 type Status = 'active' | 'scheduled' | 'ended' | 'disabled';
 /** 「全部」 folds away coupons that ended (or were switched off) this many days ago; their own tabs still list them. */
 const OLD_DAYS = 30;
@@ -39,7 +40,7 @@ const batch = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =
  */
 @Component({
   selector: 'app-admin-coupons',
-  imports: [FormsModule],
+  imports: [OrderNoPipe, FormsModule],
   templateUrl: './admin-coupons.html',
   styleUrls: ['../promotions/promotions.css', './admin-coupons.css'],
 })
