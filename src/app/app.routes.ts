@@ -109,6 +109,7 @@ export const routes: Routes = [
       { path: 'promotions', loadComponent: () => import('./admin/promotions/promotions').then((m) => m.Promotions) },
       { path: 'reviews', loadComponent: () => import('./admin/reviews/admin-reviews').then((m) => m.AdminReviews) },
       { path: 'exchanges', loadComponent: () => import('./admin/exchanges/admin-exchanges').then((m) => m.AdminExchanges) },
+      { path: 'chat', loadComponent: () => import('./admin/chat/admin-chat').then((m) => m.AdminChat) },
       { path: 'security', loadComponent: () => import('./admin/security/admin-security').then((m) => m.AdminSecurity) },
       { path: 'sales-report', loadComponent: () => import('./admin/reports/sales-report').then((m) => m.SalesReport) },
       { path: 'coupons', loadComponent: () => import('./admin/coupons/admin-coupons').then((m) => m.AdminCoupons) },

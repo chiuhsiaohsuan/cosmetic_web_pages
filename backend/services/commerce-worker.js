@@ -41,7 +41,9 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
    // 推薦好友 (075): the referrer's coupon once the new member's first order is completed.
    const referrals=await transaction(c=>require('./referrals').rewardDue(c,{now:at}));if(referrals)result.referralRewards=referrals;
    // 登入紀錄 (075): kept 90 days.
-   const purged=await transaction(c=>require('./login-events').purge(c)).catch(e=>{result.loginEventsError=e.code||'UNKNOWN';return 0;});if(purged)result.loginEventsPurged=purged;}
+   const purged=await transaction(c=>require('./login-events').purge(c)).catch(e=>{result.loginEventsError=e.code||'UNKNOWN';return 0;});if(purged)result.loginEventsPurged=purged;
+   // 線上客服 (076): threads with no message for a year.
+   const chats=await transaction(c=>require('./customer-chat').purge(c)).catch(e=>{result.chatPurgeError=e.code||'UNKNOWN';return 0;});if(chats)result.chatsPurged=chats;}
   // 綠界金流 (066): ask ECPay about payments whose result may have been missed, at most every 5 minutes (not in a scoped run).
   if(!scope&&at.getTime()-lastEcpay>=300000){const Ecpay=require('./ecpay-payments'),cfg=Ecpay.config(env);if(cfg.enabled){lastEcpay=at.getTime();try{const swept=await Ecpay.sweep(verifiedPool,cfg,{now:()=>at});if(swept.checked)result.ecpay=swept;}catch(e){result.ecpayError=e.code||'UNKNOWN';}}}
   if(env.POINTS_ENABLED!=='true')return {status:'processed',...result};

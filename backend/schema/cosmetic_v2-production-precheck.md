@@ -243,6 +243,18 @@
         - `promotions` 新欄位與兩個 enum 值：先確認沒有 kind 為 gift／addon 的列，再以 ALTER 移除。
         - 推薦券 enum 值：先確認沒有使用中的推薦券再移除。
         - 後端照舊運作，上述功能回覆尚未開放。
+- [ ] **076 線上客服（2026-12-20 新增，baseline-32，增量升級）：**
+  - **內容：** 新增 `chat_conversations`（每位會員一個對話；訪客以稱呼＋Email 開始，瀏覽器保存隨機代碼，資料庫只存雜湊；IP 只存 HMAC，用來限制同一位址建立的訪客對話數）、`chat_messages`（純文字，最多 1000 字）、`chat_settings`（一列：客服按鈕開關、客服時間、說明，預設「週一至週五 10:00–18:00」）。超過 365 天沒有新訊息的對話由背景工作刪除。
+  - **權限：** 站台帳號權限如下，商城與 definer 帳號不變；站台權限 127→130 物件、可寫入 95→98。既有資料表與資料列不變。
+    - `chat_conversations`：SELECT／INSERT／UPDATE／DELETE
+    - `chat_messages`：SELECT／INSERT／DELETE
+    - `chat_settings`：SELECT／UPDATE
+      - **時機：** 075 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：前台不顯示客服按鈕，後台「線上客服」顯示尚未開放。
+      - **指令（root，socket）：** `echo "7b6475fd672efd473ce9b39f01889acfc033a5057250b2890beede4bb6ceb216  backend/schema/cosmetic_v2/076-customer-chat.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/076-customer-chat.sql`。
+      - **驗證：** 900 為 tables 129、fk 239、checks 153、triggers 56、wrongDefiner 0；`SHOW GRANTS FOR 'cosmetic_v2_app'@'127.0.0.1'` 含 `chat_conversations`、`chat_messages`、`chat_settings` 三行。
+      - **Nginx／Cloudflare：** 不需變更（仍走 `/api/`；訪客對話代碼以 `X-Chat-Token` 標頭傳送，同網域請求不經 CORS 預檢限制）。
+      - **演練（2026-12-20，本機 working tree）：** 900 為 tables 129、fk 239、checks 153、triggers 56、wrongDefiner 0；站台權限 130 物件／98 可寫入。訪客輸入稱呼與 Email 後留言，後台工作總覽「客服訊息待回覆」與左側選單顯示 2（另一則為會員留言）；後台回覆後訪客視窗約 5 秒內出現回覆；會員關閉視窗時按鈕顯示 1 則新回覆；標示已處理後移到「已處理」。隱藏欄位被拒（400）、Email 格式錯誤被拒、同一 IP 一小時內建立訪客對話超過上限回 429、同一對話一分鐘超過 8 則回 429；未登入讀後台列表回 401。
+      - **回退：** `DROP TABLE cosmetic_v2.chat_messages, cosmetic_v2.chat_conversations, cosmetic_v2.chat_settings`（GRANT 隨表移除）。後端照舊運作，前台不顯示客服按鈕。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

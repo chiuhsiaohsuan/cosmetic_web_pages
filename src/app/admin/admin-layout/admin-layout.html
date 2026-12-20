@@ -66,10 +66,10 @@
           <app-admin-icon name="menu" />
         </button>
         <nav class="admin-breadcrumb" aria-label="目前位置">
-          <a routerLink="/admin/overview">管理後台</a><app-admin-icon name="chevron" /><span>{{
+          <a routerLink="/admin/overview">管理後台</a><app-admin-icon name="chevron" />@if (context().group !== context().label) {<span>{{
             context().group
           }}</span
-          ><app-admin-icon name="chevron" />@if (context().parent; as p) {<a [routerLink]="p.path">{{ p.label }}</a><app-admin-icon name="chevron" />}<strong aria-current="page">{{
+          ><app-admin-icon name="chevron" />}@if (context().parent; as p) {<a [routerLink]="p.path">{{ p.label }}</a><app-admin-icon name="chevron" />}<strong aria-current="page">{{
             context().label
           }}</strong>
         </nav>

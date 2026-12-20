@@ -57,6 +57,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         description: '營業額、訂單數、付款方式與熱銷商品',
       },
       {
+        label: '線上客服',
+        path: '/admin/chat',
+        icon: 'chat',
+        description: '回覆前台客服訊息、設定客服時間',
+      },
+      {
         label: '療程時段與預約',
         path: '/admin/service-schedule',
         icon: 'readiness',
@@ -168,6 +174,7 @@ export const SIDEBAR_SECTIONS: ReadonlyArray<{ label: string; paths: string[] }>
   { label: '訂單', paths: ['/admin/orders', '/admin/payments', '/admin/refunds', '/admin/exchanges', '/admin/sales-report'] },
   { label: '商品', paths: ['/admin/products', '/admin/reviews', '/admin/product-categories'] },
   { label: '療程預約', paths: ['/admin/service-schedule'] },
+  { label: '線上客服', paths: ['/admin/chat'] },
   { label: '會員與點數', paths: ['/admin/members', '/admin/points', '/admin/points-mall'] },
   { label: '行銷', paths: ['/admin/promotions', '/admin/coupons'] },
   { label: '網站內容', paths: ['/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news'] },

@@ -1,0 +1,98 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
+import { CustomerChatWidget } from './customer-chat-widget';
+import { AuthService } from '../services/auth';
+
+const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+const SETTINGS = { available: true, enabled: true, hours: '週一至週五 10:00–18:00', note: '非客服時間的訊息會在下個工作日回覆' };
+const thread = (over: object = {}) => ({ settings: SETTINGS, member: false, started: false, guestName: null, unread: 0, messages: [], ...over });
+
+describe('線上客服 button and window', () => {
+  let login: BehaviorSubject<boolean>;
+  function setup(member = false) {
+    login = new BehaviorSubject(member);
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+      { provide: AuthService, useValue: { loginStatus$: login.asObservable(), isLogin: () => login.value } }] });
+    const f = TestBed.createComponent(CustomerChatWidget);
+    return { f, h: TestBed.inject(HttpTestingController), el: f.nativeElement as HTMLElement };
+  }
+  beforeEach(() => localStorage.removeItem('cosmetic.chat.token'));
+  afterEach(() => { TestBed.inject(HttpTestingController).verify(); localStorage.removeItem('cosmetic.chat.token'); });
+
+  it('is hidden before 076 or when 後台 turns it off', async () => {
+    const { f, h, el } = setup();
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/chat/settings')).flush({ ...SETTINGS, available: false, enabled: false });
+    await flush(); f.detectChanges();
+    expect(el.querySelector('.chat-fab')).toBeNull();
+  });
+
+  it('a guest gives a 稱呼 and Email first; the token is kept and sent with each message', async () => {
+    const { f, h, el } = setup();
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/chat/settings')).flush(SETTINGS);
+    await flush(); f.detectChanges();
+    const fab = el.querySelector('.chat-fab') as HTMLButtonElement;
+    expect(fab.getAttribute('aria-label')).toBe('線上客服');
+    fab.click(); f.detectChanges();
+    expect(el.querySelector('.hours')?.textContent).toContain('客服時間 週一至週五 10:00–18:00');
+    expect(el.querySelector('form.start')).not.toBeNull();
+    const c = f.componentInstance;
+    c.name = ''; c.start(); expect(c.error()).toBe('請輸入稱呼');
+    c.name = '王小姐'; c.email = 'nope'; c.start(); expect(c.error()).toBe('請輸入正確的 Email');
+    c.email = 'wang@example.test'; c.start();
+    const start = h.expectOne((r) => r.url.endsWith('/chat/start'));
+    expect(start.request.body).toEqual({ name: '王小姐', email: 'wang@example.test', website: '' });
+    start.flush({ token: 'T'.repeat(43), guestName: '王小姐' });
+    await flush(); f.detectChanges();
+    expect(localStorage.getItem('cosmetic.chat.token')).toBe('T'.repeat(43));
+    expect(el.querySelector('.note')?.textContent).toContain('非客服時間的訊息會在下個工作日回覆');
+    expect(el.querySelector('.log .intro')?.textContent).toContain('您好，王小姐');
+    c.body = '請問有門市嗎？'; c.send();
+    const send = h.expectOne((r) => r.url.endsWith('/chat/messages'));
+    expect(send.request.headers.get('X-Chat-Token')).toBe('T'.repeat(43));
+    send.flush({ message: { id: '3', from: 'customer', body: '請問有門市嗎？', at: '2026-12-20T03:00:00.000Z' } });
+    await flush(); f.detectChanges();
+    expect(el.querySelector('.msg.mine p')?.textContent).toBe('請問有門市嗎？');
+    expect(c.body).toBe('');
+    f.destroy();
+  });
+
+  it('a member chats at once; a reply while closed shows a dot; opening the window clears it', async () => {
+    const { f, h, el } = setup(true);
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/chat/settings')).flush(SETTINGS);
+    await flush();
+    const first = h.expectOne((r) => r.url.endsWith('/chat/thread'));
+    expect(first.request.params.get('read')).toBeNull();
+    first.flush(thread({ member: true, started: true, unread: 2, messages: [{ id: '1', from: 'admin', body: '您好', at: '2026-12-20T03:00:00.000Z' }] }));
+    await flush(); f.detectChanges();
+    expect(el.querySelector('.dot')?.textContent?.trim()).toBe('2');
+    (el.querySelector('.chat-fab') as HTMLButtonElement).click(); f.detectChanges();
+    expect(el.querySelector('form.start')).toBeNull();
+    const open = h.expectOne((r) => r.url.endsWith('/chat/thread'));
+    expect(open.request.params.get('read')).toBe('1');
+    expect(open.request.params.get('after')).toBe('1');
+    open.flush(thread({ member: true, started: true, unread: 0 }));
+    await flush(); f.detectChanges();
+    expect(el.querySelector('.dot')).toBeNull();
+    expect(el.querySelectorAll('.msg').length).toBe(1);
+    f.destroy();
+  });
+
+  it('Enter sends, Shift+Enter and 注音 composition do not', () => {
+    const { f, h } = setup();
+    const c = f.componentInstance;
+    const spy = vi.spyOn(c, 'send').mockImplementation(() => undefined);
+    c.enter(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    c.enter(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true }));
+    expect(spy).not.toHaveBeenCalled();
+    c.enter(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(spy).toHaveBeenCalledTimes(1);
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/chat/settings')).flush({ ...SETTINGS, enabled: false });
+  });
+});
