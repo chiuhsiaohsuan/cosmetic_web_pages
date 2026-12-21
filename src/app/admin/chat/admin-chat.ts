@@ -1,8 +1,10 @@
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { ChatFilter, ChatInboxItem, ChatMessage, CustomerChatApi } from '../../services/customer-chat';
+import { ChatFilter, ChatInboxItem, ChatMemberContext, ChatMessage, ChatTemplate, CustomerChatApi } from '../../services/customer-chat';
 import { AdminTodos } from '../admin-todos';
+import { dialogs } from '../../shared/dialog';
 
 /** The list and the open conversation are read again this often while the page is shown. */
 export const ADMIN_CHAT_POLL_MS = 10_000;
@@ -15,7 +17,7 @@ const LABEL: Record<ChatFilter, string> = { waiting: '待回覆', open: '處理�
  */
 @Component({
   selector: 'app-admin-chat',
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink],
   template: `
     <section class="reviews-admin chat-admin">
       <header class="page-header"><div>
@@ -39,6 +41,36 @@ const LABEL: Record<ChatFilter, string> = { waiting: '待回覆', open: '處理�
             <div><button type="submit" [disabled]="saving()">儲存設定</button></div>
           </form>
         </details>
+
+        @if (templatesAvailable()) {
+          <details class="settings templates" [open]="templatesOpen()" (toggle)="templatesOpen.set($any($event.target).open)">
+            <summary>快速回覆範本（{{ templates().length }} / {{ templateMax }}）</summary>
+            <p class="hint">回覆時從「插入範本」選一則，內容會帶入回覆框，可再修改後送出。排序數字小的排前面。</p>
+            @if (templates().length) {
+              <ul class="tpl-list">
+                @for (t of templates(); track t.id) {
+                  <li>
+                    <div><strong>{{ t.title }}</strong><span>{{ t.body }}</span></div>
+                    <span class="tpl-ops">
+                      <button type="button" class="secondary" (click)="editTemplate(t)">修改</button>
+                      <button type="button" class="secondary" (click)="removeTemplate(t)" [disabled]="saving()">刪除</button>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+            <form (ngSubmit)="saveTemplate()">
+              <h3>{{ draft.id ? '修改範本' : '新增範本' }}</h3>
+              <label>範本名稱（只有後台看得到）<input name="tplTitle" [(ngModel)]="draft.title" maxlength="30" required /></label>
+              <label>內容<textarea name="tplBody" [(ngModel)]="draft.body" rows="3" maxlength="1000" required></textarea></label>
+              <label class="short">排序<input name="tplSort" type="number" min="0" max="9999" [(ngModel)]="draft.sort" /></label>
+              <div>
+                <button type="submit" [disabled]="saving()">{{ draft.id ? '儲存修改' : '新增範本' }}</button>
+                @if (draft.id) { <button type="button" class="secondary" (click)="resetDraft()">取消修改</button> }
+              </div>
+            </form>
+          </details>
+        }
 
         <div class="chat-grid">
           <aside class="inbox" aria-label="對話列表">
@@ -90,6 +122,30 @@ const LABEL: Record<ChatFilter, string> = { waiting: '待回覆', open: '處理�
                   <button type="button" class="secondary" (click)="setStatus('open')" [disabled]="busy()">重新開啟</button>
                 }
               </header>
+              @if (member(); as mc) {
+                <details class="member-box" open>
+                  <summary>會員資料：訂單 {{ mc.orderCount }} 筆@if (mc.appointments.length) {・即將到來的療程 {{ mc.appointments.length }} 筆}</summary>
+                  @if (mc.appointments.length) {
+                    <h3>即將到來的療程</h3>
+                    <ul>
+                      @for (a of mc.appointments; track a.id) {
+                        <li><a [routerLink]="['/admin/service-schedule']">{{ a.startsAt | date: 'yyyy/MM/dd HH:mm' : 'Asia/Taipei' }}</a>　{{ a.service }}<span class="muted">　{{ a.orderNo || '#' + a.orderId }}</span></li>
+                      }
+                    </ul>
+                  }
+                  <h3>最近訂單</h3>
+                  @if (!mc.orders.length) { <p class="muted">還沒有訂單。</p> }
+                  <ul>
+                    @for (o of mc.orders; track o.id) {
+                      <li><a [routerLink]="['/admin/orders']" [queryParams]="{ orderId: o.id }">{{ o.orderNo || '#' + o.id }}</a>
+                        <span class="muted">{{ o.createdAt | date: 'yyyy/MM/dd' : 'Asia/Taipei' }}</span>
+                        {{ o.item }}@if (o.itemCount > 1) { 等 {{ o.itemCount }} 項 }
+                        <span class="amount">NT$ {{ o.total | number: '1.0-0' }}</span>
+                        <em class="state">{{ o.orderStatus }} / {{ o.paymentStatus }}</em></li>
+                    }
+                  </ul>
+                </details>
+              }
               <div class="log" #log>
                 @for (m of messages(); track m.id) {
                   <div class="msg" [class.mine]="m.from === 'admin'">
@@ -99,6 +155,12 @@ const LABEL: Record<ChatFilter, string> = { waiting: '待回覆', open: '處理�
                 }
               </div>
               <form class="compose" (ngSubmit)="reply()">
+                @if (templates().length) {
+                  <select class="tpl-pick" aria-label="插入範本" (change)="insertTemplate($any($event.target))">
+                    <option value="">插入範本…</option>
+                    @for (t of templates(); track t.id) { <option [value]="t.id">{{ t.title }}</option> }
+                  </select>
+                }
                 <textarea name="body" [(ngModel)]="body" rows="3" maxlength="1000" placeholder="輸入回覆（Ctrl + Enter 送出）" aria-label="回覆"
                   (keydown.control.enter)="reply()" (keydown.meta.enter)="reply()"></textarea>
                 <button type="submit" [disabled]="busy() || !body.trim()">送出回覆</button>
@@ -154,6 +216,28 @@ const LABEL: Record<ChatFilter, string> = { waiting: '待回覆', open: '處理�
     .msg time { margin-top: 3px; font-size: 11px; color: #8a958c; }
     .compose { display: flex; align-items: flex-end; gap: 10px; padding: 12px 14px; border-top: 1px solid #eef1ec; }
     .compose textarea { flex: 1; resize: vertical; min-height: 60px; padding: 9px 11px; border: 1px solid #c9d1cc; border-radius: 10px; font: inherit; font-size: 14px; }
+    .templates .hint { margin: 10px 0 0; }
+    .tpl-list { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid #eef1ec; }
+    .tpl-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 4px; border-bottom: 1px solid #eef1ec; text-align: left; }
+    .tpl-list li > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .tpl-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #66736a; }
+    .tpl-ops { display: flex; gap: 6px; flex: none; }
+    .tpl-ops button { padding: 5px 12px; font-size: 13px; }
+    .templates h3 { margin: 4px 0 0; font-size: 15px; }
+    .templates textarea { padding: 9px 12px; border: 1px solid #c9d1cc; border-radius: 8px; font: inherit; resize: vertical; }
+    .templates label.short input { width: 120px; }
+    .templates form > div { display: flex; justify-content: center; gap: 8px; }
+    .member-box { margin: 0; padding: 10px 18px; border-bottom: 1px solid #eef1ec; background: #fbfcf9; text-align: left; font-size: 13px; }
+    .member-box summary { cursor: pointer; font-weight: 600; color: #2f4b3c; }
+    .member-box h3 { margin: 10px 0 4px; font-size: 13px; color: #66736a; }
+    .member-box ul { margin: 0; padding: 0; list-style: none; max-height: 150px; overflow-y: auto; }
+    .member-box li { padding: 4px 0; line-height: 1.6; }
+    .member-box a { color: #2f4b3c; font-weight: 600; }
+    .member-box .muted { margin: 0 6px; color: #8a958c; }
+    .member-box .amount { margin-left: 6px; }
+    .member-box .state { margin-left: 6px; font-style: normal; color: #66736a; }
+    .compose { flex-wrap: wrap; }
+    .tpl-pick { flex-basis: 100%; max-width: 260px; padding: 6px 10px; border: 1px solid #c9d1cc; border-radius: 8px; font: inherit; font-size: 13px; background: #fff; }
     @media (max-width: 900px) { .chat-grid { grid-template-columns: 1fr; } .inbox ul { max-height: 320px; } }
   `,
 })
@@ -184,9 +268,16 @@ export class AdminChat {
   settingsEnabled = true;
   savedHours = '';
   private timer: ReturnType<typeof setInterval>;
+  member = signal<ChatMemberContext | null>(null);
+  templates = signal<ChatTemplate[]>([]);
+  templatesAvailable = signal(false);
+  templatesOpen = signal(false);
+  templateMax = 50;
+  draft: { id?: string; title: string; body: string; sort: number } = { title: '', body: '', sort: 0 };
 
   constructor() {
     this.loadSettings();
+    this.loadTemplates();
     this.load();
     this.timer = setInterval(() => { if (!document.hidden && !this.unavailable()) { this.load(true); this.pull(); } }, ADMIN_CHAT_POLL_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
@@ -210,7 +301,7 @@ export class AdminChat {
   }
 
   select(c: ChatInboxItem) {
-    this.current.set(c); this.messages.set([]); this.body = ''; this.error.set(''); this.message.set('');
+    this.current.set(c); this.messages.set([]); this.member.set(null); this.body = ''; this.error.set(''); this.message.set('');
     this.pull(true);
   }
 
@@ -223,6 +314,7 @@ export class AdminChat {
       next: (r) => {
         if (this.current()?.id !== c.id) return;
         this.current.set(r.conversation);
+        if (first) this.member.set(r.member ?? null);
         const seen = new Set(this.messages().map((m) => m.id));
         const fresh = r.messages.filter((m) => !seen.has(m.id));
         if (fresh.length) { this.messages.update((m) => [...m, ...fresh]); setTimeout(() => this.scrollDown(), 0); }
@@ -282,6 +374,40 @@ export class AdminChat {
         this.message.set(s.enabled ? '已儲存客服設定。' : '已儲存，前台不再顯示客服按鈕。');
       },
       error: (e) => { this.saving.set(false); this.error.set(e?.error?.message || '設定沒有儲存，請稍後再試'); },
+    });
+  }
+
+  loadTemplates() {
+    this.api.templates().subscribe({
+      next: (r) => { this.templatesAvailable.set(r.available); this.templates.set(r.items); this.templateMax = r.max; },
+      error: () => this.templatesAvailable.set(false),
+    });
+  }
+  /** Puts the chosen template into the reply box (after what is already typed), then resets the picker. */
+  insertTemplate(select: HTMLSelectElement) {
+    const t = this.templates().find((x) => x.id === select.value);
+    select.value = '';
+    if (!t) return;
+    this.body = this.body.trim() ? this.body.replace(/\s+$/, '') + '\n' + t.body : t.body;
+  }
+  editTemplate(t: ChatTemplate) { this.draft = { id: t.id, title: t.title, body: t.body, sort: t.sort }; this.templatesOpen.set(true); }
+  resetDraft() { this.draft = { title: '', body: '', sort: 0 }; }
+  saveTemplate() {
+    if (this.saving()) return;
+    if (!this.draft.title.trim() || !this.draft.body.trim()) return this.error.set('請填寫範本名稱與內容。');
+    this.saving.set(true); this.error.set(''); this.message.set('');
+    const editing = !!this.draft.id;
+    this.api.saveTemplate({ ...this.draft, sort: Number(this.draft.sort) || 0 }).subscribe({
+      next: () => { this.saving.set(false); this.resetDraft(); this.message.set(editing ? '已儲存範本。' : '已新增範本。'); this.loadTemplates(); },
+      error: (e) => { this.saving.set(false); this.error.set(e?.error?.message || '範本沒有儲存，請稍後再試'); },
+    });
+  }
+  async removeTemplate(t: ChatTemplate) {
+    if (this.saving() || !(await dialogs.confirm(`確定刪除範本「${t.title}」？`, { okText: "刪除範本", danger: true }))) return;
+    this.saving.set(true); this.error.set(''); this.message.set('');
+    this.api.deleteTemplate(t.id).subscribe({
+      next: () => { this.saving.set(false); if (this.draft.id === t.id) this.resetDraft(); this.message.set('已刪除範本。'); this.loadTemplates(); },
+      error: (e) => { this.saving.set(false); this.error.set(e?.error?.message || '範本沒有刪除，請稍後再試'); },
     });
   }
 

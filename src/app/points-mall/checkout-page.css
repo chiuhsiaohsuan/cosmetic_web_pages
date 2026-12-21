@@ -21,6 +21,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,su
 :host .pm-btn:disabled{opacity:.5;cursor:default}
 :host .pm-btn.pm-primary{background:#496852;border-color:#496852;color:#fff}:host .pm-btn.pm-danger{border-color:#9d3039;color:#9d3039;background:#fff}:host .pm-btn.pm-primary.pm-danger{background:#9d3039;color:#fff}
 :host .pm-btn.pm-ghost{border-color:#c3cec4;background:#fff;color:#2f4a37}.pm-link-btn{display:inline-flex;align-items:center;text-decoration:none}
+:host a.pm-btn{display:inline-flex;align-items:center;text-decoration:none}
 .pm-messages{position:sticky;top:0;z-index:5}
 :host .pm-msg{border-radius:8px;padding:12px 14px;margin:0 0 12px}.pm-msg p{margin:0 0 8px}
 .pm-error{background:#fbeceb;color:#8b2a32}.pm-ok{background:#e8f2e8;color:#2f4a37}.pm-warn{background:#f6efdc;color:#6a5216}

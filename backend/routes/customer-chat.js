@@ -62,8 +62,13 @@ function createCustomerChatRouters({ pool, verifyToken, verifyAdmin, transaction
   admin.get('/', run((req) => S.inbox(pool, { status: req.query.status || 'waiting', page: req.query.page, q: req.query.q })));
   admin.get('/settings', run(() => S.settings(pool)));
   admin.put('/settings', run((req) => S.saveSettings(pool, req.body || {}, now())));
+  // 快速回覆範本 (077).
+  admin.get('/templates', run(() => S.templates(pool)));
+  admin.post('/templates', run((req) => S.createTemplate(pool, req.body || {}, now())));
+  admin.put('/templates/:tid', run((req) => S.updateTemplate(pool, req.params.tid, req.body || {}, now())));
+  admin.delete('/templates/:tid', run((req) => S.deleteTemplate(pool, req.params.tid)));
   admin.get('/:id', run((req) => S.conversation(pool, req.params.id, { after: req.query.after })));
-  admin.post('/:id/messages', run((req) => S.reply(pool, req.params.id, req.user.id, { body: req.body?.body, now: now() })));
+  admin.post('/:id/messages', run((req) => S.reply(pool, req.params.id, req.user.id, { body: req.body?.body, now: now(), transaction: tx })));
   admin.post('/:id/status', run((req) => S.setStatus(pool, req.params.id, req.body?.status, now())));
   return { site, admin };
 }

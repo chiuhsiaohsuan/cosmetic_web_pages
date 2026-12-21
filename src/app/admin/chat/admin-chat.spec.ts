@@ -79,4 +79,44 @@ describe('後台 › 線上客服', () => {
     expect(c.savedHours).toBe('週一至週六 11:00–19:00');
     f.destroy();
   });
+
+  it('快速回覆範本: inserted into the reply; added and edited; member data beside a member thread', async () => {
+    const { f, h, el } = setup();
+    h.expectOne((r) => r.url.endsWith('/admin/chat/settings')).flush(SETTINGS);
+    h.expectOne((r) => r.url.endsWith('/admin/chat/templates')).flush({ available: true, max: 50, items: [
+      { id: '1', title: '運費', body: '單筆滿 NT$ 1,500 免運。', sort: 0 }, { id: '2', title: '出貨時間', body: '付款後 1–3 個工作天出貨。', sort: 1 }] });
+    h.expectOne((r) => r.url.endsWith('/admin/chat')).flush({ counts: { waiting: 1, open: 1, closed: 0, all: 1 }, page: 1, pages: 1,
+      items: [{ ...ITEM, member: true, userId: '6', name: '王小姐' }] });
+    await flush(); f.detectChanges();
+    expect(el.querySelector('.templates summary')?.textContent).toContain('快速回覆範本（2 / 50）');
+    (el.querySelector('.row') as HTMLButtonElement).click();
+    h.expectOne((r) => r.url.endsWith('/admin/chat/5')).flush({ conversation: { ...ITEM, member: true, userId: '6', unread: 0 }, messages: [],
+      member: { orderCount: 7, orders: [{ id: '61', orderNo: '261218NHPTZM', total: '1280.00', orderStatus: '已出貨', paymentStatus: '已付款',
+        createdAt: '2026-12-18T02:00:00.000Z', item: '玫瑰保濕精華液', itemCount: 2 }],
+        appointments: [{ id: '3', orderId: '58', orderNo: '261215ABCDEF', startsAt: '2026-12-24T08:00:00.000Z', service: '鑽石亮白護理' }] } });
+    await flush(); f.detectChanges();
+    const box = el.querySelector('.member-box') as HTMLElement;
+    expect(box.querySelector('summary')?.textContent).toContain('訂單 7 筆');
+    expect(box.textContent).toContain('2026/12/24 16:00');
+    expect(box.textContent).toContain('玫瑰保濕精華液 等 2 項');
+    expect(box.textContent).toContain('NT$ 1,280');
+    expect(box.querySelector('a[href*="orderId=61"]')?.textContent).toBe('261218NHPTZM');
+    const c = f.componentInstance;
+    const pick = el.querySelector('.tpl-pick') as HTMLSelectElement;
+    pick.value = '1'; pick.dispatchEvent(new Event('change'));
+    expect(c.body).toBe('單筆滿 NT$ 1,500 免運。');
+    expect(pick.value).toBe('');
+    c.body = '您好 '; pick.value = '2'; pick.dispatchEvent(new Event('change'));
+    expect(c.body).toBe('您好\n付款後 1–3 個工作天出貨。');
+    c.draft = { title: '退換貨', body: '收到商品 14 天內可申請換貨。', sort: 2 }; c.saveTemplate();
+    const post = h.expectOne((r) => r.method === 'POST' && r.url.endsWith('/admin/chat/templates'));
+    expect(post.request.body).toEqual({ title: '退換貨', body: '收到商品 14 天內可申請換貨。', sort: 2 });
+    post.flush({ item: { id: '3', title: '退換貨', body: '收到商品 14 天內可申請換貨。', sort: 2 } });
+    h.expectOne((r) => r.url.endsWith('/admin/chat/templates')).flush({ available: true, max: 50, items: [] });
+    await flush();
+    expect(c.message()).toBe('已新增範本。');
+    c.editTemplate({ id: '1', title: '運費', body: 'x', sort: 0 }); c.draft.body = '單筆滿 NT$ 2,000 免運。'; c.saveTemplate();
+    expect(h.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/admin/chat/templates/1')).request.body.body).toBe('單筆滿 NT$ 2,000 免運。');
+    f.destroy();
+  });
 });

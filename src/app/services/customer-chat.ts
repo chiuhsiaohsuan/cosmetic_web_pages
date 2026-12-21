@@ -11,6 +11,9 @@ export interface ChatInboxItem {
   id: string; member: boolean; userId: string | null; name: string; email: string; status: 'open' | 'closed';
   unread: number; lastFrom: 'customer' | 'admin' | null; preview: string; lastAt: string | null; createdAt: string;
 }
+export interface ChatTemplate { id: string; title: string; body: string; sort: number; }
+export interface ChatMemberOrder { id: string; orderNo: string | null; total: string; orderStatus: string; paymentStatus: string; createdAt: string; item: string; itemCount: number; }
+export interface ChatMemberContext { orderCount: number; orders: ChatMemberOrder[]; appointments: { id: string; orderId: string; orderNo: string | null; startsAt: string; service: string }[]; }
 export type ChatFilter = 'waiting' | 'open' | 'closed' | 'all';
 export interface ChatInbox { counts: Record<ChatFilter, number>; page: number; pages: number; items: ChatInboxItem[]; }
 
@@ -49,8 +52,8 @@ export class CustomerChatApi {
   inbox(status: ChatFilter, page: number, q: string): Observable<ChatInbox> {
     return this.http.get<ChatInbox>(this.admin, { params: { status, page, q } });
   }
-  conversation(id: string, after: string): Observable<{ conversation: ChatInboxItem; messages: ChatMessage[] }> {
-    return this.http.get<{ conversation: ChatInboxItem; messages: ChatMessage[] }>(`${this.admin}/${id}`, { params: { after } });
+  conversation(id: string, after: string): Observable<{ conversation: ChatInboxItem; messages: ChatMessage[]; member?: ChatMemberContext | null }> {
+    return this.http.get<{ conversation: ChatInboxItem; messages: ChatMessage[]; member?: ChatMemberContext | null }>(`${this.admin}/${id}`, { params: { after } });
   }
   reply(id: string, body: string): Observable<{ message: ChatMessage }> {
     return this.http.post<{ message: ChatMessage }>(`${this.admin}/${id}/messages`, { body });
@@ -58,6 +61,14 @@ export class CustomerChatApi {
   setStatus(id: string, status: 'open' | 'closed'): Observable<{ status: string }> {
     return this.http.post<{ status: string }>(`${this.admin}/${id}/status`, { status });
   }
+  templates(): Observable<{ available: boolean; max: number; items: ChatTemplate[] }> {
+    return this.http.get<{ available: boolean; max: number; items: ChatTemplate[] }>(`${this.admin}/templates`);
+  }
+  saveTemplate(t: { id?: string; title: string; body: string; sort: number }): Observable<{ item: ChatTemplate }> {
+    const body = { title: t.title, body: t.body, sort: t.sort };
+    return t.id ? this.http.put<{ item: ChatTemplate }>(`${this.admin}/templates/${t.id}`, body) : this.http.post<{ item: ChatTemplate }>(`${this.admin}/templates`, body);
+  }
+  deleteTemplate(id: string): Observable<{ deleted: boolean }> { return this.http.delete<{ deleted: boolean }>(`${this.admin}/templates/${id}`); }
   adminSettings(): Observable<ChatSettings> { return this.http.get<ChatSettings>(`${this.admin}/settings`); }
   saveSettings(s: { enabled: boolean; hours: string; note: string }): Observable<ChatSettings> {
     return this.http.put<ChatSettings>(`${this.admin}/settings`, s);

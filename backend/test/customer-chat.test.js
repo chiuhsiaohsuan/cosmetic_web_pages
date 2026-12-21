@@ -113,7 +113,7 @@ test('後台: inbox filters, reply marks the customer unread, 已處理 and sett
     [/SELECT COUNT\(\*\) AS n FROM chat_conversations c/, () => [[{ n: 1 }]]],
     [/ORDER BY c.last_message_at DESC/, () => [[{ id: 5, user_id: null, guest_name: '王小姐', guest_email: 'w@example.test', member_name: null, member_email: null,
       status: 'open', unread_admin: 1, last_sender: 'customer', last_preview: '你好', last_message_at: '2026-12-20T03:00:00.000000Z', created_at: '2026-12-20T02:59:00.000000Z' }]]],
-    [/SELECT id FROM chat_conversations WHERE id=\?/, () => [[{ id: 5 }]]],
+    [/SELECT id, user_id, unread_customer FROM chat_conversations WHERE id=\? FOR UPDATE/, () => [[{ id: 5, user_id: null, unread_customer: 0 }]]],
     [/INSERT INTO chat_messages/, () => [{ insertId: 90 }]],
     [/SET unread_customer=LEAST/, () => [{ affectedRows: 1 }]],
     [/UPDATE chat_conversations SET status=\?/, () => [{ affectedRows: 1 }]],

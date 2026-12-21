@@ -150,6 +150,14 @@ describe('persistent notification UI and account isolation', () => {
     }
     http.expectNone(r=>r.url.endsWith('/1/read'));
   });
+  it('客服已回覆 opens the chat window on the page shown; 收藏降價 opens the product', () => {
+    signed(); const f = TestBed.createComponent(NotificationList);
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    f.componentInstance.open({ ...n, kind: 'chat_reply', orderId: null, readAt: '2026-11-12T00:00:00Z' });
+    expect(nav).toHaveBeenLastCalledWith([], { queryParams: { chat: 'open' }, queryParamsHandling: 'merge' });
+    f.componentInstance.open({ ...n, kind: 'price_drop', orderId: null, familyId: '12', readAt: '2026-11-12T00:00:00Z' });
+    expect(nav).toHaveBeenLastCalledWith(['/products/family', '12']);
+  });
   it('renders category and unread semantics with escaped summaries', () => {
     const s = signed();
     s.items.set([{ ...n, category: 'security', summary: '<script>synthetic</script>' }]);

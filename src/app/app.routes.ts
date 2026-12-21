@@ -93,6 +93,7 @@ export const routes: Routes = [
       { path: 'overview', loadComponent: () => import('./admin/admin-overview').then(m => m.AdminOverview) },
       { path: 'readiness', pathMatch: 'full', redirectTo: 'overview' },
       { path: 'products/stock-alerts', loadComponent: () => import('./admin/products/stock-alerts').then((m) => m.StockAlertsPage) },
+      { path: 'products/stock-movements', loadComponent: () => import('./admin/products/stock-movements').then((m) => m.StockMovementsPage) },
       { path: 'products/add', canDeactivate: [productChangesGuard], loadComponent: () => import('./admin/products/product-add/product-add').then((m) => m.ProductAdd) },
       { path: 'products/families/add', loadComponent: () => import('./admin/products/sku-family-editor').then((m) => m.SkuFamilyEditor) },
       { path: 'products/families/:id', loadComponent: () => import('./admin/products/sku-family-editor').then((m) => m.SkuFamilyEditor) },

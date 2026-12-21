@@ -116,6 +116,7 @@ app.use('/api/admin/security',require('./routes/admin-security').createAdminSecu
 app.use('/api/member/referral',require('./routes/referrals').createReferralRouter({pool:db.promise(),verifyToken})); // 推薦好友 (schema 075)
 app.use('/api/v2/favorites',require('./routes/favorites').createFavoritesRouter({pool:db.promise(),verifyToken})); // 收藏清單 (schema 074)
 app.use('/api/v2/admin/stock-alerts',require('./routes/stock-alerts').createStockAlertsRouter({pool:db.promise(),verifyToken,verifyAdmin}));
+app.use('/api/v2/admin/stock-movements',require('./routes/stock-alerts').createStockMovementsRouter({pool:db.promise(),verifyToken,verifyAdmin}));
 app.use('/api/line', require('./routes/line').router);
 app.use('/api/product-category-groups', require('./routes/category-groups').publicRouter);
 app.use('/api/admin/product-category-groups', require('./routes/category-groups').adminRouter);

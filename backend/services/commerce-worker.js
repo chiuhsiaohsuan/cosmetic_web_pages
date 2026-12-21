@@ -13,7 +13,7 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
   const predicate=' AND '+field+' IN ('+scope.map(()=>'?').join(',')+')'+(notificationScope?' AND '+(field.startsWith('n.')?'n.id':'id')+' IN (?)':'');
   return c.query(sql.includes(' ORDER BY ')?sql.replace(' ORDER BY ',predicate+' ORDER BY '):sql+predicate,[...args,...scope,...(notificationScope?notices:[])]);
  }
- let halted=false,lastCoupons=-Infinity,lastEcpay=-Infinity,lastRestock=-Infinity,lastCart=-Infinity;
+ let halted=false,lastCoupons=-Infinity,lastEcpay=-Infinity,lastRestock=-Infinity,lastCart=-Infinity,lastPriceDrops=-Infinity;
  const verifiedPool={async getConnection(){const c=await pool.getConnection();try{await verifyTarget(c);return c;}catch(e){c.destroy();throw e;}}};
  const transaction=async work=>{try{return await S.transaction(verifiedPool,async c=>{const value=await work(c);require('./commerce-local-audit-review').assertActive(c);return value;});}catch(e){if(e.outcome==='unknown')halted=true;throw e;}};
  const REMIND_BEFORE_MS=6*3600000; // 匯款期限提醒: this long before the deadline
@@ -35,6 +35,8 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
   if(!scope&&at.getTime()-lastRestock>=300000){lastRestock=at.getTime();const sent=await transaction(c=>require('./restock').notifyBack(c,{now:at}));if(sent)result.restockNotices=sent;}
   // 購物車遺留提醒 (074): carts unchanged for a day, at most every 10 minutes (not in a scoped run).
   if(!scope&&at.getTime()-lastCart>=600000){lastCart=at.getTime();const sent=await transaction(c=>require('./cart-reminders').run(c,{now:at}));if(sent)result.cartReminders=sent;}
+  // 收藏降價通知 (077): favourites whose lowest member price fell, at most every 30 minutes (not in a scoped run).
+  if(!scope&&at.getTime()-lastPriceDrops>=1800000){lastPriceDrops=at.getTime();const told=await transaction(c=>require('./favorite-price-drops').run(c,{now:at})).catch(e=>{result.priceDropError=e.code||'UNKNOWN';return 0;});if(told)result.priceDrops=told;}
   // 優惠券 (063): 生日券 in the birthday month and 首購券 to members with no order (all members; not in a scoped run),
   // at most every 10 minutes (a member opening 我的優惠券 gets a due coupon at once), and the 3-day 到期提醒.
   if(!scope&&at.getTime()-lastCoupons>=600000){lastCoupons=at.getTime();const Coupons=require('./coupons');const [given,reminded]=await transaction(async c=>[await Coupons.issueAutomatic(c,{now:at}),await Coupons.remindExpiring(c,{now:at})]);if(given)result.couponsGiven=given;if(reminded)result.couponReminders=reminded;

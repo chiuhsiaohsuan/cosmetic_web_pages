@@ -220,6 +220,8 @@ export function adminContext(url: string): AdminContext {
 /** Sub-pages shown as "parent › page" in the breadcrumb. */
 const SUB_PAGES: { match: RegExp; label: string; parent: string }[] = [
   { match: /^\/admin\/points-mall\/orders(\/|$)/, label: '兌換訂單', parent: '/admin/points-mall' },
+  { match: /^\/admin\/products\/stock-alerts$/, label: '庫存提醒', parent: '/admin/products' },
+  { match: /^\/admin\/products\/stock-movements$/, label: '庫存異動紀錄', parent: '/admin/products' },
   { match: /^\/admin\/products\/families\/add$/, label: '新增商品', parent: '/admin/products' },
   { match: /^\/admin\/products\/families\/[^/]+$/, label: '編輯商品', parent: '/admin/products' },
   { match: /^\/admin\/services\/new$/, label: '新增療程', parent: '/admin/products' },

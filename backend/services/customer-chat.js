@@ -223,23 +223,53 @@ async function conversation(pool, conversationId, { after: from } = {}) {
       ? await pool.query(`SELECT * FROM (SELECT ${MSG_COLS} FROM chat_messages WHERE conversation_id=? ORDER BY id DESC LIMIT 200) t ORDER BY id`, [cid])
       : await pool.query(`SELECT ${MSG_COLS} FROM chat_messages WHERE conversation_id=? AND id>? ORDER BY id LIMIT 200`, [cid, a]);
     if (Number(r.unread_admin)) await pool.query('UPDATE chat_conversations SET unread_admin=0 WHERE id=?', [cid]);
-    return { conversation: { ...inboxRow(r), unread: 0 }, messages: rows.map(message) };
+    const member = r.user_id == null || a !== '0' ? null : await memberContext(pool, r.user_id);
+    return { conversation: { ...inboxRow(r), unread: 0 }, messages: rows.map(message), member };
   });
 }
 
-/** 後台 answers. The thread stays open (marking it 已處理 is a separate step). */
-async function reply(pool, conversationId, adminId, { body, now = new Date() }) {
+/** For a member's thread: the last 5 orders and the coming treatment appointments, so 客服 need not look them up. */
+async function memberContext(pool, userId) {
+  const first = (alias) => `(SELECT oi.product_name_snapshot FROM order_items oi WHERE oi.order_id=${alias} ORDER BY oi.id LIMIT 1)`;
+  const [orders] = await pool.query(
+    `SELECT CAST(o.id AS CHAR) AS id, o.order_no, o.total_amount, o.order_status, o.payment_status, ${utc('o.created_at', 'created_at')},
+       ${first('o.id')} AS first_item, (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id=o.id) AS item_count
+     FROM orders o WHERE o.user_id=? ORDER BY o.created_at DESC, o.id DESC LIMIT 5`, [userId]);
+  const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM orders WHERE user_id=?', [userId]);
+  const [appointments] = await pool.query(
+    `SELECT CAST(a.id AS CHAR) AS id, CAST(a.order_id AS CHAR) AS order_id, o.order_no, ${utc('a.starts_at', 'starts_at')}, ${first('a.order_id')} AS service
+     FROM service_appointments a JOIN orders o ON o.id=a.order_id
+     WHERE a.user_id=? AND a.status='scheduled' AND a.starts_at >= UTC_TIMESTAMP(3) ORDER BY a.starts_at LIMIT 5`, [userId]);
+  return {
+    orderCount: Number(n) || 0,
+    orders: orders.map((o) => ({
+      id: o.id, orderNo: o.order_no || null, total: String(o.total_amount), orderStatus: o.order_status, paymentStatus: o.payment_status,
+      createdAt: iso(o.created_at), item: o.first_item || '', itemCount: Number(o.item_count) || 0,
+    })),
+    appointments: appointments.map((a) => ({ id: a.id, orderId: a.order_id, orderNo: a.order_no || null, startsAt: iso(a.starts_at), service: a.service || '' })),
+  };
+}
+
+/**
+ * 後台 answers. The thread stays open (marking it 已處理 is a separate step). A member whose earlier answers are all read
+ * gets one in-app notice (鈴鐺) that opens the chat window; more answers before they read them add no further notice.
+ */
+async function reply(pool, conversationId, adminId, { body, now = new Date(), transaction = (work) => work(pool) }) {
   return guard(async () => {
     const cid = id(conversationId);
     const b = text(body, '回覆', MAX_BODY, { multiline: true });
-    const [[c]] = await pool.query('SELECT id FROM chat_conversations WHERE id=?', [cid]);
-    if (!c) fail(404, 'CHAT_NOT_FOUND', '找不到這個對話');
-    const [r] = await pool.query(
-      `INSERT INTO chat_messages (conversation_id, sender, admin_user_id, body, created_at) VALUES (?, 'admin', ?, ?, ?)`, [cid, adminId, b, T(now)]);
-    await pool.query(
-      `UPDATE chat_conversations SET unread_customer=LEAST(unread_customer+1, 999), unread_admin=0, last_sender='admin', last_preview=?,
-       last_message_at=?, updated_at=? WHERE id=?`, [preview(b), T(now), T(now), cid]);
-    return { message: { id: String(r.insertId), from: 'admin', body: b, at: now.toISOString() } };
+    return transaction(async (c) => {
+      const [[conv]] = await c.query('SELECT id, user_id, unread_customer FROM chat_conversations WHERE id=? FOR UPDATE', [cid]);
+      if (!conv) fail(404, 'CHAT_NOT_FOUND', '找不到這個對話');
+      const [r] = await c.query(
+        `INSERT INTO chat_messages (conversation_id, sender, admin_user_id, body, created_at) VALUES (?, 'admin', ?, ?, ?)`, [cid, adminId, b, T(now)]);
+      await c.query(
+        `UPDATE chat_conversations SET unread_customer=LEAST(unread_customer+1, 999), unread_admin=0, last_sender='admin', last_preview=?,
+         last_message_at=?, updated_at=? WHERE id=?`, [preview(b), T(now), T(now), cid]);
+      const notified = conv.user_id != null && Number(conv.unread_customer) === 0;
+      if (notified) await require('./commerce-notifications').enqueue(c, { userId: conv.user_id, kind: 'chat_reply', eventKey: `chat:${cid}:${r.insertId}` });
+      return { message: { id: String(r.insertId), from: 'admin', body: b, at: now.toISOString() }, notified };
+    });
   });
 }
 
@@ -265,6 +295,51 @@ async function saveSettings(pool, { enabled, hours, note }, now = new Date()) {
   });
 }
 
+// ---------- 快速回覆範本 (schema 077) ----------
+const MAX_TEMPLATES = 50;
+const tmissing = (e) => e && e.code === 'ER_NO_SUCH_TABLE' && /chat_quick_replies/.test(e.message || '');
+const tguard = async (work) => { try { return await work(); } catch (e) { if (tmissing(e)) fail(503, 'CHAT_TEMPLATES_MISSING', '快速回覆範本尚未開放'); throw e; } };
+const template = (r) => ({ id: String(r.id), title: r.title, body: r.body, sort: Number(r.sort_order) || 0 });
+function templateInput(input = {}) {
+  const sort = input.sort == null || input.sort === '' ? 0 : Number(input.sort);
+  if (!Number.isInteger(sort) || sort < 0 || sort > 9999) invalid('排序請填 0–9999 的整數');
+  return { title: text(input.title, '範本名稱', 30), body: text(input.body, '範本內容', MAX_BODY, { multiline: true }), sort };
+}
+/** The templates in picker order; available=false before 077. */
+async function templates(pool) {
+  try {
+    const [rows] = await pool.query('SELECT id, title, body, sort_order FROM chat_quick_replies ORDER BY sort_order, id');
+    return { available: true, max: MAX_TEMPLATES, items: rows.map(template) };
+  } catch (e) { if (tmissing(e)) return { available: false, max: MAX_TEMPLATES, items: [] }; throw e; }
+}
+async function createTemplate(pool, input, now = new Date()) {
+  return tguard(async () => {
+    const t = templateInput(input);
+    const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM chat_quick_replies');
+    if (Number(n) >= MAX_TEMPLATES) fail(409, 'CHAT_TEMPLATES_FULL', `範本最多 ${MAX_TEMPLATES} 則，請先刪除不需要的範本`);
+    const [r] = await pool.query('INSERT INTO chat_quick_replies (title, body, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      [t.title, t.body, t.sort, T(now), T(now)]);
+    return { item: { id: String(r.insertId), ...t } };
+  });
+}
+async function updateTemplate(pool, templateId, input, now = new Date()) {
+  return tguard(async () => {
+    const tid = id(templateId, '範本');
+    const t = templateInput(input);
+    const [r] = await pool.query('UPDATE chat_quick_replies SET title=?, body=?, sort_order=?, updated_at=? WHERE id=?', [t.title, t.body, t.sort, T(now), tid]);
+    if (!r.affectedRows) fail(404, 'CHAT_TEMPLATE_NOT_FOUND', '找不到這則範本');
+    return { item: { id: tid, ...t } };
+  });
+}
+async function deleteTemplate(pool, templateId) {
+  return tguard(async () => {
+    const tid = id(templateId, '範本');
+    const [r] = await pool.query('DELETE FROM chat_quick_replies WHERE id=?', [tid]);
+    if (!r.affectedRows) fail(404, 'CHAT_TEMPLATE_NOT_FOUND', '找不到這則範本');
+    return { deleted: true };
+  });
+}
+
 /** Worker: deletes threads with no message for KEEP_DAYS (their messages go with them), in batches. */
 async function purge(pool) {
   try {
@@ -276,5 +351,6 @@ async function purge(pool) {
 
 module.exports = {
   settings, thread, start, send, inbox, conversation, reply, setStatus, saveSettings, purge, visitor,
+  templates, createTemplate, updateTemplate, deleteTemplate, MAX_TEMPLATES,
   hashToken, ipHash, LIMITS, KEEP_DAYS, MAX_BODY, DEFAULTS, FILTERS,
 };

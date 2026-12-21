@@ -1,5 +1,5 @@
 {
-  "version": "cosmetic_v2-baseline-32",
+  "version": "cosmetic_v2-baseline-33",
   "schema": "cosmetic_v2",
   "host": "localhost",
   "appHost": "127.0.0.1",
@@ -9,9 +9,9 @@
     "sha256": "18f0622cc83e0ac58cdc3f59efb5ef883a99c3599aa3d0738b29741ee3f103cc"
   },
   "expect": {
-    "tables": 129,
+    "tables": 130,
     "foreignKeys": 239,
-    "checks": 153,
+    "checks": 154,
     "triggers": 56,
     "views": 1,
     "routines": 1,
@@ -26,8 +26,8 @@
   "grants": {
     "definer": 29,
     "mallTables": 55,
-    "siteTables": 130,
-    "siteWriteTables": 98,
+    "siteTables": 131,
+    "siteWriteTables": 99,
     "siteLockGrants": {
       "order_items": "UPDATE (`id`)",
       "commerce_refund_items": "UPDATE (`refund_id`)",
@@ -67,6 +67,7 @@
     "074-member-extras.sql",
     "075-gifts-referrals-security.sql",
     "076-customer-chat.sql",
+    "077-chat-replies-price-drops.sql",
     "900-verify-readonly.sql",
     "901-site-account-readonly.sql"
   ],
@@ -110,7 +111,8 @@
     "baseline-29 (2026-12-17): 073-member-store-addresses.sql adds member_store_addresses (會員中心 常用超商取貨門市: a store picked on the 綠界 map with the pickup name and mobile; at most 10 per member, checked by the API; +1 table, +1 FK, +2 CHECK). Grant: site SELECT/INSERT/UPDATE/DELETE; mall none. No change to existing tables. 900 output must show tables 117, fk 221, checks 144, triggers 56.",
     "baseline-30 (2026-12-18): 074-member-extras.sql adds member_favorites (收藏清單: one row per member and product, at most 200 per member, checked by the API; +1 table, +2 FK), cart_reminders (購物車遺留提醒: the cart's content signature, when it was first seen and when the one reminder was sent; +1 table, +1 FK), product_review_photos (評論照片: up to 3 pictures under a written review, stored outside /uploads and shown once the review is approved; +1 table, +1 FK) and exchange_requests (換貨申請: lines and pieces of a shipped general-goods order, reason, wish, status requested / approved / rejected / completed / withdrawn and the admin's note; no money or stock moves; +1 table, +2 FK, +1 CHECK). Grants: site SELECT/INSERT/DELETE on member_favorites and product_review_photos, SELECT/INSERT/UPDATE/DELETE on cart_reminders, SELECT/INSERT/UPDATE on exchange_requests; mall none. No change to existing tables, prices, stock, orders or points. 900 output must show tables 121, fk 227, checks 145, triggers 56; site grants 122 tables / 90 writable.",
     "baseline-31 (2026-12-18): 075-gifts-referrals-security.sql adds two promotion kinds, gift (滿額贈: a hand-packed gift with its own stock) and addon (加價購: one option at a lower price), as new nullable promotions columns (+1 FK to products, +1 CHECK), and order_gifts (the gift each order got, given back on cancel; +1 table, +2 FK, +1 CHECK). It also adds 推薦好友: two coupon auto_issue / member_coupons source values, member_referral_codes (+1 table, +1 FK, +1 CHECK) and member_referrals (+1 table, +3 FK, +1 CHECK). For 後台兩步驟驗證 it adds admin_totp (sealed TOTP key, last step, 備用碼 hashes; +1 table, +1 FK). For 登入紀錄 it adds login_events (kept 90 days; +1 table, +1 FK). Grants: site SELECT/INSERT/UPDATE on order_gifts and member_referrals, SELECT/INSERT on member_referral_codes, SELECT/INSERT/UPDATE/DELETE on admin_totp, SELECT/INSERT/DELETE on login_events; mall none. Existing enum values and rows are kept. Prices, stock, orders and points are unchanged. 900 output must show tables 126, fk 236, checks 149, triggers 56; site grants 127 tables / 95 writable.",
-    "baseline-32 (2026-12-20): 076-customer-chat.sql adds 線上客服 (the storefront 客服 button): chat_conversations (one thread per member, or one per guest browser with a 稱呼, an e-mail and the sha256 of a random browser token; HMAC of the IP for the guest-thread limit; status open / closed and unread counts; deleted by the worker after 365 days without a message; +1 table, +1 FK, +1 CHECK), chat_messages (plain text up to 1000 characters, customer or admin; +1 table, +2 FK, +1 CHECK) and chat_settings (one row: button on / off, 客服時間 and the note shown in the window; +1 table, +2 CHECK). Grants: site SELECT/INSERT/UPDATE/DELETE on chat_conversations, SELECT/INSERT/DELETE on chat_messages, SELECT/UPDATE on chat_settings; mall none. No change to existing tables. 900 output must show tables 129, fk 239, checks 153, triggers 56; site grants 130 tables / 98 writable."
+    "baseline-32 (2026-12-20): 076-customer-chat.sql adds 線上客服 (the storefront 客服 button): chat_conversations (one thread per member, or one per guest browser with a 稱呼, an e-mail and the sha256 of a random browser token; HMAC of the IP for the guest-thread limit; status open / closed and unread counts; deleted by the worker after 365 days without a message; +1 table, +1 FK, +1 CHECK), chat_messages (plain text up to 1000 characters, customer or admin; +1 table, +2 FK, +1 CHECK) and chat_settings (one row: button on / off, 客服時間 and the note shown in the window; +1 table, +2 CHECK). Grants: site SELECT/INSERT/UPDATE/DELETE on chat_conversations, SELECT/INSERT/DELETE on chat_messages, SELECT/UPDATE on chat_settings; mall none. No change to existing tables. 900 output must show tables 129, fk 239, checks 153, triggers 56; site grants 130 tables / 98 writable.",
+    "baseline-33 (2026-12-20): 077-chat-replies-price-drops.sql adds chat_quick_replies (線上客服快速回覆範本: title, text and order, at most 50, checked by the API; +1 table, +1 CHECK) and two member_favorites columns for 收藏降價通知 (price_seen_cents: the lowest member price the worker last saw; price_notified_at: the last notice, at most one in 7 days). Grants: site SELECT/INSERT/UPDATE/DELETE on chat_quick_replies and UPDATE on member_favorites (was SELECT/INSERT/DELETE); mall none. Existing rows are kept. 900 output must show tables 130, fk 239, checks 154, triggers 56; site grants 131 tables / 99 writable."
   ],
   "files": {
     "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
@@ -146,6 +148,7 @@
     "073-member-store-addresses.sql": "f2f9848a6391a0cd2bd03e4529ca57c582e59e7f094cd7eb0e2f010afbbdfdab",
     "074-member-extras.sql": "51ca7dc831339940d28a6cbd460da98c3553781e6bbb17d1c2a72ce7be6f2b9b",
     "075-gifts-referrals-security.sql": "7157a7b56096227c4f7d70ec93d9ff3cab9a994540dbdeb0d4fd36e79600c530",
-    "076-customer-chat.sql": "7b6475fd672efd473ce9b39f01889acfc033a5057250b2890beede4bb6ceb216"
+    "076-customer-chat.sql": "7b6475fd672efd473ce9b39f01889acfc033a5057250b2890beede4bb6ceb216",
+    "077-chat-replies-price-drops.sql": "93ea7626211d30f92ba622d715fa185fdff7698a6096c619a9cad94c4ed7a46e"
   }
 }

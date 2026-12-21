@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { CustomerChatWidget } from './customer-chat-widget';
 import { AuthService } from '../services/auth';
@@ -80,6 +80,22 @@ describe('線上客服 button and window', () => {
     await flush(); f.detectChanges();
     expect(el.querySelector('.dot')).toBeNull();
     expect(el.querySelectorAll('.msg').length).toBe(1);
+    f.destroy();
+  });
+
+  it('the 客服已回覆 notice (?chat=open) opens the window and tidies the address', async () => {
+    const { f, h, el } = setup(true);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?chat=open');
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/chat/settings')).flush(SETTINGS);
+    await flush();
+    const read = h.expectOne((r) => r.url.endsWith('/chat/thread'));
+    expect(read.request.params.get('read')).toBe('1');
+    read.flush(thread({ member: true, started: true }));
+    await flush(); await router.navigateByUrl(router.url); f.detectChanges();
+    expect(el.querySelector('#customer-chat-panel')).not.toBeNull();
+    expect(router.url).not.toContain('chat=open');
     f.destroy();
   });
 

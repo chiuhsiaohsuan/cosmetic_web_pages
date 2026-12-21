@@ -78,7 +78,7 @@
 .sf-detail .sf-subtotal strong { margin-left: 6px; color: #2f4a35; font-size: 16px; }
 
 /* Buttons: 加入購物車 (outline) · 立即購買 / 兌換 (solid) · cart icon */
-.sf-detail .sf-buy { display: flex; align-items: stretch; gap: 10px; }
+.sf-detail .sf-buy { display: flex; align-items: stretch; gap: 14px; } /* room for the cart-count badge that pokes 7px past the cart button */
 .sf-detail .sf-btn { display: inline-flex; flex: 1; align-items: center; justify-content: center; box-sizing: border-box; min-height: 52px; margin: 0; padding: 10px 16px; border: 1px solid var(--sf-green); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .1em; text-decoration: none; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
 .sf-detail .sf-btn.outline { background: #fff; color: var(--sf-green); }
 .sf-detail .sf-btn.outline:not(:disabled):hover { background: var(--sf-soft); }

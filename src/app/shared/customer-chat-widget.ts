@@ -161,11 +161,16 @@ export class CustomerChatWidget implements OnInit {
 
   ngOnInit() {
     this.api.settings().subscribe({
-      next: (s) => { this.settings.set(s); if (s.enabled) this.refresh(false); },
+      next: (s) => { this.settings.set(s); if (s.enabled) { if (this.wantOpen) this.toggle(); else this.refresh(false); } },
       error: () => this.settings.set(null),
     });
     this.raised.set(RAISED.some((r) => r.test(this.router.url)));
-    const nav = this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => this.raised.set(RAISED.some((r) => r.test((e as NavigationEnd).urlAfterRedirects))));
+    const nav = this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => {
+      const url = (e as NavigationEnd).urlAfterRedirects;
+      this.raised.set(RAISED.some((r) => r.test(url)));
+      this.openFromLink(url);
+    });
+    this.openFromLink(this.router.url);
     // Signing in or out changes whose thread this is: start over.
     const login = this.auth.loginStatus$.subscribe(() => { this.messages.set([]); this.started.set(false); this.unread.set(0); if (this.settings()?.enabled) this.refresh(this.open()); });
     const visible = () => { if (!document.hidden && this.settings()?.enabled) this.refresh(this.open()); };
@@ -173,7 +178,18 @@ export class CustomerChatWidget implements OnInit {
     this.destroyRef.onDestroy(() => { nav.unsubscribe(); login.unsubscribe(); document.removeEventListener('visibilitychange', visible); this.stop(); });
   }
 
+  /** ?chat=open (the 客服已回覆 notice) opens the window, then leaves the address as it was. */
+  private openFromLink(url: string) {
+    const tree = this.router.parseUrl(url);
+    if (tree.queryParams['chat'] !== 'open') return;
+    const { chat: _chat, ...rest } = tree.queryParams;
+    this.router.navigate([], { queryParams: { ...rest, chat: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (!this.open()) { this.wantOpen = true; if (this.settings()?.enabled) this.toggle(); }
+  }
+  private wantOpen = false;
+
   toggle() {
+    this.wantOpen = false;
     this.open.update((o) => !o);
     this.error.set('');
     if (this.open()) { this.refresh(true); setTimeout(() => this.scrollDown(), 0); }
