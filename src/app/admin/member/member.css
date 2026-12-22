@@ -342,7 +342,7 @@
 .analysis-tags .tag-label { flex: none; width: 84px; color: #6b766e; font-size: 14px; }
 .analysis-tags ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .analysis-tags li { padding: 3px 10px; border-radius: 6px; background: #f1f3ef; font-size: 13px; }
-.detail-actions { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #e3e8e4; }
+.detail-actions { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #e3e8e4; }
 .detail-actions .spacer { flex: 1; }
 .member-detail-dialog .detail-head h3 { padding: 0; border: 0; }
 .member-detail-dialog dl.member-info { grid-template-columns: 1fr; }

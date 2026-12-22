@@ -130,7 +130,7 @@ describe('PointsCheckoutPage (checkout-v2)', () => {
     http.expectOne(r => r.url.endsWith('/admin/points/mall/orders')).flush({ data: [order({ actions: [] }), order({ orderId: '42', shippingFee: '0.00', paymentState: 'no_payment_required', actions: [] })], nextBefore: null });
     f.detectChanges();
     const el: HTMLElement = f.nativeElement;
-    expect(el.querySelectorAll('.pm-online-admin').length).toBe(1);
+    expect([...el.querySelectorAll('.pm-actions button')].filter((x) => x.textContent!.trim() === '線上付款紀錄').length).toBe(1);
     const opening = c.toggleOnline(c.orders()[0]);
     const card = { id: '9', method: 'Credit', methodName: '信用卡', amount: 80, status: 'started', bankCode: null, vAccount: null, paymentNo: null,
       expireAt: null, paidAt: null, cardLast4: null, createdAt: null, merchantTradeNo: 'CV41T9Z', tradeNo: null, simulated: false };

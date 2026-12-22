@@ -116,6 +116,7 @@ test('後台: inbox filters, reply marks the customer unread, 已處理 and sett
     [/SELECT id, user_id, unread_customer FROM chat_conversations WHERE id=\? FOR UPDATE/, () => [[{ id: 5, user_id: null, unread_customer: 0 }]]],
     [/INSERT INTO chat_messages/, () => [{ insertId: 90 }]],
     [/SET unread_customer=LEAST/, () => [{ affectedRows: 1 }]],
+    [/SET guest_mailed_at=NULL/, () => [{ affectedRows: 1 }]],
     [/UPDATE chat_conversations SET status=\?/, () => [{ affectedRows: 1 }]],
     [/UPDATE chat_settings/, () => [{ affectedRows: 1 }]],
   ]);

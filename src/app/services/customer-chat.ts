@@ -4,7 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 
 export interface ChatMessage { id: string; from: 'customer' | 'admin'; body: string; at: string; }
-export interface ChatSettings { available?: boolean; enabled: boolean; hours: string; note: string; }
+export interface ChatFaq { id: string; question: string; answer: string; sort?: number; }
+export interface ChatSettings { available?: boolean; enabled: boolean; hours: string; note: string; faqs?: ChatFaq[]; }
 export interface ChatThread { settings: ChatSettings; member: boolean; started: boolean; guestName: string | null; unread: number; messages: ChatMessage[]; }
 
 export interface ChatInboxItem {
@@ -69,6 +70,14 @@ export class CustomerChatApi {
     return t.id ? this.http.put<{ item: ChatTemplate }>(`${this.admin}/templates/${t.id}`, body) : this.http.post<{ item: ChatTemplate }>(`${this.admin}/templates`, body);
   }
   deleteTemplate(id: string): Observable<{ deleted: boolean }> { return this.http.delete<{ deleted: boolean }>(`${this.admin}/templates/${id}`); }
+  faqs(): Observable<{ available: boolean; max: number; items: ChatFaq[] }> {
+    return this.http.get<{ available: boolean; max: number; items: ChatFaq[] }>(`${this.admin}/faqs`);
+  }
+  saveFaq(f: { id?: string; question: string; answer: string; sort: number }): Observable<{ item: ChatFaq }> {
+    const body = { question: f.question, answer: f.answer, sort: f.sort };
+    return f.id ? this.http.put<{ item: ChatFaq }>(`${this.admin}/faqs/${f.id}`, body) : this.http.post<{ item: ChatFaq }>(`${this.admin}/faqs`, body);
+  }
+  deleteFaq(id: string): Observable<{ deleted: boolean }> { return this.http.delete<{ deleted: boolean }>(`${this.admin}/faqs/${id}`); }
   adminSettings(): Observable<ChatSettings> { return this.http.get<ChatSettings>(`${this.admin}/settings`); }
   saveSettings(s: { enabled: boolean; hours: string; note: string }): Observable<ChatSettings> {
     return this.http.put<ChatSettings>(`${this.admin}/settings`, s);

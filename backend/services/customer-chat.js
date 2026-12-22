@@ -266,6 +266,10 @@ async function reply(pool, conversationId, adminId, { body, now = new Date(), tr
       await c.query(
         `UPDATE chat_conversations SET unread_customer=LEAST(unread_customer+1, 999), unread_admin=0, last_sender='admin', last_preview=?,
          last_message_at=?, updated_at=? WHERE id=?`, [preview(b), T(now), T(now), cid]);
+      // A guest who had read everything starts a new unread run: it may be e-mailed again (078; skipped before 078).
+      if (conv.user_id == null && Number(conv.unread_customer) === 0) {
+        await c.query('UPDATE chat_conversations SET guest_mailed_at=NULL WHERE id=?', [cid]).catch((e) => { if (e?.code !== 'ER_BAD_FIELD_ERROR') throw e; });
+      }
       const notified = conv.user_id != null && Number(conv.unread_customer) === 0;
       if (notified) await require('./commerce-notifications').enqueue(c, { userId: conv.user_id, kind: 'chat_reply', eventKey: `chat:${cid}:${r.insertId}` });
       return { message: { id: String(r.insertId), from: 'admin', body: b, at: now.toISOString() }, notified };
@@ -349,8 +353,54 @@ async function purge(pool) {
   } catch (e) { if (missing(e)) return 0; throw e; }
 }
 
+// ---------- 常見問題 (schema 078): buttons in the storefront window that show an answer at once ----------
+const MAX_FAQS = 12;
+const fmissing = (e) => e && e.code === 'ER_NO_SUCH_TABLE' && /chat_faqs/.test(e.message || '');
+const fguard = async (work) => { try { return await work(); } catch (e) { if (fmissing(e)) fail(503, 'CHAT_FAQS_MISSING', '常見問題尚未開放'); throw e; } };
+const faq = (r) => ({ id: String(r.id), question: r.question, answer: r.answer, sort: Number(r.sort_order) || 0 });
+function faqInput(input = {}) {
+  const sort = input.sort == null || input.sort === '' ? 0 : Number(input.sort);
+  if (!Number.isInteger(sort) || sort < 0 || sort > 9999) invalid('排序請填 0–9999 的整數');
+  return { question: text(input.question, '問題', 30), answer: text(input.answer, '答案', MAX_BODY, { multiline: true }), sort };
+}
+/** The questions in button order; available=false before 078. */
+async function faqs(pool) {
+  try {
+    const [rows] = await pool.query('SELECT id, question, answer, sort_order FROM chat_faqs ORDER BY sort_order, id');
+    return { available: true, max: MAX_FAQS, items: rows.map(faq) };
+  } catch (e) { if (fmissing(e)) return { available: false, max: MAX_FAQS, items: [] }; throw e; }
+}
+async function createFaq(pool, input, now = new Date()) {
+  return fguard(async () => {
+    const f = faqInput(input);
+    const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM chat_faqs');
+    if (Number(n) >= MAX_FAQS) fail(409, 'CHAT_FAQS_FULL', `常見問題最多 ${MAX_FAQS} 則，請先刪除不需要的問題`);
+    const [r] = await pool.query('INSERT INTO chat_faqs (question, answer, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      [f.question, f.answer, f.sort, T(now), T(now)]);
+    return { item: { id: String(r.insertId), ...f } };
+  });
+}
+async function updateFaq(pool, faqId, input, now = new Date()) {
+  return fguard(async () => {
+    const fid = id(faqId, '問題');
+    const f = faqInput(input);
+    const [r] = await pool.query('UPDATE chat_faqs SET question=?, answer=?, sort_order=?, updated_at=? WHERE id=?', [f.question, f.answer, f.sort, T(now), fid]);
+    if (!r.affectedRows) fail(404, 'CHAT_FAQ_NOT_FOUND', '找不到這則問題');
+    return { item: { id: fid, ...f } };
+  });
+}
+async function deleteFaq(pool, faqId) {
+  return fguard(async () => {
+    const fid = id(faqId, '問題');
+    const [r] = await pool.query('DELETE FROM chat_faqs WHERE id=?', [fid]);
+    if (!r.affectedRows) fail(404, 'CHAT_FAQ_NOT_FOUND', '找不到這則問題');
+    return { deleted: true };
+  });
+}
+
 module.exports = {
   settings, thread, start, send, inbox, conversation, reply, setStatus, saveSettings, purge, visitor,
   templates, createTemplate, updateTemplate, deleteTemplate, MAX_TEMPLATES,
+  faqs, createFaq, updateFaq, deleteFaq, MAX_FAQS,
   hashToken, ipHash, LIMITS, KEEP_DAYS, MAX_BODY, DEFAULTS, FILTERS,
 };

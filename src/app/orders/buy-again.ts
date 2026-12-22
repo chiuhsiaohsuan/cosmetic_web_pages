@@ -38,7 +38,7 @@ export function buyAgainLines(items: BuyAgainLine[]): Wanted[] {
     }
   `,
   styles: `
-    .buy-again { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin: 10px 0 4px; }
+    .buy-again { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 10px 0 4px; }
     .buy-again-btn { min-height: 40px; padding: 8px 20px; border: 1px solid #34563f; border-radius: 8px; background: #fff; color: #34563f; font: inherit; cursor: pointer; }
     .buy-again-btn:hover:not(:disabled) { background: #eff3eb; }
     .buy-again-btn:disabled { opacity: .6; cursor: not-allowed; }

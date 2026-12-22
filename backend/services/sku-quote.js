@@ -147,6 +147,54 @@ const comparison = (lines) =>
     productKind: x.productKind,
     fulfillmentKind: x.fulfillmentKind,
   }));
+/**
+ * The money part of a quote: 優惠組合 / 加價購, 滿額優惠 / 滿額贈, the release pricing and the coupon, on the cart's
+ * lines with the listed shipping fee. Shared by quote (with the recipient) and preview (the cart page, no recipient yet).
+ */
+async function priceCart(c, cart, p, { listedShippingFee, couponRequest, actor, phone, couponLock = false }) {
+  const total = cart.items.reduce(
+      (n, x) => n + (x.subtotal ? M.parseMoneyToCents(x.subtotal) : 0n),
+      0n,
+    ),
+    shipping = M.parseMoneyToCents(listedShippingFee);
+  if (total + shipping > M.MAX_CENTS) V.fail('SKU_CART_TOTAL_OVERFLOW', '報價金額超出範圍', 409);
+  const release = calculationVersion(p) === RELEASE_CALCULATION_VERSION;
+  // 優惠組合 (phase 5, release pricing only): 組合價 / 搭配優惠 come off the lines they use, before 滿額.
+  let combo = release ? await E.combosFor(c, cart.items, { isMember: cart.member !== false }) : null;
+  // 加價購 (075): a line discount like 優惠組合, decided on the goods after 優惠組合 (the add-on line itself not counted).
+  if (combo) {
+    const afterCombo = total - combo.lineCents.reduce((n, x) => n + x, 0n);
+    const addon = E.addonsFor(await E.activeAddons(c, cart.member !== false), cart.items, afterCombo, combo.lineCents);
+    if (addon.applied.length) combo = { applied: [...combo.applied, ...addon.applied], lineCents: combo.lineCents.map((x, i) => x + addon.lineCents[i]) };
+  }
+  const priced = cart.items.map((x, i) => [x, i]).filter(([x]) => x.subtotal);
+  const comboCents = combo ? combo.lineCents.reduce((n, x) => n + x, 0n) : 0n;
+  const comboLines = comboCents ? priced.map(([, i]) => combo.lineCents[i]) : null;
+  // 滿額優惠 (行銷活動 phase 3, release pricing only): goods at their (promotion) prices after 優惠組合, before shipping, decide it.
+  const deal = release ? E.bestThreshold(await E.activeThresholds(c, cart.member !== false), total - comboCents, shipping) : null;
+  let shippingFee = deal?.freeShipping ? '0.00' : listedShippingFee;
+  // 滿額贈 (075): decided on the same goods as 滿額優惠; the order takes it from the gift's stock.
+  const gift = release ? E.bestGift(await E.activeGifts(c, cart.member !== false), total - comboCents) : null;
+  const threshold = deal ? { promotionId: deal.id, name: deal.name, membersOnly: deal.membersOnly, minAmount: M.formatCents(deal.minCents),
+    discount: M.formatCents(deal.discountCents), freeShipping: deal.freeShipping, waivedShippingFee: deal.freeShipping ? listedShippingFee : '0.00' } : null;
+  let pricing=release?require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines):null;
+  // 優惠券 (063, release pricing only): one per order, on the goods left after 行銷活動; a coupon that cannot be used
+  // leaves the quote as it was and says why (couponRejected).
+  let coupon = null, couponApplied = null, couponRejected = null;
+  if (couponRequest) {
+    const Coupons = require('./coupons');
+    const checked = !pricing ? { ok: false, message: '目前無法使用優惠券' } : await Coupons.evaluate(c, { owner: actor, member: cart.member !== false,
+      phone, req: couponRequest, goodsCents: M.parseMoneyToCents(pricing.subtotal), shippingCents: M.parseMoneyToCents(shippingFee), lock: couponLock });
+    if (!checked.ok) couponRejected = { message: checked.message };
+    else {
+      couponApplied = checked.applied;
+      if (couponApplied.shippingWaivedCents > 0n) shippingFee = '0.00';
+      pricing=require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines,couponApplied.discountCents);
+      coupon = Coupons.publicApplied(couponApplied, pricing.couponDiscount ? M.parseMoneyToCents(pricing.couponDiscount) : 0n);
+    }
+  }
+  return { total, release, combo, comboLines, deal, gift, threshold, pricing, shippingFee, coupon, couponApplied, couponRejected };
+}
 async function quote(c, owner, body, { codec: tokens, policy: configured, authVersion = 0, couponLock = false }) {
   const p = policy(configured);
   V.fields(body, methodsMode(p) ? ['recipient', 'previousQuoteToken', 'deliveryCode', 'coupon'] : ['recipient', 'previousQuoteToken', 'coupon']);
@@ -199,52 +247,13 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     )
       blockers.push({ skuId: l.skuId, code: 'SKU_DELIVERY_NOT_APPROVED' });
   }
-  const total = cart.items.reduce(
-      (n, x) => n + (x.subtotal ? M.parseMoneyToCents(x.subtotal) : 0n),
-      0n,
-    ),
-    listedShippingFee = delivery ? delivery.fee : p.shippingFee,
-    shipping = M.parseMoneyToCents(listedShippingFee);
-  if (total + shipping > M.MAX_CENTS) V.fail('SKU_CART_TOTAL_OVERFLOW', '報價金額超出範圍', 409);
-  const release = calculationVersion(p) === RELEASE_CALCULATION_VERSION;
-  // 優惠組合 (phase 5, release pricing only): 組合價 / 搭配優惠 come off the lines they use, before 滿額.
-  let combo = release ? await E.combosFor(c, cart.items, { isMember: cart.member !== false }) : null;
-  // 加價購 (075): a line discount like 優惠組合, decided on the goods after 優惠組合 (the add-on line itself not counted).
-  if (combo) {
-    const afterCombo = total - combo.lineCents.reduce((n, x) => n + x, 0n);
-    const addon = E.addonsFor(await E.activeAddons(c, cart.member !== false), cart.items, afterCombo, combo.lineCents);
-    if (addon.applied.length) combo = { applied: [...combo.applied, ...addon.applied], lineCents: combo.lineCents.map((x, i) => x + addon.lineCents[i]) };
-  }
-  const priced = cart.items.map((x, i) => [x, i]).filter(([x]) => x.subtotal);
-  const comboCents = combo ? combo.lineCents.reduce((n, x) => n + x, 0n) : 0n;
-  const comboLines = comboCents ? priced.map(([, i]) => combo.lineCents[i]) : null;
-  // 滿額優惠 (行銷活動 phase 3, release pricing only): goods at their (promotion) prices after 優惠組合, before shipping, decide it.
-  const deal = release ? E.bestThreshold(await E.activeThresholds(c, cart.member !== false), total - comboCents, shipping) : null;
-  let shippingFee = deal?.freeShipping ? '0.00' : listedShippingFee;
-  // 滿額贈 (075): decided on the same goods as 滿額優惠; the order takes it from the gift's stock.
-  const gift = release ? E.bestGift(await E.activeGifts(c, cart.member !== false), total - comboCents) : null;
-  const threshold = deal ? { promotionId: deal.id, name: deal.name, membersOnly: deal.membersOnly, minAmount: M.formatCents(deal.minCents),
-    discount: M.formatCents(deal.discountCents), freeShipping: deal.freeShipping, waivedShippingFee: deal.freeShipping ? listedShippingFee : '0.00' } : null;
-  let pricing=release?require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines):null;
-  // 優惠券 (063, release pricing only): one per order, on the goods left after 行銷活動; a coupon that cannot be used
-  // leaves the quote as it was and says why (couponRejected).
-  let coupon = null, couponApplied = null, couponRejected = null;
-  if (couponRequest) {
-    const Coupons = require('./coupons');
-    const checked = !pricing ? { ok: false, message: '目前無法使用優惠券' } : await Coupons.evaluate(c, { owner: actor, member: cart.member !== false,
-      phone: address.phone, req: couponRequest, goodsCents: M.parseMoneyToCents(pricing.subtotal), shippingCents: M.parseMoneyToCents(shippingFee), lock: couponLock });
-    if (!checked.ok) couponRejected = { message: checked.message };
-    else {
-      couponApplied = checked.applied;
-      if (couponApplied.shippingWaivedCents > 0n) shippingFee = '0.00';
-      pricing=require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines,couponApplied.discountCents);
-      coupon = Coupons.publicApplied(couponApplied, pricing.couponDiscount ? M.parseMoneyToCents(pricing.couponDiscount) : 0n);
-    }
-  }
+  const listedShippingFee = delivery ? delivery.fee : p.shippingFee;
+  const { total, combo, comboLines, threshold, gift, pricing, shippingFee, coupon, couponApplied, couponRejected } =
+    await priceCart(c, cart, p, { listedShippingFee, couponRequest, actor, phone: address.phone, couponLock });
   // What each combo took off, and each priced line's share (the order snapshots both; refunds read the paid amounts).
   const combos = comboLines ? { combos: combo.applied, comboLines: comboLines.map((x) => M.formatCents(x)) } : {};
   if(pricing)for(const item of cart.items){if(item.regularPrice)require('./commerce-policy').integerMoney(item.regularPrice);if(item.memberPrice)require('./commerce-policy').integerMoney(item.memberPrice);}
-  const quotedTotal=pricing?pricing.total:M.formatCents(total+shipping);
+  const quotedTotal=pricing?pricing.total:M.formatCents(total+M.parseMoneyToCents(listedShippingFee));
   // 點數贈點 preview for members (display only: the order pins the promotion running when it is placed).
   let bonus=null;
   if(pricing&&cart.member!==false){const goods=M.parseMoneyToCents(pricing.subtotal),b=E.bestBonus(await E.activeBonuses(c),goods);if(b)bonus={promotionId:b.promotionId,name:b.name,estimatedPoints:E.pointsWithBonus(Number(goods/100n),goods,b)};}
@@ -307,7 +316,39 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
   // couponApplied stays on the server (the order records it; it holds the buyer key).
   return { status: changed ? 409 : 200, result, ...(couponApplied ? { couponApplied } : {}) };
 }
+/**
+ * 購物車頁的金額預覽: the goods after 會員價 / 行銷活動 and the chosen coupon, before a recipient or delivery method is
+ * known. Shipping is not shown: it is priced with the cheapest active method (or the fixed fee) only so 滿額免運 and a
+ * free-shipping coupon can be judged; the checkout quote decides the real amounts. Nothing is reserved or recorded.
+ */
+async function preview(c, owner, body, { policy: configured }) {
+  const p = policy(configured);
+  V.fields(body, ['coupon']);
+  const couponRequest = require('./coupons').request(body.coupon);
+  const cart = await Cart.get(c, owner, p);
+  if (!cart.items.length) V.fail('SKU_CART_EMPTY', '購物車尚無商品', 409);
+  let listedShippingFee = p.shippingFee;
+  if (methodsMode(p)) {
+    const fees = (await require('./shipping-methods').list(c, { channel: 'general' })).map((m) => M.parseMoneyToCents(m.fee));
+    listedShippingFee = M.formatCents(fees.length ? fees.reduce((a, b) => (b < a ? b : a)) : 0n);
+  }
+  const r = await priceCart(c, cart, p, { listedShippingFee, couponRequest, actor: cart.ownerId, phone: null });
+  const regular = cart.items.reduce((n, x) => n + (x.regularPrice ? M.parseMoneyToCents(x.regularPrice) * BigInt(x.quantity) : 0n), 0n);
+  const goods = r.pricing ? M.parseMoneyToCents(r.pricing.subtotal) : r.total;
+  return {
+    member: cart.member !== false,
+    regularSubtotal: M.formatCents(regular),
+    // 會員價與行銷活動 (line prices, 優惠組合 / 加價購, 滿額折扣); the coupon is listed on its own.
+    promotionDiscount: M.formatCents(regular - goods - (r.pricing?.couponDiscount ? M.parseMoneyToCents(r.pricing.couponDiscount) : 0n)),
+    ...(r.threshold ? { threshold: { name: r.threshold.name, discount: r.threshold.discount, freeShipping: r.threshold.freeShipping } } : {}),
+    ...(r.gift ? { gift: r.gift } : {}),
+    ...(r.coupon ? { coupon: { name: r.coupon.name, code: r.coupon.code, discountType: r.coupon.discountType, discount: r.coupon.discount, freeShipping: r.coupon.shippingWaived !== '0.00' } } : {}),
+    ...(r.couponRejected ? { couponRejected: r.couponRejected } : {}),
+    subtotal: M.formatCents(goods),
+    blocked: cart.items.some((x) => x.status !== 'available'),
+  };
+}
 function assertCalculationVersion(value,p) {
   if (value?.calculationVersion !== calculationVersion(p)) V.fail('SKU_QUOTE_RECALCULATION_REQUIRED', 'Quote calculation version changed; request a new quote', 409);
 }
-module.exports = { CALCULATION_VERSION, RELEASE_CALCULATION_VERSION,calculationVersion,assertCalculationVersion, codec, policy, recipient, storeRecipient, destination, deliveryMethod, ecpaySubtype, methodsMode, comparison, quote };
+module.exports = { CALCULATION_VERSION, RELEASE_CALCULATION_VERSION,calculationVersion,assertCalculationVersion, codec, policy, recipient, storeRecipient, destination, deliveryMethod, ecpaySubtype, methodsMode, comparison, quote, preview, priceCart };

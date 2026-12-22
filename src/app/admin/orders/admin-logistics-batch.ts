@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -20,24 +20,26 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
   template: `
     <section class="logistics-batch" aria-label="綠界批次出貨">
       <header class="batch-head">
-        <h2>綠界批次出貨</h2>
+        <h2>{{ mode() === 'print' ? '批次列印託運單' : '綠界批次出貨' }}</h2>
         <span class="head-actions">
           <button type="button" class="icon-btn" aria-label="重新整理" title="重新整理" (click)="load()" [disabled]="busy() || loading()">
             <span class="refresh-glyph" aria-hidden="true">↻</span>
           </button>
+          @if (!embedded()) {
           <button type="button" class="icon-btn" aria-label="收合" title="收合" (click)="closed.emit()" [disabled]="!!busy()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
           </button>
+          }
         </span>
       </header>
       @if (loading()) { <p class="muted">讀取中…</p> }
-      @else if (!items().length) { <p class="muted">目前沒有待寄出的綠界物流訂單。</p> }
+      @else if (!shown().length) { <p class="muted">{{ mode() === 'print' ? '目前沒有已建立物流單、待寄件的訂單。' : embedded() ? '目前沒有待建立物流單的訂單。' : '目前沒有待寄出的綠界物流訂單。' }}</p> }
       @else {
         <div class="table-wrap">
           <table class="admin-table">
             <thead><tr><th scope="col"><span class="sr-only">選取</span></th><th scope="col">訂單</th><th scope="col">物流</th><th scope="col">收件人</th><th scope="col">門市 / 地址</th><th scope="col">進度</th></tr></thead>
             <tbody>
-              @for (i of items(); track i.orderId) {
+              @for (i of shown(); track i.orderId) {
                 <tr [class.muted-row]="i.stage === 'unpaid'">
                   <td>@if (i.stage !== 'unpaid') {<input type="checkbox" [checked]="!!picked()[i.orderId]" (change)="toggle(i.orderId)" [attr.aria-label]="'選取訂單 ' + (i | orderNo)" />}</td>
                   <td>{{ i | orderNo }}@if (i.redemption) {<small>點數兌換</small>}</td>
@@ -51,9 +53,9 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
           </table>
         </div>
         <div class="batch-actions">
-          @if (toBook().length) {
+          @if (mode() === 'book' && toBook().length) {
             @if (toBook().some(isPost)) {
-              <label>郵局包裹重量（公斤）<span class="req" aria-hidden="true">*</span><input name="batchWeight" type="number" min="0.001" max="20" step="0.001" [(ngModel)]="weightKg" /></label>
+              <label><span>郵局包裹重量（公斤）<span class="req" aria-hidden="true">*</span></span><input name="batchWeight" type="number" min="0.001" max="20" step="0.001" [(ngModel)]="weightKg" /></label>
             }
             @if (toBook().some(isTcat)) {
               <label>黑貓包裹尺寸
@@ -68,7 +70,8 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
             <button type="button" class="secondary" (click)="print(g.ids)" [disabled]="busy()">列印{{ g.carrier }}託運單（{{ g.ids.length }} 筆）</button>
           }
         </div>
-        <p class="muted">一次最多 {{ max }} 筆；託運單依物流業者分開列印。郵局包裹會用同一個重量、黑貓用同一個尺寸，不同時請分批建立。</p>
+        @if (mode() === 'print') { <p class="muted">勾選要列印的訂單；託運單依物流業者分開列印。</p> }
+        @else { <p class="muted">一次最多 {{ max }} 筆；託運單依物流業者分開列印。郵局包裹會用同一個重量、黑貓用同一個尺寸，不同時請分批建立。</p> }
       }
       @if (results().length) {
         <ul class="batch-results">
@@ -96,8 +99,10 @@ const STAGE: Record<PendingLogistics['stage'], string> = { to_book: '待建立�
     .admin-table small { display: block; color: #6b7568; }
     .admin-table small.err, .batch-results .err { color: #a2402f; }
     .muted-row { color: #8a928a; }
-    .batch-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-    .batch-actions label { display: grid; gap: 4px; font-size: 13px; }
+    .batch-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+    /* Label, field and button on one line. */
+    .batch-actions label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+    .batch-actions label input { width: 110px; }
     .batch-results { margin: 0; padding-left: 1.2em; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   `,
@@ -107,6 +112,10 @@ export class AdminLogisticsBatch implements OnInit {
   changed = output<void>();
   /** 收合: the page hides the panel. */
   closed = output<void>();
+  /** Shown as the 待建單 tab of 訂單管理, which has no collapse button. */
+  embedded = input(false);
+  /** print: the 待出貨 tab's 批次列印託運單, listing only orders already booked. */
+  mode = input<'book' | 'print'>('book');
   private api = inject(AdminOrderService);
   readonly max = MAX;
   items = signal<PendingLogistics[]>([]);
@@ -117,7 +126,11 @@ export class AdminLogisticsBatch implements OnInit {
   results = signal<{ orderId: string; ok: boolean; trackingNumber?: string; message?: string }[]>([]);
   weightKg: number | null = null;
   specification = '0001';
-  private chosen = computed(() => this.items().filter((i) => this.picked()[i.orderId]));
+  /** Booked this visit: kept in the 待建單 tab so their labels can be printed right away. */
+  private justBooked = signal<ReadonlySet<string>>(new Set());
+  /** The 待建單 tab leaves out orders already booked earlier (已建立，待寄件). */
+  shown = computed(() => this.mode() === 'print' ? this.items().filter((i) => i.stage === 'booked') : this.embedded() ? this.items().filter((i) => i.stage !== 'booked' || this.justBooked().has(i.orderId)) : this.items());
+  private chosen = computed(() => this.shown().filter((i) => this.picked()[i.orderId]));
   toBook = computed(() => this.chosen().filter((i) => i.stage === 'to_book'));
   printGroups = computed(() => {
     const groups = new Map<string, string[]>();
@@ -134,7 +147,8 @@ export class AdminLogisticsBatch implements OnInit {
     try {
       const r = await firstValueFrom(this.api.pendingLogistics());
       this.items.set(r.items);
-      this.picked.set(Object.fromEntries(r.items.filter((i) => i.stage === 'to_book').slice(0, MAX).map((i) => [i.orderId, true])));
+      const kept = r.items.filter((i) => i.stage === 'booked' && !i.needsNewStore && (this.mode() === 'print' || this.justBooked().has(i.orderId))).map((i) => i.orderId);
+      this.picked.set(Object.fromEntries([...r.items.filter((i) => i.stage === 'to_book').slice(0, MAX).map((i) => i.orderId), ...kept].map((id) => [id, true])));
     } catch (e) {
       this.message.set((e as HttpErrorResponse).error?.message || '讀取失敗，請稍後再試。');
     } finally { this.loading.set(false); }
@@ -153,6 +167,7 @@ export class AdminLogisticsBatch implements OnInit {
         ...(this.toBook().some(this.isPost) ? { weightKg: Number(this.weightKg) } : {}),
         ...(this.toBook().some(this.isTcat) ? { specification: this.specification } : {}) }));
       this.results.set(r.results);
+      this.justBooked.update((s) => new Set([...s, ...r.results.filter((x) => x.ok).map((x) => x.orderId)]));
       this.message.set(`已建立 ${r.booked} 筆，${r.results.length - r.booked} 筆未建立。`);
     } catch (e) {
       this.message.set((e as HttpErrorResponse).error?.message || '建立失敗，請稍後再試。');

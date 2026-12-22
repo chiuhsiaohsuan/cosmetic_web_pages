@@ -22,6 +22,28 @@ describe('線上客服 button and window', () => {
   beforeEach(() => localStorage.removeItem('cosmetic.chat.token'));
   afterEach(() => { TestBed.inject(HttpTestingController).verify(); localStorage.removeItem('cosmetic.chat.token'); });
 
+  it('回到最上面 shows after scrolling down, even with 客服 off, and scrolls back to the top', async () => {
+    const { f, h, el } = setup();
+    const y = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    const to = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    try {
+      f.detectChanges();
+      h.expectOne((r) => r.url.endsWith('/chat/settings')).flush({ ...SETTINGS, available: false, enabled: false });
+      await flush(); f.detectChanges();
+      expect(el.querySelector('.to-top')).toBeNull();
+      Object.defineProperty(window, 'scrollY', { value: 900, configurable: true });
+      window.dispatchEvent(new Event('scroll')); f.detectChanges();
+      const top = el.querySelector('.to-top') as HTMLButtonElement;
+      expect(top.getAttribute('aria-label')).toBe('回到最上面');
+      expect(top.classList.contains('with-chat')).toBe(false);
+      top.click();
+      expect(to).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    } finally {
+      if (y) Object.defineProperty(window, 'scrollY', y); else delete (window as { scrollY?: number }).scrollY;
+      to.mockRestore();
+    }
+  });
+
   it('is hidden before 076 or when 後台 turns it off', async () => {
     const { f, h, el } = setup();
     f.detectChanges();
@@ -58,6 +80,33 @@ describe('線上客服 button and window', () => {
     await flush(); f.detectChanges();
     expect(el.querySelector('.msg.mine p')?.textContent).toBe('請問有門市嗎？');
     expect(c.body).toBe('');
+    f.destroy();
+  });
+
+  it('常見問題: a guest sees the answer before giving a 稱呼; in the thread a click adds the question and an 自動回覆 answer', async () => {
+    const FAQS = [{ id: '1', question: '運費怎麼算？', answer: '滿 NT$ 1,500 免運。' }, { id: '2', question: '出貨時間', answer: '付款後 2 個工作天內出貨。' }];
+    const { f, h, el } = setup();
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/chat/settings')).flush({ ...SETTINGS, faqs: FAQS });
+    await flush(); f.detectChanges();
+    (el.querySelector('.chat-fab') as HTMLButtonElement).click(); f.detectChanges();
+    const chips = Array.from(el.querySelectorAll('form.start .chip')) as HTMLButtonElement[];
+    expect(chips.map((c) => c.textContent?.trim())).toEqual(['運費怎麼算？', '出貨時間']);
+    chips[0].click(); f.detectChanges();
+    expect(el.querySelector('.faq-answer')?.textContent).toContain('滿 NT$ 1,500 免運。');
+    expect(chips[0].getAttribute('aria-pressed')).toBe('true');
+    chips[0].click(); f.detectChanges();
+    expect(el.querySelector('.faq-answer')).toBeNull();
+    const c = f.componentInstance;
+    c.name = '王小姐'; c.email = 'wang@example.test'; c.start();
+    h.expectOne((r) => r.url.endsWith('/chat/start')).flush({ token: 'T'.repeat(43), guestName: '王小姐' });
+    await flush(); f.detectChanges();
+    (el.querySelectorAll('.faq-chips .chip')[1] as HTMLButtonElement).click(); f.detectChanges();
+    const msgs = Array.from(el.querySelectorAll('.msg'));
+    expect(msgs.map((m) => m.querySelector('p')?.textContent)).toEqual(['出貨時間', '付款後 2 個工作天內出貨。']);
+    expect(msgs[0].classList.contains('mine')).toBe(true);
+    expect(msgs[1].querySelector('.auto')?.textContent).toBe('自動回覆');
+    h.expectNone((r) => r.url.endsWith('/chat/messages'));
     f.destroy();
   });
 

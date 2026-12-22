@@ -152,8 +152,12 @@ a:focus-visible {
 :host .icon-button {
   display: grid;
   place-items: center;
+  flex: none;
+  box-sizing: border-box;
   width: 36px;
+  min-width: 36px;
   height: 36px;
+  min-height: 36px;
   padding: 0;
   border: 1px solid var(--n-line);
   border-radius: 999px;

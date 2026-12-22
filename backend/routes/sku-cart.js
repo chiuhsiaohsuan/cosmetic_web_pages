@@ -113,6 +113,14 @@ function createSkuCartRouter({
       );
     }, true),
   );
+  // 購物車頁的金額預覽 (會員價, 行銷活動 and the chosen coupon; no recipient, nothing reserved).
+  r.post(
+    '/cart/preview',
+    gate,
+    (req, res, next) => quoteApproved ? next() : res.status(503).json({ code: 'SKU_QUOTE_NOT_OPEN', message: '報價尚未開放' }),
+    verifyToken,
+    run((c, req) => Q.preview(c, req.user.id, req.body || {}, { policy })),
+  );
   r.post(
     '/checkout/quote',
     gate,

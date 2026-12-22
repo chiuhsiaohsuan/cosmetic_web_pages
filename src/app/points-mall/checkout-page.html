@@ -274,21 +274,6 @@
             @if (admin && o.ecpay && o.orderStatus === '已成立') {
               <p class="pm-linked">此兌換單使用綠界物流：請到 <a routerLink="/admin/orders" [queryParams]="{ orderId: o.orderId }">訂單 {{ o | orderNo }}</a> 建立物流單、列印託運單；寄件後會自動改為已出貨。</p>
             }
-            @if (hasOnline(o)) {
-              <div class="pm-online-admin">
-                <button type="button" class="pm-btn" [attr.aria-expanded]="!!adminOnline()[o.orderId]" (click)="toggleOnline(o)">{{ adminOnline()[o.orderId] ? '收合線上付款紀錄' : '線上付款紀錄' }}</button>
-                @if (adminOnline()[o.orderId]; as list) {
-                  <ul>
-                    @for (p of list; track p.id) {
-                      <li>
-                        <span>{{ p.methodName }}@if (p.group) {（合併付款）}・{{ p.amount | money }} 元・{{ onlineState(p) }}@if (p.paidAt) { ・付款 {{ p.paidAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} }@if (p.simulated) {・模擬付款}・{{ p.merchantTradeNo }}@if (p.tradeNo) {（綠界 {{ p.tradeNo }}）}</span>
-                        <button type="button" class="pm-btn" (click)="queryOnline(o, p)" [disabled]="locked() || !!querying()">{{ querying() === p.id ? '查詢中…' : '向綠界查詢' }}</button>
-                      </li>
-                    } @empty { <li>沒有線上付款紀錄。</li> }
-                  </ul>
-                }
-              </div>
-            }
             @if (view === 'detail' || admin) {
               @if (o.payments.length) {
                 <details class="pm-payments" [open]="admin && o.paymentState === 'awaiting_review'">
@@ -303,8 +288,9 @@
             }
             @if (o.shippingRefundRequired) { <p class="pm-msg pm-warn">點數與庫存已退還；運費現金退款需另行處理，系統未標示為已退款。</p> }
 
-            @if (visibleActions(o).length && (admin || view === 'detail')) {
+            @if ((visibleActions(o).length && (admin || view === 'detail')) || hasOnline(o)) {
               <div class="pm-actions">
+                @if (hasOnline(o)) { <button type="button" class="pm-btn" [attr.aria-expanded]="!!adminOnline()[o.orderId]" (click)="toggleOnline(o)">{{ adminOnline()[o.orderId] ? '收合線上付款紀錄' : '線上付款紀錄' }}</button> }
                 @for (a of visibleActions(o); track a) {
                   <button type="button" class="pm-btn" [class.pm-danger]="a === 'cancel' || a === 'refund' || a === 'reject'" [class.pm-primary]="a === 'submit' || a === 'confirm' || a === 'ship'"
                     [attr.aria-expanded]="isSelected(o, a)" [disabled]="locked()" (click)="select(o, a)">{{ label(a) }}</button>
@@ -312,6 +298,18 @@
               </div>
             } @else if (o.actions.length && view === 'list') {
               <p><a class="pm-btn pm-primary pm-link-btn" [routerLink]="['/member/points/mall/orders', o.orderId]">{{ o.actions.includes('submit') ? '前往提交匯款資訊' : '查看與操作' }}</a></p>
+            }
+            @if (hasOnline(o) && adminOnline()[o.orderId]; as list) {
+              <div class="pm-online-admin">
+                  <ul>
+                    @for (p of list; track p.id) {
+                      <li>
+                        <span>{{ p.methodName }}@if (p.group) {（合併付款）}・{{ p.amount | money }} 元・{{ onlineState(p) }}@if (p.paidAt) { ・付款 {{ p.paidAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }} }@if (p.simulated) {・模擬付款}・{{ p.merchantTradeNo }}@if (p.tradeNo) {（綠界 {{ p.tradeNo }}）}</span>
+                        <button type="button" class="pm-btn" (click)="queryOnline(o, p)" [disabled]="locked() || !!querying()">{{ querying() === p.id ? '查詢中…' : '向綠界查詢' }}</button>
+                      </li>
+                    } @empty { <li>沒有線上付款紀錄。</li> }
+                  </ul>
+              </div>
             }
 
             @if (selected(); as s) {

@@ -5,7 +5,7 @@ import { PromotionAnnouncement, PromotionAnnouncementsApi, thresholdProgress } f
 import { ComboOffer, PromotionCombosApi, comboHints } from '../shared/promotion-combos';
 import { CartOffers, CartOffersApi, AddonOffer, addonRows, giftProgress } from '../shared/cart-offers';
 import { CartService } from '../services/cart';
-import { ChangeDetectorRef, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { focusFirstInvalid } from '../shared/form-guard';
 import { ServiceCartStore, ServiceCheckoutResult } from '../commerce/service-cart';
 import { AuthService } from '../services/auth';
@@ -23,7 +23,7 @@ import { Cart } from '../cart/cart';
 import { CatalogApi } from './catalog-api';
 import { SkuCartStore } from './sku-cart';
 import { AddressFields, emptyAddress, addressErrors, phoneValid } from '../member/address-fields';
-import { DeliveryOption, QuoteRecipient } from './sku-cart';
+import { CartPreview, DeliveryOption, QuoteRecipient } from './sku-cart';
 import { MemberApi, RecipientAddress, StoreAddress } from '../member/member-api';
 const emptyStore = () => ({ recipientName: '', phone: '', storeId: '', storeName: '', storeAddress: '' });
 import { SkuOrderPreview } from './sku-order-preview';
@@ -343,13 +343,32 @@ export class SkuCartPage {
     this.couponsApi.wallet().subscribe({ next: (w) => this.myCoupons.set(w.available), error: () => this.myCoupons.set([]) });
   }
   readonly couponInputError = signal('');
+  // ---------- 購物車頁: 優惠券與優惠碼 and 小計明細 (the checkout page quotes with the recipient instead) ----------
+  readonly preview = signal<CartPreview | null>(null);
+  readonly previewBusy = signal(false);
+  private previewSerial = 0;
+  refreshPreview() {
+    if (this.checkout() || !this.store.logged() || !this.store.lines().length) { this.preview.set(null); return; }
+    const n = ++this.previewSerial;
+    this.previewBusy.set(true);
+    this.store.previewCart(this.store.coupon()).subscribe({
+      next: (v) => { if (n !== this.previewSerial) return; this.previewBusy.set(false); this.preview.set(v); },
+      error: () => { if (n !== this.previewSerial) return; this.previewBusy.set(false); this.preview.set(null); },
+    });
+  }
+  /** 小計: goods after the preview's discounts (or the lines' own prices before it arrives), plus treatments. */
+  cartTotal(): number {
+    const goods = this.store.lines().length ? Number(this.preview()?.subtotal ?? this.subtotal()) : 0;
+    return goods + (this.services.items().length ? this.services.total() : 0);
+  }
+  private couponChanged() { if (this.checkout()) this.quote(); else this.refreshPreview(); }
   applyCode() {
     const code = this.couponCode.trim().toUpperCase();
     if (!/^[A-Z0-9]{4,20}$/.test(code)) { this.couponInputError.set('優惠代碼為 4～20 個英文字母或數字'); return; }
     this.couponInputError.set('');
     this.couponPick = '';
     this.store.coupon.set({ code });
-    this.quote();
+    this.couponChanged();
   }
   pickCoupon(id: string) {
     this.couponPick = id;
@@ -357,13 +376,13 @@ export class SkuCartPage {
     if (!id) { this.removeCoupon(); return; }
     this.couponCode = '';
     this.store.coupon.set({ memberCouponId: id });
-    this.quote();
+    this.couponChanged();
   }
   removeCoupon() {
     this.couponCode = '';
     this.couponPick = '';
     this.store.coupon.set(null);
-    if (this.store.quote()) this.quote();
+    if (this.checkout()) { if (this.store.quote()) this.quote(); } else this.refreshPreview();
   }
   recipient(): QuoteRecipient {
     if (this.isStorePickup()) {
@@ -474,6 +493,15 @@ export class SkuCartPage {
     });
     // 我的優惠券 for the cart hint and the checkout picker, once the viewer is known to be a member.
     effect(() => { if (this.viewerIsMember()) untracked(() => this.loadMyCoupons()); });
+    // 結帳列 at the bottom of /cart: floating tabs on phones move above it (promotion-announcements).
+    effect(() => document.body.classList.toggle('has-checkout-bar', !this.checkout()));
+    inject(DestroyRef).onDestroy(() => document.body.classList.remove('has-checkout-bar'));
+    // The cart changed (quantity, lines, sign-in): price it again for 小計明細.
+    effect(() => { this.store.revision(); this.store.logged(); this.store.lines(); untracked(() => this.refreshPreview()); });
+    // The coupon chosen earlier stays chosen: show it in the picker / code box.
+    const chosen = this.store.coupon();
+    if (chosen && 'memberCouponId' in chosen) this.couponPick = chosen.memberCouponId;
+    else if (chosen && 'code' in chosen) this.couponCode = chosen.code;
   }
   /** Signed-in member's own name and phone (not for guest buyers or admins). */
   memberContact(): { name: string; phone: string } | null {

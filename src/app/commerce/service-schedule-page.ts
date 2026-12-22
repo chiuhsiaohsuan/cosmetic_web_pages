@@ -70,7 +70,7 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
        <label>選擇時段<select [(ngModel)]="slotId"><option value="">請選擇</option>@for(s of eligibleSlots();track s.id){<option [value]="s.id">{{when(s.starts_at)}} · {{resourceLabel(s.resource_id)}}（已約 {{s.reserved}} / {{s.capacity}}）</option>}</select></label>
        @if(!eligibleSlots().length){<small>沒有可承接此療程的開放時段。請到「時段排班」開放時段，或在「初始設定」勾選可承接人員。</small>}
        @if(appointmentPreview();as p){<small>療程時間：{{p.startsAt | date:'MM/dd HH:mm':'+0800'}} – {{p.endsAt | date:'HH:mm':'+0800'}}</small>}
-       <div class="row"><button type="button" (click)="assign()">確認預約</button><button type="button" class="secondary" (click)="orderId='';slotId=''">取消</button></div>
+       <div class="row center"><button type="button" (click)="assign()">確認預約</button><button type="button" class="secondary" (click)="orderId='';slotId=''">取消</button></div>
       </div>
      }
     </article>
@@ -100,15 +100,15 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
    </div>
    <label class="field-block">休假日<small>選填，一行一天，例如 2027-01-01</small><textarea rows="2" [(ngModel)]="excludeDates"></textarea></label>
    <div class="form-actions-row">
-    <button type="button" (click)="previewWeekly()">預覽時段</button>
     <span class="hint">一次最多 42 天、60 個時段；與既有時段重疊時整批不建立。</span>
+    <button type="button" (click)="previewWeekly()">預覽時段</button>
    </div>
    @if(weeklyPreview();as preview){
     <div class="preview">
      <h3>將建立 {{preview.count}} 個時段（{{resourceLabel(preview.slots[0]?.resourceId)}}）</h3>
      <ul class="slot-chips">@for(s of preview.slots;track s.startsAt){<li>{{when(s.startsAt)}}</li>}</ul>
      <p class="hint">修改上方設定後請重新預覽。</p>
-     <button type="button" (click)="applyWeekly()">確認建立</button>
+     <div class="row center"><button type="button" (click)="applyWeekly()">確認建立</button></div>
     </div>
    }
    <details class="single">
@@ -118,7 +118,7 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
      <label>結束<input type="datetime-local" [(ngModel)]="end"></label>
     </div>
     <p class="hint">使用上方選擇的服務人員與可約人數。</p>
-    <button type="button" (click)="addSlot()">新增時段</button>
+    <div class="row center"><button type="button" (click)="addSlot()">新增時段</button></div>
    </details>
   </section>
   <section class="admin-form-card">
@@ -170,7 +170,7 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
       <label>結束後整理（分鐘）<input type="number" min="0" max="120" step="1" [(ngModel)]="afterMinutes"></label>
      </div>
      <p class="hint">準備與整理時間會占用同一時段；已有的預約維持原時間。</p>
-     <div class="row"><button type="button" (click)="saveRule()">儲存</button><button type="button" class="secondary" (click)="ruleProductId=''">取消</button></div>
+     <div class="row center"><button type="button" (click)="saveRule()">儲存</button><button type="button" class="secondary" (click)="ruleProductId=''">取消</button></div>
     </div>
    }
   </section>

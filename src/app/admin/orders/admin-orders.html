@@ -4,7 +4,6 @@
       <h1>訂單管理</h1>
     </div>
     <div class="orders-primary-action">
-      <button type="button" class="admin-action-refresh batch-toggle" (click)="batchOpen.set(!batchOpen())" [attr.aria-expanded]="batchOpen()">綠界批次出貨</button>
       <button type="button" class="admin-action-refresh batch-toggle" (click)="codOpen.set(!codOpen())" [attr.aria-expanded]="codOpen()">代收對帳</button>
       <button type="button" class="admin-action-refresh batch-toggle" (click)="exportOpen.set(!exportOpen())" [attr.aria-expanded]="exportOpen()">匯出訂單</button>
       <a class="admin-action-refresh batch-toggle" routerLink="/admin-print/packing" target="_blank" rel="noopener" title="列印所有待出貨訂單的揀貨單與出貨單（最多 100 筆）">列印出貨單</a>
@@ -13,7 +12,6 @@
       >}
     </div>
   </header>
-  @if (batchOpen()) { <app-admin-logistics-batch (changed)="reloadAfterBatch()" (closed)="batchOpen.set(false)" /> }
   @if (codOpen()) { <app-admin-cod-report (closed)="codOpen.set(false)" /> }
   @if (exportOpen()) { <app-admin-order-export (closed)="exportOpen.set(false)" /> }
   <form class="order-filter-card" aria-label="訂單搜尋與篩選" (ngSubmit)="searchById()">
@@ -87,6 +85,16 @@
     </button>
     <button
       type="button"
+      [class.secondary]="scope() !== 'to_book'"
+      [attr.aria-pressed]="scope() === 'to_book'"
+      aria-controls="orders-results"
+      (click)="changeScope('to_book')"
+      [disabled]="loading() || saving()"
+    >
+      待建單
+    </button>
+    <button
+      type="button"
       [class.secondary]="scope() !== 'to_ship'"
       [attr.aria-pressed]="scope() === 'to_ship'"
       aria-controls="orders-results"
@@ -116,7 +124,9 @@
       已取消訂單
     </button>
   </nav>
-  @if (scope() === 'to_ship' && deliveries().length) {
+  @if (scope() === 'to_ship') {
+  <div class="ship-bar">
+  @if (deliveries().length) {
     <nav class="delivery-chips" aria-label="依寄送方式整理待出貨訂單">
       <button type="button" [class.active]="!deliveryFilter()" [attr.aria-pressed]="!deliveryFilter()" (click)="changeDelivery('')" [disabled]="loading() || saving()">
         全部 <span class="count">{{ deliveryTotal() }}</span>
@@ -128,6 +138,13 @@
       }
     </nav>
   }
+    <button type="button" class="secondary ship-print" [attr.aria-expanded]="batchOpen()" (click)="batchOpen.set(!batchOpen())">批次列印託運單</button>
+  </div>
+    @if (batchOpen()) { <app-admin-logistics-batch mode="print" (closed)="batchOpen.set(false)" /> }
+  }
+  @if (scope() === 'to_book') {
+  <div id="orders-results"><app-admin-logistics-batch [embedded]="true" (changed)="reloadAfterBatch()" /></div>
+  } @else {
   <section
     id="orders-results"
     class="order-results"
@@ -355,6 +372,7 @@
       </div>
     }
   </section>
+  }
   @if (!releaseUI) {
   <aside class="order-guidance" aria-label="付款與配送作業說明">
     <div class="guidance-heading">

@@ -25,6 +25,11 @@ header {
 .cart-actions button {
   white-space: nowrap;
 }
+.cart-actions .continue-link {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
 h1 {
   font-size: 32px;
   margin: 8px 0 14px;
@@ -483,4 +488,65 @@ p.in-app-hint { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8
   .addon-name { grid-column: 2 / 4; }
   .addon-price { grid-column: 2; }
   .addon-action { grid-column: 3; }
+}
+
+/* 購物車版型 (2026-12-22): 商品在左，「優惠券與優惠碼」與「小計明細」在右，底部固定結帳列。 */
+.login-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 18px; padding: 14px 18px;
+  border: 1px solid #efe2b8; border-radius: 10px; background: #fdf8e6; color: #3d3a2a; font-size: 15px; text-decoration: none; }
+.login-banner span { font-size: 22px; line-height: 1; color: #6b6550; }
+.login-banner:hover { background: #fbf2d2; }
+.cart-layout.with-side { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.cart-main { min-width: 0; }
+.cart-main > .cart-section-title:first-child { margin-top: 0; }
+.cart-side { position: sticky; top: 96px; display: grid; gap: 16px; }
+.side-card { padding: 20px 22px; border: 1px solid #e1e6dc; border-radius: 12px; background: #fff; }
+.side-card h2 { margin: 0 0 12px; font-size: 17px; }
+.side-card p { margin: 0; }
+.side-card .hint { margin-top: 10px; font-size: 13px; line-height: 1.6; color: #5d6657; }
+.coupon-card { display: grid; gap: 10px; }
+.coupon-card h2 { margin-bottom: 2px; }
+.coupon-card .hint { margin-top: 0; }
+.coupon-card label { display: grid; gap: 6px; font-size: 14px; color: #3d4a3f; }
+.coupon-card select, .coupon-card input { box-sizing: border-box; width: 100%; min-height: 42px; padding: 8px 12px; border: 1px solid #c9d1cc;
+  border-radius: var(--radius-control); background: #fff; font: inherit; }
+.coupon-card input { text-transform: uppercase; letter-spacing: 0.04em; }
+.coupon-card .coupon-code button { min-height: 42px; padding: 8px 16px; }
+.coupon-card .coupon-applied { color: var(--color-brand-strong); font-weight: 600; font-size: 14px; }
+.coupon-card .error { font-size: 13px; }
+.coupon-card .link-button { margin-left: 8px; padding: 0; border: 0; background: none; color: #476c55; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.summary-card dl { display: grid; gap: 10px; margin: 0; }
+.summary-card dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.summary-card dt { color: #5d6657; }
+.summary-card dd { margin: 0; text-align: right; white-space: nowrap; }
+.summary-card dd.minus { color: var(--color-brand-strong); }
+.summary-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding-top: 14px; border-top: 1px solid #e1e6dc; }
+.summary-total span { font-size: 15px; }
+.summary-total strong { font-size: 22px; color: var(--color-brand-strong, #2f4a37); }
+.checkout-bar { position: sticky; bottom: 0; z-index: 30; margin: 32px calc(50% - 50vw) -96px; padding: 14px 24px; border-top: 1px solid #e1e6dc;
+  background: #fff; box-shadow: 0 -6px 18px rgba(31, 49, 37, 0.08); }
+.bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1072px; margin: 0 auto; }
+.bar-total { margin: 0; font-size: 15px; }
+.bar-total strong { margin-left: 6px; font-size: 22px; color: var(--color-brand-strong, #2f4a37); }
+.bar-points { margin-left: 8px; font-size: 14px; color: #5d6657; }
+.bar-actions { display: flex; gap: 10px; }
+.bar-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 200px; min-height: 48px; padding: 0 24px; border-radius: 8px;
+  font: inherit; font-size: 16px; text-decoration: none; cursor: pointer; }
+a.primary.bar-btn { border: 1px solid #3f5f47; background: #3f5f47; color: #fff; }
+a.primary.bar-btn:hover { background: #2c4834; }
+button.secondary.bar-btn { border: 1px solid #3f5f47; background: #fff; color: #3f5f47; min-width: 140px; }
+button.secondary.bar-btn:hover:not(:disabled) { background: #eef3ea; }
+.bar-note, .bar-error { max-width: 1072px; margin: 6px auto 0; font-size: 12.5px; color: #5d6657; text-align: right; }
+.bar-error { color: #8b3d35; }
+@media (max-width: 900px) {
+  .cart-layout.with-side { grid-template-columns: minmax(0, 1fr); }
+  .cart-side { position: static; }
+}
+@media (max-width: 600px) {
+  .checkout-bar { padding: 10px 16px; }
+  .bar-inner { flex-wrap: wrap; gap: 10px; }
+  .bar-total { width: 100%; display: flex; justify-content: space-between; align-items: baseline; }
+  .bar-actions, .bar-inner > .bar-btn { width: 100%; }
+  .bar-actions .bar-btn { flex: 1; min-width: 0; }
+  .bar-inner > .bar-btn { min-width: 0; }
+  .bar-note, .bar-error { text-align: left; }
 }

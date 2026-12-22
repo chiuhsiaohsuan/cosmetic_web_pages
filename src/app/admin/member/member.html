@@ -171,7 +171,6 @@
           <button type="button" [class.action-warning]="u.status === 'active'" [class.action-success]="u.status !== 'active'"
             (click)="closeDetail(); changeStatus(u)" [disabled]="saving() || needsReview()">{{ u.status === 'active' ? '停權' : '啟用' }}</button>
         }
-        <span class="spacer"></span>
         <button type="button" autofocus (click)="closeDetail()">關閉</button>
       </footer>
 }

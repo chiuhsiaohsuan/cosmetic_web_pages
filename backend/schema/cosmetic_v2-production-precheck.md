@@ -263,6 +263,15 @@
       - **驗證：** 900 為 tables 130、fk 239、checks 154、triggers 56、wrongDefiner 0；`SHOW GRANTS FOR 'cosmetic_v2_app'@'127.0.0.1'` 含 `chat_quick_replies` 一行，`member_favorites` 一行含 UPDATE。
       - **演練（2026-12-20，本機 working tree）：** 900 為 tables 130、fk 239、checks 154、triggers 56、wrongDefiner 0；站台權限 131 物件／99 可寫入。後台新增 2 則範本，回覆時插入範本並送出；會員對話旁顯示最近訂單與即將到來的療程；會員已讀後的第一則回覆產生「客服已回覆您的留言」站內通知，點通知打開客服視窗。收藏商品第一次檢查只記錄 NT$ 790；會員價改為 690 後背景工作發出「收藏商品降價了」通知，點通知開啟商品頁。庫存異動紀錄列出 159 筆，可依類型篩選，系統原因顯示中文。
       - **回退：** `DROP TABLE cosmetic_v2.chat_quick_replies`；`ALTER TABLE cosmetic_v2.member_favorites DROP COLUMN price_notified_at, DROP COLUMN price_seen_cents`；`REVOKE UPDATE ON cosmetic_v2.member_favorites FROM 'cosmetic_v2_app'@'127.0.0.1'`。後端照舊運作。
+- [ ] **078 線上客服訪客回覆 Email 與常見問題（2026-12-22 新增，baseline-34，增量升級）：**
+  - **內容：** `chat_conversations` 新增 `guest_mailed_at`（訪客對話中，客服回覆超過 3 分鐘未讀時寄出 Email 的時間；同一段未讀只寄一封，訪客看過後的下一則回覆才會再寄）。新增 `chat_faqs`（前台客服視窗的「常見問題」按鈕，點選即顯示答案；最多 12 則，由 API 檢查）。既有資料列保留，新欄位為 NULL。
+  - **權限：** 站台帳號 `chat_faqs` SELECT／INSERT／UPDATE／DELETE（`chat_conversations` 已有 UPDATE）。商城與 definer 帳號不變；站台權限 131→132 物件、可寫入 99→100。
+      - **時機：** 077 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：不寄訪客 Email，前台不顯示常見問題，後台常見問題區顯示尚未開放，其餘照常。
+      - **指令（root，socket）：** `echo "667f6c7d2cd570b8779f0eef7b0121034767056e768da8efc2909bf2fbba91da  backend/schema/cosmetic_v2/078-chat-guest-mail-faqs.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/078-chat-guest-mail-faqs.sql`。
+      - **驗證：** 900 為 tables 131、fk 239、checks 155、triggers 56、wrongDefiner 0；`SHOW COLUMNS FROM cosmetic_v2.chat_conversations LIKE 'guest_mailed_at'` 有一列；`SHOW GRANTS FOR 'cosmetic_v2_app'@'127.0.0.1'` 含 `chat_faqs` 一行。
+      - **演練（2026-12-22，本機 working tree）：** 900 為 tables 131、fk 239、checks 155、triggers 56。訪客留言後客服回覆 2 則，3 分鐘內不寄；超過 3 分鐘寄出 1 封（含 2 則回覆、HTML 已跳脫、無連結）；未讀前再回覆不再寄；訪客看過後的下一則回覆寄出第 2 封，只含新回覆。後台新增常見問題後，前台客服視窗顯示按鈕，點選立即顯示答案。
+      - **寄信：** 由 API 程序每分鐘檢查一次，使用既有的 SMTP 設定（`MAIL_*`），不需新增設定；`MAIL_DISABLED=true` 時不寄。
+      - **回退：** `DROP TABLE cosmetic_v2.chat_faqs`；`ALTER TABLE cosmetic_v2.chat_conversations DROP COLUMN guest_mailed_at`。後端照舊運作，不寄訪客 Email、不顯示常見問題。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

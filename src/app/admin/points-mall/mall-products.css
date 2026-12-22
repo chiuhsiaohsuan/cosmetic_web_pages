@@ -31,6 +31,7 @@ label.check { display: flex; align-items: center; gap: 8px; min-height: 42px; }
 .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #f3efe4; color: #6a5a32; font-size: 12px; white-space: nowrap; }
 .pill.on { background: #e3efe4; color: #2f6b43; }
 .row-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.row-actions .admin-secondary-link { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; }
 .row-body { display: grid; gap: 12px; margin: 0 20px 16px; padding: 16px 18px; border: 1px solid #e3e8e4; border-radius: 10px; background: #fff; }
 .edit-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
 .edit-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

@@ -26,7 +26,7 @@
 .dialog-head, .dialog-foot { display: flex; align-items: center; gap: 10px; padding: 16px 24px; }
 .dialog-head { justify-content: space-between; border-bottom: 1px solid #e6eae2; }
 .dialog-head h2 { margin: 0; font-size: 18px; }
-.dialog-foot { justify-content: flex-end; border-top: 1px solid #e6eae2; background: #fafbf8; }
+.dialog-foot { justify-content: center; border-top: 1px solid #e6eae2; background: #fafbf8; }
 .dialog-body { display: grid; gap: 18px; padding: 20px 24px 24px; overflow: auto; }
 
 .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }

@@ -21,7 +21,7 @@ const PATHS = {
   check: 'M5 12l4 4L19 6',
   promotions: 'M20 12l-8 8-9-9V3h8z M7.5 7.5h.01',
   coupons: 'M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z M15 7v12',
-  chat: 'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z M8 11h.01 M12 11h.01 M16 11h.01',
+  chat: 'M5.07 15.5A8 8 0 1 1 8 18.43L3.5 20.5z M8 11.5h.01 M12 11.5h.01 M16 11.5h.01',
   help: 'M12 17h.01 M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
 };
 export type AdminIconName = keyof typeof PATHS;
