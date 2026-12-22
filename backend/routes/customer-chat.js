@@ -48,7 +48,8 @@ function createCustomerChatRouters({ pool, verifyToken, verifyAdmin, transaction
   site.use(noStore);
   site.get('/settings', run(async () => {
     const s = await S.settings(pool);
-    return { available: s.available, enabled: s.available && s.enabled, hours: s.hours, note: s.note };
+    const faqs = s.available ? (await S.faqs(pool)).items.map((q) => ({ id: q.id, question: q.question, answer: q.answer })) : [];
+    return { available: s.available, enabled: s.available && s.enabled, hours: s.hours, note: s.note, faqs };
   }));
   site.get('/thread', limit(reads, '請求太頻繁，請稍後再試'), optionalUser(verifyToken),
     run((req) => S.thread(pool, S.visitor(req), { after: req.query.after, read: req.query.read === '1' })));
@@ -67,6 +68,11 @@ function createCustomerChatRouters({ pool, verifyToken, verifyAdmin, transaction
   admin.post('/templates', run((req) => S.createTemplate(pool, req.body || {}, now())));
   admin.put('/templates/:tid', run((req) => S.updateTemplate(pool, req.params.tid, req.body || {}, now())));
   admin.delete('/templates/:tid', run((req) => S.deleteTemplate(pool, req.params.tid)));
+  // 常見問題 (078).
+  admin.get('/faqs', run(() => S.faqs(pool)));
+  admin.post('/faqs', run((req) => S.createFaq(pool, req.body || {}, now())));
+  admin.put('/faqs/:fid', run((req) => S.updateFaq(pool, req.params.fid, req.body || {}, now())));
+  admin.delete('/faqs/:fid', run((req) => S.deleteFaq(pool, req.params.fid)));
   admin.get('/:id', run((req) => S.conversation(pool, req.params.id, { after: req.query.after })));
   admin.post('/:id/messages', run((req) => S.reply(pool, req.params.id, req.user.id, { body: req.body?.body, now: now(), transaction: tx })));
   admin.post('/:id/status', run((req) => S.setStatus(pool, req.params.id, req.body?.status, now())));

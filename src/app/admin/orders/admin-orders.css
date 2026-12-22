@@ -1058,3 +1058,7 @@
 /* 合併付款: jump to another order of the group */
 :host .link-btn { display: inline; min-height: 0; padding: 0 !important; border: 0 !important; background: none !important; color: var(--admin-primary) !important; text-decoration: underline; text-underline-offset: 3px; font: inherit; cursor: pointer; }
 .print-slip { margin-left: 8px; font-size: 13px; }
+/* 待出貨: 批次列印託運單 opens the print-only batch panel. */
+.ship-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: -4px 0 16px; }
+.ship-bar .delivery-chips { margin: 0; }
+.ship-bar .ship-print { margin-left: auto; }

@@ -39,7 +39,10 @@
 .action-box label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
 .action-box input, .action-box select, .action-box textarea { box-sizing: border-box; width: 100%; min-height: 40px; border: 1px solid #c9d1cc; border-radius: 6px; padding: 8px 10px; font: inherit; font-weight: 400; background: #fff; }
 .action-box small { color: #59655d; font-size: 12px; }
-.action-box button { justify-self: start; }
+/* Buttons sit centred at the foot of each card, so side-by-side cards line them up. */
+.action-box { display: flex; flex-direction: column; }
+.action-box > button, .action-box > .action-row { align-self: center; margin-top: auto; }
+.action-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 @media (max-width: 860px) {
   :host .row-head { grid-template-columns: 60px minmax(0, 1fr) auto 20px; }
   .kind, .when { display: none; }

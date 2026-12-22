@@ -352,7 +352,9 @@ export class AdminOrders implements OnDestroy {
     if (this.saving() || this.loading()) return;
     this.scope.set(scope);
     this.currentPage.set(1);
-    this.loadOrders();
+    this.batchOpen.set(false);
+    // 待建單 shows the 綠界批次出貨 list instead of the order list.
+    if (scope !== 'to_book') this.loadOrders();
   }
   canConfirmPayment(order: Order) {
     if (this.releaseUI || order.payment_method === 'points') return false;
@@ -457,6 +459,7 @@ export class AdminOrders implements OnDestroy {
   }
 
   loadOrders() {
+    if (this.scope() === 'to_book') this.scope.set('ongoing');
     this.loading.set(true);
     this.errorMessage.set('');
     this.queriedId.set(this.orderIdSearch().trim());
@@ -598,7 +601,7 @@ export class AdminOrders implements OnDestroy {
   batchOpen = signal(false);
   codOpen = signal(false);
   exportOpen = signal(false);
-  reloadAfterBatch() { if (this.selectedOrder()) this.reloadSelected(); else this.loadOrders(); }
+  reloadAfterBatch() { if (this.selectedOrder()) this.reloadSelected(); else if (this.scope() !== 'to_book') this.loadOrders(); }
   /** 綠界物流 changed the order (booked, status refreshed): read it again and refresh the list. */
   reloadSelected() {
     const current = this.selectedOrder();

@@ -14,8 +14,10 @@
     </div>
     <label>起<input name="from" type="date" [(ngModel)]="from" required /></label>
     <label>迄<input name="to" type="date" [(ngModel)]="to" required /></label>
-    <button type="submit" [disabled]="loading()">查詢</button>
-    <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading()" aria-label="重新整理報表" title="重新整理報表">↻</button>
+    <div class="range-actions">
+      <button type="submit" [disabled]="loading()">查詢</button>
+      <button type="button" class="refresh-btn secondary" (click)="load()" [disabled]="loading()" aria-label="重新整理報表" title="重新整理報表">↻</button>
+    </div>
   </form>
 
   @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }

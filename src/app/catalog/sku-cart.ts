@@ -1,5 +1,5 @@
 import { isCanonicalMoney, multiplyMoney, parseMoneyToCents } from '../shared/money';
-import { Injectable, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Injectable, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of, throwError } from 'rxjs';
@@ -165,6 +165,33 @@ export function validateCart(r: SkuCartDto, owner: string): SkuCartDto {
   }
   return r;
 }
+/** The coupon chosen on the cart page stays chosen for this browser tab (a reload, 前往結帳), for the same buyer only. */
+const COUPON_KEY = 'cosmetic.cart.coupon';
+function savedCoupon(owner: string | null): CouponChoice | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(COUPON_KEY) || 'null');
+    if (!v || !owner || v.owner !== owner) return null;
+    const c = v.coupon;
+    if (c && typeof c.code === 'string' && /^[A-Z0-9]{4,20}$/.test(c.code)) return { code: c.code };
+    if (c && typeof c.memberCouponId === 'string' && /^[1-9]\d{0,18}$/.test(c.memberCouponId)) return { memberCouponId: c.memberCouponId };
+  } catch { /* storage unavailable or not JSON */ }
+  return null;
+}
+function saveCoupon(owner: string | null, coupon: CouponChoice | null) {
+  try { if (owner && coupon) sessionStorage.setItem(COUPON_KEY, JSON.stringify({ owner, coupon })); else sessionStorage.removeItem(COUPON_KEY); } catch { /* ignore */ }
+}
+/** POST /v2/cart/preview: the cart's goods after 會員價 / 行銷活動 and the coupon; shipping is decided at checkout. */
+export interface CartPreview {
+  member: boolean;
+  regularSubtotal: string;
+  promotionDiscount: string;
+  threshold?: { name: string; discount: string; freeShipping: boolean };
+  gift?: { giftName: string; quantity: number };
+  coupon?: { name: string; code: string | null; discountType: string; discount: string; freeShipping: boolean };
+  couponRejected?: { message: string };
+  subtotal: string;
+  blocked: boolean;
+}
 @Injectable({ providedIn: 'root' })
 export class SkuCartStore {
   private http = inject(HttpClient);
@@ -197,6 +224,10 @@ export class SkuCartStore {
   lines = signal<SkuCartLine[]>([]);
   /** 優惠券 chosen at checkout (063); sent with every quote until removed or the order is placed. */
   coupon = signal<CouponChoice | null>(null);
+  /** 購物車頁的金額預覽 (會員價, 行銷活動 and the chosen coupon; no recipient, nothing reserved). */
+  previewCart(coupon: CouponChoice | null) {
+    return this.http.post<CartPreview>(this.base + '/cart/preview', coupon ? { coupon } : {});
+  }
   revision = signal('');
   quote = signal<SkuQuote | null>(null);
   // 'methods': the member chooses an admin-managed shipping method; 'fixed': one approved fee, no choice.
@@ -211,6 +242,7 @@ export class SkuCartStore {
     !this.capabilityReady() ? 0 : this.enabled() ? this.lines().reduce((n, l) => n + l.quantity, 0) : this.legacy.totalQuantity(),
   );
   constructor() {
+    effect(() => { const c = this.coupon(); untracked(() => { if (this.owner) saveCoupon(this.owner, c); }); });
     this.auth.loginStatus$.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
       const next = this.auth.getUser()?.id == null ? null : String(this.auth.getUser().id);
       if (next === this.owner) return;
@@ -230,6 +262,7 @@ export class SkuCartStore {
       this.message.set('');
       this.error.set('');
       this.logged.set(next !== null);
+      this.coupon.set(savedCoupon(next));
       this.pendingMerge.set(!!next && this.guests.length > 0);
       this.lines.set(next ? [] : [...this.guests]);
       if (this.enabled() && next) this.load();

@@ -41,8 +41,11 @@
 .row-end .edit-icon:hover::after, .row-end .edit-icon:focus-visible::after { opacity: 1; }
 
 /* 評論照片 (074) */
-.add-photo { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 6px 12px; border: 1px dashed #b9b9b9;
-  border-radius: 6px; font-size: 13px; color: #555; cursor: pointer; }
+/* The 加入照片 box sits right of the photos, the same 72px square. */
+.photo-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.add-photo { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-sizing: border-box;
+  width: 72px; height: 72px; margin: 8px 0; padding: 0; border: 1px dashed #b9b9b9; border-radius: 6px; font-size: 12px; color: #555; cursor: pointer; }
+.add-photo .plus { font-size: 18px; line-height: 1; }
 .add-photo:hover { border-color: #888; color: #222; }
 .add-photo.busy { opacity: .6; cursor: progress; }
 .add-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

@@ -475,3 +475,19 @@ test('行銷活動: the cart charges the lowest of regular, member and promotion
   assert.equal((await unit('1000', '901')).unitPrice, '1080.00');
   assert.equal((await unit('1000', '901')).promotion, null);
 });
+
+test('購物車預覽: the same goods total as the quote, without a recipient or shipping; a coupon that cannot be used says why', async () => {
+  const f = cartFixture();
+  await seed(f, '1000');
+  const q = (await Q.quote(f, '1000', { recipient }, { codec: tokens(), policy })).result;
+  const v = await Q.preview(f, '1000', {}, { policy });
+  assert.equal(v.subtotal, q.subtotal);
+  assert.equal(v.regularSubtotal, q.regularSubtotal);
+  assert.equal(v.member, true);
+  assert.equal('shippingFee' in v || 'total' in v, false);
+  const withCode = await Q.preview(f, '1000', { coupon: { code: 'XMAS2026' } }, { policy });
+  assert.equal(withCode.subtotal, q.subtotal);
+  assert.ok(withCode.couponRejected?.message);
+  await assert.rejects(Q.preview(f, '1000', { coupon: { code: 'x' } }, { policy }), (e) => e.code === 'COUPON_CODE_INVALID');
+  await assert.rejects(Q.preview(f, '1000', { recipient }, { policy }), (e) => e.status === 400);
+});

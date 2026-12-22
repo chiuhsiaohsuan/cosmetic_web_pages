@@ -311,6 +311,7 @@ if (require.main === module) {
     (async()=>{
       if(commercePolicy.enabled()){commercePolicy.assertConfiguration(process.env,skuProduction?.quoteKey||skuQuoteKey);await require('./services/commerce-store').transaction(db.promise(),async()=>{});}
       if(commercePolicy.enabled())commerceHealth.startAlerts();
+      require('./services/chat-guest-mail').start(db.promise(),transporter); // 線上客服: e-mail guests answers left unread 3 minutes (078)
       if (localE2E) app.listen(port, '127.0.0.1', () => console.log('Local E2E server running on loopback'));
       else app.listen(port, () => console.log('Server running'));
     })().catch(()=>{console.error('Server preflight failed; no listener started');process.exitCode=1;db.end();});

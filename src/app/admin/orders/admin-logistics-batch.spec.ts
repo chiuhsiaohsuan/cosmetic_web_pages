@@ -36,6 +36,40 @@ describe('admin 綠界批次出貨', () => {
     expect(c.printGroups()).toEqual([{ carrier: '7-ELEVEN 交貨便', ids: ['43'] }]);
   });
 
+  it('the 待建單 tab leaves out orders booked earlier but keeps the ones just booked for printing', async () => {
+    const f = TestBed.createComponent(AdminLogisticsBatch);
+    f.componentRef.setInput('embedded', true);
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/orders/logistics/pending')).flush({ items: [item('41'), item('43', { stage: 'booked', booked: true, trackingNumber: 'D3' })] });
+    await f.whenStable(); f.detectChanges();
+    const c = f.componentInstance;
+    expect(c.shown().map((i) => i.orderId)).toEqual(['41']);
+    expect(f.nativeElement.textContent).not.toContain('已建立，待寄件');
+    vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
+    const done = c.book();
+    await Promise.resolve(); await Promise.resolve();
+    h.expectOne((r) => r.url.endsWith('/orders/logistics/book-batch')).flush({ results: [{ orderId: '41', ok: true, trackingNumber: 'D1' }], booked: 1 });
+    await Promise.resolve(); await Promise.resolve();
+    h.expectOne((r) => r.url.endsWith('/orders/logistics/pending')).flush({ items: [item('41', { stage: 'booked', booked: true, trackingNumber: 'D1' }), item('43', { stage: 'booked', booked: true, trackingNumber: 'D3' })] });
+    await done; f.detectChanges();
+    expect(c.shown().map((i) => i.orderId)).toEqual(['41']);
+    expect(c.printGroups()).toEqual([{ carrier: '7-ELEVEN 交貨便', ids: ['41'] }]);
+  });
+
+  it('批次列印託運單 lists only booked orders, all picked, with no booking button', async () => {
+    const f = TestBed.createComponent(AdminLogisticsBatch);
+    f.componentRef.setInput('mode', 'print');
+    f.detectChanges();
+    h.expectOne((r) => r.url.endsWith('/orders/logistics/pending')).flush({ items: [item('41'), item('43', { stage: 'booked', booked: true }), item('45', { stage: 'booked', booked: true, service: 'FAMIC2C', carrier: '全家店到店' })] });
+    await f.whenStable(); f.detectChanges();
+    const c = f.componentInstance;
+    expect(c.shown().map((i) => i.orderId)).toEqual(['43', '45']);
+    expect(c.printGroups().map((g) => g.ids)).toEqual([['43'], ['45']]);
+    const text = f.nativeElement.textContent;
+    expect(text).toContain('批次列印託運單');
+    expect(text).not.toContain('建立物流單（');
+  });
+
   it('books the picked orders with one 郵局 weight and shows each result', async () => {
     const f = await mount([item('41'), item('44', { service: 'POST', carrier: '中華郵政', storePickup: false, store: null, address: '臺北市' })]);
     const c = f.componentInstance;

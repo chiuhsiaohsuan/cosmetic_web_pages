@@ -622,8 +622,38 @@ fieldset:disabled input {
 .focused-view .booking-hero { margin-bottom: 30px; }
 .focused-view .history-section { margin-top: 0; }
 .focused-view .request-card { margin-bottom: 16px; }
-.next-visit { padding: 28px; margin-bottom: 30px; border: 1px solid #d5dfd0; border-radius: 18px; background: #edf1e8; }
+/* 我的申請: the cancel action sits at the right of the pending note. */
+.pending-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.pending-row .pending-note { flex: 1; min-width: 0; }
+.pending-row .cancel-button { flex: none; margin: 0 !important; }
+@media (max-width: 560px) { .pending-row { flex-direction: column; align-items: stretch; } }
+.next-visit { padding: 28px; margin-bottom: 30px; border: 1px solid #d5dfd0; border-radius: 18px; background: #edf1e8; text-align: center; }
+/* 進行中的療程: details on the left; status and the action stacked on the right, centred against the details. */
+.treatment-card { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+/* The status stays in the card's top-right corner; the button sits below it on the right. */
+.treatment-card .tc-side .status-badge { position: absolute; top: 16px; right: 20px; margin: 0; }
+.treatment-card .tc-main h3 { padding-right: 88px; }
+.treatment-card .tc-side { padding-top: 52px; }
+.treatment-card .tc-main { flex: 1; min-width: 0; }
+.treatment-card .tc-main h3 { margin-top: 0; }
+.treatment-card .tc-main p:last-child { margin-bottom: 0; }
+.treatment-card .tc-side { display: flex; flex-direction: column; align-items: center; flex: none; }
+/* One size for every treatment action, filled or outlined. */
+.tc-btn { display: inline-flex !important; align-items: center; justify-content: center; box-sizing: border-box; min-width: 168px; height: 44px; min-height: 44px; margin: 0 !important; padding: 0 20px !important; font-size: 14px !important; white-space: nowrap; }
+@media (max-width: 640px) { .treatment-card { flex-direction: column; align-items: stretch; } .treatment-card .tc-side { padding-top: 0; } }
+/* 選擇到訪時間: the weekday sits beside the date on wide screens. */
+@media (min-width: 641px) { .slot-option .slot-date { display: flex; align-items: baseline; gap: 14px; min-width: 150px; } .slot-option .slot-date small { margin-top: 0; font-size: 13px; } }
 .next-visit h2 { margin: 8px 0; font-size: 20px; }
+/* A calendar mark so the block does not read as empty. */
+/* Icon, details and button side by side so the card uses its width. */
+.next-visit { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 28px; padding: 28px 36px; text-align: left; }
+.next-visit .nv-body { min-width: 0; }
+.next-visit .nv-body .eyebrow { margin: 0; }
+.next-visit .nv-body h2 { margin: 6px 0 2px; }
+.next-visit .nv-body .next-date { margin: 6px 0; }
+.next-visit .nv-note { margin: 0; color: var(--text-secondary, #5f6b60); }
+.next-visit .next-icon { display: inline-grid; place-items: center; width: 72px; height: 72px; margin: 0; border: 1px solid #cdd9c8; border-radius: 50%; background: #fff; color: var(--green); box-shadow: 0 6px 16px rgba(49, 83, 60, .08); }
+.next-visit .next-icon svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .next-date { font-size: 28px; color: var(--green); margin: 14px 0; }
 .treatment-shortcuts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin: 30px 0; }
 .treatment-shortcuts > * { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); text-decoration: none; text-align: left; color: var(--ink); }
@@ -666,7 +696,7 @@ fieldset:disabled input {
   :host .focused-view .treatment-shortcuts > * { min-height: 92px; padding: 18px 20px; }
   :host .focused-view .treatment-hub > .request-card { padding: 20px; }
 }
-@media(max-width:560px){ .treatment-shortcuts { grid-template-columns: 1fr; } .next-visit { padding: 22px; } }
+@media(max-width:560px){ .treatment-shortcuts { grid-template-columns: 1fr; } .next-visit { grid-template-columns: 1fr; justify-items: center; gap: 14px; padding: 22px; text-align: center; } }
 .history-filters {
   display: flex;
   flex-wrap: wrap;

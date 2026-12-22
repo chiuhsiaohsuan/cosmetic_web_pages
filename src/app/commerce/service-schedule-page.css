@@ -16,6 +16,7 @@
 .picker { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px; border: 1px solid #d6ddd8; border-radius: 8px; background: #fbfcfa; }
 .picker small { color: #59655d; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row.center { justify-content: center; }
 .row input { min-height: 40px; border: 1px solid #c9d1cc; border-radius: 6px; padding: 6px 10px; font: inherit; min-width: 220px; }
 
 label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; min-width: 0; }
@@ -73,13 +74,14 @@ input:not([type=checkbox]), select, textarea { box-sizing: border-box; width: 10
 .field-label { font-size: 14px; font-weight: 500; }
 .field-block { margin-bottom: 14px; }
 .field-block small { color: #59655d; font-size: 12px; font-weight: 400; }
-.form-actions-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.form-actions-row { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .form-actions-row .hint { margin: 0; }
-.slot-cols, .slot-list li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 220px 100px; gap: 12px; align-items: center; }
+.slot-cols, .slot-list li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 220px 100px; gap: 12px; align-items: center; justify-items: center; text-align: center; }
 .slot-cols { padding: 8px 0; color: #59655d; font-size: 13px; font-weight: 500; border-bottom: 1px solid #e3e8e4; }
-.slot-cols span:last-child, .slot-list li > button { justify-self: end; }
+.slot-cols span:last-child, .slot-list li > button { justify-self: center; }
 .day { margin: 16px 0 4px; padding: 4px 10px; border-radius: 6px; background: #f4f6f2; font-size: 13px; }
-.cap-cell { display: flex; align-items: center; gap: 6px; }
+.cap-cell { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.cap { text-align: center; }
 .cap-cell small { margin-left: 6px; color: #59655d; font-size: 12px; }
 .schedule-page .add-row input { flex: 0 1 420px; max-width: 420px !important; }
 @media (max-width: 900px) {

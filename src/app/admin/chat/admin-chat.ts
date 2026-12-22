@@ -2,7 +2,7 @@ import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { ChatFilter, ChatInboxItem, ChatMemberContext, ChatMessage, ChatTemplate, CustomerChatApi } from '../../services/customer-chat';
+import { ChatFilter, ChatInboxItem, ChatMemberContext, ChatFaq, ChatMessage, ChatTemplate, CustomerChatApi } from '../../services/customer-chat';
 import { AdminTodos } from '../admin-todos';
 import { dialogs } from '../../shared/dialog';
 
@@ -67,6 +67,36 @@ const LABEL: Record<ChatFilter, string> = { waiting: '待回覆', open: '處理�
               <div>
                 <button type="submit" [disabled]="saving()">{{ draft.id ? '儲存修改' : '新增範本' }}</button>
                 @if (draft.id) { <button type="button" class="secondary" (click)="resetDraft()">取消修改</button> }
+              </div>
+            </form>
+          </details>
+        }
+
+        @if (faqsAvailable()) {
+          <details class="settings templates faqs" [open]="faqsOpen()" (toggle)="faqsOpen.set($any($event.target).open)">
+            <summary>常見問題（{{ faqs().length }} / {{ faqMax }}）</summary>
+            <p class="hint">顯示在前台客服視窗的按鈕，顧客點了會立即看到答案，不用等客服回覆；訪客不用先填稱呼與 Email 也能看。排序數字小的排前面。</p>
+            @if (faqs().length) {
+              <ul class="tpl-list">
+                @for (q of faqs(); track q.id) {
+                  <li>
+                    <div><strong>{{ q.question }}</strong><span>{{ q.answer }}</span></div>
+                    <span class="tpl-ops">
+                      <button type="button" class="secondary" (click)="editFaq(q)">修改</button>
+                      <button type="button" class="secondary" (click)="removeFaq(q)" [disabled]="saving()">刪除</button>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+            <form (ngSubmit)="saveFaq()">
+              <h3>{{ faqDraft.id ? '修改問題' : '新增問題' }}</h3>
+              <label>問題（顯示在按鈕上，最多 30 字）<input name="faqQuestion" [(ngModel)]="faqDraft.question" maxlength="30" required /></label>
+              <label>答案<textarea name="faqAnswer" [(ngModel)]="faqDraft.answer" rows="3" maxlength="1000" required></textarea></label>
+              <label class="short">排序<input name="faqSort" type="number" min="0" max="9999" [(ngModel)]="faqDraft.sort" /></label>
+              <div>
+                <button type="submit" [disabled]="saving()">{{ faqDraft.id ? '儲存修改' : '新增問題' }}</button>
+                @if (faqDraft.id) { <button type="button" class="secondary" (click)="resetFaqDraft()">取消修改</button> }
               </div>
             </form>
           </details>
@@ -274,10 +304,16 @@ export class AdminChat {
   templatesOpen = signal(false);
   templateMax = 50;
   draft: { id?: string; title: string; body: string; sort: number } = { title: '', body: '', sort: 0 };
+  faqs = signal<ChatFaq[]>([]);
+  faqsAvailable = signal(false);
+  faqsOpen = signal(false);
+  faqMax = 12;
+  faqDraft: { id?: string; question: string; answer: string; sort: number } = { question: '', answer: '', sort: 0 };
 
   constructor() {
     this.loadSettings();
     this.loadTemplates();
+    this.loadFaqs();
     this.load();
     this.timer = setInterval(() => { if (!document.hidden && !this.unavailable()) { this.load(true); this.pull(); } }, ADMIN_CHAT_POLL_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
@@ -408,6 +444,33 @@ export class AdminChat {
     this.api.deleteTemplate(t.id).subscribe({
       next: () => { this.saving.set(false); if (this.draft.id === t.id) this.resetDraft(); this.message.set('已刪除範本。'); this.loadTemplates(); },
       error: (e) => { this.saving.set(false); this.error.set(e?.error?.message || '範本沒有刪除，請稍後再試'); },
+    });
+  }
+
+  loadFaqs() {
+    this.api.faqs().subscribe({
+      next: (r) => { this.faqsAvailable.set(r.available); this.faqs.set(r.items); this.faqMax = r.max; },
+      error: () => this.faqsAvailable.set(false),
+    });
+  }
+  editFaq(q: ChatFaq) { this.faqDraft = { id: q.id, question: q.question, answer: q.answer, sort: q.sort ?? 0 }; this.faqsOpen.set(true); }
+  resetFaqDraft() { this.faqDraft = { question: '', answer: '', sort: 0 }; }
+  saveFaq() {
+    if (this.saving()) return;
+    if (!this.faqDraft.question.trim() || !this.faqDraft.answer.trim()) return this.error.set('請填寫問題與答案。');
+    this.saving.set(true); this.error.set(''); this.message.set('');
+    const editing = !!this.faqDraft.id;
+    this.api.saveFaq({ ...this.faqDraft, sort: Number(this.faqDraft.sort) || 0 }).subscribe({
+      next: () => { this.saving.set(false); this.resetFaqDraft(); this.message.set(editing ? '已儲存問題。' : '已新增問題。'); this.loadFaqs(); },
+      error: (e) => { this.saving.set(false); this.error.set(e?.error?.message || '問題沒有儲存，請稍後再試'); },
+    });
+  }
+  async removeFaq(q: ChatFaq) {
+    if (this.saving() || !(await dialogs.confirm(`確定刪除常見問題「${q.question}」？`, { okText: "刪除問題", danger: true }))) return;
+    this.saving.set(true); this.error.set(''); this.message.set('');
+    this.api.deleteFaq(q.id).subscribe({
+      next: () => { this.saving.set(false); if (this.faqDraft.id === q.id) this.resetFaqDraft(); this.message.set('已刪除問題。'); this.loadFaqs(); },
+      error: (e) => { this.saving.set(false); this.error.set(e?.error?.message || '問題沒有刪除，請稍後再試'); },
     });
   }
 

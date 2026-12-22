@@ -45,13 +45,17 @@ interface Draft { familyId: string; reviewId: string | null; version: string | n
                     <app-review-stars [rating]="r.rating" />
                     <span class="by">{{ r.displayName || '匿名' }}</span>
                     @if (r.body) { <p>{{ r.body }}</p> }
+                    <div class="photo-row">
                     <app-review-photos [ids]="r.photos || []" scope="member" [removable]="true" [busy]="photoBusy() === it.familyId"
                       (remove)="removePhoto(it, $event)" />
                     @if (r.body && (r.photos?.length || 0) < PHOTO_MAX) {
                       <label class="add-photo" [class.busy]="photoBusy() === it.familyId">
                         <input type="file" accept="image/jpeg,image/png,image/webp" [disabled]="!!photoBusy()" (change)="addPhoto(it, $event)" />
-                        {{ photoBusy() === it.familyId ? '上傳中…' : '＋ 加入照片' }}
+                        @if (photoBusy() === it.familyId) { <span>上傳中…</span> } @else { <span class="plus" aria-hidden="true">＋</span><span>新增</span> }
                       </label>
+                    }
+                    </div>
+                    @if (r.body && (r.photos?.length || 0) < PHOTO_MAX) {
                       <small class="photo-hint">最多 {{ PHOTO_MAX }} 張，每張 5 MB 以內；加入照片後心得會重新審核。</small>
                     }
                     @if (photoError() && photoBusy() === null && photoFor() === it.familyId) { <p class="error" role="alert">{{ photoError() }}</p> }

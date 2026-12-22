@@ -79,12 +79,12 @@ import { orderRef } from '../../shared/order-no';
               </div>
             </details>
             @if (l.service === 'POST') {
-              <label class="logistics-inline">包裹重量（公斤）<span class="req" aria-hidden="true">*</span>
+              <label class="logistics-inline"><span>包裹重量（公斤）<span class="req" aria-hidden="true">*</span></span>
                 <input name="lgWeight" type="number" min="0.001" max="20" step="0.001" [(ngModel)]="form.weightKg" />
               </label>
             }
             @if (l.service === 'TCAT') {
-              <label class="logistics-inline">包裹尺寸
+              <label class="logistics-inline"><span>包裹尺寸</span>
                 <select name="lgSpec" [(ngModel)]="form.specification">
                   <option value="0001">60 公分</option><option value="0002">90 公分</option>
                   <option value="0003">120 公分</option><option value="0004">150 公分</option>
@@ -129,10 +129,11 @@ import { orderRef } from '../../shared/order-no';
     .logistics-error { margin: 0; color: #a2402f; }
     .logistics-edit summary { cursor: pointer; color: #3f6a4c; }
     .logistics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-top: 8px; }
-    .logistics-grid label, .logistics-inline { display: grid; gap: 4px; font-size: 13px; }
+    .logistics-grid label { display: grid; gap: 4px; font-size: 13px; }
+    .logistics-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; }
+    .logistics-inline input, .logistics-inline select { width: 160px; }
     .logistics-grid .wide { grid-column: 1 / -1; }
-    .logistics-inline { max-width: 220px; }
-    .logistics-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .logistics-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
     .logistics-message { margin: 0; }
     .logistics-store-closed { display: grid; gap: 8px; }
     .logistics-store-closed small { display: block; color: #6b7568; }

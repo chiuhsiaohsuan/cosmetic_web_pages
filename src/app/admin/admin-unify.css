@@ -85,6 +85,8 @@ app-admin-layout .content .admin-action-refresh::before { content: '↻'; }
 app-admin-layout .content .admin-action-refresh.batch-toggle::before { content: none; }
 /* A refresh-btn already shows ↻ as its text: no second arrow. */
 app-admin-layout .content .admin-action-refresh.refresh-btn::before { content: none; }
+/* The larger ↻ glyph must not make a refresh button taller than the buttons beside it. */
+app-admin-layout .content button.refresh-btn { padding-top: 0 !important; padding-bottom: 0 !important; }
 app-admin-layout .content .page-header { gap: 12px; flex-wrap: wrap; }
 app-admin-layout .content .page-header .header-actions { gap: 10px; }
 

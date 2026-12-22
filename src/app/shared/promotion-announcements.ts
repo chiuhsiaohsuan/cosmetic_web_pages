@@ -146,6 +146,8 @@ export class PromotionBar {
       color: var(--color-brand-strong, #304b3b); font-size: 13px; letter-spacing: .08em; text-decoration: none; }
     .tab:focus-visible, .close:focus-visible, .note a:focus-visible { outline: 2px solid var(--color-focus, #b9975b); outline-offset: 2px; }
     @keyframes slide-in { from { opacity: 0; transform: translate(24px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+    /* The cart's 結帳列 covers the bottom of the screen on phones: the tab sits above it and the 客服 button. */
+    @media (max-width: 600px) { :host-context(body.has-checkout-bar) .tab { bottom: 236px !important; } }
     @media (max-width: 600px) { .tab { top: auto; bottom: 96px; width: 28px; padding: 12px 0 10px; font-size: 11px; } .panel { top: auto; bottom: 24px; transform: none; animation: none; } }
     @media (prefers-reduced-motion: reduce) { .tab, .panel { transition: none; animation: none; } }
   `],
