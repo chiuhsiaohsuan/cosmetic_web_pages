@@ -203,7 +203,7 @@ export class ServiceSchedulePage {
  unscheduledCount(){return this.orders().filter(o=>o.appointment_status!=='scheduled').length;}
  setOrderFilter(v:'unscheduled'|'scheduled'|'all'){this.orderFilter.set(v);this.orderLimit.set(this.PAGE);}
  filteredOrders(){const q=this.orderSearch().trim().replace(/^#/,'').toLowerCase(),f=this.orderFilter();
-  return this.orders().filter(o=>(f==='all'||(f==='scheduled')===(o.appointment_status==='scheduled'))&&(!q||String(o.id)===q||String(o.receiver_name||'').toLowerCase().includes(q)));}
+  return this.orders().filter(o=>(f==='all'||(f==='scheduled')===(o.appointment_status==='scheduled'))&&(!q||String(o.id)===q||String(o.order_no||'').toLowerCase().includes(q)||String(o.receiver_name||'').toLowerCase().includes(q)));}
  visibleOrders(){return this.filteredOrders().slice(0,this.orderLimit());}
  pendingRequests(){return this.requests().filter(r=>r.status==='pending');}
  serviceName(id:string){return this.services().find(p=>String(p.id)===String(id))?.name||'療程';}

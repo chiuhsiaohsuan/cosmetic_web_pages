@@ -94,6 +94,7 @@ input:not([type=checkbox]), select, textarea { box-sizing: border-box; width: 10
 .order-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips .chip { min-height: 36px; font-size: 13px; }
+.chips .chip:not(.active) { background: #fff !important; border-color: #c9d1cc !important; color: #2f4b3c !important; }
 .chips .chip.active { background: #2f4b3c; border-color: #2f4b3c; color: #fff; }
 .chips .n { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: rgba(0, 0, 0, .06); font-size: 12px; }
 .chips .chip.active .n { background: rgba(255, 255, 255, .22); }

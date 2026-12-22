@@ -66,7 +66,9 @@ app.use(cors({
         'Content-Type',
         'Authorization', 'X-CSRF-Token', 'Idempotency-Key',
         // LIFF booking client (liff-booking-client.ts) sends these cross-origin to the API host.
-        'X-Booking-Client', 'X-Line-Id-Token'
+        'X-Booking-Client', 'X-Line-Id-Token',
+        // 線上客服 (076): a guest's chat thread.
+        'X-Chat-Token'
     ],
     exposedHeaders:['X-Account-Disabled']
 }));
@@ -114,6 +116,7 @@ app.use('/api/admin/security',require('./routes/admin-security').createAdminSecu
 app.use('/api/member/referral',require('./routes/referrals').createReferralRouter({pool:db.promise(),verifyToken})); // 推薦好友 (schema 075)
 app.use('/api/v2/favorites',require('./routes/favorites').createFavoritesRouter({pool:db.promise(),verifyToken})); // 收藏清單 (schema 074)
 app.use('/api/v2/admin/stock-alerts',require('./routes/stock-alerts').createStockAlertsRouter({pool:db.promise(),verifyToken,verifyAdmin}));
+app.use('/api/v2/admin/stock-movements',require('./routes/stock-alerts').createStockMovementsRouter({pool:db.promise(),verifyToken,verifyAdmin}));
 app.use('/api/line', require('./routes/line').router);
 app.use('/api/product-category-groups', require('./routes/category-groups').publicRouter);
 app.use('/api/admin/product-category-groups', require('./routes/category-groups').adminRouter);
@@ -178,6 +181,10 @@ app.use('/api/admin/reviews', reviewRouters.admin);
 const exchangeRouters = require('./routes/exchanges').createExchangeRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/member/exchanges', exchangeRouters.member);
 app.use('/api/admin/exchanges', exchangeRouters.admin);
+// 線上客服 (schema 076): the storefront 客服 button (members and guests) and 後台 › 線上客服.
+const chatRouters = require('./routes/customer-chat').createCustomerChatRouters({ pool: db.promise(), verifyToken, verifyAdmin });
+app.use('/api/chat', chatRouters.site);
+app.use('/api/admin/chat', chatRouters.admin);
 // 優惠券 (schema 063): 我的優惠券 and 後台 › 優惠券 (checkout applies a coupon through the quote).
 const couponRouters = require('./routes/coupons').createCouponRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/member/coupons', couponRouters.member);

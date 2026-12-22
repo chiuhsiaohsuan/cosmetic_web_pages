@@ -24,7 +24,8 @@ export const STOCK_ALERTS_API = environment.apiUrl + '/v2/admin/stock-alerts';
         <div><h1>庫存提醒</h1></div>
         <div class="header-actions">
           <a class="admin-secondary-link admin-action-link" routerLink="/admin/products">商品管理</a>
-          <button type="button" class="refresh-btn" (click)="load()" [disabled]="loading()" aria-label="重新整理" title="重新整理">↻</button>
+          <a class="admin-secondary-link admin-action-link" routerLink="/admin/products/stock-movements">庫存異動紀錄</a>
+          <button type="button" class="refresh-btn secondary" (click)="load()" [disabled]="loading()" aria-label="重新整理" title="重新整理">↻</button>
         </div>
       </header>
       @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }

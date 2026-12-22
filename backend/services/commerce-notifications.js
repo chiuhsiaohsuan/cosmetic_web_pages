@@ -15,6 +15,7 @@ const TITLES={"order_created":"已收到訂單","payment_confirmed":"已確認�
 const notificationTitle=(kind)=>TITLES[kind]||TEMPLATES[kind].slice(0,100);
 function notificationText(kind,details={}){
  const base=TEMPLATES[kind];
+ if(kind==='price_drop'&&typeof details.productName==='string'&&details.productName&&/^[1-9][0-9,]{0,12}$/.test(String(details.price||'')))return '您收藏的「'+details.productName.slice(0,80)+'」降價了，現在 NT$ '+details.price+' 起，數量與優惠期間有限，歡迎選購。';
  if(kind==='restock_available'&&typeof details.productName==='string'&&details.productName)return '您登記到貨通知的「'+details.productName.slice(0,80)+'」已補貨，數量有限，歡迎選購。';
  if(!['appointment_confirmed','appointment_reminder'].includes(kind))return base;
  const value=details.startsAt;
@@ -69,3 +70,9 @@ TITLES.exchange_rejected='換貨申請未核准';
 TEMPLATES.exchange_completed='換貨商品已寄出，請留意收件。';
 TITLES.exchange_completed='換貨商品已寄出';
 module.exports={TEMPLATES,TITLES,notificationTitle,enqueue,recordInApp,notificationText};
+// 線上客服 (076): 客服 answered the member's chat (once until they read it; opens the chat window; in-app only).
+TEMPLATES.chat_reply='客服已回覆您在線上客服的留言，點此查看。';
+TITLES.chat_reply='客服已回覆您的留言';
+// 收藏降價通知 (077): a product in 我的收藏 can be bought for less than when last checked (at most once in 7 days; in-app only).
+TEMPLATES.price_drop='您收藏的商品降價了，數量與優惠期間有限，歡迎選購。';
+TITLES.price_drop='收藏商品降價了';

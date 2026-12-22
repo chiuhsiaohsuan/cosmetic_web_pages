@@ -11,7 +11,7 @@ const KIND: Record<string, string> = {
   points_expiring_7: '點數 7 天內到期', points_recovered: '點數回收', email_changed: '信箱變更', appointment_confirmed: '預約確認',
   appointment_cancelled: '預約取消', appointment_reminder: '預約提醒', refund_requested: '退款申請', refund_approved: '退款完成',
   refund_rejected: '退款拒絕', redemption_dispatched: '兌換商品出貨', redemption_updated: '兌換配送更新',
-  redemption_store_closed: '兌換門市關轉', pickup_store_closed: '訂單門市關轉', review_approved: '評論心得已公開', review_rejected: '評論心得未通過', review_hidden: '評論心得已隱藏', coupon_issued: '發放優惠券', coupon_expiring: '優惠券到期提醒', payment_due_soon: '匯款期限提醒', restock_available: '到貨通知', cart_reminder: '購物車遺留提醒', exchange_requested: '換貨申請', exchange_approved: '換貨核准', exchange_rejected: '換貨未核准', exchange_completed: '換貨已寄出',
+  redemption_store_closed: '兌換門市關轉', pickup_store_closed: '訂單門市關轉', review_approved: '評論心得已公開', review_rejected: '評論心得未通過', review_hidden: '評論心得已隱藏', coupon_issued: '發放優惠券', coupon_expiring: '優惠券到期提醒', payment_due_soon: '匯款期限提醒', restock_available: '到貨通知', cart_reminder: '購物車遺留提醒', exchange_requested: '換貨申請', exchange_approved: '換貨核准', exchange_rejected: '換貨未核准', exchange_completed: '換貨已寄出', chat_reply: '客服回覆', price_drop: '收藏降價',
 };
 const STATUS: Record<string, string> = { pending: '等待寄送', processing: '寄送中', sent: '已寄出', mock_sent: '已寄出（測試）', suppressed: '不需寄送', unknown: '結果未確認', failed: '寄送失敗' };
 

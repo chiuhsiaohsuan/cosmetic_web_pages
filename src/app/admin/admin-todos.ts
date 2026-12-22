@@ -15,6 +15,7 @@ const TODOS: Todo[] = [
   { key: 'mall', label: '兌換訂單待出貨', path: '/admin/points-mall/orders', count: null, hint: '點數商城兌換，尚未出貨' },
   { key: 'refunds', label: '待審核退款', path: '/admin/refunds', count: null, hint: '會員申請退款' },
   { key: 'exchanges', label: '換貨待處理', path: '/admin/exchanges', count: null, hint: '待核准，或已核准待寄出新品', onlyWhenAny: true },
+  { key: 'chat', label: '客服訊息待回覆', path: '/admin/chat', count: null, hint: '前台線上客服的留言，尚未回覆' },
   { key: 'bookings', label: '預約申請', path: '/admin/service-schedule', count: null, hint: '等待確認的療程預約' },
   { key: 'reviews', label: '待審核評論', path: '/admin/reviews', count: null, hint: '會員評論的文字，等待審核後刊登' },
   { key: 'stock', label: '庫存不足', path: '/admin/products/stock-alerts', count: null, hint: '販售中的規格已售完或低於門檻', onlyWhenAny: true },
@@ -82,6 +83,16 @@ export class AdminTodos {
         const r = await firstValueFrom(this.http.get<{ counts: Record<string, number> }>(environment.apiUrl + '/admin/exchanges', { params: { status: 'requested' } }).pipe(timeout(15000)));
         return (r.counts['requested'] ?? 0) + (r.counts['approved'] ?? 0);
       }),
+      // 線上客服 (076): threads whose last message is the customer's. Hidden before 076 is applied.
+      (async () => {
+        try {
+          const r = await firstValueFrom(this.http.get<{ counts: Record<string, number> }>(environment.apiUrl + '/admin/chat', { params: { status: 'waiting' } }).pipe(timeout(15000)));
+          set('chat', r.counts['waiting'] ?? 0);
+        } catch (e) {
+          if ((e as { status?: number })?.status === 503) this.all.update((list) => list.filter((t) => t.key !== 'chat'));
+          else set('chat', '—');
+        }
+      })(),
       read('reviews', async () => (await firstValueFrom(this.injector.get(ProductReviewsApi).adminList('pending', 1).pipe(timeout(15000)))).counts.pending),
       (async () => {
         try {

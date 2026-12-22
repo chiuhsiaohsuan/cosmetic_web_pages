@@ -18,4 +18,20 @@ function createStockAlertsRouter({ pool, verifyToken, verifyAdmin }) {
   r.put('/', run((req) => A.save(pool, req.body, req.user.id)));
   return r;
 }
-module.exports = { createStockAlertsRouter };
+
+// 庫存異動紀錄, admin only: GET /?q=&type=&from=YYYY-MM-DD&to=YYYY-MM-DD&page= (dates are Taipei days).
+function createStockMovementsRouter({ pool, verifyToken, verifyAdmin }) {
+  const M = require('../services/stock-movements');
+  const r = express.Router();
+  r.use(verifyToken, verifyAdmin, (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  r.get('/', async (req, res) => {
+    try { res.json(await M.list(pool, req.query)); }
+    catch (e) {
+      if (e.status) return res.status(e.status).json({ message: e.message });
+      console.error({ event: 'stock_movements_failed', code: e.code || 'UNKNOWN' });
+      res.status(503).json({ message: '庫存異動紀錄暫時無法讀取' });
+    }
+  });
+  return r;
+}
+module.exports = { createStockAlertsRouter, createStockMovementsRouter };

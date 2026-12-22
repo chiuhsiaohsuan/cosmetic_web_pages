@@ -57,6 +57,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         description: '營業額、訂單數、付款方式與熱銷商品',
       },
       {
+        label: '線上客服',
+        path: '/admin/chat',
+        icon: 'chat',
+        description: '回覆前台客服訊息、設定客服時間',
+      },
+      {
         label: '療程時段與預約',
         path: '/admin/service-schedule',
         icon: 'readiness',
@@ -168,6 +174,7 @@ export const SIDEBAR_SECTIONS: ReadonlyArray<{ label: string; paths: string[] }>
   { label: '訂單', paths: ['/admin/orders', '/admin/payments', '/admin/refunds', '/admin/exchanges', '/admin/sales-report'] },
   { label: '商品', paths: ['/admin/products', '/admin/reviews', '/admin/product-categories'] },
   { label: '療程預約', paths: ['/admin/service-schedule'] },
+  { label: '線上客服', paths: ['/admin/chat'] },
   { label: '會員與點數', paths: ['/admin/members', '/admin/points', '/admin/points-mall'] },
   { label: '行銷', paths: ['/admin/promotions', '/admin/coupons'] },
   { label: '網站內容', paths: ['/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news'] },
@@ -213,6 +220,8 @@ export function adminContext(url: string): AdminContext {
 /** Sub-pages shown as "parent › page" in the breadcrumb. */
 const SUB_PAGES: { match: RegExp; label: string; parent: string }[] = [
   { match: /^\/admin\/points-mall\/orders(\/|$)/, label: '兌換訂單', parent: '/admin/points-mall' },
+  { match: /^\/admin\/products\/stock-alerts$/, label: '庫存提醒', parent: '/admin/products' },
+  { match: /^\/admin\/products\/stock-movements$/, label: '庫存異動紀錄', parent: '/admin/products' },
   { match: /^\/admin\/products\/families\/add$/, label: '新增商品', parent: '/admin/products' },
   { match: /^\/admin\/products\/families\/[^/]+$/, label: '編輯商品', parent: '/admin/products' },
   { match: /^\/admin\/services\/new$/, label: '新增療程', parent: '/admin/products' },

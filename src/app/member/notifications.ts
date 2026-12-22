@@ -207,7 +207,9 @@ export class NotificationList {
       else if (n.kind === 'cart_reminder') this.router.navigate(['/cart']);
       else if (n.kind.startsWith('redemption_') && n.orderId && /^[1-9][0-9]{0,19}$/.test(n.orderId))
         this.router.navigate(['/member/points/mall/orders', n.orderId]);
-      else if (n.kind === 'restock_available' && n.familyId && /^[1-9][0-9]{0,19}$/.test(n.familyId))
+      // 線上客服 (076): opens the chat window on the page shown.
+      else if (n.kind === 'chat_reply') this.router.navigate([], { queryParams: { chat: 'open' }, queryParamsHandling: 'merge' });
+      else if ((n.kind === 'restock_available' || n.kind === 'price_drop') && n.familyId && /^[1-9][0-9]{0,19}$/.test(n.familyId))
         this.router.navigate(['/products/family', n.familyId]);
       else if(n.kind.startsWith('booking_request_'))this.router.navigate(['/member/booking']);
       else if(n.kind.startsWith('appointment_'))this.router.navigate(['/member/commerce']);
