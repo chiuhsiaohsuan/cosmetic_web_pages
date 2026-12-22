@@ -82,4 +82,17 @@ describe('admin schedule UI (offline HTTP mocks)',()=>{
   vi.spyOn(dialogs, 'confirm').mockResolvedValue(true);
   const done=page.completeService({id:'30'});await new Promise(r=>setTimeout(r,0));const c=http.expectOne(base+'/admin/orders/30/complete-service');c.flush({message:'not yet'},{status:409,statusText:'Conflict'});await done;expect(page.error()).toBe('not yet');
  });
+ it('移除服務人員: confirms, posts the remove, and keeps a removed one only as a past slot label',async()=>{
+  page.resources.set([{id:'1',name:'小美',removed:false},{id:'2',name:'阿華',removed:true}]);
+  expect(page.activeResources().map(r=>r.name)).toEqual(['小美']);
+  expect(page.resourceLabel('2')).toBe('阿華（已移除）');expect(page.resourceLabel('1')).toBe('小美');
+  const ask=vi.spyOn(dialogs, 'confirm').mockResolvedValueOnce(false);
+  await page.removeResource({id:'1',name:'小美'});http.expectNone(base+'/booking/resources/1/remove');
+  expect(ask.mock.calls.at(-1)?.[0]).toContain('小美');
+  ask.mockResolvedValueOnce(true);
+  const done=page.removeResource({id:'1',name:'小美'});await new Promise(r=>setTimeout(r,0));
+  const req=http.expectOne(base+'/booking/resources/1/remove');expect(req.request.method).toBe('POST');expect(req.request.headers.get('Idempotency-Key')).toBeTruthy();
+  req.flush({message:'此服務人員還有 1 個未來時段已有預約或待確認的申請，請先改期或取消後再移除'},{status:409,statusText:'Conflict'});await done;
+  expect(page.error()).toContain('1 個未來時段');expect(page.unknown()).toBe(false);
+ });
 });

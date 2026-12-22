@@ -472,6 +472,13 @@ export class SkuCartPage {
     return map[code] || (code.startsWith('POINTS_HOLD') ? '點數不足或暫時無法保留，請確認可用點數。' : '兌換未完成，請稍後再試。');
   }
   constructor() {
+    // 「購物車已更新」 and the like are a moment's confirmation: they go away after a few seconds.
+    effect((onCleanup) => {
+      const shown = this.store.message();
+      if (!shown) return;
+      const timer = setTimeout(() => untracked(() => { if (this.store.message() === shown) this.store.message.set(''); }), 3500);
+      onCleanup(() => clearTimeout(timer));
+    });
     const q = this.route.snapshot.queryParamMap;
     if (q.has('cvs') || q.has('cvsError'))
       this.pendingPick = { store: decodePickedStore(q.get('cvs')), draft: takeDraft(), error: q.has('cvsError') || !decodePickedStore(q.get('cvs')) };

@@ -15,8 +15,8 @@ async function assertAllowed(c,resourceId,productId){if(!await allowed(c,resourc
 async function save(c,actor,body,{holdsEnabled=false,now=new Date(),clock=()=>now}={}){
  if(actor.role!=='admin')P.fail('ADMIN_REQUIRED','需要管理員權限',403);
  const resourceId=V.id(body.resourceId),productId=V.id(body.productId);if(typeof body.active!=='boolean')P.fail('QUALIFICATION_INVALID','資格狀態必須為布林值');
- await require('./service-schedule').schema(c);
- await require('./service-schedule').lockResources(c,[resourceId]);now=P.utc(clock());
+ const {removable}=await require('./service-schedule').schema(c);
+ await require('./service-schedule').lockResources(c,[resourceId],{active:removable&&body.active});now=P.utc(clock());
  const [[product]]=await c.query("SELECT p.id FROM products p JOIN product_families f ON f.id=p.family_id WHERE p.id=? AND f.product_kind='service' FOR SHARE",[productId]);if(!product)P.fail('SERVICE_NOT_FOUND','找不到療程',404);
  const [[old]]=await c.query('SELECT CAST(version AS CHAR) AS version FROM service_resource_qualifications WHERE resource_id=? AND product_id=? FOR UPDATE',[resourceId,productId]);
  if(old?String(body.expectedVersion)!==old.version:body.expectedVersion!==null)P.fail('QUALIFICATION_CONFLICT','資格設定已變更，請重新載入',409);
