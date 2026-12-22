@@ -272,6 +272,13 @@
       - **演練（2026-12-22，本機 working tree）：** 900 為 tables 131、fk 239、checks 155、triggers 56。訪客留言後客服回覆 2 則，3 分鐘內不寄；超過 3 分鐘寄出 1 封（含 2 則回覆、HTML 已跳脫、無連結）；未讀前再回覆不再寄；訪客看過後的下一則回覆寄出第 2 封，只含新回覆。後台新增常見問題後，前台客服視窗顯示按鈕，點選立即顯示答案。
       - **寄信：** 由 API 程序每分鐘檢查一次，使用既有的 SMTP 設定（`MAIL_*`），不需新增設定；`MAIL_DISABLED=true` 時不寄。
       - **回退：** `DROP TABLE cosmetic_v2.chat_faqs`；`ALTER TABLE cosmetic_v2.chat_conversations DROP COLUMN guest_mailed_at`。後端照舊運作，不寄訪客 Email、不顯示常見問題。
+- [ ] **079 移除服務人員與預設常見問題（2026-12-22 新增，baseline-35，增量升級）：**
+  - **內容：** `service_schedule_resources` 新增 `removed_at`（後台移除服務人員的時間；資料列保留給過去的時段與預約）。API 只在該人員未來的時段都沒有預約、也沒有待確認申請時才允許移除，移除時會關閉其未來仍開放的時段，並關閉其可承接療程；再次新增同名人員會恢復。`chat_faqs` 為空時寫入 6 則預設常見問題（已有任何一則就不寫入），後台可修改或刪除。
+  - **權限：** 不變（站台帳號已有 `service_schedule_resources` 的 UPDATE 與 `chat_faqs` 的 INSERT）。站台權限仍為 132 物件、100 可寫入。
+      - **時機：** 078 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：後台按「移除」會顯示資料庫尚未套用 079，其餘照常。
+      - **指令（root，socket）：** `echo "1a57b6f8a783a00784977671757e46328efd93282b201ec8acca78248960e05f  backend/schema/cosmetic_v2/079-staff-removal-faq-defaults.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/079-staff-removal-faq-defaults.sql`。
+      - **驗證：** 900 為 tables 131、fk 239、checks 155、triggers 56、wrongDefiner 0；`SHOW COLUMNS FROM cosmetic_v2.service_schedule_resources LIKE 'removed_at'` 有一列；`SELECT COUNT(*) FROM cosmetic_v2.chat_faqs` 原本為 0 時變為 6。
+      - **回退：** `ALTER TABLE cosmetic_v2.service_schedule_resources DROP COLUMN removed_at`（已移除的人員會重新出現，其時段維持關閉）。預設常見問題可在後台刪除。後端照舊運作。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

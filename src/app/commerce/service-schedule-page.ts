@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { dialogs } from '../shared/dialog';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
@@ -84,7 +84,7 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
   <section class="admin-form-card">
    <h2>每週排班</h2>
    <div class="form-grid three">
-    <label>服務人員<select [(ngModel)]="resourceId"><option value="">請選擇</option>@for(r of resources();track r.id){<option [value]="r.id">{{r.name}}</option>}</select></label>
+    <label>服務人員<select [(ngModel)]="resourceId"><option value="">請選擇</option>@for(r of activeResources();track r.id){<option [value]="r.id">{{r.name}}</option>}</select></label>
     <label>每時段可約人數<input type="number" [(ngModel)]="capacity" min="1" max="20" step="1"></label>
     <label>每個時段（分鐘）<input type="number" min="5" max="480" step="1" [(ngModel)]="slotMinutes"></label>
    </div>
@@ -145,7 +145,7 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
  @if(tab()==='setup'){
   <section class="admin-form-card">
    <h2>服務人員</h2>
-   <ul class="tags">@for(r of resources();track r.id){<li>{{r.name}}</li>} @empty {<li class="empty-tag">尚未新增</li>}</ul>
+   <ul class="tags">@for(r of activeResources();track r.id){<li>{{r.name}}<button type="button" class="tag-remove" (click)="removeResource(r)" [disabled]="busy()" [attr.aria-label]="'移除 '+r.name" title="移除">×</button></li>} @empty {<li class="empty-tag">尚未新增</li>}</ul>
    <div class="row add-row"><input [(ngModel)]="resourceName" maxlength="100" placeholder="姓名或房間名稱" aria-label="新增服務人員"><button type="button" (click)="addResource()">新增人員</button></div>
   </section>
   <section class="admin-form-card">
@@ -153,11 +153,11 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
    <p class="hint">設定每個療程的時長、前後準備時間，並勾選哪些人員可以承接。</p>
    @if(!services().length){<p class="empty">尚無療程，請先到「商品管理 › 療程」新增。</p>}@else{
    <div class="table-scroll"><table class="matrix">
-    <thead><tr><th>療程</th><th>時長</th>@for(r of resources();track r.id){<th>{{r.name}}</th>}</tr></thead>
+    <thead><tr><th>療程</th><th>時長</th>@for(r of activeResources();track r.id){<th>{{r.name}}</th>}</tr></thead>
     <tbody>@for(p of services();track p.id){<tr>
      <td>{{p.name}}</td>
      <td>@if(ruleFor(p.id);as r){<span>{{r.duration_minutes}} 分</span>@if(r.buffer_before_minutes||r.buffer_after_minutes){<small>（前 {{r.buffer_before_minutes}} / 後 {{r.buffer_after_minutes}}）</small>}}@else{<span class="missing">未設定</span>} <button type="button" class="link" (click)="ruleProductId=p.id;loadRule()">設定</button></td>
-     @for(r of resources();track r.id){<td class="check"><input type="checkbox" [checked]="qualified(r.id,p.id)" (change)="setQualified(r.id,p.id,$any($event.target).checked)" [attr.aria-label]="r.name+' 可承接 '+p.name"></td>}
+     @for(r of activeResources();track r.id){<td class="check"><input type="checkbox" [checked]="qualified(r.id,p.id)" (change)="setQualified(r.id,p.id,$any($event.target).checked)" [attr.aria-label]="r.name+' 可承接 '+p.name"></td>}
     </tr>}</tbody>
    </table></div>
    }
@@ -210,14 +210,17 @@ export class ServiceSchedulePage {
  ruleFor(productId:string){return this.rules().find(r=>String(r.product_id)===String(productId))||null;}
  qualified(resourceId:string,productId:string){return this.qualifications().some(q=>String(q.resource_id)===String(resourceId)&&String(q.product_id)===String(productId)&&Number(q.is_active)===1);}
  /** Setup is incomplete while a treatment has no duration or nobody may perform it. */
- setupMissing(){const services=this.services().filter(p=>p.status==='active');return !this.resources().length||services.some(p=>!this.ruleFor(p.id)||!this.resources().some(r=>this.qualified(r.id,p.id)));}
+ setupMissing(){const services=this.services().filter(p=>p.status==='active');return !this.activeResources().length||services.some(p=>!this.ruleFor(p.id)||!this.activeResources().some(r=>this.qualified(r.id,p.id)));}
  setQualified(resourceId:string,productId:string,active:boolean){this.qualificationResourceId=String(resourceId);this.qualificationProductId=String(productId);this.qualificationActive=active;return this.saveQualification();}
  pickOrder(o:any){this.orderId=String(o.id);this.slotId='';}
  async completeService(o:any){if(!(await this.dialog.confirm('確認訂單 '+orderRef(o)+' 的療程已完成？完成後無法再預約或退款。',{title:'療程完成',okText:'確認完成'})))return;return this.mutate('/admin/orders/'+o.id+'/complete-service',{},'POST','');}
  /** Slots grouped by Taipei calendar day, in time order. */
  slotDays(){const days=new Map<string,any[]>();for(const s of [...this.slots()].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))){const key=new Date(Date.parse(s.starts_at)+8*3600000).toISOString().slice(0,10);if(!days.has(key))days.set(key,[]);days.get(key)!.push(s);}return [...days].map(([date,slots])=>({date:date+'T00:00:00+08:00',slots}));}
  ngOnInit(){void this.load();}
- resourceLabel(id:string){return this.resources().find(r=>r.id===id)?.name||id;}
+ resourceLabel(id:string){const r=this.resources().find(x=>x.id===id);return r?r.name+(r.removed?'（已移除）':''):id;}
+ /** 服務人員 still working here; a removed one (079) stays only as the name on past slots. */
+ readonly activeResources=computed(()=>this.resources().filter(r=>!r.removed));
+ async removeResource(r:any){if(!(await this.dialog.confirm('確定移除服務人員「'+r.name+'」？此人員未來沒有預約的時段會一併關閉，過去的時段與預約紀錄會保留。之後再新增同名人員即可恢復。',{title:'移除服務人員',okText:'移除人員'})))return;return this.mutate('/resources/'+r.id+'/remove',{});}
  private async refresh(){const cap=await firstValueFrom(this.http.get<any>(this.base+'/booking/capabilities'));this.enabled.set(cap.enabled===true);this.requestsEnabled.set(cap.requestsEnabled===true);if(!this.requestsEnabled()&&this.tab()==='requests')this.tab.set('orders');if(!this.enabled())return;
  const data=await firstValueFrom(this.http.get<any>(this.base+'/booking'));this.resources.set(data.resources);this.slots.set(data.slots.map((s:any)=>({...s,draftCapacity:s.capacity})));this.rules.set(data.rules||[]);this.qualifications.set(data.qualifications||[]);
  const services=await firstValueFrom(this.http.get<any>(this.base+'/admin/services'));this.services.set(services.items);

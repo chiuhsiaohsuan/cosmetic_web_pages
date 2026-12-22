@@ -45,7 +45,11 @@ input:not([type=checkbox]), select, textarea { box-sizing: border-box; width: 10
 :host .small { min-height: 32px; padding: 4px 12px; }
 
 .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; }
-.tags li { padding: 4px 12px; border-radius: 999px; background: #e9eee5; font-size: 14px; }
+.tags li { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-radius: 999px; background: #e9eee5; font-size: 14px; }
+.tags button.tag-remove { display: inline-grid; place-items: center; width: 22px; height: 22px; min-width: 0; min-height: 0; padding: 0; border: 0 !important; border-radius: 50%;
+  background: transparent !important; box-shadow: none !important; color: #5d6657 !important; font-size: 16px; font-weight: 400; line-height: 1; cursor: pointer; }
+.tags button.tag-remove:hover:not(:disabled) { background: #d7dfd2 !important; color: #8b3d35 !important; }
+.tags .tag-remove:focus-visible { outline: 2px solid #476c55; outline-offset: 1px; }
 .tags .empty-tag { background: none; color: #8a958d; padding-left: 0; }
 .table-scroll { overflow-x: auto; }
 .matrix { width: 100%; border-collapse: collapse; font-size: 14px; }
