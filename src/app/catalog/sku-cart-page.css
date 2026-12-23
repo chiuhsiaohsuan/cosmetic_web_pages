@@ -496,12 +496,13 @@ p.in-app-hint { flex-basis: 100%; margin: 0; padding: 8px 10px; border-radius: 8
 .login-banner span { font-size: 22px; line-height: 1; color: #6b6550; }
 .login-banner:hover { background: #fbf2d2; }
 /* The side cards start level with the first item card (below its section title) and end level with the left column. */
-.cart-layout.with-side { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: stretch; }
+.cart-layout.with-side { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .cart-main { min-width: 0; }
 .cart-main > .cart-section-title:first-child { margin-top: 0; }
+/* Top edge lines up with the first item card. On a screen tall enough for the whole side column (header above, 前往結帳 bar
+   below), it then stays in view while a long item list scrolls; on shorter screens it scrolls with the page so 小計 is never cut off. */
+@media (min-width: 901px) and (min-height: 820px) { .cart-side { position: sticky; top: 96px; } }
 .cart-side { display: flex; flex-direction: column; gap: 16px; margin-top: calc(18px * 1.4 + 12px); }
-.cart-side .summary-card { flex: 1; display: flex; flex-direction: column; }
-.cart-side .summary-card .summary-total { margin-top: auto; }
 .cart-side .summary-card dl { margin-bottom: 14px; }
 .side-card { padding: 20px 22px; border: 1px solid #e1e6dc; border-radius: 12px; background: #fff; }
 .side-card h2 { margin: 0 0 12px; font-size: 17px; }

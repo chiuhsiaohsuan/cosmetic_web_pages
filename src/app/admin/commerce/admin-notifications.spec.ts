@@ -59,4 +59,11 @@ describe('admin notifications: LINE push state and quota', () => {
     for (const state of ['stale', 'halted', 'stopped', 'config_error', 'missing'] as const)
       expect(healthProblems({ worker: { state }, line: { enabled: false } })[0]).toContain('背景排程');
   });
+
+  it('lists refused ECPay payment notices from 3 in 30 minutes, in the alert e-mail wording', () => {
+    const off = { worker: { state: 'ok' as const }, line: { enabled: false } };
+    expect(healthProblems({ ...off, payments: { mac: 1, apply: 1, since: '2026-12-22T01:00:00Z' } })).toEqual([]);
+    expect(healthProblems({ ...off, payments: { mac: 1, apply: 2, since: '2026-12-22T01:00:00Z' } })).toEqual([
+      '最近 30 分鐘有 3 則綠界付款通知沒有成功處理：2 次無法寫入訂單（綠界會再重送幾次）、1 次驗證失敗（可能是綠界金鑰設定錯誤，或有人偽造付款通知）。付款結果可能沒有更新到訂單，請到後台「付款核對」或綠界廠商後台核對。']);
+  });
 });

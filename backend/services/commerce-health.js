@@ -1,6 +1,7 @@
 'use strict';
 // 系統狀態: is the commerce worker running, and how much of the monthly LINE message quota is used.
 // The worker (a separate PM2 process) writes its state to a small JSON file every cycle; the API reads it.
+// It also counts ECPay payment notices the API could not accept (bad check code / could not be saved).
 // When COMMERCE_ALERT_EMAIL is set, the API checks every 5 minutes and e-mails the admin once per problem.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 
@@ -49,8 +50,22 @@ function createHealth({ env, fetchImpl = globalThis.fetch, now = () => new Date(
     quotaCache = { at: now().getTime(), value };
     return value;
   }
+  // Payment notices refused in the last 30 minutes. A burst ends after 30 quiet minutes; each burst is mailed once.
+  let refused = [], burst = null;
+  function noteCallbackFailure(kind) {
+    const t = now().getTime();
+    refused = refused.filter((r) => t - r.at < CALLBACK_WINDOW_MS);
+    if (!refused.length) burst = new Date(t).toISOString();
+    refused.push({ at: t, kind: kind === 'mac' ? 'mac' : 'apply' });
+  }
+  function payments() {
+    const t = now().getTime();
+    refused = refused.filter((r) => t - r.at < CALLBACK_WINDOW_MS);
+    const mac = refused.filter((r) => r.kind === 'mac').length;
+    return { mac, apply: refused.length - mac, since: refused.length ? burst : null };
+  }
   async function status() {
-    return { worker: readWorkerStatus(env, now()), line: await lineQuota() };
+    return { worker: readWorkerStatus(env, now()), line: await lineQuota(), payments: payments() };
   }
 
   // Problems worth an e-mail. Each key is mailed once; a worker problem may be mailed again after it recovers.
@@ -62,6 +77,8 @@ function createHealth({ env, fetchImpl = globalThis.fetch, now = () => new Date(
       const month = new Date(now().getTime() + 8 * 3600000).toISOString().slice(0, 7), full = used >= limit;
       list.push({ key: 'line:' + month + ':' + (full ? 100 : 80), text: `LINE 本月已用 ${used} / ${limit} 則` + (full ? '，額度已用完，之後的通知只會留在站內通知。' : '，即將用完。') });
     }
+    const p = s.payments;
+    if (p && p.mac + p.apply >= CALLBACK_ALERT_COUNT) list.push({ key: 'payment:' + p.since, text: paymentText(p) });
     return list;
   }
   const sent = new Set();
@@ -82,7 +99,7 @@ function createHealth({ env, fetchImpl = globalThis.fetch, now = () => new Date(
     timer.unref?.();
     return timer;
   }
-  return { status, lineQuota, problems, checkAndAlert, startAlerts };
+  return { status, lineQuota, problems, checkAndAlert, startAlerts, noteCallbackFailure };
 }
 
 // Same wording as 工作總覽 (src/app/admin/commerce/commerce-health.ts).
@@ -94,4 +111,13 @@ const WORKER_TEXT = Object.freeze({
   missing: '背景排程沒有回報狀態，可能沒有在執行。',
 });
 
-module.exports = { createHealth, writeWorkerStatus, readWorkerStatus, statusFile, WORKER_TEXT };
+const CALLBACK_WINDOW_MS = 30 * 60000, CALLBACK_ALERT_COUNT = 3;
+// Same wording as 工作總覽 (paymentProblem in src/app/admin/commerce/commerce-health.ts).
+function paymentText({ mac, apply }) {
+  const parts = [];
+  if (apply) parts.push(`${apply} 次無法寫入訂單（綠界會再重送幾次）`);
+  if (mac) parts.push(`${mac} 次驗證失敗（可能是綠界金鑰設定錯誤，或有人偽造付款通知）`);
+  return `最近 30 分鐘有 ${mac + apply} 則綠界付款通知沒有成功處理：${parts.join('、')}。付款結果可能沒有更新到訂單，請到後台「付款核對」或綠界廠商後台核對。`;
+}
+
+module.exports = { createHealth, paymentText, CALLBACK_ALERT_COUNT, writeWorkerStatus, readWorkerStatus, statusFile, WORKER_TEXT };

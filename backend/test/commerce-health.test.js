@@ -55,6 +55,25 @@ test('alert e-mail: once per problem, only with COMMERCE_ALERT_EMAIL, covering a
   const timer = h.startAlerts(60000); assert.ok(timer); clearInterval(timer);
 });
 
+test('payment notices: 3 refused within 30 minutes are mailed once per burst; a new burst after a quiet half hour mails again', async () => {
+  const mails = [], mailer = { sendMail: async (m) => { mails.push(m); } };
+  const env = envFor({ COMMERCE_ALERT_EMAIL: 'admin@example.test', MAIL_FROM: 'site@example.test' });
+  H.writeWorkerStatus(env, { status: 'running', at: T0.toISOString(), intervalSeconds: 60 });
+  let clock = T0;
+  const h = H.createHealth({ env, mailer, now: () => clock });
+  h.noteCallbackFailure('apply'); h.noteCallbackFailure('mac');
+  assert.deepEqual((await h.status()).payments, { mac: 1, apply: 1, since: T0.toISOString() });
+  assert.deepEqual(await h.checkAndAlert(), [], 'two refused notices are not yet a pattern');
+  h.noteCallbackFailure('apply');
+  assert.equal((await h.checkAndAlert()).length, 1);
+  assert.match(mails[0].text, /最近 30 分鐘有 3 則綠界付款通知沒有成功處理：2 次無法寫入訂單（綠界會再重送幾次）、1 次驗證失敗/);
+  h.noteCallbackFailure('apply'); await h.checkAndAlert(); assert.equal(mails.length, 1, 'the same burst is not mailed again');
+  clock = at(31); H.writeWorkerStatus(env, { status: 'running', at: clock.toISOString(), intervalSeconds: 60 });
+  assert.deepEqual((await h.status()).payments, { mac: 0, apply: 0, since: null });
+  for (let i = 0; i < 3; i++) h.noteCallbackFailure('mac');
+  await h.checkAndAlert(); assert.equal(mails.length, 2); assert.match(mails[1].text, /3 次驗證失敗/);
+});
+
 test('LINE kinds: default pushes only the notices members act on or wait for; all and custom lists are honoured', () => {
   for (const kind of LK.DEFAULT_LINE_KINDS) assert.equal(LK.pushesToLine({}, kind), true);
   for (const kind of ['shipment_updated', 'points_pending', 'points_available', 'order_cancelled', 'redemption_updated']) assert.equal(LK.pushesToLine({}, kind), false);

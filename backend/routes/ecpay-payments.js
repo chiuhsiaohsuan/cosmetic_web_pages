@@ -20,7 +20,8 @@ const E = require('../services/ecpay-payments');
 const S = require('../services/commerce-store');
 const P = require('../services/commerce-policy');
 
-function createEcpayPaymentProviderRouter({ pool, env = process.env, fetchImpl, now = () => new Date() } = {}) {
+/** health (optional): commerce-health, told about every notice that could not be accepted (repeated failures → admin alert). */
+function createEcpayPaymentProviderRouter({ pool, env = process.env, fetchImpl, now = () => new Date(), health = null } = {}) {
   const router = express.Router();
   const form = express.urlencoded({ extended: false, limit: '16kb' });
   const text = (res, body) => res.status(200).type('text/plain').set('Cache-Control', 'no-store').send(body);
@@ -28,7 +29,7 @@ function createEcpayPaymentProviderRouter({ pool, env = process.env, fetchImpl, 
   const notice = (source) => async (req, res) => {
     const cfg = E.config(env), fields = req.body || {};
     if (!cfg.enabled) return text(res, '0|Disabled');
-    if (!E.verify(cfg, fields)) { console.error({ event: 'ecpay_payment_mac_invalid', source }); return text(res, '0|CheckMacValue Error'); }
+    if (!E.verify(cfg, fields)) { console.error({ event: 'ecpay_payment_mac_invalid', source }); health?.noteCallbackFailure('mac'); return text(res, '0|CheckMacValue Error'); }
     try {
       const result = await S.transaction(pool, (c) => E.apply(c, cfg, fields, source, { now: now() }));
       if (!result.known) console.error({ event: 'ecpay_payment_unknown', source });
@@ -36,6 +37,7 @@ function createEcpayPaymentProviderRouter({ pool, env = process.env, fetchImpl, 
       text(res, '1|OK');
     } catch (e) {
       console.error({ event: 'ecpay_payment_notice_failed', source, code: e.code || 'UNKNOWN' });
+      health?.noteCallbackFailure('apply');
       text(res, '0|Retry');
     }
   };

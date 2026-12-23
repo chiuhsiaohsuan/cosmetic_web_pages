@@ -423,7 +423,8 @@ const post = (url, fields) => fetch(url, { method: 'POST', redirect: 'manual', h
 
 test('notify / info: a bad check code is refused without touching the database; closed when disabled', async () => {
   const pool = { getConnection() { throw Error('database must not be used'); } };
-  await serve(createEcpayPaymentProviderRouter({ pool, env: ENV }), async (base) => {
+  const noted = [], health = { noteCallbackFailure: (k) => noted.push(k) };
+  await serve(createEcpayPaymentProviderRouter({ pool, env: ENV, health }), async (base) => {
     const forged = { ...notice({ MerchantTradeNo: 'P41TEST', RtnCode: '1' }), TradeAmt: '1' };
     for (const path of ['/notify', '/info']) {
       const res = await post(base + path, forged);
@@ -432,6 +433,7 @@ test('notify / info: a bad check code is refused without touching the database; 
     const result = await post(base + '/result', forged);
     assert.equal(result.status, 303); assert.equal(result.headers.get('location'), 'https://shop.example.test/orders?payment=error');
   });
+  assert.deepEqual(noted, ['mac', 'mac'], 'refused server notices are counted for the admin alert');
   await serve(createEcpayPaymentProviderRouter({ pool, env: {} }), async (base) => {
     assert.equal(await (await post(base + '/notify', notice({ MerchantTradeNo: 'P1', RtnCode: '1' }))).text(), '0|Disabled');
   });
@@ -439,10 +441,12 @@ test('notify / info: a bad check code is refused without touching the database; 
 
 test('notify: a database failure asks ECPay to send again', async () => {
   const pool = { async getConnection() { throw Object.assign(Error('down'), { code: 'ECONNREFUSED' }); } };
-  await serve(createEcpayPaymentProviderRouter({ pool, env: ENV }), async (base) => {
+  const noted = [];
+  await serve(createEcpayPaymentProviderRouter({ pool, env: ENV, health: { noteCallbackFailure: (k) => noted.push(k) } }), async (base) => {
     const res = await post(base + '/notify', notice({ MerchantTradeNo: 'P41TEST', RtnCode: '1' }));
     assert.equal(await res.text(), '0|Retry');
   });
+  assert.deepEqual(noted, ['apply']);
 });
 
 // ---------- paid but not on any order: 今日待辦 until the admin writes down how it was settled (070) ----------

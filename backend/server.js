@@ -77,7 +77,9 @@ app.post('/api/line/webhook', express.raw({type:'application/json',limit:'256kb'
 // 綠界物流: ECPay's store map reply (shopper's browser) and status notices; each checks what it receives.
 app.use('/api/logistics/ecpay', require('./routes/ecpay-logistics').createEcpayLogisticsRouter({pool:db.promise()}));
 // 綠界金流: ECPay's payment notices and the buyer's return; each checks the CheckMacValue of what it receives.
-app.use('/api/payments/ecpay', require('./routes/ecpay-payments').createEcpayPaymentProviderRouter({pool:db.promise()}));
+// 系統狀態 (worker + LINE quota + refused payment notices) for the admin overview; e-mails COMMERCE_ALERT_EMAIL when something needs attention.
+const commerceHealth=require('./services/commerce-health').createHealth({env:process.env,mailer:transporter});
+app.use('/api/payments/ecpay', require('./routes/ecpay-payments').createEcpayPaymentProviderRouter({pool:db.promise(),health:commerceHealth}));
 // 前台錯誤回報: page errors to the server log (own origin only, rate limited); before JSON parsing and CSRF (sendBeacon).
 app.use('/api/client-errors', require('./routes/client-errors').createClientErrorsRouter());
 // 流量分析 (GA4): the measurement ID from GA4_MEASUREMENT_ID; unset (the default) keeps analytics and its cookie banner off.
@@ -102,8 +104,6 @@ const adminSkuEnv = skuProduction?.adminEnv || skuAdminEnv;
 const adminSkuApproved = skuProduction ? (skuProduction.on.adminWrite || skuProduction.on.stock) : skuTestExecutionApproved;
 const commercePolicy=require('./services/commerce-policy');
 const effectiveShippingPolicy=commercePolicy.configureShipping(skuProduction?.policy || skuTestPolicy);
-// 系統狀態 (worker + LINE quota) for the admin overview; e-mails COMMERCE_ALERT_EMAIL when something needs attention.
-const commerceHealth=require('./services/commerce-health').createHealth({env:process.env,mailer:transporter});
 app.use('/api/commerce',require('./routes/commerce').createCommerceRouter({pool:db.promise(),verifyToken,verifyAdmin,env:process.env,quoteKey:skuProduction?.quoteKey||skuQuoteKey,shippingPolicy:effectiveShippingPolicy,health:commerceHealth}));
 app.use('/api/v2/admin/catalog',require('./routes/sku-catalog').createSkuAdminRouter({pool:db.promise(),verifyToken,verifyAdmin,env:adminSkuEnv,executionApproved:adminSkuApproved,canAdjustStock:user=>(skuProduction ? skuProduction.on.stock : skuTestStockApproved)&&user?.role==='admin'}));
 app.use('/api/v2/admin/catalog/taxonomy',require('./routes/sku-taxonomy').createSkuTaxonomyRouter({pool:db.promise(),verifyToken,verifyAdmin,env:adminSkuEnv,executionApproved:skuProduction ? skuProduction.on.adminWrite : skuTestExecutionApproved}));
