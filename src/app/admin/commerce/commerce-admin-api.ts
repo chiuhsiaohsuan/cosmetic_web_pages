@@ -52,6 +52,8 @@ export interface CommerceNotification { id: string; kind: string; status: string
 export interface CommerceHealth {
   worker: { state: 'ok' | 'stale' | 'halted' | 'stopped' | 'config_error' | 'missing'; at?: string; lineDelivery?: string | null };
   line: { enabled: boolean; used?: number; limit?: number | null; error?: boolean };
+  /** ECPay payment notices refused in the last 30 minutes (bad check code / could not be saved). */
+  payments?: { mac: number; apply: number; since: string | null };
 }
 
 /** Thrown when the server may or may not have applied a change; the page must reload instead of retrying. */

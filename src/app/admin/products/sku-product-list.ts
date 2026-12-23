@@ -8,6 +8,8 @@ import { environment } from '../../../enviroments/enviroment';
 import { dialogs } from '../../shared/dialog';
 import { downloadText, inventoryCsv, inventoryFileName } from './inventory-export';
 import { StocktakeImport } from './stocktake-import';
+import { PriceImport } from './price-import';
+import { priceCsv, priceFileName } from './price-sheet';
 import { fadingNotice } from '../admin-notice';
 
 const PAGE_SIZE = 20;
@@ -21,7 +23,7 @@ type Tab = string;
  */
 @Component({
   selector: 'app-sku-product-list',
-  imports: [FormsModule, DecimalPipe, RouterLink, StocktakeImport],
+  imports: [FormsModule, DecimalPipe, RouterLink, StocktakeImport, PriceImport],
   templateUrl: './sku-product-list.html',
   styleUrl: './sku-product-list.css',
 })
@@ -107,25 +109,44 @@ export class SkuProductList {
 
   /** 匯出盤點表: every product of this tab that matches the current filters (all pages), one row per option. */
   readonly exporting = signal(false);
+  /** Every product of this tab that matches the current filters (all pages). */
+  private async filteredFamilies(): Promise<AdminFamily[]> {
+    const all: AdminFamily[] = [];
+    for (let page = 1; page <= 500; page++) {
+      const r = await firstValueFrom(this.api.families({
+        q: this.search.trim() || undefined, divisionId: this.tab() || undefined, productKind: 'fixed_physical', channel: 'public',
+        categoryId: this.categoryId || undefined, status: this.status || undefined, page, limit: EXPORT_PAGE,
+      }));
+      all.push(...r.items);
+      if (r.items.length < EXPORT_PAGE || all.length >= Number(r.total)) break;
+    }
+    return all;
+  }
   async exportStock() {
     if (this.isService() || this.exporting()) return;
     this.exporting.set(true);
     try {
-      const all: AdminFamily[] = [];
-      for (let page = 1; page <= 500; page++) {
-        const r = await firstValueFrom(this.api.families({
-          q: this.search.trim() || undefined, divisionId: this.tab() || undefined, productKind: 'fixed_physical', channel: 'public',
-          categoryId: this.categoryId || undefined, status: this.status || undefined, page, limit: EXPORT_PAGE,
-        }));
-        all.push(...r.items);
-        if (r.items.length < EXPORT_PAGE || all.length >= Number(r.total)) break;
-      }
+      const all = await this.filteredFamilies();
       if (!all.length) { await dialogs.alert('目前條件下沒有商品可以匯出。'); return; }
       const division = this.tabs().find((t) => t.key === this.tab())?.label ?? '';
       downloadText(inventoryCsv(all, { division, categoryName: (f) => this.categoryName(f), statusLabel: (f) => this.statusLabel(f) }),
         inventoryFileName(division));
     } catch {
       await dialogs.alert('盤點表匯出失敗，請稍後再試。');
+    } finally { this.exporting.set(false); }
+  }
+
+  /** 匯出價格表: the same products as 匯出盤點表, with empty 新一般售價 / 新會員價 columns to fill in. */
+  async exportPrices() {
+    if (this.isService() || this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const all = await this.filteredFamilies();
+      if (!all.length) { await dialogs.alert('目前條件下沒有商品可以匯出。'); return; }
+      const division = this.tabs().find((t) => t.key === this.tab())?.label ?? '';
+      downloadText(priceCsv(all, { division, categoryName: (f) => this.categoryName(f) }), priceFileName(division));
+    } catch {
+      await dialogs.alert('價格表匯出失敗，請稍後再試。');
     } finally { this.exporting.set(false); }
   }
 

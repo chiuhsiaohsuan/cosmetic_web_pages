@@ -380,7 +380,7 @@
       - **額度用完：** LINE 回 429 時該則記為「寄送失敗」，worker 照常運作（站內通知不受影響）；用到 80% 與 100% 時「工作總覽」顯示提醒並寄信（`COMMERCE_ALERT_EMAIL`）。
       - **收件條件：** 已綁定 LINE、同意通知、未封鎖官方帳號。會員封鎖後再加回好友，系統只恢復好友狀態，通知維持關閉，由會員在會員中心自行勾選「接收出貨通知」。
       - **回退：** `COMMERCE_LINE_SEND_APPROVED=false` 後 `pm2 restart cosmetic-commerce-worker --update-env`。
-- [x] **系統狀態提醒（2026-12-09）：** worker 每個週期寫入狀態檔（預設 `/tmp/cosmetic-commerce-worker-<DB_NAME>.json`，可用 `COMMERCE_WORKER_STATUS_FILE` 指定；API 與 worker 須為同一帳號、同一主機）。後台「工作總覽」在 worker 超過 10 分鐘沒有運作、因結果不明停止（halted）、已停止或設定錯誤時顯示「系統狀態需要處理」；環境檔設定 `COMMERCE_ALERT_EMAIL` 時，API 每 5 分鐘檢查一次，同一問題只寄一封。`pm2 restart` 造成的 2 分鐘內停止不算異常。
+- [x] **系統狀態提醒（2026-12-09）：** worker 每個週期寫入狀態檔（預設 `/tmp/cosmetic-commerce-worker-<DB_NAME>.json`，可用 `COMMERCE_WORKER_STATUS_FILE` 指定；API 與 worker 須為同一帳號、同一主機）。後台「工作總覽」在 worker 超過 10 分鐘沒有運作、因結果不明停止（halted）、已停止或設定錯誤時顯示「系統狀態需要處理」；環境檔設定 `COMMERCE_ALERT_EMAIL` 時，API 每 5 分鐘檢查一次，同一問題只寄一封。**付款通知（2026-12-22）：** 綠界 notify / info 回呼在 30 分鐘內有 3 則以上被拒（CheckMacValue 錯誤或寫入失敗）時，工作總覽同樣顯示並寄信；計數只存在 API 記憶體，重啟後歸零，同一波只寄一封。`pm2 restart` 造成的 2 分鐘內停止不算異常。
 
 ## F. 回退與切換
 

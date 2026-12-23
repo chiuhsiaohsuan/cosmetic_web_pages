@@ -8,6 +8,11 @@
           {{ exporting() ? '匯出中…' : '匯出盤點表' }}
         </button>
         <app-stocktake-import (changed)="load()" />
+        <button type="button" class="action-info export-prices" (click)="exportPrices()" [disabled]="exporting() || loading()"
+          title="依目前分頁與篩選條件，匯出所有商品規格的價格；填好「新一般售價」「新會員價」後再匯入">
+          {{ exporting() ? '匯出中…' : '匯出價格表' }}
+        </button>
+        <app-price-import (changed)="load()" />
         <a class="admin-secondary-link admin-action-link" routerLink="/admin/products/stock-alerts">庫存提醒</a>
         <a class="admin-secondary-link admin-action-link" routerLink="/admin/products/stock-movements">庫存異動紀錄</a>
       }
