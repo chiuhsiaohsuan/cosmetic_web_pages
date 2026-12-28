@@ -40,4 +40,21 @@ describe('SalesReport', () => {
     const days = (Date.parse(again.request.params.get('to')!) - Date.parse(again.request.params.get('from')!)) / 86400000;
     expect(days).toBe(6);
   });
+  it('會員等級 / 得知管道 tables and 療程分析 when the server sends them', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const f = TestBed.createComponent(SalesReport);
+    const g = (key: string, label: string, revenue: number) => ({ key, label, members: 1, orders: 2, revenue, average: revenue / 2 });
+    TestBed.inject(HttpTestingController).expectOne((r) => r.url.endsWith('/admin/orders/sales-report')).flush({ ...data,
+      customers: { members: 1, guestOrders: 0, guestRevenue: 0, newCustomers: { members: 1, orders: 2, revenue: 2000 }, returning: { members: 0, orders: 0, revenue: 0 },
+        repeatRate: 100, bands: [], coupons: { orders: 0, revenue: 0, discount: 0 }, byTier: [g('blue', '藍鑽', 2000)], bySource: [g('social', '社群媒體', 2000)] },
+      treatments: { singles: 2, packages: 1, revenue: 15500, sessionsDone: 5, outstanding: { orders: 1, paidSessions: 3, bonusSessions: 1, value: 7500 },
+        trial: { members: 4, converted: 1, rate: 25 }, byTreatment: [{ id: '3', name: '水光', singles: 2, packages: 1, revenue: 15500, sessionsDone: 4, openSessions: 4, openValue: 7500 }] },
+    });
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('#tier-sales-title')).toBeTruthy();
+    expect(el.textContent).toContain('社群媒體');
+    expect(el.querySelector('#treat-title')!.closest('section')!.textContent).toContain('NT$ 7,500');
+    expect(el.textContent).toContain('之後購買包堂的有 1 位（25%）');
+  });
 });

@@ -15,11 +15,22 @@ export interface SalesReportData {
   top: { familyId: string | null; name: string; quantity: number; revenue: number }[];
   /** 會員分析 (missing from an older server). */
   customers?: CustomerAnalysis;
+  /** 療程分析 (null before 080; missing from an older server). */
+  treatments?: TreatmentAnalysis | null;
+}
+export interface MemberGroup { key: string; label: string; members: number; orders: number; revenue: number; average: number; }
+export interface TreatmentAnalysis {
+  singles: number; packages: number; revenue: number; sessionsDone: number;
+  outstanding: { orders: number; paidSessions: number; bonusSessions: number; value: number };
+  trial: { members: number; converted: number; rate: number } | null;
+  byTreatment: { id: string; name: string; singles: number; packages: number; revenue: number; sessionsDone: number; openSessions: number; openValue: number }[];
 }
 export interface CustomerGroup { members: number; orders: number; revenue: number; }
 export interface CustomerAnalysis {
   members: number; guestOrders: number; guestRevenue: number; newCustomers: CustomerGroup; returning: CustomerGroup; repeatRate: number;
   bands: { label: string; orders: number; revenue: number }[]; coupons: { orders: number; revenue: number; discount: number };
+  /** 會員等級 (their tier now) and 得知管道 (086); null before their schema, missing from an older server. */
+  byTier?: MemberGroup[] | null; bySource?: MemberGroup[] | null;
 }
 
 /** A round axis top and its 4 steps for the largest value (0 → 1000 so an empty chart still has an axis). */

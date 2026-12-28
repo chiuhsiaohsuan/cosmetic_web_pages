@@ -106,6 +106,12 @@ async function lineMessage(c, event, payload) {
       lines.push('預約時間：' + taipei(start, true), '', '如需更改時間，請透過官方 LINE 與我們聯繫。');
       return { lines, path: '/member/booking', linkLabel: '查看預約' };
     }
+    // 問卷 (088): the member's own link, answered without signing in.
+    case 'survey_invite': {
+      const token = /^[a-f0-9]{32}$/.test(String(payload?.token || '')) ? payload.token : null;
+      if (!token || typeof payload.text !== 'string') return null;
+      return { lines: ['【問卷邀請】', payload.text], path: '/survey/i/' + token, linkLabel: '填寫問卷' };
+    }
     default: return null;
   }
 }

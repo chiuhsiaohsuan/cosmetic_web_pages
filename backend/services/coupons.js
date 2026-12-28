@@ -624,4 +624,16 @@ ${utc('r.released_at')},u.role,u.email FROM coupon_redemptions r JOIN users u ON
   };
 }
 
-module.exports = { SCOPES, SCOPE_LABEL, FITS, OPEN_END, openEnded, _resetScope: () => { scopeReady = false; }, claim, options, autoCoupon, give, terms, request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, remove, issue, usage, taipei, buyerKey };
+/** 問卷獎勵 (088): a 會員優惠券 given by hand (not an automatic one), enabled; null otherwise. */
+async function rewardCoupon(c, id) {
+  if (id == null || !ID.test(String(id))) return null;
+  const [[r]] = await c.query(`SELECT ${await cols(c)} FROM coupons c WHERE c.id=? AND c.kind='member' AND c.auto_issue='none' AND c.is_enabled=1`, [String(id)]);
+  return r || null;
+}
+/** The coupons 後台 can pick as a 問卷獎勵. */
+async function rewardOptions(c) {
+  const [rows] = await c.query("SELECT CAST(id AS CHAR) AS id,name,valid_days AS validDays FROM coupons WHERE kind='member' AND auto_issue='none' AND is_enabled=1 ORDER BY id DESC LIMIT 100");
+  return rows.map((r) => ({ id: r.id, name: r.name, validDays: Number(r.validDays) }));
+}
+
+module.exports = { SCOPES, SCOPE_LABEL, FITS, OPEN_END, openEnded, _resetScope: () => { scopeReady = false; }, claim, options, autoCoupon, give, terms, request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, remove, issue, usage, taipei, buyerKey, rewardCoupon, rewardOptions };

@@ -193,6 +193,15 @@ app.use('/api/admin/coupons', couponRouters.admin);
 const tierRouters = require('./routes/member-tiers').createMemberTierRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/member/tier', tierRouters.member);
 app.use('/api/admin/member-tiers', tierRouters.admin);
+// 療程後續關懷 (088): 後台 › 回訪提醒.
+app.use('/api/admin/service-followups', require('./routes/service-followups').createServiceFollowupRouters({ pool: db.promise(), verifyToken, verifyAdmin }).admin);
+// 問卷 (088): 填寫 (/api/surveys), 會員中心 › 問卷, 後台 › 問卷.
+const surveyRouters = require('./routes/surveys').createSurveyRouters({ pool: db.promise(), verifyToken, verifyAdmin });
+app.use('/api/surveys', surveyRouters.site);
+app.use('/api/member/surveys', surveyRouters.member);
+app.use('/api/admin/surveys', surveyRouters.admin);
+// 會員資料分析 (088): 後台 › 會員管理 › 會員分析.
+app.use('/api/admin/member-analysis', require('./routes/member-analysis').createMemberAnalysisRouter({ pool: db.promise(), verifyToken, verifyAdmin }));
 app.use(
     '/api/skin-analysis',
     skinAnalysisRouter

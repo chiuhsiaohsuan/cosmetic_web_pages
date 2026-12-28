@@ -166,10 +166,10 @@ describe('admin information architecture and navigation', () => {
     expect(links.map(a => a.getAttribute('href'))).toEqual([
       '/admin/orders', '/admin/payments', '/admin/refunds', '/admin/exchanges', '/admin/sales-report',
       '/admin/products', '/admin/reviews', '/admin/product-categories',
-      '/admin/service-schedule',
+      '/admin/service-schedule', '/admin/service-followups',
       '/admin/chat',
       '/admin/members', '/admin/member-tiers', '/admin/points', '/admin/points-mall',
-      '/admin/promotions', '/admin/coupons',
+      '/admin/promotions', '/admin/coupons', '/admin/surveys',
       '/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news',
       '/admin/shipping-methods', '/admin/payment-settings', '/admin/notifications', '/admin/security',
     ]);

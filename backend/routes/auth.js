@@ -229,7 +229,10 @@ function createAuthRouter({
     const values = [nameValue, birthdayValue, hashPassword, phoneValue, email, 'active'];
     // Newest schema first. Without 086 the answers are not kept; without 083 neither is the consent record
     // (the box was ticked all the same).
+    // 088 adds registered_at (會員資料分析), the same moment as the consent.
     const attempts = [
+      ["INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version,occupation,signup_source,signup_source_note,registered_at)VALUES(?,?,?,?,?,?,'member',?,?,?,?,?,?)",
+        [...values, acceptedAt, MEMBER_TERMS_VERSION, occupationValue, sourceValue, sourceNote, acceptedAt], 'apply schema 088'],
       ["INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version,occupation,signup_source,signup_source_note)VALUES(?,?,?,?,?,?,'member',?,?,?,?,?)",
         [...values, acceptedAt, MEMBER_TERMS_VERSION, occupationValue, sourceValue, sourceNote], 'apply schema 086'],
       ["INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version)VALUES(?,?,?,?,?,?,'member',?,?)",

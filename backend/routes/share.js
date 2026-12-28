@@ -85,7 +85,7 @@ function createShareRouter({ pool, env = process.env, readEnabled = () => false,
   const send = (req, res, status, p) => {
     const api = apiBase(req);
     res.status(status).set({ 'Cache-Control': 'public, max-age=300', 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' })
-      .send(page({ ...p, shareUrl: (api || site()) + req.baseUrl + req.path, image: p.assetId && api ? `${api}/api/v2/catalog/assets/${p.assetId}` : site() + '/logo.png' }));
+      .send(page({ ...p, shareUrl: (api || site()) + req.baseUrl + req.path, image: p.assetId && api ? `${api}/api/v2/catalog/assets/${p.assetId}` : site() + '/logo.jpg' }));
   };
   // The home page's own title and description (src/index.html).
   const fallback = { title: '承檍生技', fullTitle: '承檍生技｜美妝・保養・美容', description: '承檍生技提供智慧肌膚檢測、美容保養、產品資訊與專業美容內容，幫助你找到適合自己的肌膚管理方式。' };

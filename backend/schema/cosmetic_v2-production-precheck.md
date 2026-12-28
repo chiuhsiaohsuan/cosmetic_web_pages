@@ -335,6 +335,21 @@
       - **指令（root，socket）：** `echo "42b2942b6cae070414c23ff7675dcdc04309c53bf851f1a51912bf591e61d3c3  backend/schema/cosmetic_v2/087-treatment-gifts-and-trial-coupons.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/087-treatment-gifts-and-trial-coupons.sql`。
       - **驗證：** 900 為 tables 137、fk 244、checks 162、triggers 56、wrongDefiner 0；`SHOW COLUMNS FROM cosmetic_v2.coupons LIKE 'scope'` 一列；`SELECT COUNT(*) FROM cosmetic_v2.coupons WHERE scope<>'goods'` 為 0。
       - **回退：** 只回退後端即可（欄位留著無害）。若已有適用療程或療程首次體驗券的優惠券，回退後端前先停用這些優惠券。
+- [ ] **088 療程後續關懷與問卷：包堂剩餘堂數提醒、療程回訪提醒、後台自建問卷，以及會員註冊時間（2026-12-28 新增，baseline-44，增量升級）：**
+  - **內容：**
+    - 新表 `service_followup_settings`：一列設定，包堂提醒天數（預設 60，0 為關閉）。
+    - 新表 `service_revisit_settings`：每項療程的回訪提醒天數，沒有設定就不提醒。
+    - 新表 `surveys`、`survey_trigger_products`、`survey_questions`：後台建立的問卷、題目（單選、複選、下拉、單行 / 多行文字、數字、日期、星級評分、推薦分數 0–10、分類標題）與自動發送的指定商品。內建一份「療程體驗問卷」（開放中，每堂療程完成 3 小時後邀請，30 天內可填，不推 LINE、不送獎勵）。
+    - 新表 `survey_invitations`：每位會員每個事件一份邀請，附專屬連結（不需登入即可填寫，也可從 LINE 開啟）。
+    - 新表 `survey_responses`：答案（JSON）、填寫方式（邀請 / 公開連結）、送出的獎勵優惠券。
+    - `member_coupons.source` 新增 `survey`（填問卷送的優惠券）。
+    - `users` 新增 `registered_at`（註冊時間，給會員資料分析使用）。083 之後註冊的會員以同意條款的時間補上，更早的會員維持空白。
+    - 提醒與自動邀請由背景工作每 10 分鐘產生。提醒只在站內，LINE 推播要在 `COMMERCE_LINE_KINDS` 列出 `package_sessions_left`、`service_revisit`；問卷邀請是否推 LINE 由每份問卷的設定決定。
+  - **權限：** 站台帳號 `service_followup_settings` 有 SELECT／UPDATE；`service_revisit_settings`、`survey_invitations`、`survey_responses` 有 SELECT／INSERT／UPDATE；`surveys`、`survey_questions` 有 SELECT／INSERT／UPDATE／DELETE；`survey_trigger_products` 有 SELECT／INSERT／DELETE。站台權限變為 145 物件、113 可寫入；商城帳號不變。
+      - **時機：** 087 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：不會送出提醒或問卷，後台「回訪提醒」與「問卷」顯示資料庫尚未套用 088，會員分析沒有註冊月份，註冊照常（PM2 日誌出現 `apply schema 088` 提醒）。只執行一次；重複執行會在最後的 ALTER 停下（Duplicate column），前面的建表、內建問卷與設定不會重複。
+      - **指令（root，socket）：** `echo "296ad8bfe66491684a5a49375be80838c60b7264527db489066560f185ff9357  backend/schema/cosmetic_v2/088-service-followups-and-surveys.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/088-service-followups-and-surveys.sql`。
+      - **驗證：** 900 為 tables 144、fk 259、checks 168、triggers 56、wrongDefiner 0；`SELECT package_idle_days FROM cosmetic_v2.service_followup_settings` 一列（60）；`SELECT title,status FROM cosmetic_v2.surveys` 一列（療程體驗問卷、open）；`SELECT COUNT(*) FROM cosmetic_v2.survey_questions` 為 8；`SHOW COLUMNS FROM cosmetic_v2.users LIKE 'registered_at'` 一列。
+      - **回退：** 只回退後端即可（資料表與欄位留著無害）。問卷答案是會員與顧客填的資料，不要回退資料庫。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

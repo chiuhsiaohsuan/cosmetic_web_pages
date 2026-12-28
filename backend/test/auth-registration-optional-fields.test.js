@@ -5,10 +5,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createAuthRouter } = require('../routes/auth');
 
-function harness({ without083 = false, without086 = false } = {}) {
+function harness({ without083 = false, without086 = false, without088 = false } = {}) {
   const inserts = [];
   let code;
   const database = { query(sql, args, cb) {
+    if (without088 && sql.includes('registered_at')) return cb(Object.assign(Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' }));
     if (without086 && sql.includes('signup_source')) return cb(Object.assign(Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' }));
     if (without083 && sql.includes('terms_accepted_at')) return cb(Object.assign(Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' }));
     if (sql.startsWith('INSERT')) { inserts.push(args); return cb(null, { insertId: inserts.length }); }
@@ -92,7 +93,8 @@ test('registration without ticking 會員權益與條款 and 隱私權政策 is 
 test('the consent time and terms version are stored; a database without 083 still registers', async () => {
   const h = harness();
   assert.equal((await h.register('consent@example.invalid', {})).body.success, true);
-  assert.equal(h.inserts[0].length, 11);
+  assert.equal(h.inserts[0].length, 12);
+  assert.equal(h.inserts[0][11], h.inserts[0][6]); // 088: registered_at is the consent time
   assert.match(h.inserts[0][6], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   assert.equal(h.inserts[0][7], '2026-12-27');
   const old = harness({ without083: true });
@@ -105,11 +107,11 @@ test('the consent time and terms version are stored; a database without 083 stil
 test('註冊問卷 (086): 職業 optional, 得知管道 one of four, 其他 needs a note; a database without 086 still registers', async () => {
   const h = harness();
   assert.equal((await h.register('survey-friend@example.invalid', { occupation: ' 護理師 ', signupSource: 'friend', signupSourceNote: 'ignored' })).body.success, true);
-  assert.deepEqual(h.inserts[0].slice(8), ['護理師', 'friend', null]);
+  assert.deepEqual(h.inserts[0].slice(8, 11), ['護理師', 'friend', null]);
   assert.equal((await h.register('survey-other@example.invalid', { signupSource: 'other', signupSourceNote: ' 路過看到 ' })).body.success, true);
-  assert.deepEqual(h.inserts[1].slice(8), [null, 'other', '路過看到']);
+  assert.deepEqual(h.inserts[1].slice(8, 11), [null, 'other', '路過看到']);
   assert.equal((await h.register('survey-none@example.invalid', {})).body.success, true);
-  assert.deepEqual(h.inserts[2].slice(8), [null, null, null]);
+  assert.deepEqual(h.inserts[2].slice(8, 11), [null, null, null]);
   for (const [extra, field] of [[{ signupSource: 'tv' }, 'signupSource'], [{ signupSource: 'other', signupSourceNote: ' ' }, 'signupSourceNote'],
     [{ signupSource: 'other', signupSourceNote: 'x'.repeat(51) }, 'signupSourceNote'], [{ occupation: 'x'.repeat(51), signupSource: 'social' }, 'occupation']]) {
     const res = await h.register('survey-bad@example.invalid', extra);
@@ -122,4 +124,13 @@ test('註冊問卷 (086): 職業 optional, 得知管道 one of four, 其他 need
   try { assert.equal((await old.register('survey-old@example.invalid', { signupSource: 'onsite' })).body.success, true); } finally { console.warn = warn; }
   assert.equal(old.inserts.length, 1);
   assert.equal(old.inserts[0].length, 8);
+});
+
+test('註冊時間 (088): kept with the registration; a database without 088 still registers with the 086 answers', async () => {
+  const old = harness({ without088: true });
+  const warn = console.warn; console.warn = () => {};
+  try { assert.equal((await old.register('no-088@example.invalid', { occupation: '設計師', signupSource: 'social' })).body.success, true); } finally { console.warn = warn; }
+  assert.equal(old.inserts.length, 1);
+  assert.equal(old.inserts[0].length, 11);
+  assert.deepEqual(old.inserts[0].slice(8), ['設計師', 'social', null]);
 });

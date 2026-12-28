@@ -4,6 +4,11 @@
       <h1>會員管理</h1>
     </div>
   </header>
+  <div class="member-tabs" role="tablist" aria-label="會員管理">
+    <button type="button" role="tab" [attr.aria-selected]="view() === 'list'" [class.secondary]="view() !== 'list'" (click)="view.set('list')">會員列表</button>
+    <button type="button" role="tab" [attr.aria-selected]="view() === 'analysis'" [class.secondary]="view() !== 'analysis'" (click)="view.set('analysis')">會員分析</button>
+  </div>
+  @if (view() === 'list') {
   @if (message()) { <p class="admin-notice" role="status">{{ message() }}</p> }
   @if (needsReview()) {
     <div class="admin-notice" role="alert">
@@ -81,6 +86,9 @@
       </div>
     }
   </section>
+  } @else {
+  <app-admin-member-analysis />
+  }
 </section>
 <dialog #memberActionDialog class="member-action-dialog" aria-labelledby="member-action-title"
   aria-describedby="member-action-description" [attr.aria-busy]="saving()" (cancel)="cancelAction($event)">

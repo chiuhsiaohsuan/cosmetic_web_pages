@@ -5,7 +5,7 @@ import { Meta, Title } from '@angular/platform-browser';
 /** The public site (canonical and share links always point here, whatever host serves the page). */
 export const SITE_URL = 'https://chengyi-group.com.tw';
 /** Shared when a page has no picture of its own. */
-export const DEFAULT_SHARE_IMAGE = SITE_URL + '/logo.png';
+export const DEFAULT_SHARE_IMAGE = SITE_URL + '/logo.jpg';
 
 export interface PageMeta { title: string; description: string; path: string; image?: string; }
 

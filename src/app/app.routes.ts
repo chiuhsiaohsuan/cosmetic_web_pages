@@ -40,6 +40,9 @@ export const routes: Routes = [
       { path: 'liff/booking', data:{liff:true}, loadComponent: () => import('./commerce/member-booking-page').then(m=>m.MemberBookingPage) },
       // LINE member entrance (LIFF): one-tap sign-in for members who bound LINE.
       { path: 'liff/member', loadComponent: () => import('./liff/liff-member').then(m=>m.LiffMember) },
+      // 填寫問卷 (088): a member's own invitation link (no sign-in needed) and a survey's 公開連結.
+      { path: 'survey/i/:token', loadComponent: () => import('./surveys/survey-fill').then((m) => m.SurveyFill) },
+      { path: 'survey/:code', loadComponent: () => import('./surveys/survey-fill').then((m) => m.SurveyFill) },
       { path: 'blog', loadComponent: () => import('./blog/blog').then((m) => m.Blog) },
       { path: 'blog/:id', loadComponent: () => import('./article-detail/article-detail').then((m) => m.ArticleDetail) },
       // 訪客結帳: the link in a guest order e-mail signs the browser in as that guest buyer and opens the orders page.
@@ -59,6 +62,8 @@ export const routes: Routes = [
         { path: 'member/tier', canActivate: [memberGuard], loadComponent: () => import('./member/tier-page').then((m) => m.MemberTierPage) },
         { path: 'member/coupons', canActivate: [memberGuard], loadComponent: () => import('./member/coupons').then((m) => m.MemberCoupons) },
         { path: 'member/referral', canActivate: [memberGuard], loadComponent: () => import('./member/referral-page').then((m) => m.ReferralPage) },
+        // 問卷 (088): the surveys the member was invited to.
+        { path: 'member/surveys', canActivate: [memberGuard], loadComponent: () => import('./member/surveys-page').then((m) => m.MemberSurveys) },
         { path: 'member/favorites', canActivate: [memberGuard], loadComponent: () => import('./member/favorites-page').then((m) => m.FavoritesPage) },
         { path: 'points-mall/:productId/confirm', canMatch:[checkoutMatch], canActivate:[memberGuard], data:{checkoutMode:'catalog'}, loadComponent:()=>import('./points-mall/checkout-page').then(m=>m.PointsCheckoutPage) },
         { path: 'member/points/mall/orders/:orderId', canMatch:[checkoutMatch], canActivate:[memberGuard], loadComponent:()=>import('./points-mall/checkout-page').then(m=>m.PointsCheckoutPage) },
@@ -141,6 +146,9 @@ export const routes: Routes = [
       { path: 'articles', loadComponent: () => import('./admin/articles/articles').then((m) => m.AdminArticlesComponent) },
       { path: 'articles/add', loadComponent: () => import('./admin/articles/admin-article-add/admin-article-add').then((m) => m.AdminArticleAddComponent) },
       { path: 'articles/edit/:id', loadComponent: () => import('./admin/articles/admin-article-edit/admin-article-edit').then((m) => m.AdminArticleEditComponent) },
+      { path: 'service-followups', loadComponent: () => import('./admin/service-followups/service-followups-admin').then((m) => m.ServiceFollowupsAdmin) },
+      { path: 'surveys', loadComponent: () => import('./admin/surveys/admin-surveys').then((m) => m.AdminSurveys) },
+      { path: 'surveys/:id', loadComponent: () => import('./admin/surveys/admin-survey-editor').then((m) => m.AdminSurveyEditor) },
       { path: 'service-schedule', loadComponent: () => import('./commerce/service-schedule-page').then(m => m.ServiceSchedulePage) },
       { path: 'news', loadComponent: () => import('./admin/news/admin-news').then((m) => m.AdminNews) },
       { path: 'home-banners', loadComponent: () => import('./admin/home-banners/home-banners').then((m) => m.AdminHomeBanners) },

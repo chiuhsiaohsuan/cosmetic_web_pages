@@ -105,7 +105,7 @@ function createDaemon({ env, pool, log = (e) => console.log(JSON.stringify(e)), 
       if (Object.values(counts).some(Boolean)) report.maintenance = counts;
       // 會員等級 (084): changes made by the review, or why it failed (the rest of the run goes on).
       if (m.tiers) report.tiers = m.tiers;
-      if (m.tierError) report.tierError = m.tierError; if (m.memberNumbers) report.memberNumbers = m.memberNumbers; if (m.memberNoError) report.memberNoError = m.memberNoError;
+      if (m.tierError) report.tierError = m.tierError; if (m.memberNumbers) report.memberNumbers = m.memberNumbers; if (m.memberNoError) report.memberNoError = m.memberNoError; if (m.followups) report.followups = m.followups; if (m.followupError) report.followupError = m.followupError; if (m.surveys) report.surveys = m.surveys; if (m.surveyError) report.surveyError = m.surveyError;
       // 綠界金流 sweep (066): payments asked about, how many turned out paid, failed queries.
       if (m.ecpay) report.ecpay = { checked: m.ecpay.checked, paid: m.ecpay.paid, errors: m.ecpay.errors };
       if (m.ecpayError) report.ecpay = { error: m.ecpayError };

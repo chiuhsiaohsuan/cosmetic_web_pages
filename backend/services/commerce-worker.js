@@ -46,6 +46,10 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
    const tiers=await transaction(c=>require('./member-tiers').review(c,{now:at})).catch(e=>{result.tierError=e.code||'UNKNOWN';return null;});if(tiers&&(tiers.reviewed||tiers.upgraded||tiers.reminded))result.tiers=tiers;
    // 顯示用會員號 (085): members registered by a site older than 085 get their number.
    const numbered=await transaction(c=>require('./member-numbers').assignMissing(c,{now:at})).catch(e=>{result.memberNoError=e.code||'UNKNOWN';return 0;});if(numbered)result.memberNumbers=numbered;
+   // 療程後續關懷 (088): 包堂剩餘堂數提醒, 療程回訪提醒 and 體驗問卷 invitations.
+   const followups=await transaction(c=>require('./service-followups').run(c,{now:at})).catch(e=>{result.followupError=e.code||'UNKNOWN';return null;});if(followups&&(followups.packageReminders||followups.revisitReminders))result.followups=followups;
+   // 問卷 (088): invitations for the surveys sent automatically (after a treatment session / a completed order).
+   const surveys=await transaction(c=>require('./surveys').run(c,{now:at})).catch(e=>{result.surveyError=e.code||'UNKNOWN';return null;});if(surveys&&surveys.surveyInvites)result.surveys=surveys;
    // 登入紀錄 (075): kept 90 days.
    const purged=await transaction(c=>require('./login-events').purge(c)).catch(e=>{result.loginEventsError=e.code||'UNKNOWN';return 0;});if(purged)result.loginEventsPurged=purged;
    // 線上客服 (076): threads with no message for a year.
@@ -86,7 +90,8 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
    if(event.kind==='appointment_reminder')await require('./commerce-notifications').recordInApp(c,{userId:event.user_id,kind:event.kind,eventKey:event.event_key,appointmentId:event.appointment_id,details:typeof event.payload==='string'?JSON.parse(event.payload):event.payload});
    let to=null,message=null;
    // Kinds not listed in COMMERCE_LINE_KINDS stay in-app only (monthly LINE quota).
-   if(sender.mode==='line'&&!require('./commerce-line-kinds').pushesToLine(env,event.kind))return suppress('line_kind_off');
+   const payloadLine=()=>{try{const p=typeof event.payload==='string'?JSON.parse(event.payload):event.payload;return event.kind==='survey_invite'&&p?.line===true;}catch{return false;}};
+   if(sender.mode==='line'&&!require('./commerce-line-kinds').pushesToLine(env,event.kind)&&!payloadLine())return suppress('line_kind_off');
    if(sender.mode==='line'){
     const [[binding]]=await c.query('SELECT line_user_id,notifications_enabled,consent_at,blocked,friendship_confirmed_at FROM line_bindings WHERE user_id=?',[event.user_id]);
     if(!binding||!/^U[a-f0-9]{32}$/.test(binding.line_user_id||'')||!binding.notifications_enabled||!binding.consent_at||binding.blocked||!binding.friendship_confirmed_at)return suppress('line_not_consented_or_not_friend');to=binding.line_user_id;
@@ -112,7 +117,7 @@ function createLineSender({token,fetchImpl=globalThis.fetch,siteUrl,approved=fal
  if(!approved||typeof token!=='string'||!token||typeof fetchImpl!=='function')throw Error('Approved explicit LINE credentials required');
  const site=new URL(siteUrl);if(site.protocol!=='https:'||site.username||site.password||site.pathname!=='/'||site.search||site.hash)throw Error('Approved HTTPS site required');
  return {mode:'line',async send({to,event,payload,message=null}){
-  const path=event.kind?.startsWith('redemption_')?'/member/points/redemptions':event.kind?.startsWith('points_')?'/member/points':event.kind?.startsWith('booking_request_')||event.kind?.startsWith('appointment_')?'/member/booking':event.kind==='email_changed'?'/member/profile':'/orders';
+  const path=event.kind==='survey_invite'?'/member/surveys':event.kind==='package_sessions_left'||event.kind==='service_revisit'?'/member/booking':event.kind?.startsWith('redemption_')?'/member/points/redemptions':event.kind?.startsWith('points_')?'/member/points':event.kind?.startsWith('booking_request_')||event.kind?.startsWith('appointment_')?'/member/booking':event.kind==='email_changed'?'/member/profile':'/orders';
   // A full message ends with its own link label; otherwise the short sentence is followed by the page for its kind.
   const text=message?message.lines.join('\n')+'\n\n'+message.linkLabel+'：'+new URL(message.path,site).href:String(payload.text)+'\n'+new URL(path,site).href;
   const response=await fetchImpl('https://api.line.me/v2/bot/message/push',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','X-Line-Retry-Key':event.provider_key},body:JSON.stringify({to,messages:[{type:'text',text}]})});

@@ -96,7 +96,9 @@ async function list(c, env, f = { sql: '', args: [] }, limit = 100) {
     order_id: orderIdOf(payload),
     inAppDelivered: candidates[i].some(key => found.has(`${n.user_id}:${key}`)),
     lineEnabled: env.COMMERCE_LINE_SEND_APPROVED === 'true',
-    lineKind: require('./commerce-line-kinds').pushesToLine(env, n.kind),
+    // 問卷 (088): an invitation goes to LINE when its survey says so.
+    lineKind: require('./commerce-line-kinds').pushesToLine(env, n.kind) || (n.kind === 'survey_invite' && parsed(payload)?.line === true),
   }));
 }
+function parsed(p) { try { return typeof p === 'string' ? JSON.parse(p) : p; } catch { return null; } }
 module.exports = { list, page, filters, PAGE };

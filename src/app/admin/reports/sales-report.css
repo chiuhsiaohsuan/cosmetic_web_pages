@@ -60,3 +60,5 @@ th { color: var(--text-secondary); font-weight: 600; }
 .coupon-line { margin: 10px 0 0; font-size: 14px; }
 .split + .split { margin-top: 16px; }
 @media (max-width: 600px) { .bars li { grid-template-columns: 110px 1fr auto; } }
+/* 會員等級 / 得知管道: amounts stay on one line. */
+.groups td, .groups th[scope="row"] { white-space: nowrap; }

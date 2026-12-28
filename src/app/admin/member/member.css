@@ -351,3 +351,6 @@
 .tier-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #f1f3f1; color: #59655d; font-size: 12px; white-space: nowrap; }
 .tier-badge[data-tier='blue'] { background: #e8eef6; color: #2c4f7c; }
 .tier-badge[data-tier='red'] { background: #f8e8e6; color: #9e2f26; }
+
+/* 會員列表 / 會員分析 */
+.member-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
