@@ -126,7 +126,7 @@
             <thead><tr><th scope="col">填寫時間</th><th scope="col">會員</th>@if (r.byProduct.length) {<th scope="col">商品 / 療程</th>}@for (q of answerable(); track q.id) {<th scope="col">{{ q.title }}</th>}</tr></thead>
             <tbody>
               @for (row of p.items; track row.id) {
-                <tr><td class="when">{{ time(row.submittedAt) }}@if (row.via === 'link') {<small>公開連結</small>}</td><td>{{ row.member }}@if (row.rewarded) {<small>已送券</small>}</td>
+                <tr><td class="when">{{ time(row.submittedAt) }}@if (row.via === 'link') {<small>公開連結</small>}</td><td class="who">{{ row.member }}@if (row.rewarded) {<small>已送券</small>}</td>
                   @if (r.byProduct.length) {<td>{{ row.productName || '' }}@if (row.resourceName) {<small>{{ row.resourceName }}</small>}</td>}
                   @for (q of answerable(); track q.id) { <td class="ans">{{ answer(q, row.answers[q.id]) }}</td> }</tr>
               }

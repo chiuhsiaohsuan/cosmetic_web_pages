@@ -22,6 +22,7 @@
 .others .texts { margin-top: 8px; }
 .compare th[scope='row'] { text-align: left; font-weight: 600; }
 .responses td small { display: block; color: var(--text-secondary); font-size: 12px; }
-.responses td.when { white-space: nowrap; }
-.responses td.ans { min-width: 6em; max-width: 18em; white-space: pre-wrap; text-align: left; }
+.responses td.when, .responses td.who { white-space: nowrap; }
+.responses thead th { min-width: 6em; }
+.responses td.ans { min-width: 9em; max-width: 18em; white-space: pre-wrap; text-align: left; }
 .pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 12px; }
