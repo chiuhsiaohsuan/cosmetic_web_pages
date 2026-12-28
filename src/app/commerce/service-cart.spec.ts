@@ -41,4 +41,22 @@ describe('treatment cart (own checkout in the shopping cart)', () => {
     expect(result.failed[0]).toEqual(expect.objectContaining({ serviceId: '4', unknown: false, message: '此療程目前未開放' }));
     expect(store.items().map((i) => i.serviceId)).toEqual(['4']);
   });
+
+  it('包堂: choosing another plan of the same treatment replaces it, and the quote asks for that plan', async () => {
+    store.add(item('3'));
+    const plan = { ...item('3'), name: '療程 3（5 堂）', price: 8000, memberPrice: null, packageId: '7', sessions: 5 };
+    expect(store.hasPlan('3', null)).toBe(true);
+    store.add(plan);
+    expect(store.count()).toBe(1);
+    expect(store.hasPlan('3', '7')).toBe(true);
+    expect(store.hasPlan('3', null)).toBe(false);
+    expect(store.total()).toBe(8000);
+    const done = store.checkout({ name: '王小明', phone: '0912345678', email: 'a@example.test' });
+    const quote = http.expectOne((r) => r.url.endsWith('/commerce/services/3/quote'));
+    expect(quote.request.body).toEqual({ packageId: '7' });
+    quote.flush({ quoteToken: 'q3' });
+    await settle();
+    http.expectOne((r) => r.url.endsWith('/commerce/service-orders')).flush({ orderId: '902' });
+    expect((await done).created).toEqual([{ serviceId: '3', name: '療程 3（5 堂）', orderId: '902' }]);
+  });
 });

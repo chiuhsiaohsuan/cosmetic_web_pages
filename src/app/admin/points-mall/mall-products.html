@@ -32,6 +32,7 @@
           <label><span class="field-label">所需點數<span class="req" aria-hidden="true">*</span></span><input name="points" type="number" min="1" step="1" [(ngModel)]="form.pointsCost" required /></label>
           <label><span class="field-label">每筆最多兌換（件）<span class="req" aria-hidden="true">*</span></span><input name="limit" type="number" min="1" max="99" step="1" [(ngModel)]="form.perOrderLimit" required /></label>
           <label><span class="field-label">商城庫存（件）<span class="req" aria-hidden="true">*</span></span><input name="stock" type="number" min="0" step="1" [(ngModel)]="form.stock" required /></label>
+          <label><span class="field-label">可兌換的會員</span><select name="minTier" [(ngModel)]="form.minTier">@for (t of minTiers; track t) { <option [value]="t">{{ minTierLabel[t] }}</option> }</select></label>
           <label class="check"><input type="checkbox" name="active" [(ngModel)]="form.active" /> 建立後立即開放兌換</label>
           <label class="wide">商品介紹<textarea name="description" [(ngModel)]="form.description" maxlength="5000" rows="4"></textarea></label>
         </div>
@@ -61,6 +62,7 @@
               <span class="col-name">
                 @if (imageUrl(p)) { <img [src]="imageUrl(p)" alt="" loading="lazy" /> } @else { <span class="no-image"></span> }
                 <strong>{{ p.name }}</strong>
+                @if (p.minTier === 'blue' || p.minTier === 'red') { <span class="tier-limit" [attr.data-tier]="p.minTier">{{ p.minTier === 'blue' ? '藍鑽以上' : '紅鑽' }}限定</span> }
               </span>
               <span class="col-points"><strong>{{ p.pointsCost | number }}</strong> 點</span>
               <span class="col-limit">{{ p.perOrderLimit }} 件</span>
@@ -76,6 +78,7 @@
                 <div class="edit-grid">
                   <label><span class="field-label">所需點數<span class="req" aria-hidden="true">*</span></span><input name="ep" type="number" min="1" step="1" [(ngModel)]="edit.pointsCost" required /></label>
                   <label><span class="field-label">每筆最多（件）<span class="req" aria-hidden="true">*</span></span><input name="el" type="number" min="1" max="99" step="1" [(ngModel)]="edit.perOrderLimit" required /></label>
+                  <label><span class="field-label">可兌換的會員</span><select name="et" [(ngModel)]="edit.minTier">@for (t of minTiers; track t) { <option [value]="t">{{ minTierLabel[t] }}</option> }</select></label>
                   <label>庫存增減<input name="ed" type="number" step="1" [(ngModel)]="edit.delta" placeholder="進貨填正數，扣除填負數" /></label>
                   <label>調整原因（選填）<input name="er" [(ngModel)]="edit.reason" maxlength="200" /></label>
                 </div>

@@ -18,13 +18,31 @@
           @if(service.description){<p class="sf-lead">{{service.description}}</p>}
           <app-product-facts [layout]="service.contentLayout" />
           <div class="sf-price" aria-live="polite">
-            <p class="sf-price-now">NT$ {{(service.member_price || service.price) | number:'1.0-0'}}</p>
+            @if(chosenPlan(service); as plan){
+              <p class="sf-price-now">NT$ {{planPrice(plan) | number:'1.0-0'}}<small>共 {{plan.sessions}} 堂・每堂 NT$ {{planAverage(plan) | number:'1.0-0'}}</small></p>
+              @if(planSaving(service, plan)){<p class="sf-plan-save">比單堂購買省 NT$ {{planSaving(service, plan) | number:'1.0-0'}}</p>}
+            } @else {
+              <p class="sf-price-now">NT$ {{unitPrice(service) | number:'1.0-0'}}</p>
+            }
           </div>
           <div class="sf-panel">
+            @if(plansOf(service).length){
+              <div class="sf-opt-row">
+                <span class="sf-label" id="plan-label">堂數</span>
+                <div class="sf-options" role="group" aria-labelledby="plan-label">
+                  <button type="button" [class.selected]="!chosenPlan(service)" [attr.aria-pressed]="!chosenPlan(service)" (click)="choosePlan('')"><span>單堂</span></button>
+                  @for(plan of plansOf(service); track plan.id){
+                    <button type="button" [class.selected]="chosenPlan(service)?.id === plan.id" [attr.aria-pressed]="chosenPlan(service)?.id === plan.id" (click)="choosePlan(plan.id)"><span>{{plan.sessions}} 堂</span></button>
+                  }
+                </div>
+              </div>
+              @if(chosenPlan(service)){<p class="sf-hint-text sf-plan-note">包堂一次付清，付款核對後每次預約一堂，不限使用期限。</p>}
+            }
             @if(user()?.role==='member'){
               <div class="sf-buy">
-                <button type="button" class="sf-btn outline" (click)="addService(service)" [disabled]="serviceCart.has(service.id)">
-                  @if(serviceCart.has(service.id)){已在購物車}
+                <button type="button" class="sf-btn outline" (click)="addService(service)" [disabled]="inCart(service)">
+                  @if(inCart(service)){已在購物車}
+                  @else if(serviceCart.has(service.id)){改選此方案}
                   @else{加入購物車}
                 </button>
                 <button type="button" class="sf-btn solid" (click)="buyNow(service)">立即購買</button>
@@ -34,7 +52,7 @@
                     <circle cx="9.5" cy="19.5" r="1.3" />
                     <circle cx="17" cy="19.5" r="1.3" />
                   </svg>
-                  @if(serviceCart.count()){<span class="sf-cart-count">{{serviceCart.count()}}</span>}
+                  @if(cartCount()){<span class="sf-cart-count">{{cartCount() > 99 ? '99+' : cartCount()}}</span>}
                 </a>
               </div>
               @if(serviceAdded()){
@@ -143,7 +161,7 @@
               <span class="care-card-body sf-card-body">
                 <strong class="care-card-name sf-card-name">{{ s.name }}</strong>
                 @if(s.description){<span class="care-card-desc sf-card-meta">{{ s.description }}</span>}
-                <span class="care-card-price sf-card-price"><b>NT$ {{ (s.member_price || s.price) | number:'1.0-0' }}</b></span>
+                <span class="care-card-price sf-card-price"><b>NT$ {{ (s.member_price || s.price) | number:'1.0-0' }}</b>@if(plansOf(s).length){<small>另有包堂方案</small>}</span>
               </span>
             </a>}
         } @empty { @if(!busy() && !error()) { <p>目前沒有開放的療程。</p> } }
@@ -190,7 +208,7 @@
                 <div><h2>訂單 {{ o | orderNo }}</h2><p class="date">{{o.created_at | date:'yyyy/MM/dd HH:mm':'+0800'}}</p></div>
                 <span class="badge">{{o.order_status}}</span>
               </header>
-              <div class="order-body"><p class="product-summary">{{o.kind==='service'?'療程訂單':'商品訂單'}} · 商品內容請查看訂單明細</p>
+              <div class="order-body"><p class="product-summary">{{o.kind==='service'?'療程訂單':'商品訂單'}}@if(o.sessions?.total>1){（包堂 {{o.sessions.used}} / {{o.sessions.total}} 堂已完成）} · 商品內容請查看訂單明細</p>
                 <div class="summary-grid">
                   <div><span>付款方式</span><strong>{{payLabel(o)}}</strong></div>
                   <div><span>付款狀態</span><strong>{{o.payment_status}}</strong></div>
@@ -252,6 +270,16 @@
                 <span>單價 NT$ {{ i.price | money }}</span>
               </li> }
             </ul>
+            @if (d.sessions?.total > 1) {
+              <h3 class="detail-title">包堂使用紀錄</h3>
+              <p class="plan-progress">共 {{ d.sessions.total }} 堂，已完成 {{ d.sessions.used }} 堂，尚餘 {{ d.sessions.total - d.sessions.used }} 堂。</p>
+              @if (d.sessions.log?.length) { <ul class="detail-list">
+                @for (s of d.sessions.log; track s.sessionNo) { <li>
+                  <span>第 {{ s.sessionNo }} 堂</span>
+                  <span>{{ s.startsAt | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>
+                </li> }
+              </ul> }
+            }
             @if (!admin() && d.order.kind === 'physical' && d.order.payment_method !== 'points') { <app-buy-again [items]="d.items" /> }
             @if (d.payments?.length) {
               <h3 class="detail-title">付款紀錄</h3>

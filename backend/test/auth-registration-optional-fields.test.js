@@ -5,10 +5,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createAuthRouter } = require('../routes/auth');
 
-function harness() {
+function harness({ without083 = false } = {}) {
   const inserts = [];
   let code;
   const database = { query(sql, args, cb) {
+    if (without083 && sql.includes('terms_accepted_at')) return cb(Object.assign(Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' }));
     if (sql.startsWith('INSERT')) { inserts.push(args); return cb(null, { insertId: inserts.length }); }
     cb(null, []);
   } };
@@ -35,7 +36,7 @@ function harness() {
   const register = async (email, extra) => {
     assert.equal((await invoke('/send-verification-code', { email })).body.success, true);
     assert.equal((await invoke('/verify-email', { email, code })).body.success, true);
-    return invoke('/register', { email, password: 'synthetic-registration-password', name: 'admin', ...extra });
+    return invoke('/register', { email, password: 'synthetic-registration-password', name: 'admin', acceptTerms: true, ...extra });
   };
   return { inserts, register };
 }
@@ -75,4 +76,27 @@ test('a blank name is refused before any INSERT; the name is stored trimmed', as
   const trimmed = harness();
   assert.equal((await trimmed.register('trim-name@example.invalid', { name: '  王小明 ' })).body.success, true);
   assert.equal(trimmed.inserts[0][0], '王小明');
+});
+
+test('registration without ticking 會員權益與條款 and 隱私權政策 is refused before any INSERT (083)', async () => {
+  const h = harness();
+  for (const acceptTerms of [undefined, false, 'true']) {
+    const res = await h.register('no-consent@example.invalid', { acceptTerms });
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.body.field, 'acceptTerms');
+  }
+  assert.equal(h.inserts.length, 0);
+});
+
+test('the consent time and terms version are stored; a database without 083 still registers', async () => {
+  const h = harness();
+  assert.equal((await h.register('consent@example.invalid', {})).body.success, true);
+  assert.equal(h.inserts[0].length, 8);
+  assert.match(h.inserts[0][6], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  assert.equal(h.inserts[0][7], '2026-12-27');
+  const old = harness({ without083: true });
+  const warn = console.warn; console.warn = () => {};
+  try { assert.equal((await old.register('consent-old@example.invalid', {})).body.success, true); } finally { console.warn = warn; }
+  assert.equal(old.inserts.length, 1);
+  assert.equal(old.inserts[0].length, 6);
 });

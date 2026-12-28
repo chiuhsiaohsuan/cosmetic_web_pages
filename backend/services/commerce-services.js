@@ -4,7 +4,9 @@ const Catalog=require('./sku-public-catalog');
 const json=v=>typeof v==='string'?JSON.parse(v):v;
 async function catalog(c,{admin=false}={}){
  const [rows]=await c.query("SELECT p.id,p.name,p.product_code,p.price,p.member_price,p.status,CAST(p.family_id AS CHAR) AS family_id,CAST(p.sku_version AS CHAR) AS sku_version,CAST(f.version AS CHAR) AS family_version,f.description,f.content_layout,CAST(f.main_asset_id AS CHAR) AS main_asset_id FROM products p JOIN product_families f ON f.id=p.family_id JOIN product_categories cat ON cat.id=f.category_id JOIN product_category_groups g ON g.id=cat.group_id AND g.division_id=cat.division_id JOIN business_divisions d ON d.id=cat.division_id WHERE f.product_kind='service'"+(admin?'':" AND f.status='active' AND p.status='active' AND cat.is_active=1 AND g.is_active=1 AND d.is_active=1 AND d.show_in_nav=1")+' ORDER BY p.id LIMIT 100');
- return rows.map(r=>({...r,id:String(r.id),price:P.integerMoney(r.price),member_price:r.member_price==null?null:P.integerMoney(r.member_price),sku_version:String(r.sku_version)}));
+ // 包堂方案 (080): the storefront sees the active plans, 後台 every plan.
+ const plans=await require('./service-packages').plansFor(c,rows.map(r=>String(r.id)),{admin});
+ return rows.map(r=>({...r,id:String(r.id),price:P.integerMoney(r.price),member_price:r.member_price==null?null:P.integerMoney(r.member_price),sku_version:String(r.sku_version),packages:plans.get(String(r.id))||[]}));
 }
 /** Storefront treatments: catalog rows plus page content (tabs) and public image URLs. */
 async function publicCatalog(c){
@@ -43,24 +45,29 @@ async function updatePrice(c,actor,id,body){
  await c.query('UPDATE products SET price=?,member_price=?,sku_version=sku_version+1,sku_updated_at=UTC_TIMESTAMP(3) WHERE id=?',[price,memberPrice,p.id]);
  return {productId:String(p.id),price,memberPrice,version:String(BigInt(p.sku_version)+1n)};
 }
-async function quote(c,actor,productId,{tokens,discountBps=0}={}){
+/** packageId: a 包堂方案 of this treatment (null or absent = 單堂). */
+async function quote(c,actor,productId,{tokens,discountBps=0,packageId=null}={}){
  await require('./sku-cart').actor(c,actor.id,'share');const rows=await catalog(c),p=rows.find(x=>x.id===String(productId));if(!p)P.fail('SERVICE_NOT_AVAILABLE','療程尚未開放',409);
- const pricing=P.pricing([p.member_price||p.price],'0.00',discountBps),envelope={serviceQuote:true,releaseVersion:P.VERSION,ownerId:String(actor.id),authVersion:actor.auth_version||0,productId:p.id,skuVersion:p.sku_version,pricing,snapshot:{familyId:p.family_id,familyVersion:p.family_version,code:p.product_code,regularPrice:p.price,memberPrice:p.member_price||p.price}};
- return {productId:p.id,name:p.name,pricing,quoteToken:tokens.issue(envelope,300),expiresInSeconds:300};
+ let plan=null;if(packageId!=null&&packageId!==''){plan=p.packages.find(x=>x.id===String(packageId))||null;if(!plan)P.fail('SERVICE_PACKAGE_NOT_AVAILABLE','這個包堂方案已停止販售，請重新選擇',409);}
+ const regular=plan?plan.price:p.price,member=plan?(plan.member_price||plan.price):(p.member_price||p.price),name=plan?p.name+'（'+plan.sessions+' 堂）':p.name;
+ const pricing=P.pricing([member],'0.00',discountBps),envelope={serviceQuote:true,releaseVersion:P.VERSION,ownerId:String(actor.id),authVersion:actor.auth_version||0,productId:p.id,skuVersion:p.sku_version,pricing,snapshot:{familyId:p.family_id,familyVersion:p.family_version,code:p.product_code,regularPrice:regular,memberPrice:member,...(plan?{packageId:plan.id,sessions:plan.sessions}:{})}};
+ return {productId:p.id,name,sessions:plan?plan.sessions:1,packageId:plan?plan.id:null,pricing,quoteToken:tokens.issue(envelope,300),expiresInSeconds:300};
 }
 async function createOrder(c,actor,body,key,{tokens,discountBps=0,now=new Date()}={}){
  return S.idempotent(c,actor,'service-order',key,body,async()=>{
   const signed=tokens.read(body.quoteToken);if(signed.serviceQuote!==true||signed.releaseVersion!==P.VERSION||signed.ownerId!==String(actor.id)||signed.authVersion!==(actor.auth_version||0))P.fail('SERVICE_QUOTE_INVALID','療程報價已失效',409);
   const [[locked]]=await c.query('SELECT id FROM products WHERE id=? FOR UPDATE',[signed.productId]);if(!locked)P.fail('SERVICE_NOT_AVAILABLE','找不到療程',404);
-  const current=await quote(c,actor,signed.productId,{tokens,discountBps});const fresh=tokens.read(current.quoteToken);
+  const current=await quote(c,actor,signed.productId,{tokens,discountBps,packageId:signed.snapshot?.packageId??null});const fresh=tokens.read(current.quoteToken);
   if(fresh.skuVersion!==signed.skuVersion||V.digest(fresh.pricing)!==V.digest(signed.pricing)||V.digest(fresh.snapshot)!==V.digest(signed.snapshot))P.fail('SERVICE_QUOTE_CHANGED','價格或療程資料已變更，請重新報價',409);
   const email=require('./email-policy').normalizeEmail(body.email),name=V.text(body.name,50),phone=V.text(body.phone,20);if(!email||!/^09\d{8}$/.test(phone))P.fail('SERVICE_CONTACT_INVALID','聯絡資料不正確');
   const [o]=await c.query("INSERT INTO orders(user_id,receiver_name,receiver_phone,receiver_email,receiver_address,total_amount,payment_method,order_status,payment_status) VALUES(?,?,?,?,'',?,'bank_transfer','待付款','未付款')",[actor.id,name,phone,email,current.pricing.total]);
   const snapshot={schemaVersion:1,productKind:'service',fulfillmentKind:'line_booking',name:current.name,skuId:signed.productId,...fresh.snapshot,unitPrice:fresh.snapshot.memberPrice};
-  // A service order is one treatment, without physical stock or freight.
+  // A service order is one treatment (one session, or one 包堂方案), without physical stock or freight.
   const [item]=await c.query("INSERT INTO order_items(order_id,product_id,quantity,price,snapshot_version,family_id_snapshot,product_name_snapshot,sku_code_snapshot,sku_label_snapshot,family_version_snapshot,sku_version_snapshot,regular_price_snapshot,member_price_snapshot,price_basis,product_snapshot) VALUES(?,?,1,?,1,?,?,?,?,?,?,?,?, 'member',?)",[o.insertId,signed.productId,snapshot.unitPrice,snapshot.familyId,current.name,snapshot.code,'療程',snapshot.familyVersion,signed.skuVersion,snapshot.regularPrice,snapshot.memberPrice,JSON.stringify(snapshot)]);
   const terms=await Orders.record(c,{orderId:o.insertId,kind:'service',pricing:current.pricing,now});
-  await c.query('INSERT INTO service_entitlements(order_id,order_item_id,product_id,user_id) VALUES(?,?,?,?)',[o.insertId,item.insertId,signed.productId,actor.id]);
+  // 包堂 (080): one order for all its sessions. A 單堂 order keeps the pre-080 insert, so it works either way.
+  if(fresh.snapshot.sessions>1)await c.query('INSERT INTO service_entitlements(order_id,order_item_id,product_id,user_id,sessions_total,package_id) VALUES(?,?,?,?,?,?)',[o.insertId,item.insertId,signed.productId,actor.id,fresh.snapshot.sessions,fresh.snapshot.packageId]);
+  else await c.query('INSERT INTO service_entitlements(order_id,order_item_id,product_id,user_id) VALUES(?,?,?,?)',[o.insertId,item.insertId,signed.productId,actor.id]);
   await N.enqueue(c,{userId:actor.id,kind:'order_created',details:{orderId:String(o.insertId)},eventKey:'order:'+o.insertId+':created'});
   return {orderId:String(o.insertId),total:current.pricing.total,orderStatus:'待付款',paymentStatus:'未付款',...terms};
  });

@@ -130,3 +130,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .mall-grid .card .image img, .mall-grid .card .image::after, .mall-grid .card .card-cta { transition: none; }
   .mall-grid .card:hover .image img { transform: none; }
 }
+
+/* 限定兌換 (084) */
+.tier-limit { display: inline-block; align-self: flex-start; margin: 4px 0 0; padding: 2px 10px; border-radius: 999px; background: #e8eef6; color: #2c4f7c; font-size: 12px; }
+.tier-limit[data-tier='red'] { background: #f8e8e6; color: #9e2f26; }
+.tier-limit a { color: inherit; }

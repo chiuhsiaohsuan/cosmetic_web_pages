@@ -8,7 +8,9 @@ import { CartService } from '../services/cart';
 import { environment } from '../../enviroments/enviroment';
 import { PublicFamily, PublicSku } from './catalog-api';
 import { viewerPrice } from '../shared/promotion-price';
-import { AppliedCoupon, CouponChoice } from '../services/coupons';
+import { AppliedCoupon, CouponChoice, CouponOption } from '../services/coupons';
+import { ServiceCartStore } from '../commerce/service-cart';
+import { MallCartStore } from '../points-mall/mall-cart';
 const GUEST_CART_KEY = 'cosmetic.sku-guest-cart.v1';
 function readGuestCart(): SkuCartLine[] {
   try {
@@ -60,15 +62,21 @@ export interface SkuQuote {
   /** 優惠券 the quote applied (063), or why the chosen one could not be used (the quote is then without it). */
   coupon?: AppliedCoupon;
   couponRejected?: { message: string };
+  /** 可使用的優惠券 (members): each coupon checked against this order. */
+  couponOptions?: CouponOption[];
   /** 優惠組合 (組合價 / 搭配優惠) applied to this order, and each line's share (same order as lines). */
   combos?: { promotionId: string; name: string; kind: 'bundle' | 'mix_match' | 'addon'; sets: number; discount: string }[];
   /** 滿額贈 (075): the gift packed with this order. */
   gift?: { promotionId: string; name: string; giftName: string; quantity: number; minAmount: string };
   comboLines?: string[];
   /** 滿額優惠 applied to this order (行銷活動). */
-  threshold?: { promotionId: string; name: string; membersOnly: boolean; minAmount: string; discount: string; freeShipping: boolean; waivedShippingFee: string };
+  threshold?: { promotionId: string; name: string; membersOnly: boolean; tier?: 'blue' | 'red' | null; minAmount: string; discount: string; freeShipping: boolean; waivedShippingFee: string };
+  /** 等級免運 (084): the buyer's 藍鑽 / 紅鑽 free-shipping amount was reached. */
+  tierShipping?: { tier: 'blue' | 'red'; name: string; minAmount: string; waivedShippingFee: string };
   /** 點數贈點 preview (members): points this order would earn with the bonus. Display only. */
   bonus?: { promotionId: string; name: string; estimatedPoints: number };
+  /** Members: points the whole order would earn (goods paid, shipping not counted; bonus included). Display only. */
+  points?: { estimated: number };
   lines: SkuCartLine[];
   regularSubtotal: string;
   subtotal: string;
@@ -186,9 +194,12 @@ export interface CartPreview {
   regularSubtotal: string;
   promotionDiscount: string;
   threshold?: { name: string; discount: string; freeShipping: boolean };
+  /** 等級免運 (084), at the lowest listed shipping fee. */
+  tierShipping?: { name: string; minAmount: string };
   gift?: { giftName: string; quantity: number };
   coupon?: { name: string; code: string | null; discountType: string; discount: string; freeShipping: boolean };
   couponRejected?: { message: string };
+  couponOptions?: CouponOption[];
   subtotal: string;
   blocked: boolean;
 }
@@ -241,6 +252,10 @@ export class SkuCartStore {
   readonly count = computed(() =>
     !this.capabilityReady() ? 0 : this.enabled() ? this.lines().reduce((n, l) => n + l.quantity, 0) : this.legacy.totalQuantity(),
   );
+  private services = inject(ServiceCartStore);
+  private mall = inject(MallCartStore);
+  /** The cart icon number: goods plus the treatments and points items the cart (and mini cart) also lists. */
+  readonly badgeCount = computed(() => this.count() + this.services.count() + this.mall.count());
   constructor() {
     effect(() => { const c = this.coupon(); untracked(() => { if (this.owner) saveCoupon(this.owner, c); }); });
     this.auth.loginStatus$.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
@@ -248,6 +263,7 @@ export class SkuCartStore {
       if (next === this.owner) return;
       if (this.owner !== null) this.guests = [];
       this.owner = next;
+      queueMicrotask(() => { this.services.sync(); this.mall.sync(); });
       this.epoch++;
       this.identityEpoch.set(this.epoch);
       this.orderPending.set(false);
@@ -269,6 +285,8 @@ export class SkuCartStore {
     });
   }
   init() {
+    this.services.sync();
+    this.mall.sync();
     this.http
       .get<{ cartEnabled: boolean; checkoutAllowed: false; deliveryMode?: string }>(this.base + '/cart/capabilities')
       .pipe(

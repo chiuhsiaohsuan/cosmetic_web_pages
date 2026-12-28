@@ -19,6 +19,7 @@ const Stock = require('./points-mall-stock-hold');
 const Money = require('./money');
 const { dispatchVersion } = require('./dispatch-version');
 const Logistics = require('./ecpay-logistics');
+const Tiers = require('./member-tiers');
 
 function fail(code, status = 409) { throw Object.assign(Error(code), { code, status }); }
 const json = x => typeof x === 'string' ? JSON.parse(x) : x;
@@ -219,6 +220,7 @@ WHERE order_id=? AND user_id=? AND debit_txn_id IS NULL AND payment_state=?`,
         const at = now(), lines = [];
         let total = 0;
         const reader = U.read.repository(c, [input.deliveryCode]);
+        let tier = null; // looked up only when an offer is tier-limited (084)
         for (const i of input.items) {
           const o = await reader.offer(i.skuId);
           if (!o || !o.active || o.kind !== 'fixed_physical' || o.policyVersion !== Shipping.VERSION ||
@@ -229,6 +231,7 @@ WHERE order_id=? AND user_id=? AND debit_txn_id IS NULL AND payment_state=?`,
           if (o.stock < i.quantity) fail('OUT_OF_STOCK');
           if (o.perOrderLimit < i.quantity) fail('REDEMPTION_LIMIT');
           if ((o.startsAt && o.startsAt > at) || (o.endsAt && o.endsAt <= at)) fail('REDEMPTION_PERIOD_CLOSED');
+          if (o.minTier && o.minTier !== 'white' && !Tiers.reaches(tier ??= await Tiers.viewerTier(c, actor.ownerId), o.minTier)) fail('POINTS_TIER_REQUIRED');
           if (o.memberLimitScope !== 'sku_lifetime' || !['unlimited', 'units', 'requests'].includes(o.memberLimitUnit))
             fail('MEMBER_LIMIT_POLICY_UNDECIDED');
           if (o.memberLimitUnit !== 'unlimited') {
@@ -589,9 +592,11 @@ ${date('p', 'mall_review_due_at', 'reviewDueAt')} FROM payments p WHERE p.id=? A
       const destination = Fulfillment.destinationFor(method, body.destination);
       ecpayCheck(method, destination);
       const reader = U.read.repository(c, [body.deliveryCode]), items = []; let totalPoints = 0;
+      let tier = null;
       for (const i of input) {
         const o = await reader.offer(i.skuId);
         if (!o?.active || o.kind !== 'fixed_physical') fail('POINTS_OFFER_UNAVAILABLE');
+        if (o.minTier && o.minTier !== 'white' && !Tiers.reaches(tier ??= await Tiers.viewerTier(c, actor.ownerId), o.minTier)) fail('POINTS_TIER_REQUIRED');
         if (o.stock < i.quantity) fail('OUT_OF_STOCK');
         if (o.perOrderLimit < i.quantity) fail('REDEMPTION_LIMIT');
         items.push({ ...i, pointsEach: o.pointsEach, offerVersion: o.offerVersion, skuVersion: o.skuVersion, familyVersion: o.familyVersion });
@@ -685,7 +690,7 @@ AND (? IS NULL OR o.id<?) AND ${condition} ORDER BY o.id DESC LIMIT 21`,
       for(const {id} of ids.slice(0,20)) {
         try {
           const o = await reader.offer(id), p = await U.metadata.metadata(c,id);
-          if(o?.active) data.push({skuId:id,name:p.name,label:p.variant_label,pointsEach:o.pointsEach,stock:o.stock,perOrderLimit:o.perOrderLimit});
+          if(o?.active) data.push({skuId:id,name:p.name,label:p.variant_label,pointsEach:o.pointsEach,stock:o.stock,perOrderLimit:o.perOrderLimit,minTier:o.minTier});
         } catch(e) { if(e.status!==404) throw e; }
       }
       return {data,nextBefore:ids.length>20?ids[19].id:null};
@@ -701,7 +706,7 @@ AND (? IS NULL OR o.id<?) AND ${condition} ORDER BY o.id DESC LIMIT 21`,
     return { skuId: String(id), familyId: String(p.family_id), name: p.name, label: p.variant_label,
       description: f?.description ?? '', contentLayout: layout?.version === 2 ? layout : null, imageId: p.asset_id ? String(p.asset_id) : null,
       pointsEach: o.pointsEach, stock: o.stock, perOrderLimit: o.perOrderLimit,
-      startsAt: o.startsAt ?? null, endsAt: o.endsAt ?? null };
+      startsAt: o.startsAt ?? null, endsAt: o.endsAt ?? null, minTier: o.minTier ?? 'white' };
   }
   async function publicCatalog(before = null) {
     if (before !== null) V.id(before, 'sku');

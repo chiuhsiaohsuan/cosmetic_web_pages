@@ -49,7 +49,9 @@ function repository(c, deliveryCodes) {
         memberLimitUnit: o.member_limit_unit, memberLimitScope: o.member_limit_scope,
         memberLimit: o.per_member_limit === null ? null : integer(o.per_member_limit),
         offerVersion: SV.version(o.offerVersion), familyVersion: SV.version(p.family_version),
-        skuVersion: SV.version(p.sku_version), specDigest: SV.digest(json(p.options_json)) };
+        skuVersion: SV.version(p.sku_version), specDigest: SV.digest(json(p.options_json)),
+        // 084 限定兌換: lowest member tier allowed to redeem (white = every member). Before 084 the column is absent.
+        minTier: ['blue', 'red'].includes(o.min_tier) ? o.min_tier : 'white' };
     },
     async usage(ownerId, skuId) {
       SV.id(ownerId, 'actor'); SV.id(skuId, 'sku');

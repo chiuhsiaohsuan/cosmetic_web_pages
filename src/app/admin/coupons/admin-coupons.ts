@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { fadingNotice } from '../admin-notice';
 import { PromotionsAdminApi, isoToTaipeiInput, taipeiText } from '../../services/promotions-admin';
 import {
-  AUTO_LABEL, AdminCoupon, AutoIssue, CouponInput, CouponKind, CouponUsage, CouponsApi, DiscountType, IssueResult, couponTerms,
+  AUDIENCE_LABEL, AUTO_LABEL, AdminCoupon, AutoIssue, CouponAudience, CouponInput, CouponKind, CouponUsage, CouponsApi, DiscountType, IssueResult, couponTerms,
 } from '../../services/coupons';
 
 import { OrderNoPipe } from '../../shared/order-no';
@@ -17,11 +17,12 @@ const OLD_DAYS = 30;
 const LIST_PAGE = 50;
 const STATUS_LABEL: Record<Status, string> = { active: '進行中', scheduled: '未開始', ended: '已結束', disabled: '已停用' };
 interface Draft {
-  id: string | null; version: string | null; kind: CouponKind; name: string; campaignTag: string; code: string; audience: 'all' | 'members'; autoIssue: AutoIssue;
+  id: string | null; version: string | null; kind: CouponKind; name: string; campaignTag: string; code: string; audience: CouponAudience; autoIssue: AutoIssue;
   discountType: DiscountType; amountOff: number | null; zhe: number | null; maxDiscount: number | null; minAmount: number | null;
   validDays: number | null; totalLimit: number | null; perBuyerLimit: number | null; starts: string; ends: string; enabled: boolean;
 }
 const DAY = 86400e3;
+const AUDIENCE_TIER = { white: '會員', blue: '藍鑽以上會員', red: '紅鑽會員' } as const;
 const day = (offset: number) => isoToTaipeiInput(new Date(Date.now() + offset * DAY).toISOString()).slice(0, 10);
 function blank(kind: CouponKind): Draft {
   return {
@@ -56,7 +57,9 @@ export class AdminCoupons {
   readonly filter = signal<'all' | Status>('all');
   readonly statusLabel = STATUS_LABEL;
   readonly autoLabel = AUTO_LABEL;
-  readonly autoKinds: AutoIssue[] = ['none', 'birthday', 'first_order', 'referral_welcome', 'referral_reward'];
+  readonly autoKinds: AutoIssue[] = ['none', 'birthday', 'first_order', 'referral_welcome', 'referral_reward', 'tier_blue', 'tier_red'];
+  readonly audiences: CouponAudience[] = ['all', 'members', 'blue', 'red'];
+  readonly audienceLabel = AUDIENCE_LABEL;
   readonly terms = couponTerms;
   readonly when = taipeiText;
   readonly filters: { id: 'all' | Status; label: string }[] = [
@@ -116,8 +119,8 @@ export class AdminCoupons {
   }
   /** 「限會員・每人 1 次・共 500 次」 or 「生日券・發放後 30 天內有效」. */
   rules(c: AdminCoupon) {
-    if (c.kind === 'code') return [c.audience === 'members' ? '限會員' : '所有人（含訪客）', c.perBuyerLimit ? `每人限用 ${c.perBuyerLimit} 次` : '', c.totalLimit ? `共 ${c.totalLimit.toLocaleString('en-US')} 次` : ''].filter(Boolean).join('・');
-    return `${{ none: '手動發放', birthday: '生日券', first_order: '首購券', referral_welcome: '推薦好友・新會員券', referral_reward: '推薦好友・推薦人券' }[c.autoIssue]}・發放後 ${c.validDays} 天內有效`;
+    if (c.kind === 'code') return [AUDIENCE_LABEL[c.audience] ?? '所有人（含訪客）', c.perBuyerLimit ? `每人限用 ${c.perBuyerLimit} 次` : '', c.totalLimit ? `共 ${c.totalLimit.toLocaleString('en-US')} 次` : ''].filter(Boolean).join('・');
+    return `${{ none: '手動發放', birthday: '生日券', first_order: '首購券', referral_welcome: '推薦好友・新會員券', referral_reward: '推薦好友・推薦人券', tier_blue: '藍鑽升級禮', tier_red: '紅鑽升級禮' }[c.autoIssue]}・發放後 ${c.validDays} 天內有效`;
   }
 
   // ---------- editor ----------
@@ -197,19 +200,24 @@ export class AdminCoupons {
   // ---------- 發放 (member coupons) ----------
   readonly issuing = signal<AdminCoupon | null>(null);
   emails = '';
+  /** 發放對象: Email 名單, or every member of a 會員等級 and up (084). */
+  issueTo: 'emails' | 'white' | 'blue' | 'red' = 'emails';
   private issueBatch = '';
   readonly issueResult = signal<IssueResult | null>(null);
   private readonly issueDialog = viewChild<ElementRef<HTMLDialogElement>>('issueDialog');
   private readonly openIssue = effect(() => { const d = this.issueDialog()?.nativeElement; if (d && !d.open) d.showModal(); });
-  startIssue(c: AdminCoupon) { this.issuing.set(c); this.emails = ''; this.issueBatch = batch(); this.issueResult.set(null); this.formError.set(''); }
+  startIssue(c: AdminCoupon) { this.issuing.set(c); this.emails = ''; this.issueTo = 'emails'; this.issueBatch = batch(); this.issueResult.set(null); this.formError.set(''); }
   closeIssue() { this.issueDialog()?.nativeElement.close(); this.issuing.set(null); }
   async issue() {
     const c = this.issuing();
-    if (!c || !this.emails.trim()) { this.formError.set('請輸入會員 Email'); return; }
+    if (!c) return;
+    const tier = this.issueTo === 'emails' ? null : this.issueTo;
+    if (!tier && !this.emails.trim()) { this.formError.set('請輸入會員 Email'); return; }
+    if (tier && !(await dialogs.confirm(`確定發給所有${AUDIENCE_TIER[tier]}？每位會員一張，並收到站內通知。`))) return;
     this.saving.set(true);
     this.formError.set('');
     try {
-      const r = await firstValueFrom(this.api.issue(c.id, this.emails, this.issueBatch));
+      const r = await firstValueFrom(tier ? this.api.issueToTier(c.id, tier, this.issueBatch) : this.api.issue(c.id, this.emails, this.issueBatch));
       this.issueResult.set(r);
       this.issueBatch = batch();
       this.load();

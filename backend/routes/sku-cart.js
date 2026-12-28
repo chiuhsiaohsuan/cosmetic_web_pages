@@ -131,6 +131,7 @@ function createSkuCartRouter({
         codec: Q.codec(quoteKey),
         policy,
         authVersion: req.user.auth_version ?? 0,
+        withOptions: true,
       }),
     ),
   );

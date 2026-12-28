@@ -38,6 +38,10 @@ function fixture({kind='service',orderItems=[],shippingPaid=0}={}){
   if(sql.startsWith('INSERT INTO commerce_notifications')){state.notices.push(a);return [{affectedRows:1}];}
   if(sql.startsWith('INSERT INTO member_notifications'))return [{affectedRows:1}];
   if(sql.startsWith('INSERT INTO commerce_refund_accounts')){(state.accounts||=[]).push(a);return [{affectedRows:1}];}
+  if(sql.startsWith("UPDATE orders SET order_status='已完成'")){state.order.order_status='已完成';return [{affectedRows:1}];}
+  if(sql.startsWith('UPDATE commerce_order_terms SET completed_at=')){state.terms.completed_at=a[0];return [{affectedRows:1}];}
+  if(sql.startsWith('SELECT role FROM users'))return [[{role:'guest'}]];
+  if(sql.includes('sessions_total,sessions_used FROM service_entitlements'))return [state.plan?[{order_id:String(state.order?.id??'1'),sessions_total:state.plan.total,sessions_used:state.plan.used}]:[]];
   throw Error('Unexpected refund SQL: '+sql);
  },async beginTransaction(){snapshot=structuredClone(state);},async commit(){state.commits++;snapshot=null;},async rollback(){Object.assign(state,snapshot);state.rollbacks++;},release(){}};
  const run=fn=>S.transaction({getConnection:async()=>c},fn);
@@ -110,6 +114,18 @@ test('partial refunds are cumulative and preserve remaining service entitlement'
  const f=fixture();const first=await f.request(100);await f.decide(first.refundId);assert.equal(f.state.terms.refund_state,'partial');assert.equal(f.state.entitlement,'booked');
  await assert.rejects(f.request(100,'refund-synthetic-00002'),{code:'REFUND_AMOUNT_INVALID'});
  const second=await f.request(99,'refund-synthetic-00003');await f.decide(second.refundId);assert.equal(f.state.terms.refunded_goods,199);assert.equal(f.state.terms.refund_state,'full');
+});
+test('包堂 refund: only the unused sessions at the plan average; approval ends the plan and completes the order',async()=>{
+ const f=fixture();Object.assign(f.state.terms,{goods_paid:1000});f.state.plan={total:3,used:1};
+ // NT$1,000 over 3 sessions is 334 + 333 + 333: one used session keeps 334, the refund is 666.
+ await assert.rejects(f.request(1000),{code:'REFUND_AMOUNT_INVALID',message:/未使用的 2 堂，共 NT\$ 666/});
+ const r=await f.request(666,'refund-synthetic-00004');const d=await f.decide(r.refundId);
+ assert.equal(f.state.terms.refund_state,'partial');assert.equal(f.state.entitlement,'refunded');assert.equal(f.state.order.order_status,'已完成');assert.equal(d.planFinished,true);
+ const used=fixture();Object.assign(used.state.terms,{goods_paid:1000});used.state.plan={total:3,used:3};
+ await assert.rejects(used.request(1),{code:'REFUND_NOT_ALLOWED'});
+ const untouched=fixture();Object.assign(untouched.state.terms,{goods_paid:1000});untouched.state.plan={total:3,used:0};
+ await assert.rejects(untouched.request(500),{code:'REFUND_AMOUNT_INVALID'});const all=await untouched.request(1000,'refund-synthetic-00005');await untouched.decide(all.refundId);
+ assert.equal(untouched.state.terms.refund_state,'full');assert.equal(untouched.state.order.order_status,'已成立');
 });
 test('rejecting a refund releases its hold without changing money, points or entitlement',async()=>{
  const f=fixture();const r=await f.request(100);await f.decide(r.refundId,false);assert.equal(f.state.terms.refund_state,'none');assert.equal(f.state.terms.refunded_goods,0);assert.equal(f.state.entitlement,'booked');assert.equal(f.state.refunds[0].status,'rejected');

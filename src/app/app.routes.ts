@@ -56,6 +56,7 @@ export const routes: Routes = [
         { path: 'member/skin-records', canActivate: [memberGuard], loadComponent: () => import('./member/skin-records').then((m) => m.SkinRecords) },
         { path: 'member/notifications', canActivate: [memberGuard], loadComponent: () => import('./member/notifications').then(m=>m.NotificationsPage) },
         { path: 'member/points', canActivate: [memberGuard], loadComponent: () => import('./member/points').then((m) => m.PointsPage) },
+        { path: 'member/tier', canActivate: [memberGuard], loadComponent: () => import('./member/tier-page').then((m) => m.MemberTierPage) },
         { path: 'member/coupons', canActivate: [memberGuard], loadComponent: () => import('./member/coupons').then((m) => m.MemberCoupons) },
         { path: 'member/referral', canActivate: [memberGuard], loadComponent: () => import('./member/referral-page').then((m) => m.ReferralPage) },
         { path: 'member/favorites', canActivate: [memberGuard], loadComponent: () => import('./member/favorites-page').then((m) => m.FavoritesPage) },
@@ -80,6 +81,7 @@ export const routes: Routes = [
       { path: 'analysis', loadComponent: () => import('./analysis/analysis').then((m) => m.Analysis) },
       { path: 'review-policy', loadComponent: () => import('./review-policy/review-policy').then((m) => m.ReviewPolicy) },
       { path: 'privacy-policy', loadComponent: () => import('./privacy-policy/privacy-policy').then((m) => m.PrivacyPolicy) },
+      { path: 'member-terms', loadComponent: () => import('./member-terms/member-terms').then((m) => m.MemberTerms) },
     ]
   },
   // 出貨單 / 揀貨單: printed without the admin frame.
@@ -134,6 +136,7 @@ export const routes: Routes = [
       // Release: checkout-v2 mall products (family + points-only SKU + offer); development keeps the legacy page.
       { path: 'points-mall', canMatch: [() => inject(COMMERCE_RELEASE_UI)], loadComponent: () => import('./admin/points-mall/mall-products').then(m => m.AdminMallProducts) },
       { path: 'points-mall', loadComponent: () => import('./admin/points-mall/points-mall').then(m => m.AdminPointsMall) },
+      { path: 'member-tiers', loadComponent: () => import('./admin/member/member-tiers-admin').then((m) => m.MemberTiersAdmin) },
       { path: 'members', loadComponent: () => import('./admin/member/member').then((m) => m.AdminMemberComponent) },
       { path: 'articles', loadComponent: () => import('./admin/articles/articles').then((m) => m.AdminArticlesComponent) },
       { path: 'articles/add', loadComponent: () => import('./admin/articles/admin-article-add/admin-article-add').then((m) => m.AdminArticleAddComponent) },

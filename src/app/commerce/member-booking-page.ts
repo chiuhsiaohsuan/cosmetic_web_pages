@@ -46,8 +46,12 @@ export class MemberBookingPage {
   treatmentTab = signal('available');
   private treatmentTabInitialized = false;
   readonly treatmentTabs = [{id:'available',label:'可預約'},{id:'pending',label:'待確認'},{id:'scheduled',label:'已預約'},{id:'completed',label:'已完成'},{id:'all',label:'全部療程'}];
+  /** 包堂: sessions still to book (a finished session leaves the appointment 'completed' until the next one is booked). */
+  private sessionsLeft(o:any){const s=o?.sessions;return !!s&&s.total>1&&s.used<s.total;}
+  /** 包堂 progress, e.g. 第 2 / 5 堂 (the session being booked or done next); '' for 單堂. */
+  sessionText(o:any){const s=o?.sessions;if(!s||s.total<=1)return '';return s.used>=s.total?'共 '+s.total+' 堂・已全部完成':'第 '+Math.min(s.used+1,s.total)+' / '+s.total+' 堂';}
   treatmentState(o:any):string {
-    if(o.appointment_status==='completed')return 'completed';
+    if(o.appointment_status==='completed'&&!this.sessionsLeft(o))return 'completed';
     if(o.appointment_status==='scheduled')return 'scheduled';
     if(this.requests().some(r=>String(r.order_id)===String(o.order_id)&&r.status==='pending'))return 'pending';
     if(this.orders().some(r=>String(r.id)===String(o.order_id)))return 'available';

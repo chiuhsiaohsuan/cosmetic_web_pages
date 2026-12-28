@@ -37,10 +37,16 @@ function service({pool,transaction,identity=officialIdentity,config=settings,aut
   async function audit(c,userId,version,action) {
     await c.query('INSERT INTO line_binding_audit(user_id,binding_version,action,consent_version) VALUES(?,?,?,?)',[userId,version,action,policy]);
   }
+  // 'line' when either sender really pushes to LINE: the v1 shipment notices (LINE_OFFICIAL_*) or the v2 commerce worker,
+  // which reads this same binding and sends only with COMMERCE_LINE_SEND_APPROVED and a Messaging token.
+  function senderMode(env=process.env) {
+    if(env.COMMERCE_LINE_SEND_APPROVED==='true'&&env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN)return 'line';
+    return require('./line-official-policy').officialPolicy(env).enabled?'line':'mock';
+  }
   return {
     async status(userId) {
       const [[b]]=await pool.query(`SELECT line_user_id,notifications_enabled,consent_at,consent_version,bound_at,blocked${persistFriendship?',friendship_confirmed_at':''} FROM line_bindings WHERE user_id=?`,[userId]);
-      return {available:config().enabled,linked:!!b?.line_user_id,notifications_enabled:!!b?.notifications_enabled,consent_at:b?.consent_at||null,consent_version:b?.consent_version||null,bound_at:b?.bound_at||null,blocked:!!b?.blocked,friendship_confirmed_at:b?.line_user_id?b.friendship_confirmed_at||null:null,current_friendship:b?.blocked?'not_friend':'unknown',sender_mode:require('./line-official-policy').officialPolicy().enabled?'line':'mock'};
+      return {available:config().enabled,linked:!!b?.line_user_id,notifications_enabled:!!b?.notifications_enabled,consent_at:b?.consent_at||null,consent_version:b?.consent_version||null,bound_at:b?.bound_at||null,blocked:!!b?.blocked,friendship_confirmed_at:b?.line_user_id?b.friendship_confirmed_at||null:null,current_friendship:b?.blocked?'not_friend':'unknown',sender_mode:senderMode()};
     },
     async start(userId,session,consent) {
       const cfg=config(); if(!cfg.enabled) fail('LINE 綁定尚未開放',503);

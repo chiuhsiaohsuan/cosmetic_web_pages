@@ -189,6 +189,10 @@ app.use('/api/admin/chat', chatRouters.admin);
 const couponRouters = require('./routes/coupons').createCouponRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/member/coupons', couponRouters.member);
 app.use('/api/admin/coupons', couponRouters.admin);
+// 會員等級 (084): 會員中心 › 會員等級 and 後台 › 會員等級.
+const tierRouters = require('./routes/member-tiers').createMemberTierRouters({ pool: db.promise(), verifyToken, verifyAdmin });
+app.use('/api/member/tier', tierRouters.member);
+app.use('/api/admin/member-tiers', tierRouters.admin);
 app.use(
     '/api/skin-analysis',
     skinAnalysisRouter

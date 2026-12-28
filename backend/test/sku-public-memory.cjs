@@ -413,6 +413,9 @@ function fixture() {
     // 購物車遺留提醒 (074): no carts waiting in these fixtures.
     if (sql.includes('FROM cart_item ci JOIN users u')) return [[]];
     if (sql.startsWith('SELECT user_id AS userId, cart_signature')) return [[]];
+    // 會員等級 (084): every member is 白鑽 unless a test sets state.userTiers; no thresholds unless state.tierSettings.
+    if (sql === 'SELECT role,tier FROM users WHERE id=?') return [[{ role: 'member', tier: (state.userTiers || {})[String(args[0])] || 'white' }]];
+    if (sql.startsWith('SELECT tier,min_spend,free_shipping_min')) return [state.tierSettings || []];
     throw Error('Unmocked public SQL: ' + sql);
   };
   return {

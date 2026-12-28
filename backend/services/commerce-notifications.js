@@ -70,6 +70,15 @@ TITLES.exchange_rejected='換貨申請未核准';
 TEMPLATES.exchange_completed='換貨商品已寄出，請留意收件。';
 TITLES.exchange_completed='換貨商品已寄出';
 module.exports={TEMPLATES,TITLES,notificationTitle,enqueue,recordInApp,notificationText};
+// 會員等級 (084): upgrade / renewal / lowering, and 30 days before the tier is reviewed (in-app only; opens 會員等級).
+TEMPLATES.tier_upgraded='恭喜！您的會員等級已提升，可至會員中心「會員等級」查看等級權益。';
+TITLES.tier_upgraded='會員等級已提升';
+TEMPLATES.tier_renewed='您的會員等級已續保 12 個月，可至會員中心「會員等級」查看。';
+TITLES.tier_renewed='會員等級已續保';
+TEMPLATES.tier_downgraded='您的會員等級已調整，可至會員中心「會員等級」查看目前等級與升級條件。';
+TITLES.tier_downgraded='會員等級已調整';
+TEMPLATES.tier_expiring='您的會員等級將於 30 天內重新評估，可至會員中心「會員等級」查看近 12 個月消費額。';
+TITLES.tier_expiring='會員等級即將重新評估';
 // 線上客服 (076): 客服 answered the member's chat (once until they read it; opens the chat window; in-app only).
 TEMPLATES.chat_reply='客服已回覆您在線上客服的留言，點此查看。';
 TITLES.chat_reply='客服已回覆您的留言';

@@ -21,6 +21,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 import { AuthService } from '../services/auth';
 import { ServiceCartStore } from './service-cart';
+import { SkuCartStore } from '../catalog/sku-cart';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 import { cancelMallParts, mallCancelLeft, submitMallShipping } from './payment-group-mall';
 import { EcpayPaymentApi, EcpayPayment, EcpayMethod, EcpayOutcome, ECPAY_ACTION, ONLINE_NOTICE, isEcpayMethod } from '../services/ecpay-payment';
@@ -86,8 +87,26 @@ export class CommercePage {
   selected = signal<any>(null); quote = signal<any>(null);
   /** Treatments are bought from the cart (own checkout there); the detail page only adds them. */
   serviceCart = inject(ServiceCartStore);
+  private skuCart = inject(SkuCartStore);
+  /** Same number as the navbar cart icon: goods, treatments and points items. */
+  readonly cartCount = this.skuCart.badgeCount;
   serviceAdded = signal(false);
-  private serviceItem(s: any) { return { serviceId: String(s.id), name: s.name, price: Number(s.price), memberPrice: s.member_price ? Number(s.member_price) : null, imageUrl: s.imageUrl ?? null }; }
+  /** 包堂: the plan chosen on the treatment page ('' = 單堂). */
+  planChoice = signal('');
+  plansOf(s: any): any[] { return (s?.packages ?? []).filter((p: any) => p.status !== 'inactive'); }
+  chosenPlan(s: any) { const id = this.planChoice(); return this.plansOf(s).find((p) => String(p.id) === id) ?? null; }
+  unitPrice(s: any) { return Number(s.member_price || s.price); }
+  planPrice(p: any) { return Number(p.member_price || p.price); }
+  /** 每堂均價 (rounded) and what the plan saves against buying the sessions one by one. */
+  planAverage(p: any) { return Math.round(this.planPrice(p) / p.sessions); }
+  planSaving(s: any, p: any) { return Math.max(0, this.unitPrice(s) * p.sessions - this.planPrice(p)); }
+  choosePlan(id: string) { this.planChoice.set(id); this.serviceAdded.set(false); }
+  inCart(s: any) { const p = this.chosenPlan(s); return this.serviceCart.hasPlan(String(s.id), p ? String(p.id) : null); }
+  private serviceItem(s: any) {
+    const p = this.chosenPlan(s);
+    if (p) return { serviceId: String(s.id), name: s.name + '（' + p.sessions + ' 堂）', price: Number(p.price), memberPrice: p.member_price ? Number(p.member_price) : null, imageUrl: s.imageUrl ?? null, packageId: String(p.id), sessions: Number(p.sessions) };
+    return { serviceId: String(s.id), name: s.name, price: Number(s.price), memberPrice: s.member_price ? Number(s.member_price) : null, imageUrl: s.imageUrl ?? null };
+  }
   addService(s: any) { if (this.serviceCart.add(this.serviceItem(s))) this.serviceAdded.set(true); }
   buyNow(s: any) { if (this.serviceCart.add(this.serviceItem(s))) void this.router.navigate(['/cart'], { fragment: 'cart-treatments' }); }
   name = ''; phone = ''; email = ''; amount = ''; payerName = ''; accountLast5 = '';
@@ -293,7 +312,9 @@ export class CommercePage {
     return detail.order.payment_status==='已付款'&&detail.order.order_status!=='已取消'&&
       (['none','partial'].includes(detail.order.refund_state)||
         detail.order.refund_state==='full'&&Number.isSafeInteger(shippingRemaining)&&shippingRemaining>0)&&
-      !(detail.refunds||[]).some((refund:any)=>refund.status==='requested');
+      !(detail.refunds||[]).some((refund:any)=>refund.status==='requested')&&
+      // 包堂: only the sessions not used yet can be refunded.
+      !(detail.sessions?.total>1&&(detail.sessions.used>=detail.sessions.total||!(Number(detail.sessions.unusedValue)>0)));
   }
   /** Paid by credit card: a refund goes back to the card, so no bank account is asked for. */
   paidByCard(order: any): boolean {

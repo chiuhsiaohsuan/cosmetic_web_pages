@@ -25,7 +25,8 @@ describe('Register', () => {
 
   it('marks the required fields and labels the optional ones', () => {
     const labels = [...fixture.nativeElement.querySelectorAll('label')].map((l: HTMLElement) => l.textContent!.trim());
-    expect(labels).toEqual(['姓名*', '出生年月日（選填）', '電子郵件*', '電子郵件驗證碼*', '手機（選填）', '推薦碼（選填）', '密碼*', '確認密碼*']);
+    expect(labels.slice(0, 8)).toEqual(['姓名*', '出生年月日（選填）', '電子郵件*', '電子郵件驗證碼*', '手機（選填）', '推薦碼（選填）', '密碼*', '確認密碼*']);
+    expect(labels[8]).toBe('我已閱讀並同意《會員權益與條款》及《隱私權政策》，並同意本公司依上述說明蒐集、處理及利用我的個人資料。*');
   });
 
   it('an empty submit shows a message under each required field and focuses the first one', async () => {
@@ -40,6 +41,7 @@ describe('Register', () => {
     expect(component.error('code')).toContain('發送驗證碼');
     expect(component.error('password')).toBe('請輸入密碼');
     expect(component.error('birthday')).toBe('');
+    expect(component.error('terms')).toBe('請閱讀並勾選同意會員權益與條款及隱私權政策');
     expect(component.error('phone')).toBe('');
     expect(document.activeElement?.id).toBe('name');
     http.expectNone(() => true);
@@ -94,7 +96,18 @@ describe('Register', () => {
     http.expectOne((r) => r.url.endsWith('/verify-email')).flush({ success: true });
     component.password = 'long-enough-password'; component.confirmPassword = 'long-enough-password';
     await component.register();
-    http.expectOne((r) => r.url.endsWith('/register')).flush({ message: '此信箱無法使用，請確認帳號或登入' }, { status: 409, statusText: 'Conflict' });
+    http.expectNone((r) => r.url.endsWith('/register')); // not without ticking 會員權益與條款 and 隱私權政策
+    expect(component.error('terms')).toContain('請閱讀並勾選');
+    component.acceptTerms = true; component.clearError('terms');
+    await component.register();
+    const sent = http.expectOne((r) => r.url.endsWith('/register'));
+    expect(sent.request.body.acceptTerms).toBe(true);
+    sent.flush({ message: '此信箱無法使用，請確認帳號或登入' }, { status: 409, statusText: 'Conflict' });
     expect(component.error('email')).toContain('此信箱無法使用');
+  });
+
+  it('links 會員權益與條款 and 隱私權政策 from the consent box', () => {
+    const links = [...fixture.nativeElement.querySelectorAll('.terms-check a')].map((a: HTMLAnchorElement) => a.getAttribute('href'));
+    expect(links).toEqual(['/member-terms', '/privacy-policy']);
   });
 });

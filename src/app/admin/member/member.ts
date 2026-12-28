@@ -8,11 +8,12 @@ import { Router } from '@angular/router';
 import { AdminMemberService } from '../../services/admin-member';
 import { AuthService } from '../../services/auth';
 import { SkinAnalysisService, SkinAnalysisRecord } from '../../services/skinAnalysis';
+import { ADMIN_TIER_NAMES, MemberTierPanel } from './member-tier-panel';
 
 @Component({
   selector: 'app-member',
 
-  imports: [AdminState, DatePipe],
+  imports: [AdminState, DatePipe, MemberTierPanel],
 
   templateUrl: './member.html',
   styleUrl: './member.css',
@@ -48,6 +49,13 @@ export class AdminMemberComponent {
   });
 
   selectedUser = signal<any | null>(null);
+  /** 會員等級 (084): 白鑽 when the list has no tier (before 084). */
+  tierName(tier?: string | null) { return ADMIN_TIER_NAMES[(tier || 'white') as 'white'] ?? '白鑽會員'; }
+  tierChanged(id: number, change: { tier: string; until: string | null }) {
+    const apply = (u: any) => (u.id === id ? { ...u, tier: change.tier, tierUntil: change.until } : u);
+    this.users.update((rows) => rows.map(apply));
+    this.selectedUser.update((u) => (u ? apply(u) : u));
+  }
 
   skinAnalysisRecords = signal<SkinAnalysisRecord[]>([]);
 

@@ -30,7 +30,7 @@ describe('shared member navigation and identity boundary',()=>{
  it('has one eight-item member navigation (我的優惠券, 推薦好友 and 我的收藏 included) without the public mall and clears private content on identity change',()=>{
   const logged=new BehaviorSubject(true);let user={id:1000};TestBed.configureTestingModule({providers:[provideRouter([]),{provide:AuthService,useValue:{loginStatus$:logged,getUser:()=>user}}]});
   const router=TestBed.inject(Router),navigate=vi.spyOn(router,'navigate').mockResolvedValue(true);const f=TestBed.createComponent(MemberLayout);f.detectChanges();
-  expect(f.nativeElement.querySelectorAll('#member-navigation a').length).toBe(8);expect(MEMBER_NAVIGATION.some(n=>n.url==='/points-mall')).toBe(false);expect(f.componentInstance.visible()).toBe(true);
+  expect(f.nativeElement.querySelectorAll('#member-navigation a').length).toBe(9);expect(MEMBER_NAVIGATION.some(n=>n.url==='/points-mall')).toBe(false);expect(f.componentInstance.visible()).toBe(true);
   user={id:2000};logged.next(true);f.detectChanges();expect(f.componentInstance.visible()).toBe(false);expect(f.nativeElement.querySelector('router-outlet')).toBeNull();expect(navigate).toHaveBeenCalledWith(['/login'],{queryParams:{returnUrl:'/member/profile'}});
  });
  it('only restores explicit local member destinations and safe detail parameters after login',()=>{

@@ -95,6 +95,15 @@
             }
         </div>
 
+        <div class="input-group terms-group">
+            <label class="terms-check">
+                <input type="checkbox" id="acceptTerms" name="acceptTerms" [(ngModel)]="acceptTerms" (ngModelChange)="clearError('terms')"
+                    [attr.aria-invalid]="error('terms') ? 'true' : null" aria-describedby="terms-msg">
+                <span>我已閱讀並同意<a routerLink="/member-terms" target="_blank" rel="noopener">《會員權益與條款》</a>及<a routerLink="/privacy-policy" target="_blank" rel="noopener">《隱私權政策》</a>，並同意本公司依上述說明蒐集、處理及利用我的個人<span class="nowrap">資料。<span class="req" aria-hidden="true">*</span></span></span>
+            </label>
+            @if (error('terms')) { <p class="field-error" id="terms-msg" role="alert">{{ error('terms') }}</p> }
+        </div>
+
         @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }
 
         <button type="submit" [disabled]="submitting()">{{ submitting() ? '註冊中…' : '註冊' }}</button>

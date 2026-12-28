@@ -555,3 +555,19 @@ button.secondary.bar-btn:hover:not(:disabled) { background: #eef3ea; }
   .bar-inner > .bar-btn { min-width: 0; }
   .bar-note, .bar-error { text-align: left; }
 }
+
+/* 我的優惠券: picked from a list, each checked against this order */
+.coupon-list { display: grid; gap: 8px; }
+.coupon-list-title { font-size: 14px; color: #3d4a3f; }
+.coupon-option { display: grid !important; grid-template-columns: auto 1fr; gap: 10px !important; align-items: start; padding: 10px 12px; border: 1px solid #d6ddd1; border-radius: 10px; background: #fff; cursor: pointer; }
+.coupon-option.selected { border-color: #2f4a37; background: #f3f7f1; box-shadow: inset 0 0 0 1px #2f4a37; }
+.coupon-option.unusable { cursor: default; background: #f7f7f5; color: #8a918a; }
+.coupon-option input { width: 18px !important; min-height: 0 !important; height: 18px; margin: 2px 0 0; padding: 0 !important; accent-color: #2f4a37; }
+.co-body { display: grid; gap: 2px; min-width: 0; }
+.co-body strong { font-size: 14px; color: inherit; }
+.co-body small { font-size: 12px; color: #6b766a; }
+.co-save { font-size: 13px; font-weight: 600; color: #a1462f; }
+.co-why { font-size: 12px; color: #8a6d3b; }
+.coupon-list .link-button { justify-self: start; }
+.quote-result .points-line dt, .quote-result .points-line dd { color: var(--promo-gold-ink); font-weight: 600; }
+.quote-result .points-note { margin: 10px 0 0; color: #6d7a70; font-size: 14px; }

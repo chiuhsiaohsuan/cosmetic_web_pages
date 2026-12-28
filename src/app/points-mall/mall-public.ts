@@ -48,6 +48,7 @@ function memberPoints(points: PointsService, auth: AuthService, destroy: Destroy
               <span class="card-cta" aria-hidden="true">查看商品</span></span>
             <span class="info sf-card-body">
               <span class="name sf-card-name">{{ i.name }}</span>
+              @if (i.minTier === 'blue' || i.minTier === 'red') { <span class="tier-limit" [attr.data-tier]="i.minTier">{{ i.minTier === 'blue' ? '藍鑽以上會員' : '紅鑽會員' }}限定</span> }
               @if (i.label && i.label !== '標準') { <span class="label sf-card-meta">{{ i.label }}</span> }
               <span class="points sf-card-price"><strong>{{ i.pointsEach | number }} 點</strong></span>
             </span>
@@ -99,6 +100,7 @@ export class MallCatalog {
         <div class="sf-info">
           <p class="sf-eyebrow">點數商城・會員兌換</p>
           <h1 class="sf-title">{{ i.name }}</h1>
+          @if (i.minTier === 'blue' || i.minTier === 'red') { <p class="tier-limit" [attr.data-tier]="i.minTier">限{{ i.minTier === 'blue' ? '藍鑽以上會員' : '紅鑽會員' }}兌換・<a routerLink="/member/tier">查看會員等級</a></p> }
           @if (i.description) { <p class="sf-lead">{{ i.description }}</p> }
           <app-product-facts [layout]="i.contentLayout" [extra]="facts(i)" />
           <div class="sf-price" aria-live="polite">

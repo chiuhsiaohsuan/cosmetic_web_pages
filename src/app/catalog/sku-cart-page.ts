@@ -31,7 +31,7 @@ import { Checkout } from '../checkout/checkout';
 import { ConfirmRemove } from '../shared/confirm-remove';
 import { FavoritesStore } from './favorites';
 import { RecentlyViewedStrip } from './product-strip';
-import { CouponsApi, WalletCoupon, couponTerms } from '../services/coupons';
+import { CouponOption, CouponsApi, WalletCoupon, couponTerms } from '../services/coupons';
 import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-payment';
 @Component({
   selector: 'app-sku-cart-page',
@@ -264,13 +264,14 @@ export class SkuCartPage {
   subtotal() { return sumMoney(this.store.lines().map(line => line.subtotal ?? '0.00')); }
   private announcements = toSignal(inject(PromotionAnnouncementsApi).items$, { initialValue: [] as PromotionAnnouncement[] });
   private viewerIsMember = inject(CartService).isMember;
+  private viewerTier = inject(CartService).memberTier;
   /**
    * 滿額優惠 hint under the cart: how much more for the next threshold, or that one is reached (checkout applies it).
    * Only promotions this buyer may get (會員限定 for members). Display only: checkout decides on the server.
    */
   readonly thresholdHint = computed(() => {
     if (!this.store.lines().length) return null;
-    return thresholdProgress(this.announcements(), Number(this.subtotal()), this.viewerIsMember());
+    return thresholdProgress(this.announcements(), Number(this.subtotal()), this.viewerIsMember(), this.viewerTier());
   });
   private combos = toSignal(inject(PromotionCombosApi).all$, { initialValue: [] as ComboOffer[] });
   /** The 優惠組合 page lists 組合價 only: link it only while one runs. */
@@ -304,9 +305,9 @@ export class SkuCartPage {
   }
   // ---------- 滿額贈 / 加價購 (075): display only, checkout decides on the server ----------
   private cartOffers = toSignal(inject(CartOffersApi).offers$, { initialValue: { gifts: [], addons: [] } as CartOffers });
-  readonly giftHint = computed(() => (this.store.lines().length ? giftProgress(this.cartOffers().gifts, Number(this.subtotal()), this.viewerIsMember()) : null));
+  readonly giftHint = computed(() => (this.store.lines().length ? giftProgress(this.cartOffers().gifts, Number(this.subtotal()), this.viewerIsMember(), this.viewerTier()) : null));
   readonly addons = computed(() => this.store.lines().length
-    ? addonRows(this.cartOffers().addons, this.store.lines().map((l) => ({ skuId: l.skuId, quantity: l.quantity, subtotal: Number(l.subtotal ?? 0) })), this.viewerIsMember())
+    ? addonRows(this.cartOffers().addons, this.store.lines().map((l) => ({ skuId: l.skuId, quantity: l.quantity, subtotal: Number(l.subtotal ?? 0) })), this.viewerIsMember(), this.viewerTier())
     : []);
   readonly addingAddon = signal<string | null>(null);
   readonly addonError = signal('');
@@ -343,11 +344,25 @@ export class SkuCartPage {
     this.couponsApi.wallet().subscribe({ next: (w) => this.myCoupons.set(w.available), error: () => this.myCoupons.set([]) });
   }
   readonly couponInputError = signal('');
+  /** 結帳頁, before its first quote: the coupon check from the cart preview (the quote's own list replaces it). */
+  private readonly checkoutOptions = signal<CouponOption[] | null>(null);
+  /** 我的優惠券 as a list to pick from: checked against this order when known (usable first), else the wallet as is. */
+  readonly couponList = computed<CouponOption[]>(() => {
+    const checked = (this.checkout() ? this.store.quote()?.couponOptions ?? this.checkoutOptions() : this.preview()?.couponOptions) ?? null;
+    if (checked) return [...checked.filter((o) => o.usable), ...checked.filter((o) => !o.usable)];
+    return this.myCoupons().map((c) => ({ memberCouponId: c.id, name: c.name, validUntil: c.validUntil, discountType: c.discountType, amountOff: c.amountOff,
+      percentOff: c.percentOff, maxDiscount: c.maxDiscount, minAmount: c.minAmount }));
+  });
+  couponBusy() { return this.previewBusy() || this.store.busy(); }
+  toNumber(v: string | undefined) { return Number(v ?? 0); }
   // ---------- 購物車頁: 優惠券與優惠碼 and 小計明細 (the checkout page quotes with the recipient instead) ----------
   readonly preview = signal<CartPreview | null>(null);
   readonly previewBusy = signal(false);
   private previewSerial = 0;
   refreshPreview() {
+    if (this.checkout() && this.viewerIsMember() && this.store.lines().length) {
+      this.store.previewCart(null).subscribe({ next: (v) => this.checkoutOptions.set(v.couponOptions ?? null), error: () => this.checkoutOptions.set(null) });
+    }
     if (this.checkout() || !this.store.logged() || !this.store.lines().length) { this.preview.set(null); return; }
     const n = ++this.previewSerial;
     this.previewBusy.set(true);

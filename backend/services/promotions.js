@@ -215,7 +215,9 @@ function input(body, { update = false } = {}) {
   };
   // 會員限定 or everyone (guest buyers too). Bonus points only ever reach members (guests earn no points).
   if (p.kind === 'bonus_points') p.audience = 'members';
-  else if (!['all', 'members'].includes(body.audience)) invalid('請選擇適用對象（所有人或僅限會員）');
+  // 藍鑽以上 / 紅鑽 (084) only for 滿額 / 贈品 / 加價購: price kinds stay everyone-or-members.
+  else if (['blue', 'red'].includes(body.audience) && !['threshold', 'gift', 'addon'].includes(p.kind)) invalid('會員等級限定只適用於滿額優惠、贈品與加價購');
+  else if (!['all', 'members', 'blue', 'red'].includes(body.audience)) invalid('請選擇適用對象（所有人、會員或會員等級）');
   else p.audience = body.audience;
   const zoned = p.kind === 'mix_match' && Array.isArray(body.zones) && body.zones.length > 0;
   if (body.zones !== undefined && body.zones !== null && !Array.isArray(body.zones)) invalid('分區格式不正確');

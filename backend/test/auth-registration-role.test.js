@@ -15,8 +15,10 @@ test('verified registration fixes member role regardless of client role; login a
   const loginConnectionQueries = [];
   const database = { query(sql, args, cb) {
       if (sql.startsWith('INSERT')) {
-        assert.equal(sql, "INSERT INTO users(name,birthday,password,phone,email,status,role)VALUES(?,?,?,?,?,?,'member')");
-        assert.equal(args.length, 6);
+        assert.equal(sql, "INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version)VALUES(?,?,?,?,?,?,'member',?,?)");
+        assert.equal(args.length, 8);
+        assert.match(args[6], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/); // consent time (UTC)
+        assert.equal(args[7], '2026-12-27'); // terms version agreed to
         inserts++;
         user = { id: 123, name: args[0], password: args[2], email: args[4], status: args[5], role: 'member', auth_version: 0, is_deleted: 0 };
         return cb(null, { insertId: user.id });
@@ -44,7 +46,7 @@ test('verified registration fixes member role regardless of client role; login a
       try { Promise.resolve(handler({ body }, res)).catch(reject); } catch (e) { reject(e); }
     });
   }
-  const input = { email, password, name: 'Synthetic registration', birthday: '1990-01-01', phone: '0900000000', role: 'admin' };
+  const input = { email, password, name: 'Synthetic registration', birthday: '1990-01-01', phone: '0900000000', role: 'admin', acceptTerms: true };
   assert.equal((await invoke('/register', input)).statusCode, 400);
   assert.equal(inserts, 0);
   assert.equal((await invoke('/send-verification-code', { email })).body.success, true);

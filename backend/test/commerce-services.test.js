@@ -18,7 +18,7 @@ function fixture(){
   if(sql.startsWith('INSERT INTO order_items')){s.items.push(a);return [{insertId:40}];}
   if(sql.startsWith('INSERT INTO commerce_order_terms')){s.terms={order_id:a[0],policy_version:a[1],kind:a[2],pricing:a[3],goods_paid:a[4],shipping_paid:a[5],payment_due_at:a[6],created_at:a[7],refund_state:'none',refunded_goods:0,refunded_shipping:0,points_recovered:0};return [{affectedRows:1}];}
   if(sql.startsWith('UPDATE orders SET points_earn_policy')){s.order.points_earn_policy=a[0];return [{affectedRows:1}];}
-  if(sql.startsWith('INSERT INTO service_entitlements')){s.entitlement={order_id:a[0],product_id:a[2],status:'unpaid'};return [{affectedRows:1}];}
+  if(sql.startsWith('INSERT INTO service_entitlements')){s.entitlement={order_id:a[0],product_id:a[2],status:'unpaid',sessions_total:a[4]||1,package_id:a[5]??null};return [{affectedRows:1}];}
   if(sql.startsWith('INSERT INTO commerce_notifications')){s.notices.push({eventKey:a[1],kind:a[2],notBefore:a[4],appointmentId:a[5],version:a[6]});return [{affectedRows:1}];}
   if(sql.startsWith('INSERT INTO member_notifications')||sql.startsWith('INSERT INTO commerce_admin_audit'))return [{affectedRows:1}];
   if(sql.startsWith('SELECT * FROM orders'))return [s.order?[{...s.order}]:[]];
@@ -48,6 +48,10 @@ function fixture(){
   if(sql.startsWith('INSERT INTO points_transactions')){s.ledger.push({id:'92',key:a[6],hash:a[7]});return [{insertId:92}];}
   if(sql.startsWith('UPDATE points_accounts SET pending_points=pending_points+')){s.pending+=a[0];return [{affectedRows:1}];}
   if(sql.includes('FROM payment_method_settings'))return [s.paymentSettings||[]];
+  if(sql.includes('FROM service_packages'))return [s.packages||[]];
+  if(sql.includes('sessions_total,sessions_used FROM service_entitlements'))return [s.entitlement?[{order_id:String(s.entitlement.order_id),sessions_total:s.entitlement.sessions_total||1,sessions_used:s.entitlement.sessions_used||0}]:[]];
+  if(sql.startsWith('INSERT INTO service_session_logs')){(s.sessionLogs||=[]).push(a);return [{affectedRows:1}];}
+  if(sql.startsWith('UPDATE service_entitlements SET sessions_used=')){s.entitlement.sessions_used=a[0];return [{affectedRows:1}];}
   throw Error('Unexpected service SQL: '+sql);
  }
  return {s,query};
@@ -80,6 +84,25 @@ test('only admin can finish a treatment after its booked end, then earn waits un
  await assert.rejects(O.complete(db,admin,'30',now,{service:true}),{code:'SERVICE_NOT_FINISHED'});
  const result=await O.complete(db,admin,'30',new Date('2026-11-12T02:00:00.000Z'),{service:true});assert.equal(result.completed,true);assert.equal(db.s.pending,170);assert.equal(db.s.lot.matures_at,'2026-11-19 16:00:00.000');assert.equal(db.s.lot.effective_at,null);
  assert.equal((await O.complete(db,admin,'30',new Date('2026-11-13T02:00:00.000Z'),{service:true})).replayed,true);assert.equal(db.s.ledger.length,1);
+});
+test('包堂: a plan is one order of N sessions; each session but the last is logged and the order stays open for the next booking',async()=>{
+ const db=fixture();db.s.packages=[{id:'7',product_id:'11',sessions:3,price:'540.00',member_price:'510.00',status:'active'}];
+ const tokens=Q.codec(Buffer.alloc(32,44),()=>now.getTime());
+ await assert.rejects(Services.quote(db,member,'11',{tokens,packageId:'8'}),{code:'SERVICE_PACKAGE_NOT_AVAILABLE'});
+ const q=await Services.quote(db,member,'11',{tokens,packageId:'7'});assert.equal(q.name,'Synthetic treatment（3 堂）');assert.equal(q.sessions,3);assert.equal(q.pricing.total,'510.00');
+ const result=await Services.createOrder(db,member,{name:'Synthetic',phone:'0900000000',email:'synthetic@example.invalid',quoteToken:q.quoteToken},'service-order-0000009',{tokens,now});
+ assert.equal(result.total,'510.00');const snapshot=JSON.parse(db.s.items[0].at(-1));assert.equal(snapshot.sessions,3);assert.equal(snapshot.packageId,'7');assert.equal(snapshot.regularPrice,'540.00');
+ assert.equal(db.s.items[0][4],'Synthetic treatment（3 堂）');assert.equal(db.s.entitlement.sessions_total,3);assert.equal(db.s.entitlement.package_id,'7');
+ await O.confirmPayment(db,admin,'30',{bankReceivedAt:'2026-11-09T08:00:00.000Z'},new Date('2026-11-09T09:00:00.000Z'));
+ const days=['12','13','14'];
+ for(const [i,day] of days.entries()){
+  await Services.appointment(db,admin,'30',{expectedVersion:db.s.appointment?db.s.appointment.version:null,startsAt:'2026-11-'+day+'T01:00:00.000Z',endsAt:'2026-11-'+day+'T02:00:00.000Z'},now);
+  const done=await O.complete(db,admin,'30',new Date('2026-11-'+day+'T02:00:00.000Z'),{service:true});
+  assert.equal(done.sessionCompleted,i+1);assert.equal(done.sessionsTotal,3);assert.equal(db.s.sessionLogs.length,i+1);
+  if(i<2){assert.equal(done.completed,false);assert.equal(db.s.entitlement.status,'available');assert.equal(db.s.order.order_status,'已成立');assert.equal(db.s.appointment.status,'completed');}
+  else{assert.equal(done.completed,true);assert.equal(db.s.order.order_status,'已完成');assert.equal(db.s.entitlement.status,'completed');}
+ }
+ assert.deepEqual(db.s.sessionLogs.map(l=>l[1]),[1,2,3]);
 });
 test('wrong owner and non-admin bank verification cannot mutate an order',async()=>{
  const db=fixture();await place(db);await assert.rejects(O.reportPayment(db,{id:2000,role:'member'},'30',{},now),{code:'ORDER_NOT_FOUND'});await assert.rejects(O.confirmPayment(db,member,'30',{bankReceivedAt:now.toISOString()},now),{code:'ADMIN_REQUIRED'});assert.equal(db.s.order.payment_status,'未付款');
@@ -126,6 +149,7 @@ test('storefront treatments carry page content tabs and public image URLs',async
   if(sql.startsWith('SELECT p.id,p.name'))return [[{id:11,name:'保濕護理',product_code:'SV1',price:'1800.00',member_price:null,status:'active',family_id:'5',sku_version:'2',family_version:'3',description:'簡介',
    content_layout:JSON.stringify({version:2,attributes:[{label:'療程時間',value:'60 分鐘'}],sections:[{title:'療程介紹',kind:'gallery'},{title:'療程流程',kind:'text',body:'清潔、敷膜'}]}),main_asset_id:'70'}]];
   if(sql.includes('FROM product_family_media'))return assert.deepEqual(a,['attached','5']),[[{family_id:'5',asset_id:'71'},{family_id:'5',asset_id:'72'}]];
+  if(sql.includes('FROM service_packages'))return [[{id:'7',product_id:'11',sessions:5,price:'8000.00',member_price:'7500.00',status:'active'}]];
   throw Error('Unexpected '+sql);}};
  const [s]=await Services.publicCatalog(c);
  assert.equal(s.content_layout,undefined);

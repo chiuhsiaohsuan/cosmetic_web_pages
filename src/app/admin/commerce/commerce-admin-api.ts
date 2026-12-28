@@ -46,7 +46,11 @@ export interface CommerceRefund {
 export interface CommerceService {
   id: string; name: string; product_code: string; price: string; member_price: string | null; status: string;
   family_id: string; sku_version: string; description: string; main_asset_id: string;
+  /** 包堂方案 (inactive ones too, for the admin). */
+  packages?: ServicePackage[];
 }
+/** 包堂方案: N sessions of a treatment for one price (whole NT$). */
+export interface ServicePackage { id: string; sessions: number; price: string; member_price: string | null; status: 'active' | 'inactive'; }
 export interface CommerceNotification { id: string; kind: string; status: string; not_before: string; order_id?: string; inAppDelivered?: boolean; lineEnabled?: boolean; lineKind?: boolean; }
 /** 系統狀態: the background worker and the monthly LINE message quota. */
 export interface CommerceHealth {
@@ -102,9 +106,13 @@ export class CommerceAdminApi {
   setServicePrice(service: { id: string; sku_version: string }, price: string, memberPrice: string | null) {
     return this.send('PATCH', `/admin/services/${service.id}/price`, { expectedVersion: service.sku_version, price, memberPrice });
   }
+  /** Replaces the treatment's 包堂方案 (plans left out are switched off); the treatment's version moves on when something changed. */
+  setServicePackages(service: { id: string; sku_version: string }, packages: { sessions: number; price: string; memberPrice: string | null }[]) {
+    return this.send<{ version: string; changed: boolean; packages: ServicePackage[] }>('PUT', `/admin/services/${service.id}/packages`, { expectedVersion: service.sku_version, packages });
+  }
   completeService(orderId: string | number) { return this.send('POST', `/admin/orders/${orderId}/complete-service`, {}); }
 
-  private async send<T = unknown>(method: 'POST' | 'PATCH', path: string, body: unknown): Promise<T> {
+  private async send<T = unknown>(method: 'POST' | 'PATCH' | 'PUT', path: string, body: unknown): Promise<T> {
     try {
       return await firstValueFrom(this.http.request<T>(method, this.base + path, { body, headers: { 'Idempotency-Key': crypto.randomUUID() } }));
     } catch (e) {

@@ -65,7 +65,7 @@ export class Navbar implements OnInit {
   private notifications = inject(NotificationStore);
   private router = inject(Router);
   private skuCart = inject(SkuCartStore);
-  cartCount = this.skuCart.count;
+  cartCount = this.skuCart.badgeCount;
   /** 迷你購物車 under the cart icon: desktop pointer only (a tap still goes straight to the cart page). */
   cartOpen = signal(false);
   miniCartReady = computed(() => this.skuCart.capabilityReady() && this.skuCart.enabled());

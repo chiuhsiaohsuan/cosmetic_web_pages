@@ -42,6 +42,8 @@ export interface MallProduct {
   familyId: string; name: string; description: string; familyStatus: string; mainAssetId: string; categoryId: string;
   skuId: string; stock: number; stockVersion: string; skuStatus: string;
   pointsCost: number | null; perOrderLimit: number | null; offerStatus: string | null; offerVersion: string | null;
+  /** 限定兌換 (084): lowest member tier allowed to redeem ('white' = every member). */
+  minTier?: 'white' | 'blue' | 'red';
 }
 export interface SkuInput {
   code: string;
@@ -143,10 +145,10 @@ export class SkuAdminApi {
   mallProducts() {
     return this.http.get<{ items: MallProduct[] }>(`${this.base}/mall-products`, { withCredentials: true });
   }
-  createMallProduct(body: { name: string; description: string; categoryId: string; mainAssetId: string; pointsCost: number; perOrderLimit: number; stock: number; active: boolean }) {
+  createMallProduct(body: { name: string; description: string; categoryId: string; mainAssetId: string; pointsCost: number; perOrderLimit: number; stock: number; active: boolean; minTier?: 'white' | 'blue' | 'red' }) {
     return this.http.post<{ familyId: string; skuId: string; name: string }>(`${this.base}/mall-products`, body, { withCredentials: true, headers: this.headers() });
   }
-  updateMallOffer(skuId: string, body: { expectedOfferVersion: string; pointsCost: number; perOrderLimit: number; active: boolean }) {
+  updateMallOffer(skuId: string, body: { expectedOfferVersion: string; pointsCost: number; perOrderLimit: number; active: boolean; minTier?: 'white' | 'blue' | 'red' }) {
     return this.http.put<{ skuId: string; offerVersion: string }>(`${this.base}/mall-products/${encodeURIComponent(skuId)}/offer`, body, { withCredentials: true, headers: this.headers() });
   }
 }

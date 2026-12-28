@@ -24,3 +24,21 @@
 .inline-box select { padding: 6px 8px; border: 1px solid #d6ddd1; border-radius: 8px; font: inherit; background: #fff; }
 .lead a { color: inherit; }
 .review-table td.no { white-space: nowrap; }
+
+/* 敏感字遮蔽 */
+.terms-panel { padding: 12px 16px; border: 1px solid #dfe6da; border-radius: 12px; background: #fff; }
+.terms-panel summary { cursor: pointer; font-weight: 600; color: #2f4a35; }
+.terms-panel summary span { margin-left: 4px; font-size: 12px; font-weight: 400; color: #6b766a; }
+.terms-panel .muted { margin: 8px 0; }
+.term-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
+.term-tags li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid #d6ddd1; border-radius: 999px; background: #f6f8f3; font-size: 13px; }
+.term-tags.small li { font-size: 12px; }
+/* The admin theme styles every button as a dark-green box with !important; the tag × is a small round icon instead. */
+.reviews-admin .term-tags li button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; min-height: 0 !important; padding: 0 !important;
+  border: 0 !important; border-radius: 50% !important; background: transparent !important; color: #9e2f26 !important; cursor: pointer; font-size: 15px; line-height: 1; }
+.reviews-admin .term-tags li button:hover:not(:disabled) { background: #f3e1de !important; border: 0 !important; }
+.reviews-admin .term-tags li button:focus-visible { outline: 2px solid #405e48; outline-offset: 1px; }
+.term-add { display: flex; gap: 8px; max-width: 420px; }
+.term-add input, .inline-box input { flex: 1; padding: 6px 8px; border: 1px solid #d6ddd1; border-radius: 8px; font: inherit; }
+.review-table .shown { padding: 6px 10px; border-left: 3px solid #9fb59a; background: #f5f8f3; font-size: 13px; }
+.review-table .shown strong { display: block; font-size: 12px; color: #4f6a52; }

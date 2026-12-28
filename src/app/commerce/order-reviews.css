@@ -50,3 +50,4 @@
 .add-photo.busy { opacity: .6; cursor: progress; }
 .add-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .photo-hint { display: block; margin-top: 4px; color: #888; font-size: 12px; }
+.mine .masked-note { color: #5f6b5c; font-size: 13px; }

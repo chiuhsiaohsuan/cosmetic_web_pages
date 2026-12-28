@@ -42,6 +42,8 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
   if(!scope&&at.getTime()-lastCoupons>=600000){lastCoupons=at.getTime();const Coupons=require('./coupons');const [given,reminded]=await transaction(async c=>[await Coupons.issueAutomatic(c,{now:at}),await Coupons.remindExpiring(c,{now:at})]);if(given)result.couponsGiven=given;if(reminded)result.couponReminders=reminded;
    // 推薦好友 (075): the referrer's coupon once the new member's first order is completed.
    const referrals=await transaction(c=>require('./referrals').rewardDue(c,{now:at}));if(referrals)result.referralRewards=referrals;
+   // 會員等級 (084): tiers whose 12 months are up are renewed or lowered, missed upgrades are made, and members are told 30 days before.
+   const tiers=await transaction(c=>require('./member-tiers').review(c,{now:at})).catch(e=>{result.tierError=e.code||'UNKNOWN';return null;});if(tiers&&(tiers.reviewed||tiers.upgraded||tiers.reminded))result.tiers=tiers;
    // 登入紀錄 (075): kept 90 days.
    const purged=await transaction(c=>require('./login-events').purge(c)).catch(e=>{result.loginEventsError=e.code||'UNKNOWN';return 0;});if(purged)result.loginEventsPurged=purged;
    // 線上客服 (076): threads with no message for a year.

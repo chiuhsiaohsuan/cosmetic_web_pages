@@ -464,3 +464,10 @@
 .input-group input[readonly] {
     background: #f6f7f2;
 }
+
+/* 同意會員權益與條款及隱私權政策 (083) */
+.terms-group { margin-top: 4px; }
+.terms-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.7; color: #3d4a40; cursor: pointer; }
+.terms-check input[type=checkbox] { flex: none; width: 18px; height: 18px; min-height: 0; margin: 4px 0 0; padding: 0; accent-color: #405e48; cursor: pointer; }
+.terms-check a { color: #2f5a3f; text-decoration: underline; text-underline-offset: 2px; }
+.terms-check .nowrap { white-space: nowrap; }

@@ -3,6 +3,16 @@
 // The public catalog attaches the result to every option; the cart, the quote and the order read it from there,
 // so the storefront, the cart and the order always show the same price.
 const R = require('./promotion-rules');
+// 會員等級 (084): 滿額優惠 / 滿額贈 / 加價購 may be for 藍鑽以上 (audience 'blue') or 紅鑽 ('red'). viewer: false (guest),
+// true or 'white' (member), 'blue' / 'red' (that tier). 'red' sees every offer: the public lists use it and label each.
+const TIER_RANK = { white: 0, blue: 1, red: 2 };
+function sees(audience, viewer) {
+  if (audience === 'all') return true;
+  if (!viewer) return false;
+  if (audience === 'members') return true;
+  return (TIER_RANK[viewer === true ? 'white' : viewer] ?? 0) >= (TIER_RANK[audience] ?? 3);
+}
+const tierOf = (audience) => (audience === 'blue' || audience === 'red' ? audience : null);
 
 /**
  * Enabled 打折 / 特價 promotions running at `now`. Before schema 054 is applied the table does not exist:
@@ -83,7 +93,7 @@ ORDER BY starts_at DESC,id DESC LIMIT 20`, [APPLIED_KINDS, at, at]);
     if (e.code === 'ER_NO_SUCH_TABLE') return [];
     throw e;
   }
-  return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, membersOnly: r.audience === 'members',
+  return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, membersOnly: r.audience !== 'all', tier: tierOf(r.audience),
     bannerText: r.banner_text || '', sideTitle: r.side_title || '', sideText: r.side_text || '', endsAt: new Date(r.ends_at).toISOString(),
     ...(r.kind === 'threshold' ? { threshold: { minAmount: Number(r.min_amount), discountAmount: r.discount_amount === null ? 0 : Number(r.discount_amount), freeShipping: Number(r.free_shipping) === 1 } } : {}) }));
 }
@@ -100,8 +110,8 @@ WHERE is_enabled=1 AND kind='threshold' AND starts_at<=? AND ends_at>? ORDER BY 
     if (e.code === 'ER_NO_SUCH_TABLE') return [];
     throw e;
   }
-  return rows.filter((r) => isMember || r.audience !== 'members').map((r) => ({
-    id: r.id, name: r.name, membersOnly: r.audience === 'members',
+  return rows.filter((r) => sees(r.audience, isMember)).map((r) => ({
+    id: r.id, name: r.name, membersOnly: r.audience !== 'all', tier: tierOf(r.audience),
     minCents: BigInt(Number(r.min_amount)) * 100n,
     discountCents: r.discount_amount === null ? 0n : BigInt(Number(r.discount_amount)) * 100n,
     freeShipping: Number(r.free_shipping) === 1,
@@ -216,7 +226,7 @@ WHERE is_enabled=1 AND kind IN ('threshold','bonus_points') AND starts_at<=? AND
   }
   const n = (v) => (v === null || v === undefined ? null : Number(v));
   return rows.map((r) => ({
-    id: r.id, name: r.name, kind: r.kind, membersOnly: r.kind === 'bonus_points' || r.audience === 'members',
+    id: r.id, name: r.name, kind: r.kind, membersOnly: r.kind === 'bonus_points' || r.audience !== 'all', tier: tierOf(r.audience),
     sideTitle: r.side_title || '', sideText: r.side_text || '', endsAt: new Date(r.ends_at).toISOString(),
     ...(r.kind === 'threshold'
       ? { threshold: { minAmount: n(r.min_amount) ?? 0, discountAmount: n(r.discount_amount) ?? 0, freeShipping: Number(r.free_shipping) === 1 } }
@@ -394,8 +404,8 @@ WHERE is_enabled=1 AND kind='gift' AND starts_at<=? AND ends_at>? ORDER BY id`, 
     if (notYet(e)) return [];
     throw e;
   }
-  return rows.filter((r) => isMember || r.audience !== 'members').map((r) => ({
-    id: r.id, name: r.name, membersOnly: r.audience === 'members', minCents: BigInt(Number(r.min_amount)) * 100n,
+  return rows.filter((r) => sees(r.audience, isMember)).map((r) => ({
+    id: r.id, name: r.name, membersOnly: r.audience !== 'all', tier: tierOf(r.audience), minCents: BigInt(Number(r.min_amount)) * 100n,
     giftName: r.gift_name, quantity: Number(r.gift_quantity), stock: r.gift_stock === null ? null : Number(r.gift_stock),
   }));
 }
@@ -418,8 +428,8 @@ WHERE is_enabled=1 AND kind='addon' AND starts_at<=? AND ends_at>? ORDER BY id`,
     if (notYet(e)) return [];
     throw e;
   }
-  return rows.filter((r) => isMember || r.audience !== 'members').map((r) => ({
-    id: r.id, name: r.name, membersOnly: r.audience === 'members', minCents: BigInt(Number(r.min_amount)) * 100n,
+  return rows.filter((r) => sees(r.audience, isMember)).map((r) => ({
+    id: r.id, name: r.name, membersOnly: r.audience !== 'all', tier: tierOf(r.audience), minCents: BigInt(Number(r.min_amount)) * 100n,
     skuId: r.sku_id, priceCents: BigInt(Number(r.addon_price)) * 100n, limit: Number(r.addon_limit),
   }));
 }
@@ -448,7 +458,7 @@ function addonsFor(addons, lines, goodsCents, usedCents) {
 }
 /** 滿額贈 / 加價購 running now for the cart page (no login): what to reach, and the add-on options with their prices. */
 async function publicCartOffers(c, now = new Date()) {
-  const [gifts, addons] = await Promise.all([activeGifts(c, true, now), activeAddons(c, true, now)]);
+  const [gifts, addons] = await Promise.all([activeGifts(c, 'red', now), activeAddons(c, 'red', now)]);
   const ids = [...new Set(addons.map((a) => a.skuId))];
   let skus = [];
   if (ids.length) {
@@ -460,9 +470,9 @@ WHERE p.id IN (?) AND p.status='active' AND p.catalog_visibility='public' AND p.
   }
   return {
     gifts: gifts.filter((g) => g.stock === null || g.stock >= g.quantity)
-      .map((g) => ({ id: g.id, name: g.name, membersOnly: g.membersOnly, minAmount: R.formatCents(g.minCents), giftName: g.giftName, quantity: g.quantity })),
+      .map((g) => ({ id: g.id, name: g.name, membersOnly: g.membersOnly, tier: g.tier, minAmount: R.formatCents(g.minCents), giftName: g.giftName, quantity: g.quantity })),
     addons: addons.map((a) => ({ a, s: skus.find((x) => x.sku_id === a.skuId) })).filter(({ a, s }) => s && Number(s.stock) > 0 && a.priceCents < R.cents(s.price))
-      .map(({ a, s }) => ({ id: a.id, name: a.name, membersOnly: a.membersOnly, minAmount: R.formatCents(a.minCents), addonPrice: R.formatCents(a.priceCents), limit: a.limit,
+      .map(({ a, s }) => ({ id: a.id, name: a.name, membersOnly: a.membersOnly, tier: a.tier, minAmount: R.formatCents(a.minCents), addonPrice: R.formatCents(a.priceCents), limit: a.limit,
         sku: { skuId: s.sku_id, familyId: s.family_id, familyName: s.family_name, label: s.variant_label || '', regularPrice: R.formatCents(R.cents(s.price)),
           imageUrl: s.asset_id ? '/api/v2/catalog/assets/' + s.asset_id : null } })),
   };
@@ -501,5 +511,5 @@ function cachedCartOffers(c) { return cached('cart-offers', async () => { const 
 /** Called after any promotion is saved, switched or deleted. */
 function clearComboCache() { cacheGeneration += 1; storefrontCache.clear(); }
 
-module.exports = { activePricePromotions, offersFor, bestOffers, activeAnnouncements, activeThresholds, bestThreshold, activeBonuses, bestBonus, pointsWithBonus, APPLIED_KINDS, activeCombos, combosFor, publicCombos,
+module.exports = { sees, tierOf, activePricePromotions, offersFor, bestOffers, activeAnnouncements, activeThresholds, bestThreshold, activeBonuses, bestBonus, pointsWithBonus, APPLIED_KINDS, activeCombos, combosFor, publicCombos,
   cachedPublicCombos, cachedPublicEvents, clearComboCache, activeGifts, bestGift, activeAddons, addonsFor, publicCartOffers, cachedCartOffers, COMBO_TTL_MS, publicEvents };

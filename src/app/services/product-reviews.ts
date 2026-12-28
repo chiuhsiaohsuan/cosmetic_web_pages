@@ -8,14 +8,17 @@ export interface PublicReview { id: string; rating: number; body: string; name: 
 /** count / average / stars: every review's stars; texts: written reviews shown on the page. */
 export interface ReviewSummary { count: number; average: number | null; stars: number[]; texts: number; }
 export interface ReviewPage { summary: ReviewSummary; page: number; pages: number; items: PublicReview[]; }
-export interface MyReview { id: string; rating: number; body: string | null; displayName: string | null; status: ReviewStatus; reason: string | null; reply: string | null; createdAt: string; version: string; photos?: string[]; }
+export interface MyReview { /** What the product page shows when some words are masked (*). */ shownBody?: string; id: string; rating: number; body: string | null; displayName: string | null; status: ReviewStatus; reason: string | null; reply: string | null; createdAt: string; version: string; photos?: string[]; }
 export interface ReviewableItem { familyId: string; name: string; review: MyReview | null; }
 export interface ReviewInput { rating: number; body: string; displayName: string; }
 export interface AdminReview {
   id: string; familyId: string; productName: string; slug: string; orderId: string; rating: number; body: string; displayName: string | null;
   status: ReviewStatus; reasonCode: ReasonCode | null; reasonNote: string | null; reply: string | null; createdAt: string; reviewedAt: string | null; version: string;
   photos?: string[];
+  /** 敏感字遮蔽: words picked out of this review, and the text as the product page shows it. */
+  maskTerms?: string[]; shownBody?: string;
 }
+export interface MaskedTerm { id: string; term: string; }
 export interface AdminReviewPage { counts: Record<ReviewStatus, number>; page: number; pages: number; items: AdminReview[]; }
 export type ReviewAction = 'approve' | 'reject' | 'hide' | 'show';
 
@@ -63,6 +66,14 @@ export class ProductReviewsApi {
   adminList(status: ReviewStatus, page: number) { return this.http.get<AdminReviewPage>(`${this.base}/admin/reviews`, { params: { status, page } }); }
   decide(id: string, version: string, action: ReviewAction, reasonCode?: ReasonCode, reasonNote?: string) {
     return this.http.post<{ id: string; status: ReviewStatus; version: string }>(`${this.base}/admin/reviews/${id}/decision`, { version, action, reasonCode, reasonNote });
+  }
+  /** 敏感字詞清單: words shown as * in every review on the product page. */
+  terms() { return this.http.get<{ items: MaskedTerm[] }>(`${this.base}/admin/reviews/terms`); }
+  addTerm(term: string) { return this.http.post<{ items: MaskedTerm[] }>(`${this.base}/admin/reviews/terms`, { term }); }
+  removeTerm(id: string) { return this.http.delete<{ items: MaskedTerm[] }>(`${this.base}/admin/reviews/terms/${id}`); }
+  /** The words of one review to show as * (replaces the earlier pick). */
+  mask(id: string, version: string, terms: string[]) {
+    return this.http.put<{ id: string; maskTerms: string[]; shownBody: string; version: string }>(`${this.base}/admin/reviews/${id}/mask`, { version, terms });
   }
   reply(id: string, version: string, reply: string) {
     return this.http.put<{ id: string; reply: string | null; version: string }>(`${this.base}/admin/reviews/${id}/reply`, { version, reply });

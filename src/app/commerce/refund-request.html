@@ -34,10 +34,18 @@
       </fieldset>
     } @else {
       <p class="hint">送出後由客服確認，退款完成會通知您。</p>
+      @if (plan(); as s) {
+        <div class="refund-plan">
+          <p>包堂共 {{ s.total }} 堂，已完成 {{ s.used }} 堂，可退未使用的 {{ s.total - s.used }} 堂。</p>
+          <p class="refund-plan-amount">退款金額 NT$ {{ s.unusedValue | money }}</p>
+          <small class="field-hint">已使用的堂數按包堂每堂均價扣除。</small>
+        </div>
+      } @else {
       <label>
         <span class="field-label">商品退款金額（NT$）<span class="req" aria-hidden="true">*</span></span>
         <input name="refundGoods" type="number" min="0" step="1" [(ngModel)]="refundGoods" required />
       </label>
+      }
     }
     @if (shippingRefundable(d.order) > 0) {
       <label class="refund-shipping">

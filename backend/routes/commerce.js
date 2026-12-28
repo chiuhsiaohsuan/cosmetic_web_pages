@@ -32,7 +32,9 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   const groups=await Groups.forOrders(c,rows.map(r=>String(r.order_id??r.id)));
   // 綠界金流 (066): how the order is being paid online (paid, or a number waiting to be paid), for the 付款方式 column.
   const online=await require('../services/ecpay-payments').latestForOrders(c,rows.map(r=>String(r.order_id??r.id)));
-  return {items:rows.map(r=>({...serialize(r),payment_group:groups.get(String(r.order_id??r.id))||null,online_payment:online.get(String(r.order_id??r.id))||null}))};
+  // 包堂 (080): sessions bought and done, for treatment orders.
+  const sessions=await require('../services/service-packages').sessionsFor(c,rows.filter(r=>r.kind==='service').map(r=>String(r.order_id??r.id)));
+  return {items:rows.map(r=>({...serialize(r),payment_group:groups.get(String(r.order_id??r.id))||null,online_payment:online.get(String(r.order_id??r.id))||null,sessions:sessions.get(String(r.order_id??r.id))||null}))};
  }));
  router.get('/orders/:id',work(async(c,req)=>{
   const {order,terms}=await S.locked(c,req.params.id,actor(req));
@@ -41,9 +43,12 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   const [items]=await c.query("SELECT CAST(i.id AS CHAR) AS id,i.product_name_snapshot,i.quantity,i.price,i.goods_paid_snapshot,i.product_snapshot,COALESCE((SELECT SUM(ri.quantity) FROM commerce_refund_items ri JOIN commerce_refunds rf ON rf.id=ri.refund_id AND rf.status='approved' WHERE ri.order_id=i.order_id AND ri.order_item_id=i.id),0) AS refunded_quantity FROM order_items i WHERE i.order_id=? ORDER BY i.id",[order.id]);
   const [payments]=await c.query('SELECT id,payer_name,account_last5,amount,status FROM payments WHERE order_id=? ORDER BY id',[order.id]);
   const group=(await Groups.forOrders(c,[String(order.id)])).get(String(order.id))||null;
-  return {payment_group:group,order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,payment_method:order.payment_method,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
+  let sessions=null;
+  if(terms.kind==='service'){const SP=require('../services/service-packages'),s=(await SP.sessionsFor(c,[String(order.id)])).get(String(order.id));
+   if(s)sessions={total:s.total,used:s.used,log:await SP.sessionLog(c,order.id),unusedValue:s.total>1?require('../services/money').formatCents(SP.unusedValueCents(terms.goods_paid,terms.refunded_goods,s.total,s.used)):null};}
+  return {sessions,payment_group:group,order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,payment_method:order.payment_method,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
  }));
- router.post('/services/:id/quote',work(async(c,req)=>{if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);return Services.quote(c,actor(req),req.params.id,{tokens,discountBps});}));
+ router.post('/services/:id/quote',work(async(c,req)=>{if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);const packageId=req.body?.packageId;if(packageId!=null&&!/^[1-9][0-9]{0,18}$/.test(String(packageId)))P.fail('SERVICE_PACKAGE_NOT_AVAILABLE','包堂方案不正確',400);return Services.quote(c,actor(req),req.params.id,{tokens,discountBps,packageId:packageId==null?null:String(packageId)});}));
  router.post('/service-orders',work((c,req)=>{V.fields(req.body,['name','phone','email','quoteToken']);if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);return Services.createOrder(c,actor(req),req.body,req.get('Idempotency-Key'),{tokens,discountBps,now:now()});}));
  router.post('/orders/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-payment',req.get('Idempotency-Key'),{orderId:req.params.id,...req.body},()=>O.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
  // 合併匯款: orders from one cart checkout are paid with one transfer (schema 052).
@@ -81,6 +86,7 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.post('/admin/refunds/:id/card-refund',async(req,res)=>{try{res.json(await CardRefunds.refund(pool,actor(req),req.params.id,{env,now}));}catch(e){res.status(e.status||503).json({code:e.code||'COMMERCE_UNAVAILABLE',message:e.status?e.message:'操作未確認完成，請重新整理頁面確認結果，不要重複送出',outcome:e.status?undefined:'unknown',retryAllowed:false});}});
  router.post('/admin/refunds/:id/decision',work((c,req)=>{V.fields(req.body,['approved','refundReference']);return O.decideRefund(c,actor(req),req.params.id,req.body,now());}));
  router.post('/admin/services',work((c,req)=>{V.fields(req.body,['name','description','code','categoryId','mainAssetId','price','memberPrice']);return S.idempotent(c,actor(req),'create-service',req.get('Idempotency-Key'),req.body,async()=>{const result=await Services.createCatalog(c,actor(req),req.body,now());await S.audit(c,actor(req),null,'create_service',result);return result;});}));
+ router.put('/admin/services/:id/packages',work(async(c,req)=>{V.fields(req.body,['packages','expectedVersion']);const result=await require('../services/service-packages').updatePlans(c,actor(req),req.params.id,req.body,now());if(result.changed)await S.audit(c,actor(req),null,'service_packages',{productId:result.productId,packages:result.packages.filter(p=>p.status==='active').map(p=>({sessions:p.sessions,price:p.price,memberPrice:p.member_price}))});return result;}));
  router.patch('/admin/services/:id/price',work(async(c,req)=>{V.fields(req.body,['price','memberPrice','expectedVersion']);const result=await Services.updatePrice(c,actor(req),req.params.id,req.body);await S.audit(c,actor(req),null,'service_price',result);return result;}));
  router.patch('/admin/services/:id/status',work(async(c,req)=>{
   V.fields(req.body,['status','expectedVersion']);if(!['active','inactive'].includes(req.body.status))P.fail('STATUS_INVALID','狀態不正確');

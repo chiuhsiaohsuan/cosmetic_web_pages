@@ -6,10 +6,13 @@ import { RouterLink } from '@angular/router';
 import { environment } from '../../enviroments/enviroment';
 import { EMPTY_STOREFRONT, StorefrontContentApi } from './storefront-content';
 import { StorefrontIcon } from './storefront-icons';
+import { TIER_LIMIT_TEXT, Tier, mayGet } from './member-tier';
 
 /** Storefront texts of a running promotion (後台 › 行銷活動 › 前台顯示). */
 export interface PromotionAnnouncement {
   id: string; name: string; kind: string; membersOnly: boolean;
+  /** 會員等級 (084): 藍鑽以上 / 紅鑽 only. */
+  tier?: 'blue' | 'red' | null;
   bannerText: string; sideTitle: string; sideText: string; endsAt: string;
   /** 滿額優惠 details (kind 'threshold'), for the cart's 「再買 NT$ X」 hint. */
   threshold?: { minAmount: number; discountAmount: number; freeShipping: boolean };
@@ -19,8 +22,8 @@ export interface PromotionAnnouncement {
  * 滿額優惠 progress for a goods subtotal: the best threshold reached and the next one (with how much is missing and how
  * far along the buyer is, 0–1). Only promotions this buyer may get (會員限定 for members). Display only.
  */
-export function thresholdProgress(list: PromotionAnnouncement[], goods: number, member: boolean) {
-  const all = list.filter((a) => a.threshold && (member || !a.membersOnly)).map((a) => ({ ...a.threshold!, name: a.name }));
+export function thresholdProgress(list: PromotionAnnouncement[], goods: number, member: boolean, tier: Tier = 'white') {
+  const all = list.filter((a) => a.threshold && mayGet(a, member, tier)).map((a) => ({ ...a.threshold!, name: a.name }));
   if (!all.length) return null;
   const text = (t: { discountAmount: number; freeShipping: boolean }) =>
     [t.discountAmount ? '折 NT$ ' + t.discountAmount.toLocaleString('en-US') : '', t.freeShipping ? '免運' : ''].filter(Boolean).join('・');
@@ -160,7 +163,7 @@ export class PromotionSide {
   readonly cards = computed(() => [
     ...this.content().sideCards.map((b) => ({ key: 'block:' + b.id, kicker: b.kicker, title: b.title, body: b.body, linkUrl: b.linkUrl, linkLabel: b.linkLabel,
       icon: b.icon ?? '', image: b.image ?? '' })),
-    ...this.items().filter((x) => x.sideTitle || x.sideText).map((x) => ({ key: 'promo:' + x.id, kicker: x.membersOnly ? '會員限定' : '限時活動', title: x.sideTitle, body: x.sideText,
+    ...this.items().filter((x) => x.sideTitle || x.sideText).map((x) => ({ key: 'promo:' + x.id, kicker: x.tier ? TIER_LIMIT_TEXT[x.tier] : x.membersOnly ? '會員限定' : '限時活動', title: x.sideTitle, body: x.sideText,
       linkUrl: '', linkLabel: '', icon: 'tag', image: '' })),
   ].slice(0, 6));
 }

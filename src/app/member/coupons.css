@@ -1,4 +1,5 @@
-.coupon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 0 0 16px; padding: 0; list-style: none; }
+.coupon-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0 0 16px; padding: 0; list-style: none; }
+@media (max-width: 720px) { .coupon-list { grid-template-columns: minmax(0, 1fr); } }
 .coupon { display: grid; grid-template-columns: 104px 1fr; border: 1px solid #cdd8c7; border-radius: 12px; background: #fffefa; overflow: hidden; }
 .coupon-value { display: flex; align-items: center; justify-content: center; padding: 12px 8px; background: var(--member-green, #405e48); color: #fff;
   font-size: 22px; font-weight: 600; letter-spacing: 0.02em; text-align: center; border-right: 2px dashed #fffefa; }
@@ -13,4 +14,12 @@
 .past-name { display: grid; gap: 2px; }
 .past-list small { font-size: 13px; color: var(--member-muted, #5d6b60); }
 .past-status { flex: none; text-align: right; color: var(--member-muted, #5d6b60); font-size: 14px; display: grid; gap: 2px; }
-@media (max-width: 480px) { .coupon { grid-template-columns: 84px 1fr; } .coupon-value { font-size: 18px; } }
+@media (max-width: 480px) { .coupon { grid-template-columns: 96px 1fr; } .coupon-value { padding: 12px 4px; font-size: 17px; white-space: nowrap; } }
+
+/* 新增優惠碼 */
+.claim-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; max-width: 480px; }
+.claim-form input { box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid #c9d1cc; border-radius: 8px; font: inherit; text-transform: uppercase; letter-spacing: .04em; }
+.claim-form button { min-height: 44px; padding: 8px 22px; border: 0; border-radius: 8px; background: #2f4a37; color: #fff; font: inherit; cursor: pointer; }
+.claim-form button:disabled { opacity: .5; cursor: default; }
+.claim-error { margin: 8px 0 0; color: #a3392b; font-size: 14px; }
+.claim-ok { margin: 8px 0 0; color: #2f6b43; font-size: 14px; }

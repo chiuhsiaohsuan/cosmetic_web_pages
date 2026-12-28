@@ -24,3 +24,8 @@
 .refund-request-form label.refund-shipping{display:flex}
 .refund-request-form label.refund-qty{display:flex}
 .refund-request-form>label>select{box-sizing:border-box;width:100%}
+
+/* 包堂 refund: a fixed amount for the sessions not used */
+.refund-plan { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #dfe6da; border-radius: 10px; background: #f7f9f5; }
+.refund-plan p { margin: 0 0 4px; }
+.refund-plan-amount { font-weight: 600; color: #2f4a35; }

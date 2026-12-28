@@ -135,6 +135,7 @@ describe('商品評論', () => {
     const f = TestBed.createComponent(AdminReviews);
     f.detectChanges();
     http.expectOne(`${api}/admin/reviews?status=pending&page=1`).flush({ counts, page: 1, pages: 1, items: [row] });
+    http.expectOne(`${api}/admin/reviews/terms`).flush({ items: [] });
     f.detectChanges();
     const el: HTMLElement = f.nativeElement, c = f.componentInstance;
     expect(el.querySelector('tbody td:nth-child(4)')!.textContent).toBe('匿名');
@@ -170,6 +171,33 @@ describe('商品評論', () => {
     expect(c.rows()[0].version).toBe('6');
   });
 
+  it('後台 敏感字遮蔽: list words are added and removed; words picked from one review are saved with its version', () => {
+    const row = { id: '5', familyId: '7', productName: 'PDRN 精華', slug: 'pdrn', orderId: '30', rating: 5, body: '用了一週痘痘消炎了，推薦給 LINE 好友', displayName: null,
+      status: 'pending', reasonCode: null, reasonNote: null, reply: null, createdAt: '2026-12-10T02:00:00.000Z', reviewedAt: null, version: '1',
+      maskTerms: [], shownBody: '用了一週痘痘**了，推薦給 LINE 好友' };
+    const counts = { pending: 1, approved: 0, rejected: 0, hidden: 0 };
+    const f = TestBed.createComponent(AdminReviews);
+    f.detectChanges();
+    http.expectOne(`${api}/admin/reviews?status=pending&page=1`).flush({ counts, page: 1, pages: 1, items: [row] });
+    http.expectOne(`${api}/admin/reviews/terms`).flush({ items: [{ id: '1', term: '消炎' }] });
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement, c = f.componentInstance;
+    expect(el.querySelector('.shown')!.textContent).toContain('用了一週痘痘**了');
+    c.openMask(c.rows()[0]); c.text = 'LINE'; c.addMask(c.rows()[0]);
+    const put = http.expectOne(`${api}/admin/reviews/5/mask`);
+    expect(put.request.body).toEqual({ version: '1', terms: ['LINE'] });
+    put.flush({ id: '5', maskTerms: ['LINE'], shownBody: '用了一週痘痘**了，推薦給 **** 好友', version: '2' });
+    expect(c.rows()[0].version).toBe('2');
+    c.unmask(c.rows()[0], 'LINE');
+    expect(http.expectOne(`${api}/admin/reviews/5/mask`).request.body).toEqual({ version: '2', terms: [] });
+    c.newTerm = ' 美白 '; c.addTerm();
+    const add = http.expectOne(`${api}/admin/reviews/terms`);
+    expect(add.request.body).toEqual({ term: '美白' });
+    add.flush({ items: [{ id: '1', term: '消炎' }, { id: '2', term: '美白' }] });
+    http.expectOne(`${api}/admin/reviews?status=pending&page=1`).flush({ counts, page: 1, pages: 1, items: [row] });
+    c.removeTerm(c.terms()[1]);
+    expect(http.expectOne(`${api}/admin/reviews/terms/2`).request.method).toBe('DELETE');
+  });
   it('評論刊登規範 lists the five reasons the admin can pick', () => {
     const f = TestBed.createComponent(ReviewPolicy);
     f.detectChanges();

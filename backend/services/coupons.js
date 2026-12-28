@@ -11,7 +11,11 @@ const CODE = /^[A-Z0-9]{4,20}$/;
 const ID = /^[1-9]\d{0,18}$/;
 const DAY = 86400000;
 const KINDS = ['code', 'member'];
-const AUTO = ['none', 'birthday', 'first_order', 'referral_welcome', 'referral_reward']; // referral_*: 推薦好友 (075)
+// referral_*: 推薦好友 (075); tier_*: 升級禮, given when a member reaches 藍鑽 / 紅鑽 (會員等級 084).
+const AUTO = ['none', 'birthday', 'first_order', 'referral_welcome', 'referral_reward', 'tier_blue', 'tier_red'];
+// 優惠代碼 使用對象: everyone, members, 藍鑽以上 (blue) or 紅鑽 (red) (084).
+const AUDIENCES = ['all', 'members', 'blue', 'red'];
+const TIER_LABEL = { blue: '藍鑽以上會員', red: '紅鑽會員' };
 const TYPES = ['amount', 'percent', 'free_shipping'];
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const PAGE = 20;
@@ -90,6 +94,11 @@ ${utc('m.valid_from')},${utc('m.valid_until')} FROM member_coupons m WHERE m.id=
     if (missing(e)) return reject('目前無法使用優惠券');
     throw e;
   }
+  if (TIER_LABEL[coupon.audience]) {
+    if (!member) return reject(`此優惠代碼限${TIER_LABEL[coupon.audience]}使用，請先登入會員`);
+    const Tiers = require('./member-tiers');
+    if (!Tiers.reaches(await Tiers.viewerTier(c, owner), coupon.audience)) return reject(`此優惠代碼限${TIER_LABEL[coupon.audience]}使用`);
+  }
   const key = buyerKey(owner, member, phone);
   if (coupon.kind === 'code' && (coupon.total_limit != null || coupon.per_buyer_limit != null)) {
     const [[n]] = await c.query("SELECT COUNT(*) AS total,COALESCE(SUM(buyer_key=?),0) AS mine FROM coupon_redemptions WHERE coupon_id=? AND status='active'", [key, coupon.id]);
@@ -118,6 +127,27 @@ ${utc('m.valid_from')},${utc('m.valid_until')} FROM member_coupons m WHERE m.id=
       ...terms(coupon), discountCents: discount * 100n, shippingWaivedCents: waived, buyerKey: key,
     },
   };
+}
+
+/**
+ * 結帳的「可使用的優惠券」: each of the member's coupons that is still open, checked against this order (no lock, nothing
+ * recorded), soonest to expire first. usable + what it takes off, or the reason it cannot be used on this order.
+ */
+async function options(c, { owner, phone = null, goodsCents, shippingCents, now = new Date() }) {
+  let rows;
+  try {
+    [rows] = await c.query(`SELECT CAST(m.id AS CHAR) AS id,c.name,c.discount_type,c.amount_off,c.percent_off_bps,c.max_discount,c.min_amount,${utc('m.valid_until')}
+FROM member_coupons m JOIN coupons c ON c.id=m.coupon_id WHERE m.user_id=? AND m.status='available' AND c.is_enabled=1 AND m.valid_from<=? AND m.valid_until>?
+ORDER BY m.valid_until,m.id LIMIT 30`, [owner, sqlDate(now), sqlDate(now)]);
+  } catch (e) { if (missing(e)) return []; throw e; }
+  const M = require('./money');
+  const out = [];
+  for (const r of rows) {
+    const x = await evaluate(c, { owner, member: true, phone, req: { memberCouponId: r.id }, goodsCents, shippingCents, now });
+    out.push({ memberCouponId: r.id, name: r.name, ...terms(r), validUntil: iso(r.valid_until), usable: x.ok,
+      ...(x.ok ? { discount: M.formatCents(x.applied.discountCents), freeShipping: x.applied.shippingWaivedCents > 0n } : { message: x.message }) });
+  }
+  return out;
 }
 
 /** What the buyer and the order see of an applied coupon (money as strings; no buyer key). */
@@ -267,6 +297,43 @@ FROM member_coupons m JOIN coupons c ON c.id=m.coupon_id WHERE m.user_id=? ORDER
   } finally { c.release(); }
 }
 
+/**
+ * 新增優惠碼 (082): a member keeps an 優惠代碼 with their coupons, once per code. Only a code that is on and running;
+ * a code whose limits are already used up (for everyone, or for this member) is refused here too. It stays valid until
+ * the code ends; using it still counts toward the code's limits. No notice is sent (the member did it).
+ */
+async function claim(pool, userId, body = {}, now = new Date()) {
+  const { code } = request({ code: body.code });
+  const c = await pool.getConnection();
+  try {
+    await c.beginTransaction();
+    const [[coupon]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.code=? FOR UPDATE`, [code]);
+    if (!coupon || coupon.kind !== 'code' || !Number(coupon.is_enabled) || new Date(iso(coupon.starts_at)) > now || new Date(iso(coupon.ends_at)) <= now)
+      V.fail('COUPON_CODE_NOT_FOUND', '查無此優惠代碼，或已過期', 404);
+    if (TIER_LABEL[coupon.audience]) {
+      const Tiers = require('./member-tiers');
+      if (!Tiers.reaches(await Tiers.viewerTier(c, userId), coupon.audience)) V.fail('COUPON_CODE_TIER', `此優惠代碼限${TIER_LABEL[coupon.audience]}使用`, 409);
+    }
+    if (coupon.total_limit != null || coupon.per_buyer_limit != null) {
+      const [[n]] = await c.query("SELECT COUNT(*) AS total,COALESCE(SUM(buyer_key=?),0) AS mine FROM coupon_redemptions WHERE coupon_id=? AND status='active'", [buyerKey(userId, true), coupon.id]);
+      if (coupon.total_limit != null && Number(n.total) >= Number(coupon.total_limit)) V.fail('COUPON_CODE_USED_UP', '此優惠代碼已兌換完畢', 409);
+      if (coupon.per_buyer_limit != null && Number(n.mine) >= Number(coupon.per_buyer_limit)) V.fail('COUPON_CODE_USED_UP', '您已使用過此優惠代碼', 409);
+    }
+    try {
+      await c.query(`INSERT INTO member_coupons(coupon_id,user_id,issue_key,source,status,valid_from,valid_until,created_at,updated_at)
+VALUES(?,?,?,'code','available',?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, [coupon.id, userId, `code:${coupon.id}:${userId}`, sqlDate(now), sqlDate(new Date(iso(coupon.ends_at)))]);
+    } catch (e) {
+      if (e.code === 'ER_DUP_ENTRY') V.fail('COUPON_CODE_SAVED', '這個優惠代碼已在您的優惠券中', 409);
+      throw e;
+    }
+    await c.commit();
+    return { name: coupon.name, ...terms(coupon), validUntil: iso(coupon.ends_at) };
+  } catch (e) {
+    await c.rollback().catch(() => {});
+    throw e;
+  } finally { c.release(); }
+}
+
 // ---------- 後台 › 優惠券 ----------
 
 const bad = (message) => V.fail('COUPON_INPUT_INVALID', message);
@@ -300,7 +367,7 @@ function input(body = {}, kind) {
   if (kind === 'code') {
     const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
     if (!CODE.test(code)) bad('優惠代碼為 4～20 個英文字母或數字');
-    if (!['all', 'members'].includes(body.audience)) bad('請選擇使用對象');
+    if (!AUDIENCES.includes(body.audience)) bad('請選擇使用對象');
     Object.assign(out, { code, audience: body.audience, autoIssue: 'none', validDays: null,
       totalLimit: whole(body.totalLimit, '總使用次數', 1, 1000000, false), perBuyerLimit: whole(body.perBuyerLimit, '每人限用次數', 1, 100, false) });
   } else {
@@ -357,7 +424,8 @@ async function assertSingleAuto(c, v, id) {
   if (v.kind !== 'member' || v.autoIssue === 'none' || !v.isEnabled) return;
   const [[other]] = await c.query("SELECT c.name FROM coupons c WHERE c.kind='member' AND c.auto_issue=? AND c.is_enabled=1 AND c.id<>? AND c.ends_at>? AND c.starts_at<? LIMIT 1",
     [v.autoIssue, id || 0, sqlDate(v.startsAt), sqlDate(v.endsAt)]);
-  const label = { birthday: '生日券', first_order: '首購券', referral_welcome: '推薦好友（新會員）券', referral_reward: '推薦好友（推薦人）券' }[v.autoIssue];
+  const label = { birthday: '生日券', first_order: '首購券', referral_welcome: '推薦好友（新會員）券', referral_reward: '推薦好友（推薦人）券',
+    tier_blue: '藍鑽升級禮', tier_red: '紅鑽升級禮' }[v.autoIssue];
   if (other) V.fail('COUPON_AUTO_TAKEN', `同一期間已有啟用中的${label}「${other.name}」，請先停用或錯開期間`, 409);
 }
 
@@ -423,6 +491,8 @@ async function remove(pool, id, version) {
 async function issue(pool, adminId, id, body = {}, now = new Date()) {
   if (!ID.test(String(id))) bad('優惠券編號不正確');
   if (typeof body.batchId !== 'string' || !/^[A-Za-z0-9]{8,32}$/.test(body.batchId)) bad('請重新整理後再試');
+  // 會員等級 (084): { tier: 'white' | 'blue' | 'red' } gives it to every active member of that tier and up.
+  if (body.tier !== undefined) return issueToTier(pool, adminId, id, body, now);
   const list = typeof body.emails === 'string' ? body.emails.split(/[\s,;，、]+/).map((x) => x.trim().toLowerCase()).filter(Boolean) : [];
   const emails = [...new Set(list)];
   if (!emails.length) bad('請輸入會員 Email');
@@ -445,6 +515,33 @@ async function issue(pool, adminId, id, body = {}, now = new Date()) {
   });
 }
 
+const TIER_MAX = 5000;
+async function issueToTier(pool, adminId, id, body, now) {
+  const Tiers = require('./member-tiers');
+  if (!Tiers.TIERS.includes(body.tier)) bad('請選擇會員等級');
+  const tiers = Tiers.TIERS.filter((t) => Tiers.reaches(t, body.tier));
+  return transaction(pool, async (c) => {
+    const [[coupon]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.id=?`, [id]);
+    if (!coupon) V.fail('COUPON_NOT_FOUND', '找不到這張優惠券', 404);
+    if (coupon.kind !== 'member') V.fail('COUPON_NOT_MEMBER', '優惠代碼不需要發放，請直接公布代碼', 409);
+    if (!Number(coupon.is_enabled)) V.fail('COUPON_DISABLED', '這張優惠券已停用，請先啟用', 409);
+    let users;
+    try {
+      [users] = await c.query(`SELECT u.id FROM users u WHERE u.tier IN (?) AND ${MEMBERS} ORDER BY u.id LIMIT ?`, [tiers, TIER_MAX + 1]);
+    } catch (e) {
+      if (e.code === 'ER_BAD_FIELD_ERROR') V.fail('COUPON_SCHEMA_MISSING', '資料庫尚未套用 084（會員等級）', 503);
+      throw e;
+    }
+    if (users.length > TIER_MAX) V.fail('COUPON_TIER_TOO_MANY', `這個等級超過 ${TIER_MAX.toLocaleString('en-US')} 位會員，請改用 Email 分批發放`, 409);
+    let given = 0, already = 0;
+    for (const u of users) {
+      if (await give(c, { coupon, userId: u.id, key: `manual:${id}:${body.batchId}:${u.id}`, source: 'manual', now, issuedBy: adminId })) given++;
+      else already++;
+    }
+    return { given, already, notFound: [] };
+  });
+}
+
 /** Orders that used the coupon (newest first), and how many members hold it. */
 async function usage(pool, id, page = 1) {
   if (!ID.test(String(id))) bad('優惠券編號不正確');
@@ -462,4 +559,4 @@ ${utc('r.released_at')},u.role,u.email FROM coupon_redemptions r JOIN users u ON
   };
 }
 
-module.exports = { autoCoupon, give, terms, request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, remove, issue, usage, taipei, buyerKey };
+module.exports = { claim, options, autoCoupon, give, terms, request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, remove, issue, usage, taipei, buyerKey };

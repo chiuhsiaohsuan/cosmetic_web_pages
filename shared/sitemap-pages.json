@@ -80,6 +80,11 @@
       "path": "/privacy-policy",
       "priority": "0.3",
       "changefreq": "yearly"
+    },
+    {
+      "path": "/member-terms",
+      "priority": "0.3",
+      "changefreq": "yearly"
     }
   ]
 }

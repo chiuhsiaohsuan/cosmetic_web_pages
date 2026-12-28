@@ -64,3 +64,4 @@
 .pay-transfer[open]>summary,.cancel-box[open]>summary{margin-bottom:10px}
 .cancel-box{margin-top:22px}
 .cancel-box>summary{color:var(--color-muted)}
+.plan-progress { margin: 0 0 8px; color: #31533c; }

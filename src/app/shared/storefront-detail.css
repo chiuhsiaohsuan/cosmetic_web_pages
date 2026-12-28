@@ -149,3 +149,7 @@ body .sf-grid .sf-card-price .only-price { color: #2f4a35; font-size: 17px; font
   body .sf-grid .sf-card-body { padding: 14px; }
   body .sf-grid .sf-card-name, body .sf-grid .sf-card-name a { font-size: 15px; }
 }
+
+/* 療程包堂 */
+.sf-detail .sf-plan-save { margin: 4px 0 0; color: #a1462f; font-size: 14px; font-weight: 500; }
+.sf-detail .sf-plan-note { margin: -8px 0 16px; }

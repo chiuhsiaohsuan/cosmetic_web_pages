@@ -63,12 +63,16 @@ async function complete(c,actor,id,now=new Date(),{service=false}={}){
  const {order,terms}=await S.locked(c,id,actor);if(order.order_status==='已完成'&&terms.completed_at)return {orderId:String(id),completed:true,replayed:true};
  if(order.payment_status!=='已付款'||terms.refund_state==='full'||await Points.openRefunds(c,id))P.fail('COMPLETION_NOT_ALLOWED','未收款或退款處理中，不能完成訂單',409);
  if(service!== (terms.kind==='service')||(!service&&order.order_status!=='已出貨')||(service&&order.order_status!=='已成立'))P.fail('COMPLETION_NOT_ALLOWED','訂單狀態不允許完成',409);
- if(service){const [[a]]=await c.query('SELECT a.status'+S.dateColumns('a',['ends_at'])+' FROM service_appointments a WHERE order_id=? FOR UPDATE',[id]);if(!a||a.status!=='scheduled'||now<new Date(P.fromSql(a.ends_at)))P.fail('SERVICE_NOT_FINISHED','療程須到預約結束時間後由後台核銷',409);}
+ let session=null;
+ if(service){const [[a]]=await c.query('SELECT a.status,a.slot_id'+S.dateColumns('a',['starts_at','ends_at'])+' FROM service_appointments a WHERE order_id=? FOR UPDATE',[id]);if(!a||a.status!=='scheduled'||now<new Date(P.fromSql(a.ends_at)))P.fail('SERVICE_NOT_FINISHED','療程須到預約結束時間後由後台核銷',409);
+  // 包堂 (080): every session but the last is logged and the order stays open for the next booking.
+  session=await require('./service-packages').completeSession(c,actor,id,a,now);
+  if(!session.last){await S.audit(c,actor,id,'complete_service_session',{session:session.done,sessions:session.total});return {orderId:String(id),completed:false,sessionCompleted:session.done,sessionsTotal:session.total};}}
  await c.query("UPDATE orders SET order_status='已完成',completed_at=? WHERE id=?",[P.sqlDate(now),id]);await c.query('UPDATE commerce_order_terms SET completed_at=?,version=version+1 WHERE order_id=?',[P.sqlDate(now),id]);
  if(service){await c.query("UPDATE service_entitlements SET status='completed' WHERE order_id=?",[id]);await c.query("UPDATE service_appointments SET status='completed',version=version+1,updated_at=? WHERE order_id=?",[P.sqlDate(now),id]);}
  const result=await Points.postCompletion(c,{...order,order_status:'已完成'},{...terms,completed_at:P.sqlDate(now)},now);
  await N.enqueue(c,{userId:order.user_id,kind:'points_pending',eventKey:'order:'+id+':points_pending'});if(actor.role==='admin')await S.audit(c,actor,id,'complete_order',{});
- return {orderId:String(id),completed:true,points:result.status};
+ return {orderId:String(id),completed:true,points:result.status,...(session?{sessionCompleted:session.done,sessionsTotal:session.total}:{})};
 }
 function refundItemAmount(totalCents,totalQuantity,startQuantity,quantity){
  const total=BigInt(totalCents),units=BigInt(totalQuantity),start=BigInt(startQuantity),count=BigInt(quantity);
@@ -138,6 +142,11 @@ async function requestRefund(c,actor,id,body,key,now=new Date()){
    if(body.items!==undefined)P.fail('REFUND_ITEMS_INVALID','非商品訂單不可指定商品列');
    const goods=P.whole(body.goodsAmount);goodsCents=BigInt(goods)*100n;
    if(goods>Number(terms.goods_paid)-Number(terms.refunded_goods))P.fail('REFUND_AMOUNT_INVALID','退款超出尚可退款金額');
+   // 包堂 (080): the refund is the sessions not used yet at the plan's average price, nothing else.
+   const plan=terms.kind==='service'?(await require('./service-packages').sessionsFor(c,[String(id)],{lock:true})).get(String(id)):null;
+   if(plan&&plan.total>1){const left=require('./service-packages').unusedValueCents(terms.goods_paid,terms.refunded_goods,plan.total,plan.used);
+    if(plan.used>=plan.total||left===0n)P.fail('REFUND_NOT_ALLOWED','這筆包堂的堂數已全部使用，無法退款',409);
+    if(goodsCents!==left)P.fail('REFUND_AMOUNT_INVALID',`包堂退款為未使用的 ${plan.total-plan.used} 堂，共 NT$ ${M.formatCents(left).replace(/\.00$/,'')}`);}
   }
   if(goodsCents+BigInt(shipping)*100n===0n||shipping>Number(terms.shipping_paid)-Number(terms.refunded_shipping))P.fail('REFUND_AMOUNT_INVALID','退款超出尚可退款金額');
   const goods=terms.kind==='physical'?M.formatCents(goodsCents):Number(goodsCents/100n),reason=V.text(body.reason,255);
@@ -156,7 +165,7 @@ async function decideRefund(c,actor,id,body,now=new Date()){
  if(!r||String(r.order_id)!==String(order.id))P.fail('REFUND_NOT_FOUND','找不到退款',404);
  const status=body.approved===true?'approved':body.approved===false?'rejected':null;if(!status)P.fail('REFUND_DECISION_INVALID','請選擇審核結果');
  if(r.status!=='requested'){if(r.status!==status)P.fail('REFUND_DECISION_CONFLICT','已完成的退款審核不可覆寫',409);return {refundId:String(id),status:r.status,replayed:true};}
- let reference=null,result={recovered:0,debt:0};
+ let reference=null,result={recovered:0,debt:0},finishPlan=false;
  if(status==='approved'){
   if(terms.kind==='physical')await validatePhysicalRefundItems(c,order,r);
   reference=V.text(body.refundReference,100);const goodsCents=M.parseMoneyToCents(String(terms.refunded_goods))+M.parseMoneyToCents(String(r.goods_amount)),paidCents=M.parseMoneyToCents(String(terms.goods_paid)),goods=terms.kind==='physical'?M.formatCents(goodsCents):Number(goodsCents/100n),shipping=Number(terms.refunded_shipping)+Number(r.shipping_amount);
@@ -164,12 +173,28 @@ async function decideRefund(c,actor,id,body,now=new Date()){
   const state=goodsCents===paidCents?'full':'partial';
   await c.query('UPDATE commerce_order_terms SET refunded_goods=?,refunded_shipping=?,refund_state=?,version=version+1 WHERE order_id=?',[goods,shipping,state,order.id]);
   result=await Points.recover(c,{order,terms:{...terms,refunded_goods:goods,refunded_shipping:shipping,refund_state:state},refundId:id,actor,now});
+  // 會員等級 (084): if the tier rested on this order and no longer reaches it, the member goes back down.
+  await require('./member-tiers').afterRefund(c,order.user_id,order.id,now);
+  // 包堂 (080) with sessions used: the refund of the unused sessions ends the plan; the order is then completed for what was used.
+  const plan=terms.kind==='service'?(await require('./service-packages').sessionsFor(c,[String(order.id)],{lock:true})).get(String(order.id)):null;
+  finishPlan=state==='partial'&&!!plan&&plan.total>1&&plan.used>0;
+  if(finishPlan){
+   await c.query("UPDATE service_entitlements SET status='refunded' WHERE order_id=?",[order.id]);
+   await c.query("UPDATE service_appointments SET status='cancelled',version=version+1,updated_at=? WHERE order_id=? AND status='scheduled'",[P.sqlDate(now),order.id]);
+  }
   if(state==='full'&&terms.kind==='service'){
    await c.query("UPDATE service_entitlements SET status='refunded' WHERE order_id=?",[order.id]);
    await c.query("UPDATE service_appointments SET status='cancelled',version=version+1,updated_at=? WHERE order_id=? AND status='scheduled'",[P.sqlDate(now),order.id]);
   }
  }else {const refundedCents=M.parseMoneyToCents(String(terms.refunded_goods)),paidCents=M.parseMoneyToCents(String(terms.goods_paid));await c.query('UPDATE commerce_order_terms SET refund_state=?,version=version+1 WHERE order_id=?',[refundedCents===0n?'none':refundedCents===paidCents?'full':'partial',order.id]);}
  await c.query('UPDATE commerce_refunds SET status=?,refund_reference=?,decided_by=?,decided_at=? WHERE id=?',[status,reference,actor.id,P.sqlDate(now),id]);
+ if(finishPlan){
+  const done=await S.locked(c,order.id,actor);
+  await c.query("UPDATE orders SET order_status='已完成',completed_at=? WHERE id=?",[P.sqlDate(now),order.id]);await c.query('UPDATE commerce_order_terms SET completed_at=?,version=version+1 WHERE order_id=?',[P.sqlDate(now),order.id]);
+  const points=await Points.postCompletion(c,{...done.order,order_status:'已完成'},{...done.terms,completed_at:P.sqlDate(now)},now);
+  if(points.status!=='no_points'&&points.status!=='guest_no_points')await N.enqueue(c,{userId:order.user_id,kind:'points_pending',eventKey:'order:'+order.id+':points_pending'});
+  result={...result,planFinished:true,points:points.status};
+ }
  await S.audit(c,actor,order.id,'refund_'+status,{refundId:String(id),reference,...result});await N.enqueue(c,{userId:order.user_id,kind:status==='approved'?'refund_approved':'refund_rejected',details:{orderId:String(order.id)},eventKey:'refund:'+id+':'+status});
  return {refundId:String(id),status,...result};
 }

@@ -18,7 +18,8 @@ async function eligible(c,actor,orderId){const {order,terms}=await S.locked(c,or
  const [[entitlement]]=await c.query('SELECT status,product_id FROM service_entitlements WHERE order_id=? FOR UPDATE',[orderId]);
  if(!entitlement||entitlement.status!=='available')P.fail('BOOKING_NOT_ALLOWED','此療程已有預約或尚不可預約，改期請聯絡客服',409);
  const [[old]]=await c.query('SELECT CAST(version AS CHAR) AS version,status FROM service_appointments WHERE order_id=? FOR UPDATE',[orderId]);
- if(old?.status==='scheduled'||old?.status==='completed')P.fail('BOOKING_NOT_ALLOWED','此療程已有預約',409);
+ // A completed row on an available order is a 包堂 session already done (080): the next session is booked on it.
+ if(old?.status==='scheduled')P.fail('BOOKING_NOT_ALLOWED','此療程已有預約',409);
  return {order,productId:String(entitlement.product_id),appointmentVersion:old?.version??null};
 }
 async function submit(c,actor,body,now=new Date(),{clock=()=>now}={}){member(actor);await schema(c);const orderId=V.id(body.orderId),slotId=V.id(body.slotId),qualified=await eligible(c,actor,orderId);
