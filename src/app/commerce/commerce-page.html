@@ -19,7 +19,7 @@
           <app-product-facts [layout]="service.contentLayout" />
           <div class="sf-price" aria-live="polite">
             @if(chosenPlan(service); as plan){
-              <p class="sf-price-now">NT$ {{planPrice(plan) | number:'1.0-0'}}<small>共 {{plan.sessions}} 堂・每堂 NT$ {{planAverage(plan) | number:'1.0-0'}}</small></p>
+              <p class="sf-price-now">NT$ {{planPrice(plan) | number:'1.0-0'}}<small>共 {{plan.sessions}} 堂@if(plan.bonus_sessions){＋贈 {{plan.bonus_sessions}} 堂}・每堂 NT$ {{planAverage(plan) | number:'1.0-0'}}</small></p>
               @if(planSaving(service, plan)){<p class="sf-plan-save">比單堂購買省 NT$ {{planSaving(service, plan) | number:'1.0-0'}}</p>}
             } @else {
               <p class="sf-price-now">NT$ {{unitPrice(service) | number:'1.0-0'}}</p>
@@ -32,11 +32,12 @@
                 <div class="sf-options" role="group" aria-labelledby="plan-label">
                   <button type="button" [class.selected]="!chosenPlan(service)" [attr.aria-pressed]="!chosenPlan(service)" (click)="choosePlan('')"><span>單堂</span></button>
                   @for(plan of plansOf(service); track plan.id){
-                    <button type="button" [class.selected]="chosenPlan(service)?.id === plan.id" [attr.aria-pressed]="chosenPlan(service)?.id === plan.id" (click)="choosePlan(plan.id)"><span>{{plan.sessions}} 堂</span></button>
+                    <button type="button" [class.selected]="chosenPlan(service)?.id === plan.id" [attr.aria-pressed]="chosenPlan(service)?.id === plan.id" (click)="choosePlan(plan.id)"><span>{{plan.sessions}} 堂@if(plan.bonus_sessions){<small class="sf-plan-bonus">＋贈 {{plan.bonus_sessions}} 堂</small>}</span></button>
                   }
                 </div>
               </div>
-              @if(chosenPlan(service)){<p class="sf-hint-text sf-plan-note">包堂一次付清，付款核對後每次預約一堂，不限使用期限。</p>}
+              @if(chosenPlan(service); as plan){<p class="sf-hint-text sf-plan-note">包堂一次付清，付款核對後每次預約一堂，不限使用期限。</p>
+              @if(plan.bonus_sessions || plan.gift_note){<p class="sf-hint-text sf-plan-gift">@if(plan.bonus_sessions){加贈 {{plan.bonus_sessions}} 堂（不另收費，共 {{plan.sessions + plan.bonus_sessions}} 堂）}@if(plan.bonus_sessions && plan.gift_note){・}@if(plan.gift_note){加贈：{{plan.gift_note}}}</p>}}
             }
             @if(user()?.role==='member'){
               <div class="sf-buy">
@@ -272,7 +273,12 @@
             </ul>
             @if (d.sessions?.total > 1) {
               <h3 class="detail-title">包堂使用紀錄</h3>
-              <p class="plan-progress">共 {{ d.sessions.total }} 堂，已完成 {{ d.sessions.used }} 堂，尚餘 {{ d.sessions.total - d.sessions.used }} 堂。</p>
+              <p class="plan-progress">共 {{ d.sessions.total }} 堂{{ d.sessions.bonus ? '（含加贈 ' + d.sessions.bonus + ' 堂）' : '' }}，已完成 {{ d.sessions.used }} 堂，尚餘 {{ d.sessions.total - d.sessions.used }} 堂。</p>
+              @if (d.sessions.giftNote) {
+                <p class="plan-gift">加贈贈品：{{ d.sessions.giftNote }}・@if (d.sessions.giftGivenAt) {已於 {{ d.sessions.giftGivenAt | date:'yyyy/MM/dd':'+0800' }} 交付} @else {尚未交付}
+                  @if (admin() && !d.sessions.giftGivenAt && d.order.payment_status === '已付款') { <button type="button" class="secondary" (click)="giftGiven(d.order)" [disabled]="busy() || unknown()">贈品已交付</button> }
+                </p>
+              }
               @if (d.sessions.log?.length) { <ul class="detail-list">
                 @for (s of d.sessions.log; track s.sessionNo) { <li>
                   <span>第 {{ s.sessionNo }} 堂</span>

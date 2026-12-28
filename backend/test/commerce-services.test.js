@@ -162,3 +162,41 @@ test('匯款回報 is refused while 銀行轉帳 is switched off in 後台 › �
  await assert.rejects(O.reportPayment(db,member,'30',{amount:'170',payerName:'Synthetic',accountLast5:'12345'},new Date('2026-11-09T15:59:00.000Z')),{code:'BANK_TRANSFER_DISABLED'});
  assert.equal(db.s.order.payment_status,'未付款');
 });
+test('包堂加贈 (087): the plan name, snapshot and entitlement carry the free sessions and the gift; a trial coupon is refused on a plan',async()=>{
+ const db=fixture();db.s.packages=[{id:'7',product_id:'11',sessions:3,price:'540.00',member_price:'510.00',status:'active',bonus_sessions:1,gift_note:'保養組'}];
+ const tokens=Q.codec(Buffer.alloc(32,44),()=>now.getTime());
+ const q=await Services.quote(db,member,'11',{tokens,packageId:'7'});assert.equal(q.name,'Synthetic treatment（3 堂＋加贈 1 堂）');assert.equal(q.bonusSessions,1);assert.equal(q.giftNote,'保養組');assert.equal(q.pricing.total,'510.00');
+ {const base=db.query,care={id:'5',name:'療程折 50',kind:'code',code:'CARE2026',auto_issue:'none',audience:'members',discount_type:'amount',amount_off:50,percent_off_bps:null,max_discount:null,min_amount:null,valid_days:null,total_limit:null,per_buyer_limit:null,starts_at:'2026-11-01T00:00:00.000000Z',ends_at:'2027-01-01T00:00:00.000000Z',is_enabled:1,version:'1',scope:'goods'};
+ db.query=async(sql,a=[])=>sql==='SELECT scope FROM coupons LIMIT 0'?[[]]:sql.includes('FROM coupons c WHERE c.code=?')?[[care]]:base(sql,a);
+ const r=await Services.quote(db,member,'11',{tokens,packageId:'7',coupon:{code:'CARE2026'}});assert.equal(r.couponRejected.message,'此優惠券限商品使用，不適用療程');assert.equal(r.pricing.total,'510.00');
+ care.scope='treatment';const ok=await Services.quote(db,member,'11',{tokens,packageId:'7',coupon:{code:'CARE2026'}});assert.equal(ok.couponRejected,null,'a 療程券 fits a plan');assert.equal(ok.pricing.total,'460.00');
+ db.query=base;}
+ const ent=[],base=db.query;db.query=async(sql,a=[])=>{if(sql.startsWith('INSERT INTO service_entitlements')&&sql.includes('bonus_sessions'))ent.push(a);return base(sql,a);};
+ await Services.createOrder(db,member,{name:'Synthetic',phone:'0900000000',email:'synthetic@example.invalid',quoteToken:q.quoteToken},'service-order-0000087',{tokens,now});
+ const snapshot=JSON.parse(db.s.items[0].at(-1));assert.equal(snapshot.bonusSessions,1);assert.equal(snapshot.giftNote,'保養組');
+ assert.equal(ent.length,1);assert.equal(ent[0][4],4,'sessions_total counts the free session');assert.equal(ent[0][6],1);assert.equal(ent[0][7],'保養組');
+});
+test('療程首次體驗券 (087): a 單堂 quote lists and applies it; the order records it once',async()=>{
+ const db=fixture(),writes=[],base=db.query;
+ const trial={id:'5',name:'療程體驗折 50',kind:'member',code:null,auto_issue:'first_treatment',audience:'members',discount_type:'amount',amount_off:50,percent_off_bps:null,max_discount:null,min_amount:null,valid_days:30,total_limit:null,per_buyer_limit:null,starts_at:'2026-11-01T00:00:00.000000Z',ends_at:'2027-01-01T00:00:00.000000Z',is_enabled:1,version:'1',scope:'treatment'};
+ const given={id:'3',coupon_id:'5',source:'first_treatment',status:'available',valid_from:'2026-11-01T00:00:00.000000Z',valid_until:'2026-12-31T00:00:00.000000Z'};
+ let serviceOrders=0;
+ db.query=async(sql,a=[])=>{
+  if(sql==='SELECT scope FROM coupons LIMIT 0')return [[]];
+  if(sql.includes('FROM member_coupons m WHERE m.id=? AND m.user_id=?'))return [[given]];
+  if(sql.includes('FROM coupons c WHERE c.id=?'))return [[trial]];
+  if(sql.startsWith('UPDATE member_coupons'))return [{affectedRows:1}];
+  if(sql.includes("t.kind='service'"))return [[{n:serviceOrders}]];
+  if(sql.includes('FROM coupon_redemptions WHERE coupon_id=?'))return [[{total:0,mine:0}]];
+  if(sql.includes('FROM member_coupons m JOIN coupons c'))return [[]];
+  if(sql.startsWith('INSERT INTO coupon_redemptions')){writes.push(a);return [{affectedRows:1}];}
+  return base(sql,a);
+ };
+ const tokens=Q.codec(Buffer.alloc(32,44),()=>now.getTime());
+ const q=await Services.quote(db,member,'11',{tokens,coupon:{memberCouponId:'3'},withOptions:true});
+ assert.equal(q.couponRejected,null);assert.equal(q.pricing.total,'149.00');assert.deepEqual(q.couponOptions,[]);
+ serviceOrders=1;assert.equal((await Services.quote(db,member,'11',{tokens,coupon:{memberCouponId:'3'}})).couponRejected.message,'療程首次體驗券限第一次購買療程使用');
+ serviceOrders=0;const result=await Services.createOrder(db,member,{name:'Synthetic',phone:'0900000000',email:'synthetic@example.invalid',quoteToken:q.quoteToken},'service-order-0000088',{tokens,now});
+ assert.equal(result.total,'149.00');assert.equal(writes.length,1);assert.equal(writes[0][0],'5');assert.equal(writes[0][1],'3');assert.equal(writes[0][6],50);
+ const snapshot=JSON.parse(db.s.items[0].at(-1));assert.equal(snapshot.orderCoupon.memberCouponId,'3');
+});

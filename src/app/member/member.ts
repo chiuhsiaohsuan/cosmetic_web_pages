@@ -40,6 +40,8 @@ export class Member {
     newPassword: '',
     confirmPassword: '',
   });
+  /** 顯示用會員號 (085), e.g. CY260001; empty until the profile is read (or before 085). */
+  memberNo = signal('');
   loading = signal(true);
   loadError = signal('');
   profileBusy = signal(false);
@@ -115,6 +117,7 @@ export class Member {
           const untouched = this.initialProfile === this.profileSnapshot();
           this.user.update((u) => ({ ...u, birthday: p.birthday ?? '', ...(untouched ? { name: p.name, phone: p.phone } : {}) }));
           if (untouched) this.initialProfile = this.profileSnapshot();
+          this.memberNo.set(p.memberNo || '');
           this.birthdayLoaded.set(true);
         },
         error: () => this.birthdayLoaded.set(false),

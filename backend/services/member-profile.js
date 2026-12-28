@@ -153,7 +153,8 @@ function createMemberService({
     getProfile: (context) =>
       tx(context, async (r, user) => {
         const p = await r.profile(user.id);
-        return { name: p?.name ?? '', phone: p?.phone ?? '', birthday: p?.birthday || null };
+        const memberNo = r.memberNo ? await r.memberNo(user.id) : null;
+        return { name: p?.name ?? '', phone: p?.phone ?? '', birthday: p?.birthday || null, memberNo };
       }),
     async updateProfile(context, body) {
       const p = v.profile(body);

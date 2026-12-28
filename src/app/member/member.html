@@ -62,6 +62,7 @@
                   [(ngModel)]="user().birthday"
                   [disabled]="!birthdayLoaded()"
               /></label>
+              @if (memberNo()) { <p class="member-no">會員編號：<strong>{{ memberNo() }}</strong></p> }
               <p>Email：{{ user().email }}（修改請至「帳號安全」分頁）</p>
               @if (!api.features.profile) {
                 <p class="notice">新版基本資料儲存 API 尚未開放；填寫不會更新帳號。</p>

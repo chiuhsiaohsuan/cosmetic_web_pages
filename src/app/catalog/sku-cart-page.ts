@@ -13,6 +13,7 @@ import { GuestCheckoutService, guestError } from '../services/guest-checkout';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EcpayService, PickedStore, STORE_SERVICES, StoreDraft, decodePickedStore, logisticsNameOk, logisticsPhoneOk, mapUrl, saveDraft, takeDraft } from './ecpay-store';
 import { firstValueFrom, forkJoin } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MallCartStore } from '../points-mall/mall-cart';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 import { PointsService } from '../services/points';
@@ -31,7 +32,7 @@ import { Checkout } from '../checkout/checkout';
 import { ConfirmRemove } from '../shared/confirm-remove';
 import { FavoritesStore } from './favorites';
 import { RecentlyViewedStrip } from './product-strip';
-import { CouponOption, CouponsApi, WalletCoupon, couponTerms } from '../services/coupons';
+import { CouponChoice, CouponOption, CouponsApi, WalletCoupon, couponTerms, openEnded } from '../services/coupons';
 import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-payment';
 @Component({
   selector: 'app-sku-cart-page',
@@ -105,6 +106,32 @@ export class SkuCartPage {
   mallPay = 'bank_transfer';
   mallOnline() { return this.mallQuote()?.shippingFee !== '0.00' || this.services.items().length ? this.onlineCode(this.mallPay) : null; }
   private onlineCode(choice: string) { const m = choice.startsWith('ecpay:') ? choice.slice(6) : ''; return isEcpayMethod(m) && this.ecpay.methods().some((x) => x.code === m) ? m : null; }
+  // 療程的優惠券 (087): the member's usable ones for this treatment (療程、商品與療程、療程首次體驗券 on 單堂), or a typed 優惠代碼.
+  readonly trialFor = signal<string | null>(null);
+  readonly trialOptions = signal<CouponOption[] | null>(null);
+  readonly trialError = signal('');
+  readonly trialBusy = signal(false);
+  trialCode = '';
+  async openTrial(serviceId: string) {
+    if (this.trialFor() === serviceId) { this.trialFor.set(null); return; }
+    this.trialFor.set(serviceId); this.trialOptions.set(null); this.trialError.set(''); this.trialCode = '';
+    try { this.trialOptions.set((await this.services.trialOptions(serviceId)).filter((o) => o.usable)); }
+    catch { this.trialOptions.set([]); }
+  }
+  async useTrial(serviceId: string, choice: CouponChoice) {
+    if (this.trialBusy()) return;
+    this.trialBusy.set(true); this.trialError.set('');
+    try {
+      const why = await this.services.applyCoupon(serviceId, choice);
+      if (why) this.trialError.set(why); else this.trialFor.set(null);
+    } catch (e) { this.trialError.set((e as HttpErrorResponse)?.error?.message || '優惠券暫時無法確認，請稍後再試'); }
+    finally { this.trialBusy.set(false); }
+  }
+  useTrialCode(serviceId: string) {
+    const code = this.trialCode.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,20}$/.test(code)) { this.trialError.set('優惠代碼為 4～20 個英文字母或數字'); return; }
+    void this.useTrial(serviceId, { code });
+  }
   async checkoutServices() {
     if (this.serviceBusy() || !this.services.items().length) return;
     this.serviceBusy.set(true); this.serviceResult.set(null);
@@ -333,6 +360,7 @@ export class SkuCartPage {
   // ---------- 優惠券 (063): one per order, a typed 優惠代碼 or one of the member's own coupons ----------
   private couponsApi = inject(CouponsApi);
   readonly couponTerms = couponTerms;
+  readonly openEnded = openEnded;
   /** The member's usable coupons for the picker (none for guests, or before 063 is applied). */
   readonly myCoupons = signal<WalletCoupon[]>([]);
   couponCode = '';

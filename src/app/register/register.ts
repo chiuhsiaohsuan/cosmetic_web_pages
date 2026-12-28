@@ -6,8 +6,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { normalizeEmail } from '../services/email-policy';
 import { validResetPassword } from '../shared/password-reset';
 import { focusFirstInvalid } from '../shared/form-guard';
+import { SIGNUP_SOURCES, SignupSource } from '../shared/signup-sources';
 
-type Field = 'name' | 'birthday' | 'email' | 'code' | 'phone' | 'password' | 'confirmPassword' | 'terms';
+type Field = 'name' | 'birthday' | 'email' | 'code' | 'phone' | 'occupation' | 'signupSource' | 'password' | 'confirmPassword' | 'terms';
 const CODE_PATTERN = /^\d{6}$/;
 const PHONE_PATTERN = /^09\d{8}$/;
 const RESEND_SECONDS = 60;
@@ -26,7 +27,8 @@ export function readReferral(fromLink: string | null): string {
 }
 
 /**
- * Member sign-up. Required: 姓名、電子郵件（含驗證碼）、密碼、確認密碼、同意會員權益與條款及隱私權政策. Optional: 出生年月日、手機.
+ * Member sign-up. Required: 姓名、電子郵件（含驗證碼）、得知管道（其他 needs a note）、密碼、確認密碼、同意會員權益與條款及隱私權政策.
+ * Optional: 出生年月日、手機、職業.
  * Every field shows its own message; a failed submit (here or from the server) jumps to the first field to fix.
  * The e-mail code is checked automatically once six digits are typed (no separate button to forget).
  */
@@ -50,6 +52,11 @@ export class Register implements OnDestroy {
   password = '';
   phone = '';
   confirmPassword = '';
+  /** 註冊問卷 (086): 職業 optional; 得知管道 required, 其他 with a short note. */
+  occupation = '';
+  signupSource: SignupSource | '' = '';
+  signupSourceNote = '';
+  readonly sources = SIGNUP_SOURCES;
   /** 我已閱讀並同意《會員權益與條款》及《隱私權政策》(083): required; the server records when and which version. */
   acceptTerms = false;
   /** 推薦好友 (075): from the shared link (?ref=), kept for 30 days in case the visitor signs up later; editable. */
@@ -101,6 +108,13 @@ export class Register implements OnDestroy {
         const v = this.phone.replace(/[\s-]/g, '');
         return !v || PHONE_PATTERN.test(v) ? '' : '請輸入 09 開頭的 10 碼手機號碼，例如 0912345678';
       }
+      case 'occupation':
+        return this.occupation.trim().length > 50 ? '職業最多 50 字' : '';
+      case 'signupSource':
+        if (!this.signupSource) return '請選擇得知管道';
+        if (this.signupSource !== 'other') return '';
+        if (!this.signupSourceNote.trim()) return '請填寫其他得知管道';
+        return this.signupSourceNote.trim().length > 50 ? '其他得知管道最多 50 字' : '';
       case 'password':
         if (!this.password) return '請輸入密碼';
         return validResetPassword(this.password) ? '' : '密碼須至少 8 碼（最多 72 bytes）';
@@ -114,10 +128,16 @@ export class Register implements OnDestroy {
   /** On leaving a field: show its message only if something was typed (empty fields wait for the submit). */
   blur(field: Field) {
     const value = { name: this.name, birthday: this.birthday, email: this.email, code: this.verificationCode,
-      phone: this.phone, password: this.password, confirmPassword: this.confirmPassword, terms: '' }[field];
+      phone: this.phone, occupation: this.occupation, signupSource: '', password: this.password, confirmPassword: this.confirmPassword, terms: '' }[field];
     if (!value) return;
     const message = this.check(field);
     if (message) this.setError(field, message); else this.clearError(field);
+  }
+
+  /** Typing in (or clicking) the 其他 box picks 其他. */
+  pickOther() {
+    if (this.signupSource !== 'other') this.signupSource = 'other';
+    this.clearError('signupSource');
   }
 
   // ---------- e-mail code ----------
@@ -184,7 +204,7 @@ export class Register implements OnDestroy {
   async register() {
     if (this.submitting() || this.codeState() === 'verifying') return;
     this.formError.set('');
-    const fields: Field[] = ['name', 'birthday', 'email', 'code', 'phone', 'password', 'confirmPassword', 'terms'];
+    const fields: Field[] = ['name', 'birthday', 'email', 'code', 'phone', 'occupation', 'signupSource', 'password', 'confirmPassword', 'terms'];
     const found: Partial<Record<Field, string>> = {};
     for (const f of fields) { const m = this.check(f); if (m) found[f] = m; }
     this.errors.set(found);
@@ -197,7 +217,8 @@ export class Register implements OnDestroy {
 
     this.submitting.set(true);
     const referral = this.referralCode.trim().toUpperCase();
-    this.api.register(this.name.trim(), this.birthday, this.password, this.phone.replace(/[\s-]/g, ''), normalizeEmail(this.email)!, REFERRAL.test(referral) ? referral : undefined, this.acceptTerms)
+    this.api.register(this.name.trim(), this.birthday, this.password, this.phone.replace(/[\s-]/g, ''), normalizeEmail(this.email)!, REFERRAL.test(referral) ? referral : undefined, this.acceptTerms,
+      { occupation: this.occupation.trim(), signupSource: this.signupSource, signupSourceNote: this.signupSource === 'other' ? this.signupSourceNote.trim() : '' })
       .subscribe({
         next: () => {
           this.submitting.set(false);
@@ -221,7 +242,8 @@ export class Register implements OnDestroy {
   }
   private fieldForServerError(field: unknown, message: string, status: number): Field | null {
     if (field === 'acceptTerms') return 'terms';
-    if (typeof field === 'string' && ['name', 'birthday', 'phone', 'email', 'password'].includes(field)) return field as Field;
+    if (field === 'signupSourceNote') return 'signupSource';
+    if (typeof field === 'string' && ['name', 'birthday', 'phone', 'occupation', 'signupSource', 'email', 'password'].includes(field)) return field as Field;
     if (message.includes('驗證')) return 'code';
     if (status === 409 || message.includes('信箱') || message.includes('Email')) return 'email';
     if (message.includes('密碼')) return 'password';

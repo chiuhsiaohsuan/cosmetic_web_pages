@@ -104,7 +104,7 @@ export class CommercePage {
   inCart(s: any) { const p = this.chosenPlan(s); return this.serviceCart.hasPlan(String(s.id), p ? String(p.id) : null); }
   private serviceItem(s: any) {
     const p = this.chosenPlan(s);
-    if (p) return { serviceId: String(s.id), name: s.name + '（' + p.sessions + ' 堂）', price: Number(p.price), memberPrice: p.member_price ? Number(p.member_price) : null, imageUrl: s.imageUrl ?? null, packageId: String(p.id), sessions: Number(p.sessions) };
+    if (p) return { serviceId: String(s.id), name: s.name + '（' + p.sessions + ' 堂' + (p.bonus_sessions ? '＋加贈 ' + p.bonus_sessions + ' 堂' : '') + '）', price: Number(p.price), memberPrice: p.member_price ? Number(p.member_price) : null, imageUrl: s.imageUrl ?? null, packageId: String(p.id), sessions: Number(p.sessions) + Number(p.bonus_sessions || 0) };
     return { serviceId: String(s.id), name: s.name, price: Number(s.price), memberPrice: s.member_price ? Number(s.member_price) : null, imageUrl: s.imageUrl ?? null };
   }
   addService(s: any) { if (this.serviceCart.add(this.serviceItem(s))) this.serviceAdded.set(true); }
@@ -340,6 +340,8 @@ export class CommercePage {
     try { await this.mutate('/admin/orders/' + order.order_id + '/appointment', { expectedVersion: order.appointment_version || null, ...(cancel ? { cancel: true } : { startsAt: taipeiInputToUtc(this.appointmentStart), endsAt: taipeiInputToUtc(this.appointmentEnd) }) }); } catch (e) { this.showError(e); }
   }
   async complete(order: any) { await this.mutate((this.admin() && order.kind === 'service' ? '/admin/orders/' : '/orders/') + order.order_id + (order.kind === 'service' ? '/complete-service' : '/complete'), {}); }
+  /** 包堂加贈 (087): 後台 records that the plan's gift was handed over. */
+  async giftGiven(order: any) { const id = String(order.order_id); if (await this.mutate('/admin/orders/' + encodeURIComponent(id) + '/gift-given', {})) await this.detail(id); }
   async createService() { await this.mutate('/admin/services', { ...this.serviceForm, memberPrice: this.serviceForm.memberPrice || null }); }
   async setServiceStatus(service: any) { await this.mutate('/admin/services/' + service.id + '/status', { expectedVersion: service.sku_version, status: service.status === 'active' ? 'inactive' : 'active' }, 'PATCH'); }
   async approveDelivery() { if (!/^[1-9]\d*$/.test(this.familyId) || !/^[1-9]\d*$/.test(this.familyVersion)) { this.error.set('請輸入有效主檔 ID 與版本');return; }await this.mutate('/admin/families/' + this.familyId + '/delivery', { expectedVersion: this.familyVersion }); }

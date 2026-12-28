@@ -49,7 +49,7 @@ test('products not on sale, or a closed catalogue, fall back to the home page pr
   const r = await get('/api/share/products/404');
   assert.equal(r.status, 404);
   assert.equal(tag(r.html, 'og:title'), '承檍生技｜美妝・保養・美容');
-  assert.equal(tag(r.html, 'og:image'), 'https://shop.example.test/logo.png');
+  assert.equal(tag(r.html, 'og:image'), 'https://shop.example.test/logo.jpg');
   assert.ok(r.html.includes('location.replace("https://shop.example.test/products/family/404")'));
   const closed = await serve(t, { readEnabled: () => false });
   assert.equal((await closed('/api/share/products/5')).status, 404);

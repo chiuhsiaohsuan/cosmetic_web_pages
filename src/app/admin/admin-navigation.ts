@@ -69,6 +69,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         description: '開放時段、確認預約與完成療程',
       },
       {
+        label: '回訪提醒',
+        path: '/admin/service-followups',
+        icon: 'check',
+        description: '包堂剩餘堂數提醒與療程回訪提醒',
+      },
+      {
         label: '會員管理',
         path: '/admin/members',
         icon: 'members',
@@ -103,6 +109,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         path: '/admin/coupons',
         icon: 'coupons',
         description: '優惠代碼、生日券、首購券與發放',
+      },
+      {
+        label: '問卷',
+        path: '/admin/surveys',
+        icon: 'check',
+        description: '設計問卷、發送給會員與分析結果',
       },
       {
         label: '商品評論',
@@ -179,10 +191,10 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
 export const SIDEBAR_SECTIONS: ReadonlyArray<{ label: string; paths: string[] }> = [
   { label: '訂單', paths: ['/admin/orders', '/admin/payments', '/admin/refunds', '/admin/exchanges', '/admin/sales-report'] },
   { label: '商品', paths: ['/admin/products', '/admin/reviews', '/admin/product-categories'] },
-  { label: '療程預約', paths: ['/admin/service-schedule'] },
+  { label: '療程預約', paths: ['/admin/service-schedule', '/admin/service-followups'] },
   { label: '線上客服', paths: ['/admin/chat'] },
   { label: '會員與點數', paths: ['/admin/members', '/admin/member-tiers', '/admin/points', '/admin/points-mall'] },
-  { label: '行銷', paths: ['/admin/promotions', '/admin/coupons'] },
+  { label: '行銷', paths: ['/admin/promotions', '/admin/coupons', '/admin/surveys'] },
   { label: '網站內容', paths: ['/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news'] },
   { label: '設定', paths: ['/admin/shipping-methods', '/admin/payment-settings', '/admin/notifications', '/admin/security'] },
 ];

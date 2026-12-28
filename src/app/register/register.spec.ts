@@ -23,10 +23,12 @@ describe('Register', () => {
     await fixture.whenStable();
   });
 
-  it('marks the required fields and labels the optional ones', () => {
+  it('marks the required fields (fields without * are optional)', () => {
     const labels = [...fixture.nativeElement.querySelectorAll('label')].map((l: HTMLElement) => l.textContent!.trim());
-    expect(labels.slice(0, 8)).toEqual(['姓名*', '出生年月日（選填）', '電子郵件*', '電子郵件驗證碼*', '手機（選填）', '推薦碼（選填）', '密碼*', '確認密碼*']);
-    expect(labels[8]).toBe('我已閱讀並同意《會員權益與條款》及《隱私權政策》，並同意本公司依上述說明蒐集、處理及利用我的個人資料。*');
+    expect(labels.slice(0, 13)).toEqual(['姓名*', '出生年月日', '電子郵件*', '電子郵件驗證碼*', '手機', '職業',
+      '親友介紹', '社群媒體', '現場體驗', '其他：', '推薦碼', '密碼*', '確認密碼*']);
+    expect(fixture.nativeElement.querySelector('.source-group legend').textContent.trim()).toBe('得知管道*');
+    expect(labels[13]).toBe('我已閱讀並同意《會員權益與條款》及《隱私權政策》，並同意本公司依上述說明蒐集、處理及利用我的個人資料。*');
   });
 
   it('an empty submit shows a message under each required field and focuses the first one', async () => {
@@ -43,6 +45,8 @@ describe('Register', () => {
     expect(component.error('birthday')).toBe('');
     expect(component.error('terms')).toBe('請閱讀並勾選同意會員權益與條款及隱私權政策');
     expect(component.error('phone')).toBe('');
+    expect(component.error('occupation')).toBe('');
+    expect(component.error('signupSource')).toBe('請選擇得知管道');
     expect(document.activeElement?.id).toBe('name');
     http.expectNone(() => true);
     vi.restoreAllMocks();
@@ -95,6 +99,7 @@ describe('Register', () => {
     component.verificationCode = '123456'; component.codeChanged();
     http.expectOne((r) => r.url.endsWith('/verify-email')).flush({ success: true });
     component.password = 'long-enough-password'; component.confirmPassword = 'long-enough-password';
+    component.signupSource = 'social';
     await component.register();
     http.expectNone((r) => r.url.endsWith('/register')); // not without ticking 會員權益與條款 and 隱私權政策
     expect(component.error('terms')).toContain('請閱讀並勾選');
@@ -102,6 +107,8 @@ describe('Register', () => {
     await component.register();
     const sent = http.expectOne((r) => r.url.endsWith('/register'));
     expect(sent.request.body.acceptTerms).toBe(true);
+    expect(sent.request.body.signupSource).toBe('social');
+    expect(sent.request.body.signupSourceNote).toBeUndefined();
     sent.flush({ message: '此信箱無法使用，請確認帳號或登入' }, { status: 409, statusText: 'Conflict' });
     expect(component.error('email')).toContain('此信箱無法使用');
   });
@@ -109,5 +116,28 @@ describe('Register', () => {
   it('links 會員權益與條款 and 隱私權政策 from the consent box', () => {
     const links = [...fixture.nativeElement.querySelectorAll('.terms-check a')].map((a: HTMLAnchorElement) => a.getAttribute('href'));
     expect(links).toEqual(['/member-terms', '/privacy-policy']);
+  });
+
+  it('得知管道 (086): 其他 needs a note, typing in it picks 其他, and the answers are sent', async () => {
+    component.signupSource = 'other';
+    expect(component['check']('signupSource')).toBe('請填寫其他得知管道');
+    component.signupSource = 'friend';
+    component.signupSourceNote = '路過看到'; component.pickOther();
+    expect(component.signupSource).toBe('other');
+    expect(component['check']('signupSource')).toBe('');
+    component.occupation = 'x'.repeat(51);
+    expect(component['check']('occupation')).toBe('職業最多 50 字');
+    component.occupation = ' 護理師 ';
+    component.name = '王小明'; component.email = 'new.member@example.com';
+    component.sendVerificationCode();
+    http.expectOne((r) => r.url.endsWith('/send-verification-code')).flush({ success: true });
+    component.verificationCode = '123456'; component.codeChanged();
+    http.expectOne((r) => r.url.endsWith('/verify-email')).flush({ success: true });
+    component.password = 'long-enough-password'; component.confirmPassword = 'long-enough-password'; component.acceptTerms = true;
+    await component.register();
+    const sent = http.expectOne((r) => r.url.endsWith('/register'));
+    expect(sent.request.body).toEqual(expect.objectContaining({ occupation: '護理師', signupSource: 'other', signupSourceNote: '路過看到' }));
+    sent.flush({ field: 'signupSourceNote', message: '其他得知管道最多 50 字' }, { status: 400, statusText: 'Bad Request' });
+    expect(component.error('signupSource')).toBe('其他得知管道最多 50 字');
   });
 });

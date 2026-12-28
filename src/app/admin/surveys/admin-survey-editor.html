@@ -1,0 +1,261 @@
+<section class="promo-admin survey-editor">
+  <p class="back"><a routerLink="/admin/surveys">‹ 問卷列表</a></p>
+
+  @if (loading() && !survey()) { <p role="status">正在載入…</p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}@if (!survey()) { <button type="button" (click)="load()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button> }</p> }
+  @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+
+  @if (survey(); as s) {
+    <header class="editor-head">
+      <div class="title-line">
+        <h1>{{ draft.title || '未命名問卷' }}</h1>
+        <span class="admin-status" [attr.data-state]="s.status === 'open' ? 'active' : s.status === 'draft' ? 'draft' : 'inactive'">{{ statusLabel[s.status] }}</span>
+        @if (s.builtIn) { <span class="chip">內建</span> }
+        @if (dirty()) { <span class="unsaved" role="status">尚未儲存</span> }
+      </div>
+      <div class="head-actions">
+        <button type="button" class="secondary" (click)="save()" [disabled]="saving() || !dirty()">{{ saving() ? '儲存中…' : '儲存' }}</button>
+        @if (s.status !== 'open') { <button type="button" (click)="setStatus('open')" [disabled]="saving()">發布問卷</button> }
+        @else { <button type="button" class="secondary danger" (click)="setStatus('closed')" [disabled]="saving()">結束問卷</button> }
+        @if (s.status === 'closed' && !s.responses) { <button type="button" class="secondary" (click)="setStatus('draft')" [disabled]="saving()">改回草稿</button> }
+      </div>
+    </header>
+
+    <nav class="steps" role="tablist" aria-label="問卷步驟">
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'edit'" [class.on]="tab() === 'edit'" (click)="show('edit')">編輯題目</button>
+      <span aria-hidden="true">›</span>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'send'" [class.on]="tab() === 'send'" (click)="show('send')">設定與發送</button>
+      <span aria-hidden="true">›</span>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'results'" [class.on]="tab() === 'results'" (click)="show('results')">問卷結果<small>{{ s.responses | number }}</small></button>
+    </nav>
+
+    @if (tab() === 'edit') {
+      @if (answered()) {
+        <p class="phase-note" role="note">已有 {{ s.responses }} 份回覆：題目與選項可以修改文字，但不能改變題型；刪除的題目與選項會改為「已停用」，問卷結果仍保留原本的答案。</p>
+      }
+      <div class="edit-layout">
+        <div class="canvas">
+          <div class="preview-switch">
+            <button type="button" class="secondary" (click)="togglePreview()" [attr.aria-pressed]="preview()">{{ preview() ? '回到編輯' : '預覽' }}</button>
+          </div>
+
+          @if (preview()) {
+            <div class="card preview-card">
+              <h2>{{ draft.title || '未命名問卷' }}</h2>
+              @if (draft.intro) { <p class="intro">{{ draft.intro }}</p> }
+              <app-survey-questions [questions]="previewQuestions()" [answers]="previewAnswers" />
+              <p class="note center">預覽只供檢查版面，不會送出。</p>
+            </div>
+          } @else {
+            <div class="card head-card">
+              <label class="field">問卷名稱<input name="title" [(ngModel)]="draft.title" (ngModelChange)="touch()" maxlength="100" required /></label>
+              <label class="field">開頭說明<textarea name="intro" rows="3" maxlength="1000" [(ngModel)]="draft.intro" (ngModelChange)="touch()" placeholder="例如：感謝您參加本次講座，花 1 分鐘告訴我們您的感受。"></textarea></label>
+              <label class="field">完成後的感謝語<textarea name="thanks" rows="2" maxlength="300" [(ngModel)]="draft.thanks" (ngModelChange)="touch()" placeholder="感謝您的填寫！"></textarea></label>
+            </div>
+
+            @for (q of questions(); track q.key; let i = $index; let first = $first; let last = $last) {
+              <article class="card q-card" [id]="'qe-' + q.key" [class.selected]="selected() === q.key" [class.section]="q.type === 'section'" (click)="selected.set(q.key)">
+                <header class="q-head">
+                  <span class="q-no">@if (q.type === 'section') {§} @else {{{ number(q, i) }}}</span>
+                  <select [ngModel]="q.type" (ngModelChange)="changeType(q, $event)" [name]="'type-' + q.key" [disabled]="typeLocked(q)" aria-label="題型"
+                    [title]="typeLocked(q) ? '已有人回答，不能改變題型' : ''">
+                    @for (g of groups; track g.label) { <optgroup [label]="g.label">@for (t of g.types; track t.type) {<option [value]="t.type">{{ t.label }}</option>}</optgroup> }
+                  </select>
+                  @if (q.type !== 'section') {
+                    <label class="inline"><input type="checkbox" [(ngModel)]="q.required" (ngModelChange)="touch()" [name]="'req-' + q.key" />必填</label>
+                  }
+                  <span class="tools">
+                    <button type="button" class="icon" (click)="move(q, -1)" [disabled]="first" aria-label="上移" title="上移">↑</button>
+                    <button type="button" class="icon" (click)="move(q, 1)" [disabled]="last" aria-label="下移" title="下移">↓</button>
+                    <button type="button" class="icon" (click)="copy(q)" aria-label="複製這題" title="複製這題">⧉</button>
+                    <button type="button" class="icon danger" (click)="remove(q)" aria-label="刪除這題" title="刪除這題">✕</button>
+                  </span>
+                </header>
+                <label class="field">{{ q.type === 'section' ? '標題' : '題目' }}<input [name]="'title-' + q.key" [(ngModel)]="q.title" (ngModelChange)="touch()" maxlength="200" /></label>
+                <label class="field">說明（選填）<input [name]="'help-' + q.key" [(ngModel)]="q.help" (ngModelChange)="touch()" maxlength="500" /></label>
+
+                @switch (q.type) {
+                  @case ('text') {
+                    <label class="field narrow">格式
+                      <select [name]="'fmt-' + q.key" [(ngModel)]="q.config!.format" (ngModelChange)="touch()">
+                        <option value="plain">不限</option><option value="email">Email</option><option value="phone">手機（09 開頭 10 碼）</option>
+                      </select>
+                    </label>
+                  }
+                  @case ('number') {
+                    <div class="pair">
+                      <label class="field narrow">最小值（選填）<input type="number" [name]="'min-' + q.key" [(ngModel)]="q.config!.min" (ngModelChange)="touch()" /></label>
+                      <label class="field narrow">最大值（選填）<input type="number" [name]="'max-' + q.key" [(ngModel)]="q.config!.max" (ngModelChange)="touch()" /></label>
+                    </div>
+                  }
+                  @case ('rating') {
+                    <div class="pair">
+                      <label class="field narrow">1 星的說明<input [name]="'low-' + q.key" [(ngModel)]="q.config!.low" (ngModelChange)="touch()" maxlength="20" /></label>
+                      <label class="field narrow">5 星的說明<input [name]="'high-' + q.key" [(ngModel)]="q.config!.high" (ngModelChange)="touch()" maxlength="20" /></label>
+                    </div>
+                  }
+                  @case ('nps') {
+                    <div class="pair">
+                      <label class="field narrow">0 分的說明<input [name]="'low-' + q.key" [(ngModel)]="q.config!.low" (ngModelChange)="touch()" maxlength="20" /></label>
+                      <label class="field narrow">10 分的說明<input [name]="'high-' + q.key" [(ngModel)]="q.config!.high" (ngModelChange)="touch()" maxlength="20" /></label>
+                    </div>
+                    <p class="note">結果會計算 NPS：9–10 分為推薦者、0–6 分為批評者。</p>
+                  }
+                }
+                @if (q.config?.options) {
+                  <div class="options">
+                    <span class="sub">選項</span>
+                    @for (o of q.config!.options!; track $index; let k = $index) {
+                      <div class="option" [class.off]="o.hidden">
+                        <span class="mark" aria-hidden="true">{{ q.type === 'multi' ? '☐' : q.type === 'dropdown' ? (k + 1) + '.' : '○' }}</span>
+                        <input [name]="'opt-' + q.key + '-' + k" [(ngModel)]="o.label" (ngModelChange)="touch()" maxlength="100" [attr.aria-label]="'選項 ' + (k + 1)" [disabled]="!!o.hidden" />
+                        @if (o.hidden) { <span class="muted">已停用</span><button type="button" class="link" (click)="restoreOption(q, k)">恢復</button> }
+                        @else { <button type="button" class="icon danger" (click)="removeOption(q, k)" [disabled]="visibleOptions(q) <= 1" aria-label="刪除選項" title="刪除選項">✕</button> }
+                      </div>
+                    }
+                    <div class="option-actions">
+                      <button type="button" class="secondary small" (click)="addOption(q)" [disabled]="q.config!.options!.length >= 30">＋ 新增選項</button>
+                      <label class="inline"><input type="checkbox" [(ngModel)]="q.config!.allowOther" (ngModelChange)="touch()" [name]="'other-' + q.key" />加上「其他：＿」</label>
+                    </div>
+                  </div>
+                }
+              </article>
+            } @empty {
+              <p class="empty card">還沒有題目，請從右側選擇題型新增。</p>
+            }
+
+            @if (hiddenQuestions().length) {
+              <details class="card hidden-list">
+                <summary>已停用的題目（{{ hiddenQuestions().length }}）</summary>
+                <ul>
+                  @for (h of hiddenQuestions(); track h.id) {
+                    <li><span>{{ typeLabel[h.type] }}・{{ h.title }}</span><button type="button" class="link" (click)="restoreQuestion(h)">恢復</button></li>
+                  }
+                </ul>
+                <p class="note">已有人回答的題目刪除後會停用，不再出現在問卷上；問卷結果仍會顯示它的答案。</p>
+              </details>
+            }
+          }
+        </div>
+
+        @if (!preview()) {
+          <aside class="palette" aria-label="新增題目">
+            <h2>新增題目</h2>
+            @for (g of groups; track g.label) {
+              <h3>{{ g.label }}</h3>
+              <div class="types">
+                @for (t of g.types; track t.type) {
+                  <button type="button" class="type" (click)="add(t.type)"><span class="ic" aria-hidden="true">{{ t.icon }}</span>{{ t.label }}</button>
+                }
+              </div>
+            }
+            <p class="note">新題目會加在選取的題目後面。</p>
+          </aside>
+        }
+      </div>
+      <div class="save-bar">
+        <button type="button" (click)="save()" [disabled]="saving() || !dirty()">{{ saving() ? '儲存中…' : dirty() ? '儲存問卷' : '已儲存' }}</button>
+      </div>
+    }
+
+    @if (tab() === 'send') {
+      <div class="send-layout">
+        <section class="card settings">
+          <h2>填寫設定</h2>
+          <fieldset class="field">
+            <legend>誰可以填寫</legend>
+            <label class="inline"><input type="radio" name="audience" value="members" [(ngModel)]="draft.audience" (ngModelChange)="touch()" />限會員（公開連結需登入）</label>
+            <label class="inline"><input type="radio" name="audience" value="anyone" [(ngModel)]="draft.audience" (ngModelChange)="touch()" />所有人（非會員也可以用公開連結填寫，例如現場活動）</label>
+          </fieldset>
+          <label class="inline"><input type="checkbox" name="once" [(ngModel)]="draft.onePerMember" (ngModelChange)="touch()" />公開連結每位會員只能填一次（未登入的人不限次數）</label>
+
+          <fieldset class="field">
+            <legend>自動發送</legend>
+            <select name="trigger" [(ngModel)]="draft.triggerKind" (ngModelChange)="triggerChanged()" aria-label="自動發送">
+              <option value="none">不自動發送（手動發送或公開連結）</option>
+              <option value="service_session">每堂療程完成後（包堂的每一堂也是）</option>
+              <option value="order_completed">商品訂單完成後</option>
+            </select>
+            @if (draft.triggerKind !== 'none') {
+              <label class="inline">完成後 <input class="num" type="number" name="delay" min="0" max="720" step="1" inputmode="numeric" [(ngModel)]="draft.delayHours" (ngModelChange)="touch()" aria-label="發送時間（小時）" /> 小時發送</label>
+              <div class="scope">
+                <label class="inline"><input type="radio" name="scope" value="all" [(ngModel)]="draft.triggerScope" (ngModelChange)="touch()" />{{ draft.triggerKind === 'service_session' ? '全部療程' : '全部商品' }}</label>
+                <label class="inline"><input type="radio" name="scope" value="products" [(ngModel)]="draft.triggerScope" (ngModelChange)="touch()" />只限指定{{ draft.triggerKind === 'service_session' ? '療程' : '商品（訂單中有任一項即發送）' }}</label>
+              </div>
+              @if (draft.triggerScope === 'products') {
+                <div class="product-list">
+                  @for (p of products(); track p.id) {
+                    <label class="inline"><input type="checkbox" [checked]="draft.triggerProducts.includes(p.id)" (change)="pickProduct(p.id, $any($event.target).checked)" />{{ p.name }}@if (!p.active) {<small>（已下架）</small>}</label>
+                  } @empty { <p class="note">沒有可選的項目。</p> }
+                </div>
+              }
+              <p class="note">發布後才會開始發送；只發給發布後完成的{{ draft.triggerKind === 'service_session' ? '療程' : '訂單' }}，不會補發很久以前的。</p>
+            }
+          </fieldset>
+
+          <label class="inline">邀請後 <input class="num" type="number" name="open" min="1" max="180" step="1" inputmode="numeric" [(ngModel)]="draft.openDays" (ngModelChange)="touch()" aria-label="填寫期限（天）" /> 天內可以填寫（自動與手動發送的邀請）</label>
+
+          <label class="inline line"><input type="checkbox" name="line" [(ngModel)]="draft.linePush" (ngModelChange)="touch()" /><span>邀請同時推播 LINE（已綁定 LINE 的會員，點開即可填寫，不需登入）</span></label>
+          <p class="note">LINE 免費方案每月有則數限制，每一位收到的會員算 1 則；超過額度後連付款、出貨通知也可能發不出去，請斟酌使用。</p>
+
+          <label class="field narrow">填寫獎勵
+            <select name="reward" [(ngModel)]="draft.rewardCouponId" (ngModelChange)="touch()">
+              <option value="">不送獎勵</option>
+              @for (c of options().coupons; track c.id) { <option [value]="c.id">{{ c.name }}（{{ c.validDays }} 天內有效）</option> }
+            </select>
+          </label>
+          <p class="note">只送給會員（未登入的填寫者沒有獎勵），每份回覆送一張。可選的是「優惠券」頁中啟用、由後台發放的會員優惠券。</p>
+
+          <div class="form-actions"><button type="button" (click)="save()" [disabled]="saving() || !dirty()">{{ saving() ? '儲存中…' : dirty() ? '儲存設定' : '已儲存' }}</button></div>
+        </section>
+
+        <section class="card share">
+          <h2>公開連結</h2>
+          @if (s.status !== 'open') { <p class="note warn">問卷發布後，連結才能填寫。</p> }
+          <div class="link-row">
+            <input readonly [value]="publicUrl()" aria-label="公開連結" (focus)="$any($event.target).select()" />
+            <button type="button" class="secondary" (click)="copyLink()">{{ copied() ? '已複製' : '複製連結' }}</button>
+          </div>
+          <div class="qr-row">
+            <img class="qr" [src]="qrImage()" alt="公開連結的 QR Code" width="132" height="132" />
+            <div>
+              <button type="button" class="secondary" (click)="downloadQr()">下載 QR Code</button>
+              <p class="note">PNG 圖檔，可印在海報、桌卡或傳單上，掃描即開啟問卷。</p>
+              @if (qrError()) { <p class="note warn" role="alert">{{ qrError() }}</p> }
+            </div>
+          </div>
+          <p class="note">可以貼到 LINE 官方帳號、社群貼文，或印成 QR Code 放在活動現場。{{ draft.audience === 'members' ? '限會員：未登入的人會先被請去登入。' : '非會員也可以填寫。' }}</p>
+
+          <h2>手動發送給會員</h2>
+          @if (s.status !== 'open') { <p class="note warn">請先發布問卷再發送。</p> }
+          @if (dirty()) { <p class="note warn">設定有修改尚未儲存，發送會使用已儲存的設定。</p> }
+          <div class="filters-grid">
+            <label class="field narrow">會員等級
+              <select name="tier" [(ngModel)]="audience.tier" (ngModelChange)="sendPreview.set(null)"><option value="">全部</option><option value="white">白鑽</option><option value="blue">藍鑽</option><option value="red">紅鑽</option></select>
+            </label>
+            <label class="field narrow">得知管道
+              <select name="source" [(ngModel)]="audience.source" (ngModelChange)="sendPreview.set(null)"><option value="">全部</option><option value="friend">親友介紹</option><option value="social">社群媒體</option><option value="onsite">現場體驗</option><option value="other">其他</option><option value="none">未填寫</option></select>
+            </label>
+            <label class="field narrow">消費紀錄
+              <select name="buyers" [(ngModel)]="audience.buyers" (ngModelChange)="sendPreview.set(null)"><option value="all">全部</option><option value="buyers">有消費過</option><option value="none">尚未消費</option></select>
+            </label>
+          </div>
+          <label class="inline"><input type="checkbox" name="lineOnly" [(ngModel)]="audience.lineOnly" (ngModelChange)="sendPreview.set(null)" />只發給已綁定 LINE 的會員</label>
+          <div class="send-actions">
+            <button type="button" class="secondary" (click)="countAudience()" [disabled]="s.status !== 'open'">計算人數</button>
+            @if (sendPreview(); as p) {
+              <span class="count" role="status">符合 {{ p.members | number }} 位@if (p.already) {，{{ p.already }} 位已發送過}，將發送 <strong>{{ p.toSend | number }}</strong> 位@if (s.linePush) {（LINE 約 {{ p.line | number }} 位）}</span>
+              <button type="button" (click)="send()" [disabled]="sending() || !p.toSend || p.toSend > p.max">{{ sending() ? '發送中…' : '發送' }}</button>
+            }
+          </div>
+          @if (sendPreview(); as p) { @if (p.toSend > p.max) { <p class="note warn">一次最多發送 {{ p.max | number }} 位，請縮小範圍。</p> } }
+          <p class="note">每位會員同一份問卷只會收到一次手動邀請；邀請出現在會員中心的通知與「問卷」頁。</p>
+        </section>
+      </div>
+    }
+
+    @if (tab() === 'results') {
+      <app-admin-survey-results [surveyId]="s.id" />
+    }
+  }
+</section>

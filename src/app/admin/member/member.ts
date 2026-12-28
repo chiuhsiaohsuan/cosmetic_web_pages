@@ -9,21 +9,27 @@ import { AdminMemberService } from '../../services/admin-member';
 import { AuthService } from '../../services/auth';
 import { SkinAnalysisService, SkinAnalysisRecord } from '../../services/skinAnalysis';
 import { ADMIN_TIER_NAMES, MemberTierPanel } from './member-tier-panel';
+import { AdminMemberAnalysis } from './member-analysis';
+import { signupSourceLabel } from '../../shared/signup-sources';
 
 @Component({
   selector: 'app-member',
 
-  imports: [AdminState, DatePipe, MemberTierPanel],
+  imports: [AdminState, DatePipe, MemberTierPanel, AdminMemberAnalysis],
 
   templateUrl: './member.html',
   styleUrl: './member.css',
 })
 export class AdminMemberComponent {
   users = signal<any[]>([]);
+  /** 會員列表 or 會員分析. */
+  view = signal<'list' | 'analysis'>('list');
   search = signal('');
   loading = signal(false);
   error = signal('');
   needsReview = signal(false);
+  /** 註冊問卷 得知管道 (086). */
+  readonly sourceLabel = signupSourceLabel;
   readonly uncertainMessage = '操作結果不明，請關閉確認視窗並重新讀取會員列表核對，不要重複提交。';
   private writeError(error: any, fallback: string): string {
     if (error?.status === 0 || error?.error?.code === 'COMMIT_UNKNOWN') {
@@ -39,7 +45,7 @@ export class AdminMemberComponent {
       (u) =>
         !q ||
         String(u.id) === q.replace(/^#/, '') ||
-        [u.name, u.email, u.phone].some((v) =>
+        [u.name, u.email, u.phone, u.memberNo].some((v) =>
           String(v || '')
             .toLowerCase()
             .includes(q),
@@ -143,7 +149,7 @@ export class AdminMemberComponent {
   actionError = signal('');
   message = fadingNotice();
   @ViewChild('memberActionDialog', { static: true }) private actionDialog!: ElementRef<HTMLDialogElement>;
-  @ViewChild('memberListTitle', { static: true }) private listTitle!: ElementRef<HTMLElement>;
+  @ViewChild('memberListTitle') private listTitle?: ElementRef<HTMLElement>;
   changeStatus(user: any) { this.beginAction(user, 'status'); }
   deleteUser(user: any) { this.beginAction(user, 'delete'); }
   private beginAction(user: any, kind: 'status' | 'delete') {
@@ -174,7 +180,7 @@ export class AdminMemberComponent {
     this.saving.set(false);
     this.message.set(message);
     this.cancelAction();
-    this.listTitle.nativeElement.focus();
+    this.listTitle?.nativeElement.focus();
   }
   private executeStatus(user: any): void {
     const newStatus = user.status === 'active' ? 'disabled' : 'active';

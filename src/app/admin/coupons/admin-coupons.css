@@ -17,3 +17,6 @@
 .coupon-table tr.list-more td { text-align: center; }
 .coupon-table tr.list-more .icon-text { margin-left: 8px; }
 .name-search { min-height: 36px; padding: 4px 14px; border: 1px solid #d6ddd1; border-radius: 999px; background: #fff; font-size: 14px; min-width: 180px; }
+/* 四個按鈕（編輯 / 發放 / 紀錄 / 停用）放不下時換行，不超出表格。 */
+.coupon-table .ops { white-space: normal; min-width: 9.5em; }
+.coupon-table .ops button, .coupon-table .ops button + button { margin: 3px; }

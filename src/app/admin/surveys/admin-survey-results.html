@@ -1,0 +1,144 @@
+<section class="sales-report survey-results">
+  <form class="range" (ngSubmit)="custom()" aria-label="結果條件">
+    <div class="presets" role="group" aria-label="快速選擇期間">
+      @for (p of presets; track p.id) {
+        <button type="button" [class.secondary]="preset() !== p.id" [attr.aria-pressed]="preset() === p.id" (click)="pick(p.id)">{{ p.label }}</button>
+      }
+    </div>
+    <label>起<input name="from" type="date" [(ngModel)]="from" required /></label>
+    <label>迄<input name="to" type="date" [(ngModel)]="to" required /></label>
+    @if (report()?.filters?.products?.length) {
+      <label>商品 / 療程<select name="product" [(ngModel)]="productId" (ngModelChange)="custom()">
+        <option value="">全部</option>
+        @for (t of report()!.filters.products; track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+      </select></label>
+    }
+    @if (report()?.filters?.resources?.length) {
+      <label>服務人員<select name="resource" [(ngModel)]="resourceId" (ngModelChange)="custom()">
+        <option value="">全部人員</option>
+        @for (r of report()!.filters.resources; track r.id) { <option [value]="r.id">{{ r.name }}</option> }
+      </select></label>
+    }
+    <label>填寫方式<select name="via" [(ngModel)]="via" (ngModelChange)="custom()">
+      <option value="">全部</option><option value="invitation">邀請</option><option value="link">公開連結</option>
+    </select></label>
+    <div class="range-actions">
+      <button type="submit" [disabled]="loading()">查詢</button>
+      <button type="button" class="refresh-btn secondary" (click)="load()" [disabled]="loading()" aria-label="重新整理" title="重新整理">↻</button>
+    </div>
+  </form>
+
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+
+  @if (report(); as r) {
+    <div class="tiles" [class.dim]="loading()">
+      <div class="tile"><span>回覆</span><strong>{{ r.totals.responses | number }} 份</strong><small>邀請 {{ r.totals.viaInvitation }}・公開連結 {{ r.totals.viaLink }}</small></div>
+      <div class="tile"><span>邀請回覆率</span><strong>@if (r.totals.responseRate != null) {{{ r.totals.responseRate }}%} @else {—}</strong><small>邀請 {{ r.totals.invited | number }} 份、已回覆 {{ r.totals.invitedAnswered | number }}</small></div>
+      <div class="tile"><span>會員填寫</span><strong>{{ r.totals.members | number }} 份</strong><small>未登入 {{ r.totals.responses - r.totals.members }}</small></div>
+      @if (r.totals.rewarded) { <div class="tile"><span>已送獎勵</span><strong>{{ r.totals.rewarded | number }} 張</strong></div> }
+    </div>
+
+    <div class="view-switch" role="tablist" aria-label="結果檢視">
+      <button type="button" role="tab" [attr.aria-selected]="view() === 'summary'" [class.secondary]="view() !== 'summary'" (click)="view.set('summary')">統計</button>
+      <button type="button" role="tab" [attr.aria-selected]="view() === 'responses'" [class.secondary]="view() !== 'responses'" (click)="showResponses()">回覆明細</button>
+      <button type="button" class="secondary export" (click)="exportCsv()" [disabled]="exporting() || !r.totals.responses">{{ exporting() ? '匯出中…' : '匯出 CSV' }}</button>
+    </div>
+
+    @if (!r.totals.responses) {
+      <p class="empty panel">這段期間還沒有人填寫。</p>
+    } @else if (view() === 'summary') {
+      @if (r.byProduct.length || r.byResource.length) {
+        <div class="split" [class.dim]="loading()">
+          @for (block of [{ title: r.survey.triggerKind === 'service_session' ? '各療程' : '各商品', rows: r.byProduct }, { title: '各服務人員', rows: r.byResource }]; track block.title) {
+            @if (block.rows.length) {
+              <section class="panel">
+                <h2>{{ block.title }}</h2>
+                <div class="table-scroll"><table class="compare">
+                  <thead><tr><th scope="col">{{ block.title.slice(1) }}</th><th scope="col">回覆</th>@for (q of r.scoredQuestions; track q.id) {<th scope="col">{{ q.title }}</th>}</tr></thead>
+                  <tbody>
+                    @for (g of block.rows; track g.id) {
+                      <tr><th scope="row">{{ g.name }}</th><td>{{ g.responses }}</td>
+                        @for (q of r.scoredQuestions; track q.id) { <td>{{ q.type === 'nps' ? nps(score(g, q.id)?.nps) : avg(score(g, q.id)?.average) }}</td> }</tr>
+                    }
+                  </tbody>
+                </table></div>
+                @if (r.scoredQuestions.length) { <p class="note">評分題為平均分數（滿分 5）；推薦分數為 NPS。</p> }
+              </section>
+            }
+          }
+        </div>
+      }
+
+      <div class="q-results" [class.dim]="loading()">
+        @for (q of r.questions; track q.id; let i = $index) {
+          <section class="panel">
+            <h2><span class="q-no">{{ i + 1 }}</span>{{ q.title }}@if (q.hidden) {<small class="off">已停用</small>}</h2>
+            <p class="note top">{{ typeLabel[q.type] }}・{{ q.answered }} 人作答</p>
+            @switch (q.type) {
+              @case ('rating') {
+                <p class="big">{{ avg(q.average) }}<small> / 5</small></p>
+                <ul class="bars">
+                  @for (s of q.spread!.slice().reverse(); track s.score) {
+                    <li><span class="name">{{ s.score }} 星</span><span class="track">@if (s.count) {<span class="fill" [style.width.%]="(s.count / max(q.spread)) * 100"></span>}</span><span class="value">{{ s.count }}<small>{{ pct(s.count, q.answered) }}%</small></span></li>
+                  }
+                </ul>
+              }
+              @case ('nps') {
+                <p class="big">NPS {{ nps(q.nps) }}<small>推薦者 {{ q.promoters }}・批評者 {{ q.detractors }}・平均 {{ avg(q.average) }}</small></p>
+                <ul class="bars">
+                  @for (s of q.spread!.slice().reverse(); track s.score) {
+                    <li><span class="name">{{ s.score }} 分</span><span class="track">@if (s.count) {<span class="fill" [class.pro]="s.score >= 9" [class.det]="s.score <= 6" [style.width.%]="(s.count / max(q.spread)) * 100"></span>}</span><span class="value">{{ s.count }}</span></li>
+                  }
+                </ul>
+                <p class="note">NPS ＝ 推薦者（9–10 分）% − 批評者（0–6 分）%。</p>
+              }
+              @case ('number') {
+                <dl class="kpis"><div><dt>平均</dt><dd>{{ avg(q.average) }}</dd></div><div><dt>最小</dt><dd>{{ q.min ?? '—' }}</dd></div><div><dt>最大</dt><dd>{{ q.max ?? '—' }}</dd></div></dl>
+              }
+              @default {
+                @if (q.options) {
+                  <ul class="bars">
+                    @for (o of q.options; track o.id) {
+                      <li><span class="name">{{ o.label }}@if (o.hidden) {<small class="off">已停用</small>}</span><span class="track">@if (o.count) {<span class="fill" [style.width.%]="(o.count / max(q.options)) * 100"></span>}</span><span class="value">{{ o.count }}<small>{{ pct(o.count, q.answered) }}%</small></span></li>
+                    }
+                  </ul>
+                  @if (q.type === 'multi') { <p class="note">可複選，百分比以作答人數計算。</p> }
+                  @if (q.others?.length) {
+                    <details class="others"><summary>「其他」的說明（{{ q.others!.length }}）</summary>
+                      <ul class="texts">@for (t of q.others; track $index) {<li><p>{{ t.text }}</p><small>{{ t.member }}・{{ time(t.submittedAt) }}</small></li>}</ul>
+                    </details>
+                  }
+                } @else if (q.texts) {
+                  @if (q.texts.length) {
+                    <ul class="texts">@for (t of q.texts; track $index) {<li><p>{{ t.text }}</p><small>{{ t.member }}@if (t.productName) {・{{ t.productName }}}・{{ time(t.submittedAt) }}</small></li>}</ul>
+                    @if (q.answered > q.texts.length) { <p class="note">顯示最新 {{ q.texts.length }} 則，全部內容請匯出 CSV。</p> }
+                  } @else { <p class="empty">沒有作答。</p> }
+                }
+              }
+            }
+          </section>
+        }
+      </div>
+    } @else {
+      <section class="panel responses" [class.dim]="pageLoading()">
+        @if (page(); as p) {
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">填寫時間</th><th scope="col">會員</th>@if (r.byProduct.length) {<th scope="col">商品 / 療程</th>}@for (q of answerable(); track q.id) {<th scope="col">{{ q.title }}</th>}</tr></thead>
+            <tbody>
+              @for (row of p.items; track row.id) {
+                <tr><td class="when">{{ time(row.submittedAt) }}@if (row.via === 'link') {<small>公開連結</small>}</td><td class="who">{{ row.member }}@if (row.rewarded) {<small>已送券</small>}</td>
+                  @if (r.byProduct.length) {<td>{{ row.productName || '' }}@if (row.resourceName) {<small>{{ row.resourceName }}</small>}</td>}
+                  @for (q of answerable(); track q.id) { <td class="ans">{{ answer(q, row.answers[q.id]) }}</td> }</tr>
+              }
+            </tbody>
+          </table></div>
+          <div class="pager">
+            <button type="button" class="secondary" (click)="loadPage(p.page - 1)" [disabled]="p.page <= 1 || pageLoading()">上一頁</button>
+            <span>第 {{ p.page }} 頁</span>
+            <button type="button" class="secondary" (click)="loadPage(p.page + 1)" [disabled]="!p.more || pageLoading()">下一頁</button>
+          </div>
+        } @else { <p role="status">正在載入…</p> }
+      </section>
+    }
+  } @else if (loading()) { <p role="status">正在載入…</p> }
+</section>

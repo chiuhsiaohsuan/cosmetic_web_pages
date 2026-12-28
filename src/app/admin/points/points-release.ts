@@ -43,7 +43,7 @@ const ISSUES: Record<string, string> = {
     <header class="admin-list-header"><h2>會員點數查詢</h2></header>
     <div class="card-body">
       <form class="lookup" (ngSubmit)="lookup()">
-        <label>會員 Email 或編號<input name="who" [(ngModel)]="who" placeholder="例如：member@example.com" maxlength="200" /></label>
+        <label>會員編號或 Email<input name="who" [(ngModel)]="who" placeholder="例如：CY260001 或 member@example.com" maxlength="200" /></label>
         <button type="submit" [disabled]="busy()">{{ busy() ? '查詢中…' : '查詢' }}</button>
       </form>
       @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
@@ -113,10 +113,12 @@ export class AdminPointsRelease {
     try {
       let id = who, name = '會員 #' + who;
       if (!/^[1-9]\d{0,9}$/.test(who)) {
+        // 會員編號 (CY260001, any case) or Email.
         const users = await firstValueFrom(this.members.getUsers());
-        const user = (users ?? []).find((u: { email?: string }) => (u.email ?? '').toLowerCase() === who.toLowerCase());
-        if (!user) { this.error.set('找不到這個 Email 的會員。'); return; }
-        id = String(user.id); name = `${user.name || user.email}（會員 #${user.id}）`;
+        const key = who.toLowerCase();
+        const user = (users ?? []).find((u: { email?: string; memberNo?: string | null }) => (u.email ?? '').toLowerCase() === key || (u.memberNo ?? '').toLowerCase() === key);
+        if (!user) { this.error.set('找不到這個會員編號或 Email 的會員。'); return; }
+        id = String(user.id); name = `${user.name || user.email}（${user.memberNo ? '會員編號 ' + user.memberNo : '會員 #' + user.id}）`;
       }
       this.result.set(await firstValueFrom(this.points.scoped(this.http.get<Audit>(`${this.base}/members/${id}/reconciliation`, { withCredentials: true }))));
       this.label.set(name);

@@ -149,7 +149,7 @@ describe('product editor', () => {
     h.expectOne((r) => r.method === 'GET' && r.url.endsWith('/admin/services')).flush({ items: [
       { id: '501', packages: [{ id: '7', sessions: 5, price: '8000.00', member_price: null, status: 'active' }, { id: '8', sessions: 10, price: '15000.00', member_price: null, status: 'inactive' }] }] });
     await f.whenStable(); f.detectChanges();
-    expect(c.plans()).toEqual([{ sessions: '5', price: '8000', memberPrice: '' }]);
+    expect(c.plans()).toEqual([{ sessions: '5', price: '8000', memberPrice: '', bonus: '', gift: '' }]);
     expect(c.planAverage(c.plans()[0])).toBe('1,600');
     expect(c.servicePrice()).toBe('1800');
     expect(c.serviceMemberPrice()).toBe('1500');
@@ -175,7 +175,7 @@ describe('product editor', () => {
     h.expectOne((r) => r.method === 'GET' && r.url.endsWith('/families/9')).flush(family({ productKind: 'service', status: 'active', version: '2', skus: [sku({ status: 'active', regularPrice: '2000.00', skuVersion: '5' })] }));
     await flushAll();
     const plans = h.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/admin/services/501/packages'));
-    expect(plans.request.body).toEqual({ expectedVersion: '5', packages: [{ sessions: 5, price: '8000', memberPrice: null }, { sessions: 3, price: '4000', memberPrice: null }] });
+    expect(plans.request.body).toEqual({ expectedVersion: '5', packages: [{ sessions: 5, price: '8000', memberPrice: null, bonusSessions: 0, giftNote: null }, { sessions: 3, price: '4000', memberPrice: null, bonusSessions: 0, giftNote: null }] });
     plans.flush({ version: '6', changed: true, packages: [] });
     await flushAll();
     h.expectOne((r) => r.method === 'GET' && r.url.endsWith('/families/9')).flush(family({ productKind: 'service', status: 'active', version: '2', skus: [sku({ status: 'active', regularPrice: '2000.00', skuVersion: '6' })] }));

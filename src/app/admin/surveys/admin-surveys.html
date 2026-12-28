@@ -1,0 +1,48 @@
+<section class="promo-admin surveys-admin">
+  <header class="page-header">
+    <div>
+      <h1>問卷</h1>
+      <p class="lead">建立療程體驗、商品使用心得、滿意度調查或活動回饋問卷。問卷可以在療程或訂單完成後自動發給會員、由後台挑選會員發送，或用公開連結讓現場客人填寫。</p>
+    </div>
+    <div class="create-actions">
+      <button class="admin-action-create" type="button" (click)="create()" [disabled]="busy()">＋ 新增問卷</button>
+    </div>
+  </header>
+
+  @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="load()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button></p> }
+  @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+
+  @if (loading()) {
+    <p role="status">正在載入…</p>
+  } @else if (!rows().length && !error()) {
+    <div class="empty"><p>尚未建立任何問卷。</p></div>
+  } @else if (rows().length) {
+    <section class="admin-list-card">
+      <div class="admin-table-scroll" tabindex="0">
+        <table class="promo-table survey-table">
+          <thead><tr><th>問卷</th><th>發送方式</th><th>題數</th><th>回覆</th><th>回覆率</th><th>最後回覆</th><th>狀態</th><th></th></tr></thead>
+          <tbody>
+            @for (s of rows(); track s.id) {
+              <tr [class.inactive]="s.status === 'closed'">
+                <td class="name"><a [routerLink]="['/admin/surveys', s.id]"><strong>{{ s.title }}</strong></a>
+                  <small>@if (s.builtIn) {內建・}{{ s.audience === 'anyone' ? '非會員也可填寫' : '限會員填寫' }}@if (s.linePush) {・LINE 推播}@if (s.rewardCouponId) {・填寫送券}</small></td>
+                <td>{{ triggerLabel[s.triggerKind] }}@if (s.triggerKind !== 'none' && s.triggerScope === 'products') {<small>指定商品 / 療程</small>}</td>
+                <td class="num">{{ s.questions }}</td>
+                <td class="num">{{ s.responses | number }}</td>
+                <td class="num">@if (s.responseRate != null) {{{ s.responseRate }}%<small>邀請 {{ s.invited | number }}</small>} @else {<span class="muted">－</span>}</td>
+                <td class="when">{{ time(s.lastAnswerAt) || '－' }}</td>
+                <td><span class="admin-status" [attr.data-state]="s.status === 'open' ? 'active' : s.status === 'draft' ? 'draft' : 'inactive'">{{ statusLabel[s.status] }}</span></td>
+                <td class="ops">
+                  <button type="button" class="secondary" (click)="open(s, 'edit')">編輯</button>
+                  <button type="button" class="secondary" (click)="open(s, 'results')">結果</button>
+                  <button type="button" class="secondary" (click)="duplicate(s)" [disabled]="busy()">複製</button>
+                  @if (!s.builtIn && !s.invited && !s.responses) { <button type="button" class="secondary danger" (click)="remove(s)" [disabled]="busy()">刪除</button> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>

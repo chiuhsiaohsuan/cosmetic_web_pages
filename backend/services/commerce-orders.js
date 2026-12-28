@@ -144,9 +144,10 @@ async function requestRefund(c,actor,id,body,key,now=new Date()){
    if(goods>Number(terms.goods_paid)-Number(terms.refunded_goods))P.fail('REFUND_AMOUNT_INVALID','退款超出尚可退款金額');
    // 包堂 (080): the refund is the sessions not used yet at the plan's average price, nothing else.
    const plan=terms.kind==='service'?(await require('./service-packages').sessionsFor(c,[String(id)],{lock:true})).get(String(id)):null;
-   if(plan&&plan.total>1){const left=require('./service-packages').unusedValueCents(terms.goods_paid,terms.refunded_goods,plan.total,plan.used);
-    if(plan.used>=plan.total||left===0n)P.fail('REFUND_NOT_ALLOWED','這筆包堂的堂數已全部使用，無法退款',409);
-    if(goodsCents!==left)P.fail('REFUND_AMOUNT_INVALID',`包堂退款為未使用的 ${plan.total-plan.used} 堂，共 NT$ ${M.formatCents(left).replace(/\.00$/,'')}`);}
+   // 包堂加贈 (087): only the paid sessions are refunded (they are used first); free sessions are not.
+   if(plan&&plan.total>1){const {cents:left,paidLeft}=require('./service-packages').refundValue(terms.goods_paid,terms.refunded_goods,plan);
+    if(paidLeft<=0||left===0n)P.fail('REFUND_NOT_ALLOWED',plan.bonus?'這筆包堂的付費堂數已全部使用（加贈堂數不退費），無法退款':'這筆包堂的堂數已全部使用，無法退款',409);
+    if(goodsCents!==left)P.fail('REFUND_AMOUNT_INVALID',`包堂退款為未使用的 ${paidLeft} 堂，共 NT$ ${M.formatCents(left).replace(/\.00$/,'')}`);}
   }
   if(goodsCents+BigInt(shipping)*100n===0n||shipping>Number(terms.shipping_paid)-Number(terms.refunded_shipping))P.fail('REFUND_AMOUNT_INVALID','退款超出尚可退款金額');
   const goods=terms.kind==='physical'?M.formatCents(goodsCents):Number(goodsCents/100n),reason=V.text(body.reason,255);
@@ -223,7 +224,7 @@ async function cancelOne(c,actor,id,body,key,now){
  return S.idempotent(c,actor,'cancel-service',key,{orderId:String(id),reason:body.reason},async()=>{
   if(order.order_status==='已取消')return {orderId:String(id),cancelled:true};
   if(order.payment_status!=='未付款'||order.order_status!=='待付款')P.fail('CANCEL_NOT_ALLOWED','收款或核帳中請先由客服處理退款',409);
-  const reason=V.text(body.reason,200);await c.query("UPDATE orders SET order_status='已取消',cancel_reason=?,cancelled_at=? WHERE id=?",[reason,P.sqlDate(now),id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[id]);await N.enqueue(c,{userId:order.user_id,kind:'order_cancelled',details:{orderId:String(id)},eventKey:'order:'+id+':cancelled'});return {orderId:String(id),cancelled:true};
+  const reason=V.text(body.reason,200);await c.query("UPDATE orders SET order_status='已取消',cancel_reason=?,cancelled_at=? WHERE id=?",[reason,P.sqlDate(now),id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[id]);await require('./coupons').release(c,id);await N.enqueue(c,{userId:order.user_id,kind:'order_cancelled',details:{orderId:String(id)},eventKey:'order:'+id+':cancelled'});return {orderId:String(id),cancelled:true};
  });
 }
 async function rejectReport(c,actor,id,reason,now=new Date()){

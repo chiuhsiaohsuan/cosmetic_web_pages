@@ -39,6 +39,9 @@ function fixture() {
       const u = state.users.find((x) => x.id === id);
       return u && { name: u.name, phone: u.phone, birthday: u.birthday ?? null };
     },
+    async memberNo(id) {
+      return state.users.find((x) => x.id === id)?.member_no ?? null;
+    },
     async updateProfile(id, p) {
       Object.assign(
         state.users.find((u) => u.id === id),

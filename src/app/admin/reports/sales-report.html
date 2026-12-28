@@ -144,6 +144,66 @@
           } @else { <p class="empty">這段期間沒有已付款的訂單。</p> }
         </section>
       </div>
+
+      @if (c.byTier || c.bySource) {
+        <div class="split" [class.dim]="loading()">
+          @if (c.byTier; as groups) {
+            <section class="panel" aria-labelledby="tier-sales-title">
+              <h2 id="tier-sales-title">會員等級</h2>
+              <div class="table-scroll"><table class="groups">
+                <thead><tr><th scope="col">等級</th><th scope="col">下單會員</th><th scope="col">訂單</th><th scope="col">營業額</th><th scope="col">客單價</th></tr></thead>
+                <tbody>
+                  @for (g of groups; track g.key) {
+                    <tr><th scope="row">{{ g.label }}</th><td>{{ g.members }}</td><td>{{ g.orders }}</td><td>NT$ {{ g.revenue | number: '1.0-0' }}</td><td>NT$ {{ g.average | number }}</td></tr>
+                  }
+                </tbody>
+              </table></div>
+              <p class="note">以會員目前的等級分組（不含訪客結帳）。</p>
+            </section>
+          }
+          @if (c.bySource; as groups) {
+            <section class="panel" aria-labelledby="source-sales-title">
+              <h2 id="source-sales-title">得知管道</h2>
+              <div class="table-scroll"><table class="groups">
+                <thead><tr><th scope="col">得知管道</th><th scope="col">下單會員</th><th scope="col">訂單</th><th scope="col">營業額</th><th scope="col">客單價</th></tr></thead>
+                <tbody>
+                  @for (g of groups; track g.key) {
+                    <tr><th scope="row">{{ g.label }}</th><td>{{ g.members }}</td><td>{{ g.orders }}</td><td>NT$ {{ g.revenue | number: '1.0-0' }}</td><td>NT$ {{ g.average | number }}</td></tr>
+                  }
+                </tbody>
+              </table></div>
+              <p class="note">會員註冊時填寫的得知管道（不含訪客結帳）；2026/12/28 之前註冊的會員列為「未填寫」。</p>
+            </section>
+          }
+        </div>
+      }
+    }
+
+    @if (d.treatments; as t) {
+      <section class="panel" aria-labelledby="treat-title" [class.dim]="loading()">
+        <h2 id="treat-title">療程分析</h2>
+        <dl class="kpis">
+          <div><dt>單堂售出</dt><dd>{{ t.singles }} 筆</dd></div>
+          <div><dt>包堂售出</dt><dd>{{ t.packages }} 筆</dd></div>
+          <div><dt>療程營業額</dt><dd>NT$ {{ t.revenue | number: '1.0-0' }}</dd></div>
+          <div><dt>期間完成堂數</dt><dd>{{ t.sessionsDone }} 堂</dd></div>
+        </dl>
+        <p class="coupon-line">目前尚未使用：付費 <strong>{{ t.outstanding.paidSessions }}</strong> 堂、加贈 {{ t.outstanding.bonusSessions }} 堂（{{ t.outstanding.orders }} 筆訂單），依包堂均價約 <strong>NT$ {{ t.outstanding.value | number: '1.0-0' }}</strong>（預收款，即全部退款時應退的金額）。</p>
+        @if (t.trial) {
+          <p class="coupon-line">期間使用療程首次體驗券的會員 <strong>{{ t.trial.members }}</strong> 位，之後購買包堂的有 {{ t.trial.converted }} 位（{{ t.trial.rate }}%）。</p>
+        }
+        @if (t.byTreatment.length) {
+          <div class="table-scroll"><table class="top">
+            <thead><tr><th scope="col">療程</th><th scope="col">單堂</th><th scope="col">包堂</th><th scope="col">營業額</th><th scope="col">完成堂數</th><th scope="col">未使用堂數</th><th scope="col">未使用金額</th></tr></thead>
+            <tbody>
+              @for (r of t.byTreatment; track r.id) {
+                <tr><td class="product">{{ r.name }}</td><td>{{ r.singles }}</td><td>{{ r.packages }}</td><td>NT$ {{ r.revenue | number: '1.0-0' }}</td><td>{{ r.sessionsDone }}</td><td>{{ r.openSessions }}</td><td>NT$ {{ r.openValue | number: '1.0-0' }}</td></tr>
+              }
+            </tbody>
+          </table></div>
+        }
+        <p class="note">單堂、包堂與營業額依付款日計算；完成堂數依後台按「完成」的日期；未使用堂數與金額是目前的數字（不受期間影響，含加贈堂數，金額只計付費堂數）。</p>
+      </section>
     }
   } @else if (loading()) {
     <p role="status">正在載入…</p>

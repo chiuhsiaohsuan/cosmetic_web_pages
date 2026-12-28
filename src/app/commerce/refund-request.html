@@ -36,9 +36,13 @@
       <p class="hint">送出後由客服確認，退款完成會通知您。</p>
       @if (plan(); as s) {
         <div class="refund-plan">
-          <p>包堂共 {{ s.total }} 堂，已完成 {{ s.used }} 堂，可退未使用的 {{ s.total - s.used }} 堂。</p>
+          @if (s.bonus) {
+            <p>包堂共 {{ s.total }} 堂（含加贈 {{ s.bonus }} 堂），已完成 {{ s.used }} 堂，可退未使用的付費 {{ s.paidLeft ?? 0 }} 堂；加贈堂數不退款。</p>
+          } @else {
+            <p>包堂共 {{ s.total }} 堂，已完成 {{ s.used }} 堂，可退未使用的 {{ s.total - s.used }} 堂。</p>
+          }
           <p class="refund-plan-amount">退款金額 NT$ {{ s.unusedValue | money }}</p>
-          <small class="field-hint">已使用的堂數按包堂每堂均價扣除。</small>
+          <small class="field-hint">已使用的堂數按包堂每堂均價扣除{{ s.bonus ? '（先扣付費堂數）' : '' }}。</small>
         </div>
       } @else {
       <label>

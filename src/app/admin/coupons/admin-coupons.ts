@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { fadingNotice } from '../admin-notice';
 import { PromotionsAdminApi, isoToTaipeiInput, taipeiText } from '../../services/promotions-admin';
 import {
-  AUDIENCE_LABEL, AUTO_LABEL, AdminCoupon, AutoIssue, CouponAudience, CouponInput, CouponKind, CouponUsage, CouponsApi, DiscountType, IssueResult, couponTerms,
+  AUDIENCE_LABEL, AUTO_LABEL, AdminCoupon, AutoIssue, CouponAudience, CouponInput, CouponKind, CouponScope, CouponUsage, CouponsApi, DiscountType, IssueResult, SCOPE_LABEL, couponTerms, openEnded,
 } from '../../services/coupons';
 
 import { OrderNoPipe } from '../../shared/order-no';
@@ -17,18 +17,18 @@ const OLD_DAYS = 30;
 const LIST_PAGE = 50;
 const STATUS_LABEL: Record<Status, string> = { active: '進行中', scheduled: '未開始', ended: '已結束', disabled: '已停用' };
 interface Draft {
-  id: string | null; version: string | null; kind: CouponKind; name: string; campaignTag: string; code: string; audience: CouponAudience; autoIssue: AutoIssue;
+  id: string | null; version: string | null; kind: CouponKind; scope: CouponScope; name: string; campaignTag: string; code: string; audience: CouponAudience; autoIssue: AutoIssue;
   discountType: DiscountType; amountOff: number | null; zhe: number | null; maxDiscount: number | null; minAmount: number | null;
-  validDays: number | null; totalLimit: number | null; perBuyerLimit: number | null; starts: string; ends: string; enabled: boolean;
+  validDays: number | null; totalLimit: number | null; perBuyerLimit: number | null; starts: string; ends: string; noEnd: boolean; enabled: boolean;
 }
 const DAY = 86400e3;
 const AUDIENCE_TIER = { white: '會員', blue: '藍鑽以上會員', red: '紅鑽會員' } as const;
 const day = (offset: number) => isoToTaipeiInput(new Date(Date.now() + offset * DAY).toISOString()).slice(0, 10);
 function blank(kind: CouponKind): Draft {
   return {
-    id: null, version: null, kind, name: '', campaignTag: '', code: '', audience: 'all', autoIssue: 'none', discountType: 'amount', amountOff: 100, zhe: 90,
+    id: null, version: null, kind, scope: 'goods', name: '', campaignTag: '', code: '', audience: 'all', autoIssue: 'none', discountType: 'amount', amountOff: 100, zhe: 90,
     maxDiscount: null, minAmount: null, validDays: kind === 'member' ? 30 : null, totalLimit: null, perBuyerLimit: kind === 'code' ? 1 : null,
-    starts: `${day(0)}T00:00`, ends: `${day(kind === 'member' ? 365 : 30)}T23:59`, enabled: true,
+    starts: `${day(0)}T00:00`, ends: `${day(kind === 'member' ? 365 : 30)}T23:59`, noEnd: false, enabled: true,
   };
 }
 /** Taipei wall time from <input type="datetime-local"> to the API's UTC instant. */
@@ -57,9 +57,23 @@ export class AdminCoupons {
   readonly filter = signal<'all' | Status>('all');
   readonly statusLabel = STATUS_LABEL;
   readonly autoLabel = AUTO_LABEL;
-  readonly autoKinds: AutoIssue[] = ['none', 'birthday', 'first_order', 'referral_welcome', 'referral_reward', 'tier_blue', 'tier_red'];
+  readonly autoKinds: AutoIssue[] = ['none', 'birthday', 'first_order', 'first_treatment', 'referral_welcome', 'referral_reward', 'tier_blue', 'tier_red'];
   readonly audiences: CouponAudience[] = ['all', 'members', 'blue', 'red'];
   readonly audienceLabel = AUDIENCE_LABEL;
+  readonly scopes: CouponScope[] = ['goods', 'treatment', 'all'];
+  readonly openEnded = openEnded;
+  readonly scopeLabel = SCOPE_LABEL;
+  /** 療程券 cannot be free shipping (087). */
+  setScope(scope: CouponScope) {
+    const d = this.draft;
+    d.scope = scope;
+    if (scope === 'treatment' && d.discountType === 'free_shipping') d.discountType = 'amount';
+  }
+  /** 療程首次體驗券 (087) is always for 療程. */
+  setAutoIssue(a: AutoIssue) {
+    this.draft.autoIssue = a;
+    if (a === 'first_treatment') this.setScope('treatment');
+  }
   readonly terms = couponTerms;
   readonly when = taipeiText;
   readonly filters: { id: 'all' | Status; label: string }[] = [
@@ -119,8 +133,9 @@ export class AdminCoupons {
   }
   /** 「限會員・每人 1 次・共 500 次」 or 「生日券・發放後 30 天內有效」. */
   rules(c: AdminCoupon) {
-    if (c.kind === 'code') return [AUDIENCE_LABEL[c.audience] ?? '所有人（含訪客）', c.perBuyerLimit ? `每人限用 ${c.perBuyerLimit} 次` : '', c.totalLimit ? `共 ${c.totalLimit.toLocaleString('en-US')} 次` : ''].filter(Boolean).join('・');
-    return `${{ none: '手動發放', birthday: '生日券', first_order: '首購券', referral_welcome: '推薦好友・新會員券', referral_reward: '推薦好友・推薦人券', tier_blue: '藍鑽升級禮', tier_red: '紅鑽升級禮' }[c.autoIssue]}・發放後 ${c.validDays} 天內有效`;
+    const trial = c.scope && c.scope !== 'goods' ? '適用' + SCOPE_LABEL[c.scope] + '・' : '';
+    if (c.kind === 'code') return trial + [AUDIENCE_LABEL[c.audience] ?? '所有人（含訪客）', c.perBuyerLimit ? `每人限用 ${c.perBuyerLimit} 次` : '', c.totalLimit ? `共 ${c.totalLimit.toLocaleString('en-US')} 次` : ''].filter(Boolean).join('・');
+    return trial + `${{ none: '手動發放', birthday: '生日券', first_order: '首購券', first_treatment: '療程首次體驗券', referral_welcome: '推薦好友・新會員券', referral_reward: '推薦好友・推薦人券', tier_blue: '藍鑽升級禮', tier_red: '紅鑽升級禮' }[c.autoIssue]}・發放後 ${c.validDays} 天內有效`;
   }
 
   // ---------- editor ----------
@@ -131,10 +146,10 @@ export class AdminCoupons {
   startCreate(kind: CouponKind) { this.draft = blank(kind); this.formError.set(''); this.editing.set(true); }
   startEdit(c: AdminCoupon) {
     this.draft = {
-      id: c.id, version: c.version, kind: c.kind, name: c.name, campaignTag: c.campaignTag ?? '', code: c.code ?? '', audience: c.audience, autoIssue: c.autoIssue,
+      id: c.id, version: c.version, kind: c.kind, scope: c.scope ?? 'goods', name: c.name, campaignTag: c.campaignTag ?? '', code: c.code ?? '', audience: c.audience, autoIssue: c.autoIssue,
       discountType: c.discountType, amountOff: c.amountOff, zhe: c.percentOff == null ? 90 : 100 - c.percentOff, maxDiscount: c.maxDiscount,
       minAmount: c.minAmount, validDays: c.validDays, totalLimit: c.totalLimit, perBuyerLimit: c.perBuyerLimit,
-      starts: isoToTaipeiInput(c.startsAt), ends: isoToTaipeiInput(c.endsAt), enabled: c.isEnabled,
+      starts: isoToTaipeiInput(c.startsAt), ends: c.noEnd || openEnded(c.endsAt) ? `${day(365)}T23:59` : isoToTaipeiInput(c.endsAt), noEnd: !!c.noEnd || openEnded(c.endsAt), enabled: c.isEnabled,
     };
     this.formError.set('');
     this.editing.set(true);
@@ -143,7 +158,9 @@ export class AdminCoupons {
   private input(d: Draft): CouponInput {
     const n = (v: number | null) => (v === null || v === undefined || (v as unknown) === '' ? null : Number(v));
     return {
-      kind: d.kind, name: d.name, campaignTag: d.campaignTag.trim(), discountType: d.discountType, startsAt: toIso(d.starts), endsAt: toIso(d.ends), isEnabled: d.enabled,
+      kind: d.kind, scope: d.scope, name: d.name, campaignTag: d.campaignTag.trim(), discountType: d.discountType, isEnabled: d.enabled,
+      // 不限時間: starts now (or when it already started) and never ends.
+      ...(d.noEnd ? { noEnd: true, startsAt: d.id && Date.parse(toIso(d.starts)) < Date.now() ? toIso(d.starts) : new Date().toISOString() } : { startsAt: toIso(d.starts), endsAt: toIso(d.ends) }),
       ...(d.kind === 'code' ? { code: d.code.trim().toUpperCase(), audience: d.audience, totalLimit: n(d.totalLimit), perBuyerLimit: n(d.perBuyerLimit) }
         : { autoIssue: d.autoIssue, validDays: n(d.validDays) }),
       ...(d.discountType === 'amount' ? { amountOff: n(d.amountOff) } : {}),
@@ -155,7 +172,7 @@ export class AdminCoupons {
     const d = this.draft;
     if (!d.name.trim()) { this.formError.set('請填寫名稱'); return; }
     if (d.discountType === 'percent' && (!Number.isInteger(Number(d.zhe)) || Number(d.zhe) < 5 || Number(d.zhe) > 99)) { this.formError.set('折數請填 5～99（例如 85 折填 85，9 折填 90）'); return; }
-    if (!d.starts || !d.ends) { this.formError.set('請填寫開始與結束時間'); return; }
+    if (!d.noEnd && (!d.starts || !d.ends)) { this.formError.set('請填寫開始與結束時間，或勾選「不限時間」'); return; }
     this.saving.set(true);
     this.formError.set('');
     try {

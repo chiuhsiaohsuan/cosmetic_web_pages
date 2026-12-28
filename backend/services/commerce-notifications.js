@@ -17,6 +17,11 @@ function notificationText(kind,details={}){
  const base=TEMPLATES[kind];
  if(kind==='price_drop'&&typeof details.productName==='string'&&details.productName&&/^[1-9][0-9,]{0,12}$/.test(String(details.price||'')))return '您收藏的「'+details.productName.slice(0,80)+'」降價了，現在 NT$ '+details.price+' 起，數量與優惠期間有限，歡迎選購。';
  if(kind==='restock_available'&&typeof details.productName==='string'&&details.productName)return '您登記到貨通知的「'+details.productName.slice(0,80)+'」已補貨，數量有限，歡迎選購。';
+ // 療程後續關懷 (088): the treatment's name (and sessions left / days) when known.
+ const treatment=typeof details.productName==='string'&&details.productName?'「'+details.productName.slice(0,80)+'」':'';
+ if(kind==='package_sessions_left'&&treatment&&Number.isInteger(details.sessionsLeft)&&details.sessionsLeft>0)return '您的'+treatment+'還有 '+details.sessionsLeft+' 堂可以使用，歡迎至會員中心「療程預約」選擇方便的時段。';
+ if(kind==='service_revisit'&&treatment&&Number.isInteger(details.days))return '距離您上次體驗'+treatment+'已經 '+details.days+' 天，歡迎再次預約，我們很期待再為您服務。';
+ if(kind==='survey_invite'){const title=typeof details.surveyTitle==='string'&&details.surveyTitle?'「'+details.surveyTitle+'」':'問卷',gift=details.reward===true?'填寫完成可獲得一張優惠券。':'';return (treatment?(details.about==='goods'?'感謝您購買':'感謝您體驗')+treatment+'，邀請您花 1 分鐘填寫'+title+'，您的意見能幫助我們做得更好。':'邀請您填寫'+title+'，您的意見能幫助我們做得更好。')+gift;}
  if(!['appointment_confirmed','appointment_reminder'].includes(kind))return base;
  const value=details.startsAt;
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)||!Number.isFinite(Date.parse(value)))return base;
@@ -85,3 +90,11 @@ TITLES.chat_reply='客服已回覆您的留言';
 // 收藏降價通知 (077): a product in 我的收藏 can be bought for less than when last checked (at most once in 7 days; in-app only).
 TEMPLATES.price_drop='您收藏的商品降價了，數量與優惠期間有限，歡迎選購。';
 TITLES.price_drop='收藏商品降價了';
+// 療程後續關懷 (088): 包堂剩餘堂數提醒, 療程回訪提醒 (in-app; LINE only if COMMERCE_LINE_KINDS lists them) and the 問卷
+// invitation (LINE when its survey says so, details.line).
+TEMPLATES.package_sessions_left='您的包堂療程還有堂數可以使用，歡迎至會員中心「療程預約」選擇方便的時段。';
+TITLES.package_sessions_left='包堂還有堂數可以預約';
+TEMPLATES.service_revisit='距離您上次體驗療程已有一段時間，歡迎再次預約，我們很期待再為您服務。';
+TITLES.service_revisit='歡迎再次預約療程';
+TEMPLATES.survey_invite='邀請您填寫問卷，您的意見能幫助我們做得更好。';
+TITLES.survey_invite='邀請您填寫問卷';

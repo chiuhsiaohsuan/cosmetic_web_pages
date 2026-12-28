@@ -11,6 +11,7 @@ Disallow: /payment/
 Disallow: /orders
 Disallow: /reset-password
 Disallow: /admin/
+Disallow: /survey/
 Disallow: /liff/
 
 # Products, treatments and articles: built by the API on request (no file to update).

@@ -55,7 +55,8 @@ export class ApiService {
       phone:string,
       email:string,
       referralCode?:string,
-      acceptTerms = false
+      acceptTerms = false,
+      survey: { occupation?: string; signupSource?: string; signupSourceNote?: string } = {}
       ){
 
       return this.http.post(
@@ -68,7 +69,11 @@ export class ApiService {
           email,
           ...(referralCode ? { referralCode } : {}),
           // 會員權益與條款＋隱私權政策 (083): the server refuses a registration without it.
-          acceptTerms
+          acceptTerms,
+          // 註冊問卷 (086): 職業 (optional) and 得知管道.
+          ...(survey.occupation ? { occupation: survey.occupation } : {}),
+          ...(survey.signupSource ? { signupSource: survey.signupSource } : {}),
+          ...(survey.signupSourceNote ? { signupSourceNote: survey.signupSourceNote } : {})
           }
       );
     }

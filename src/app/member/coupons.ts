@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MemberPageHeader } from './member-page-header';
-import { CouponsApi, SOURCE_LABEL, Wallet, WalletCoupon, couponTerms } from '../services/coupons';
+import { CouponsApi, SOURCE_LABEL, Wallet, WalletCoupon, couponTerms, openEnded } from '../services/coupons';
 
 import { OrderNoPipe } from '../shared/order-no';
 const STATUS_LABEL: Record<WalletCoupon['status'], string> = { available: '可使用', used: '已使用', expired: '已過期', disabled: '已停用' };
@@ -46,7 +46,8 @@ const STATUS_LABEL: Record<WalletCoupon['status'], string> = { available: '可�
                   <span class="badge">{{ sourceLabel[c.source] }}</span>
                   <h3>{{ c.name }}</h3>
                   <p class="terms">{{ terms(c) }}</p>
-                  <p class="meta">使用期限至 {{ c.validUntil | date: 'yyyy/MM/dd HH:mm' : '+0800' }}{{ c.source === 'first_order' ? '・限第一筆訂單' : '' }}</p>
+                  <p class="meta">@if (openEnded(c.validUntil)) {不限使用期限} @else {使用期限至 {{ c.validUntil | date: 'yyyy/MM/dd HH:mm' : '+0800' }}}{{ c.source === 'first_order' ? '・限第一筆訂單' : c.source === 'first_treatment' ? '・限第一次購買療程（單堂）' : '' }}</p>
+                  @if (c.scope && c.scope !== 'goods') { <p class="meta scope">適用：{{ c.scopeLabel }}</p> }
                 </div>
               </li>
             }
@@ -54,7 +55,7 @@ const STATUS_LABEL: Record<WalletCoupon['status'], string> = { available: '可�
         } @else {
           <p class="empty-note">目前沒有可使用的優惠券。</p>
         }
-        <p class="meta">每筆訂單可使用一張優惠券，可與行銷活動同時使用；療程與點數商城不適用。訂單在付款前取消，優惠券會退回；付款後取消或退貨則不退回。</p>
+        <p class="meta">每筆訂單可使用一張優惠券，可與行銷活動同時使用，依優惠券標示的適用對象（商品、療程）使用；點數商城不適用。訂單在付款前取消，優惠券會退回；付款後取消或退貨則不退回。</p>
       </section>
       @if (wallet().others.length) {
         <section class="member-section-card" aria-labelledby="past-title">
@@ -82,6 +83,7 @@ export class MemberCoupons {
   readonly sourceLabel = SOURCE_LABEL;
   readonly statusLabel = STATUS_LABEL;
   readonly terms = couponTerms;
+  readonly openEnded = openEnded;
   code = '';
   readonly claiming = signal(false);
   readonly claimError = signal('');

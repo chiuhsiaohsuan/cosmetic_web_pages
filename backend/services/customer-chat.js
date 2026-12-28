@@ -224,7 +224,8 @@ async function conversation(pool, conversationId, { after: from } = {}) {
       : await pool.query(`SELECT ${MSG_COLS} FROM chat_messages WHERE conversation_id=? AND id>? ORDER BY id LIMIT 200`, [cid, a]);
     if (Number(r.unread_admin)) await pool.query('UPDATE chat_conversations SET unread_admin=0 WHERE id=?', [cid]);
     const member = r.user_id == null || a !== '0' ? null : await memberContext(pool, r.user_id);
-    return { conversation: { ...inboxRow(r), unread: 0 }, messages: rows.map(message), member };
+    const memberNo = r.user_id == null ? null : (await require('./member-numbers').numbersOf(pool, [r.user_id])).get(String(r.user_id)) || null;
+    return { conversation: { ...inboxRow(r), unread: 0, memberNo }, messages: rows.map(message), member };
   });
 }
 

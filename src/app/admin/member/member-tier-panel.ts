@@ -1,6 +1,7 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { TierGem } from '../../shared/tier-gem';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../../enviroments/enviroment';
 
@@ -12,10 +13,10 @@ const REASONS: Record<string, string> = { upgrade: '自動升級', renew: '期�
 /** 會員等級 (084) in 後台 › 會員管理 › 查看: the tier, when it is reviewed, its history and a manual change. */
 @Component({
   selector: 'app-member-tier-panel',
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, TierGem],
   template: `<section class="tier-panel" aria-labelledby="tier-panel-title">
     <h4 id="tier-panel-title">會員等級</h4>
-    <p class="now"><span [class]="'gem tier-' + (tier() || 'white')" aria-hidden="true">◆</span>{{ name(tier() || 'white') }}
+    <p class="now"><app-tier-gem [class]="'gem tier-' + (tier() || 'white')" />{{ name(tier() || 'white') }}
       @if (until()) { <small>保留至 {{ until() | date: 'yyyy/MM/dd' : '+0800' }}</small> }</p>
     <form class="change" (ngSubmit)="save()">
       <label>調整為

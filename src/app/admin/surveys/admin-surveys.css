@@ -1,0 +1,8 @@
+.create-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.survey-table td small { display: block; color: #6b7a70; font-size: 12px; }
+.survey-table .name a { color: inherit; text-decoration: none; }
+.survey-table .name a:hover strong { text-decoration: underline; }
+.survey-table .num, .survey-table .when, .survey-table .admin-status { white-space: nowrap; }
+.survey-table .ops { white-space: normal; min-width: 9.5em; }
+.survey-table .ops button { margin: 3px; }
+.muted { color: #6b7a70; }

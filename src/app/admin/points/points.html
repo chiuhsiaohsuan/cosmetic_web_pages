@@ -114,7 +114,7 @@
       <div class="audit-toolbar">
         <label
           >會員編號<input
-            inputmode="numeric"
+            placeholder="例如 CY260001"
             [ngModel]="memberId()"
             (ngModelChange)="changeMember($event)" /></label
         ><button type="button" (click)="reconcile()" [disabled]="busy()">
@@ -126,7 +126,7 @@
       }
       @if (result(); as r) {
         <article>
-          <h3>會員 #{{ queriedId() }} · {{ r.ok ? '帳本核對一致' : '發現對帳異常' }}</h3>
+          <h3>{{ queriedId().startsWith('CY') ? '會員編號 ' + queriedId() : '會員 #' + queriedId() }} · {{ r.ok ? '帳本核對一致' : '發現對帳異常' }}</h3>
           <dl class="audit-metrics">
             <div>
               <dt>帳本待生效</dt>

@@ -1,0 +1,56 @@
+<section class="sales-report followups">
+  <header class="page-header">
+    <div>
+      <h1>回訪提醒</h1>
+      <p class="lead">包堂剩餘堂數提醒與療程回訪提醒，由系統每 10 分鐘自動寄到會員的通知中心。療程體驗問卷請到「<a routerLink="/admin/surveys">問卷</a>」設定與查看結果。</p>
+    </div>
+  </header>
+
+  @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" class="refresh-btn" (click)="load()" aria-label="重新載入" title="重新載入">↻</button></p> }
+  @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+  @if (loading() && !settings()) { <p role="status">讀取中…</p> }
+  @if (settings()) {
+    @if (sent(); as n) {
+      <div class="tiles">
+        <div class="tile"><span>近 30 天包堂提醒</span><strong>{{ n.packages | number }} 則</strong></div>
+        <div class="tile"><span>近 30 天回訪提醒</span><strong>{{ n.revisits | number }} 則</strong></div>
+      </div>
+    }
+    <form class="admin-list-card settings" (ngSubmit)="save()">
+      <header class="admin-list-header"><h2>包堂剩餘堂數提醒</h2></header>
+      <div class="fields">
+        <label class="field">
+          <span class="f-input">包堂還有堂數、目前沒有預約，距離上一堂（或付款日）<input type="number" name="idle" min="0" max="365" step="1" inputmode="numeric" [(ngModel)]="form.packageIdleDays" aria-label="包堂提醒天數" /> 天後提醒一次</span>
+          <small>填 0 表示不提醒。每完成一堂會重新計算，所以每段空檔最多提醒一次。</small>
+        </label>
+      </div>
+      <div class="form-actions"><button type="submit" class="primary" [disabled]="saving()">{{ saving() ? '儲存中…' : '儲存設定' }}</button></div>
+    </form>
+
+    <section class="admin-list-card">
+      <header class="admin-list-header"><h2>療程回訪提醒</h2><span>療程全部完成後幾天，提醒會員再次預約</span></header>
+      <div class="admin-table-scroll" tabindex="0">
+        <table class="revisit-table">
+          <thead><tr><th scope="col">療程</th><th scope="col">完成後幾天提醒</th><th scope="col">操作</th></tr></thead>
+          <tbody>
+            @for (t of revisits(); track t.productId) {
+              <tr>
+                <td>{{ t.name }}@if (!t.active) {<small>（已下架）</small>}</td>
+                <td><input type="number" min="7" max="365" step="1" inputmode="numeric" [name]="'revisit-' + t.productId" [(ngModel)]="t.draft" placeholder="不提醒" [attr.aria-label]="t.name + '回訪提醒天數'" /> 天</td>
+                <td><button type="button" class="secondary" (click)="saveRevisit(t)" [disabled]="t.saving || !changed(t)">{{ t.saving ? '儲存中…' : '儲存' }}</button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3">還沒有療程。</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <ul class="rules">
+        <li>可填 7～365 天，留空表示這項療程不寄回訪提醒。</li>
+        <li>會員手上還有這項療程沒用完、或已經再買一次，就不會提醒；每筆療程訂單只提醒一次。</li>
+        <li>剛開啟時，只會提醒在 30 天內到期的訂單，不會一次寄給很久以前做過療程的會員。</li>
+        <li>提醒預設只出現在會員中心的通知；如要同時推播 LINE，請在伺服器環境檔的 COMMERCE_LINE_KINDS 加入 package_sessions_left、service_revisit（會占用 LINE 每月免費則數）。</li>
+      </ul>
+    </section>
+  }
+</section>

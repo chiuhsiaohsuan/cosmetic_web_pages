@@ -4,6 +4,11 @@
       <h1>會員管理</h1>
     </div>
   </header>
+  <div class="member-tabs" role="tablist" aria-label="會員管理">
+    <button type="button" role="tab" [attr.aria-selected]="view() === 'list'" [class.secondary]="view() !== 'list'" (click)="view.set('list')">會員列表</button>
+    <button type="button" role="tab" [attr.aria-selected]="view() === 'analysis'" [class.secondary]="view() !== 'analysis'" (click)="view.set('analysis')">會員分析</button>
+  </div>
+  @if (view() === 'list') {
   @if (message()) { <p class="admin-notice" role="status">{{ message() }}</p> }
   @if (needsReview()) {
     <div class="admin-notice" role="alert">
@@ -60,7 +65,7 @@
               <tr>
                 <td class="who">
                   <strong>{{ user.name }}</strong>
-                  <small>{{ user.email }}・#{{ user.id }}</small>
+                  <small>{{ user.email }}・{{ user.memberNo || '#' + user.id }}</small>
                 </td>
                 <td>{{ user.phone || '—' }}</td>
                 <td><span class="role" [class.admin]="user.role === 'admin'">{{ user.role === 'admin' ? '管理員' : '會員' }}</span></td>
@@ -81,6 +86,9 @@
       </div>
     }
   </section>
+  } @else {
+  <app-admin-member-analysis />
+  }
 </section>
 <dialog #memberActionDialog class="member-action-dialog" aria-labelledby="member-action-title"
   aria-describedby="member-action-description" [attr.aria-busy]="saving()" (cancel)="cancelAction($event)">
@@ -104,7 +112,7 @@
       <header class="detail-head">
         <div>
           <h3 id="member-detail-title">{{ selectedUser().name }}</h3>
-          <p>會員 #{{ selectedUser().id }}</p>
+          <p>@if (selectedUser().memberNo) {會員編號 {{ selectedUser().memberNo }}・#{{ selectedUser().id }}} @else {會員 #{{ selectedUser().id }}}</p>
         </div>
         <span class="role" [class.admin]="selectedUser().role === 'admin'">{{ selectedUser().role === 'admin' ? '管理員' : '會員' }}</span>
         <span class="admin-status" [attr.data-state]="selectedUser().status === 'active' ? 'active' : 'disabled'">{{ selectedUser().status === 'active' ? '啟用' : '停權' }}</span>
@@ -114,6 +122,8 @@
         <div><dt>Email</dt><dd>{{ selectedUser().email }}</dd></div>
         <div><dt>電話</dt><dd>{{ selectedUser().phone || '—' }}</dd></div>
         <div><dt>生日</dt><dd>{{ selectedUser().birthday || '—' }}</dd></div>
+        <div><dt>職業</dt><dd>{{ selectedUser().occupation || '—' }}</dd></div>
+        <div><dt>得知管道</dt><dd>{{ sourceLabel(selectedUser().signupSource, selectedUser().signupSourceNote) || '—' }}</dd></div>
         <div><dt>同意條款</dt><dd>@if (selectedUser().termsAcceptedAt) { {{ selectedUser().termsAcceptedAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}（{{ selectedUser().termsVersion }} 版） } @else { — }</dd></div>
       </dl>
 

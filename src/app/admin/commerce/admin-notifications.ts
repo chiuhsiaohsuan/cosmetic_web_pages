@@ -11,7 +11,7 @@ const KIND: Record<string, string> = {
   points_expiring_7: '點數 7 天內到期', points_recovered: '點數回收', email_changed: '信箱變更', appointment_confirmed: '預約確認',
   appointment_cancelled: '預約取消', appointment_reminder: '預約提醒', refund_requested: '退款申請', refund_approved: '退款完成',
   refund_rejected: '退款拒絕', redemption_dispatched: '兌換商品出貨', redemption_updated: '兌換配送更新',
-  redemption_store_closed: '兌換門市關轉', pickup_store_closed: '訂單門市關轉', review_approved: '評論心得已公開', review_rejected: '評論心得未通過', review_hidden: '評論心得已隱藏', coupon_issued: '發放優惠券', coupon_expiring: '優惠券到期提醒', payment_due_soon: '匯款期限提醒', restock_available: '到貨通知', cart_reminder: '購物車遺留提醒', exchange_requested: '換貨申請', exchange_approved: '換貨核准', exchange_rejected: '換貨未核准', exchange_completed: '換貨已寄出', chat_reply: '客服回覆', price_drop: '收藏降價', tier_upgraded: '會員等級提升', tier_renewed: '會員等級續保', tier_downgraded: '會員等級調整', tier_expiring: '會員等級即將重新評估',
+  redemption_store_closed: '兌換門市關轉', pickup_store_closed: '訂單門市關轉', review_approved: '評論心得已公開', review_rejected: '評論心得未通過', review_hidden: '評論心得已隱藏', coupon_issued: '發放優惠券', coupon_expiring: '優惠券到期提醒', payment_due_soon: '匯款期限提醒', restock_available: '到貨通知', cart_reminder: '購物車遺留提醒', exchange_requested: '換貨申請', exchange_approved: '換貨核准', exchange_rejected: '換貨未核准', exchange_completed: '換貨已寄出', chat_reply: '客服回覆', price_drop: '收藏降價', tier_upgraded: '會員等級提升', tier_renewed: '會員等級續保', tier_downgraded: '會員等級調整', tier_expiring: '會員等級即將重新評估', package_sessions_left: '包堂剩餘堂數提醒', service_revisit: '療程回訪提醒', survey_invite: '問卷邀請',
 };
 const STATUS: Record<string, string> = { pending: '等待寄送', processing: '寄送中', sent: '已寄出', mock_sent: '已寄出（測試）', suppressed: '不需寄送', unknown: '結果未確認', failed: '寄送失敗' };
 
@@ -30,7 +30,7 @@ const blank = (): NotificationFilter => ({ member: '', order: '', kind: '', from
         <button type="button" class="refresh-btn secondary admin-action-refresh" (click)="load()" [disabled]="loading()" aria-label="重新整理" title="重新整理">↻</button></header>
       @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
       <form class="note-filters" (ngSubmit)="search()" aria-label="篩選通知紀錄">
-        <label>會員<input name="member" [(ngModel)]="draft.member" maxlength="254" placeholder="Email 或會員編號" /></label>
+        <label>會員<input name="member" [(ngModel)]="draft.member" maxlength="254" placeholder="Email 或會員編號，例如 CY260001" /></label>
         <label>訂單編號<input name="order" [(ngModel)]="draft.order" maxlength="21" autocomplete="off" placeholder="例如 261217K7Q4M2" /></label>
         <label>通知種類<select name="kind" [(ngModel)]="draft.kind"><option value="">全部</option>@for (k of kinds; track k[0]) {<option [value]="k[0]">{{ k[1] }}</option>}</select></label>
         <label>LINE 推播<select name="line" [(ngModel)]="draft.line">@for (l of lineFilters; track l.id) {<option [value]="l.id">{{ l.label }}</option>}</select></label>
@@ -52,7 +52,7 @@ const blank = (): NotificationFilter => ({ member: '', order: '', kind: '', from
             <tbody>
               @for (n of items(); track n.id) {
                 <tr><td class="when">{{ n.not_before | date:'yyyy/MM/dd HH:mm':'+0800' }}</td><td class="what">{{ kind(n) }}</td>
-                  <td><span class="pick"><button type="button" class="link" (click)="only('member', $any(n).user_id)" title="只看這位會員的通知">會員 #{{ $any(n).user_id }}</button></span></td>
+                  <td><span class="pick"><button type="button" class="link" (click)="only('member', $any(n).memberNo || $any(n).user_id)" title="只看這位會員的通知">{{ $any(n).memberNo || '會員 #' + $any(n).user_id }}</button></span></td>
                   <td>@if (n.order_id) {<span class="pick"><button type="button" class="link" (click)="only('order', n.order_id)" title="只看這筆訂單的通知">{{ n | orderNo }}</button></span>} @else {—}</td>
                   <td><span class="state" [attr.data-state]="n.inAppDelivered === true ? 'sent' : 'missing'">{{ n.inAppDelivered === true ? '已送達' : '未查到紀錄' }}</span></td>
                   <td><span class="state" [attr.data-state]="n.status">{{ status(n) }}</span></td></tr>

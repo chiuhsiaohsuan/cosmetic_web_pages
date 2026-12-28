@@ -40,7 +40,7 @@ test('profile only accepts validated name and phone; does not write email or sen
 test('基本資料 reads and saves the birthday; leaving it out keeps the stored one', async () => {
   const f = fixture(),
     c = f.context();
-  assert.deepEqual(await f.service.getProfile(c), { name: 'Synthetic', phone: '0912345678', birthday: null });
+  assert.deepEqual(await f.service.getProfile(c), { name: 'Synthetic', phone: '0912345678', birthday: null, memberNo: null });
   assert.deepEqual(await f.service.updateProfile(c, { name: '甲', phone: '0912345678', birthday: '1990-02-28' }), {
     name: '甲', phone: '0912345678', birthday: '1990-02-28',
   });

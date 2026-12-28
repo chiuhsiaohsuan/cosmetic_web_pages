@@ -374,6 +374,24 @@ a {
 .cart-total strong { display: block; }
 
 /* ---- Treatments: same cart, own checkout ---- */
+/* 療程首次體驗券 (087) on a 單堂 treatment */
+.trial-coupon { margin-top: 8px; font-size: 14px; }
+/* 療程「使用優惠券」放在整列下方，不擠在商品名稱欄。 */
+.line-coupon { grid-column: 2 / -1; margin-top: -12px; }
+@media (max-width: 768px) { .line-coupon { grid-column: 1 / -1; margin-top: -6px; } }
+.trial-coupon .link-button { padding: 0; border: 0; background: none; color: #476c55; font: inherit; text-decoration: underline; cursor: pointer; }
+.trial-applied { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0; color: var(--color-ink); }
+.trial-applied strong { color: var(--color-brand); font-weight: 500; }
+.trial-panel { box-sizing: border-box; display: grid; gap: 8px; width: min(100%, 440px); margin-top: 8px; padding: 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: #fbfaf6; }
+.trial-panel p { margin: 0; }
+.trial-option { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid #c9d1cc; border-radius: var(--radius-control); background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.trial-option:hover { border-color: #405e48; }
+.trial-option span { color: var(--color-brand); white-space: nowrap; }
+.trial-code { display: flex; gap: 8px; min-width: 0; }
+.trial-code button { flex: none; }
+.trial-code input { box-sizing: border-box; flex: 1 1 auto; width: 0; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid #c9d1cc; border-radius: var(--radius-control); font: inherit; text-transform: uppercase; }
+.trial-error { color: #b3261e; }
+.trial-panel .muted { color: var(--color-muted); font-size: 13px; }
 .service-items .quantity.fixed { display: grid; place-items: center; min-width: 96px; color: var(--color-muted); font-size: 14px; }
 .service-checkout { display: grid; gap: 14px; margin: 16px 0 28px; padding: 22px 24px; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-card); }
 .service-checkout-head h3 { margin: 0 0 6px; font-size: 18px; font-weight: 500; color: var(--color-ink); }

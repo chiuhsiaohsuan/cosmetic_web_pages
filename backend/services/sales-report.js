@@ -5,7 +5,11 @@
  * Gives the totals, each day's (or, past 62 days, each month's) 營業額 and order count, how orders were paid
  * (信用卡 / ATM / 超商代碼 when paid online), the ten best-selling general products (療程 left out), and the refunds approved in the range.
  * 會員分析: members who bought in the range, split into 新客 (their first sale ever is in the range) and 回購客 (bought
- * before), with 回購率; orders by 客單價 band; and what orders with a coupon brought in.
+ * before), with 回購率; orders by 客單價 band; what orders with a coupon brought in; and the members' sales by 會員等級
+ * (their tier now) and by 得知管道 (086).
+ * 療程分析: treatment orders sold in the range (單堂 / 包堂, per treatment), sessions completed in the range, the
+ * 療程首次體驗券 used in the range and how many of those members bought a 包堂 afterwards, and (as of now) the paid
+ * sessions not used yet and what they are worth at the 包堂均價 (預收款; the amount a refund would return).
  */
 const { range } = require('./order-export');
 
@@ -65,6 +69,7 @@ async function report(pool, q = {}) {
   } catch (e) { if (e.code !== 'ER_NO_SUCH_TABLE') throw e; }
   revenue = money(revenue);
   const customers = await customerAnalysis(pool, orders, start);
+  const treatments = await treatmentAnalysis(pool, start, end);
   return {
     from: q.from, to: q.to, unit: monthly ? 'month' : 'day',
     totals: { revenue, orders: orders.length, average: orders.length ? Math.round(revenue / orders.length) : 0, refunds: refunds.amount,
@@ -73,6 +78,80 @@ async function report(pool, q = {}) {
     methods: [...methods.values()].sort((a, b) => b.revenue - a.revenue),
     top: top.map((t) => ({ familyId: t.family_id, name: t.name || '商品', quantity: Number(t.quantity), revenue: money(t.revenue) })),
     customers,
+    treatments,
+  };
+}
+
+const TIER_LABELS = { white: '白鑽', blue: '藍鑽', red: '紅鑽' };
+const SOURCE_LABELS = { friend: '親友介紹', social: '社群媒體', onsite: '現場體驗', other: '其他' };
+/** The members' orders of the range grouped by a users column (tier / signup_source); null before its schema. */
+async function byMemberField(pool, orders, column, labels, empty) {
+  const ids = [...new Set(orders.filter((o) => o.user_id && o.role === 'member').map((o) => String(o.user_id)))];
+  let rows = [];
+  if (ids.length) {
+    try { [rows] = await pool.query(`SELECT CAST(id AS CHAR) AS id,${column} AS k FROM users WHERE id IN (?)`, [ids]); }
+    catch (e) { if (e.code === 'ER_BAD_FIELD_ERROR') return null; throw e; }
+  }
+  const of = new Map(rows.map((r) => [r.id, r.k || null]));
+  const groups = new Map([...Object.keys(labels), null].map((k) => [k, { key: k || 'none', label: k ? labels[k] : empty, members: new Set(), orders: 0, revenue: 0 }]));
+  for (const o of orders) {
+    if (!o.user_id || o.role !== 'member') continue;
+    const g = groups.get(of.get(String(o.user_id)) ?? null) || groups.get(null);
+    g.members.add(String(o.user_id)); g.orders += 1; g.revenue = money(g.revenue + money(o.total_amount));
+  }
+  return [...groups.values()].map((g) => ({ key: g.key, label: g.label, members: g.members.size, orders: g.orders, revenue: g.revenue,
+    average: g.orders ? Math.round(g.revenue / g.orders) : 0 })).filter((g) => g.key !== 'none' || g.orders);
+}
+
+const missingSchema = (e) => e && (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_FIELD_ERROR');
+async function treatmentAnalysis(pool, start, end) {
+  let sold, sessions, open;
+  try {
+    [sold] = await pool.query(`SELECT CAST(e.product_id AS CHAR) AS id,MIN(p.name) AS name,SUM(e.sessions_total<=1) AS singles,SUM(e.sessions_total>1) AS packages,
+  SUM(IF(e.sessions_total<=1,o.total_amount,0)) AS singleRevenue,SUM(IF(e.sessions_total>1,o.total_amount,0)) AS packageRevenue
+FROM orders o JOIN service_entitlements e ON e.order_id=o.id JOIN products p ON p.id=e.product_id WHERE ${SALE} GROUP BY e.product_id ORDER BY SUM(o.total_amount) DESC LIMIT 50`, [start, end]);
+    [sessions] = await pool.query(`SELECT CAST(e.product_id AS CHAR) AS id,COUNT(*) AS n FROM service_session_logs l JOIN service_entitlements e ON e.order_id=l.order_id
+WHERE l.completed_at>=? AND l.completed_at<? GROUP BY e.product_id`, [start, end]);
+    [open] = await pool.query(`SELECT CAST(e.order_id AS CHAR) AS id,CAST(e.product_id AS CHAR) AS productId,p.name,e.sessions_total AS total,e.sessions_used AS used,e.bonus_sessions AS bonus,
+  CAST(t.goods_paid AS CHAR) AS goodsPaid,CAST(t.refunded_goods AS CHAR) AS refundedGoods
+FROM service_entitlements e JOIN orders o ON o.id=e.order_id JOIN commerce_order_terms t ON t.order_id=e.order_id JOIN products p ON p.id=e.product_id
+WHERE e.status IN ('available','booked') AND e.sessions_used<e.sessions_total AND o.payment_status='已付款' AND o.order_status='已成立' AND t.refund_state<>'full'`);
+  } catch (e) { if (missingSchema(e)) return null; throw e; }
+  const SP = require('./service-packages'), M = require('./money');
+  const done = new Map(sessions.map((r) => [r.id, Number(r.n)]));
+  const rows = new Map(sold.map((r) => [r.id, { id: r.id, name: r.name, singles: Number(r.singles), packages: Number(r.packages),
+    revenue: money(Number(r.singleRevenue) + Number(r.packageRevenue)), sessionsDone: done.get(r.id) || 0, openSessions: 0, openValue: 0 }]));
+  let paidLeft = 0, bonusLeft = 0, valueCents = 0n;
+  for (const o of open) {
+    const s = { total: Number(o.total), used: Number(o.used), bonus: Number(o.bonus || 0) };
+    const v = SP.refundValue(o.goodsPaid, o.refundedGoods, s);
+    const bonusUnused = s.total - s.used - v.paidLeft;
+    paidLeft += v.paidLeft; bonusLeft += Math.max(0, bonusUnused); valueCents += v.cents;
+    const r = rows.get(o.productId) || { id: o.productId, name: o.name, singles: 0, packages: 0, revenue: 0, sessionsDone: done.get(o.productId) || 0, openSessions: 0, openValue: 0 };
+    r.openSessions += s.total - s.used; r.openValue = money(r.openValue + Number(M.formatCents(v.cents)));
+    rows.set(o.productId, r);
+  }
+  for (const [id, n] of done) if (!rows.has(id)) {
+    const [[p]] = await pool.query('SELECT name FROM products WHERE id=?', [id]);
+    rows.set(id, { id, name: p?.name || '療程', singles: 0, packages: 0, revenue: 0, sessionsDone: n, openSessions: 0, openValue: 0 });
+  }
+  // 療程首次體驗券 (087) used in the range, and how many of those members bought a 包堂 after it.
+  let trial = null;
+  try {
+    const [[t]] = await pool.query(`SELECT COUNT(DISTINCT o.user_id) AS members,
+  COUNT(DISTINCT IF(EXISTS(SELECT 1 FROM orders o2 JOIN service_entitlements e2 ON e2.order_id=o2.id WHERE o2.user_id=o.user_id AND o2.id>o.id AND e2.sessions_total>1
+    AND o2.payment_status='已付款' AND o2.order_status<>'已取消'),o.user_id,NULL)) AS converted
+FROM coupon_redemptions r JOIN member_coupons mc ON mc.id=r.member_coupon_id JOIN orders o ON o.id=r.order_id
+WHERE r.status='active' AND mc.source='first_treatment' AND ${SALE}`, [start, end]);
+    trial = { members: Number(t.members), converted: Number(t.converted), rate: Number(t.members) ? Math.round((Number(t.converted) / Number(t.members)) * 1000) / 10 : 0 };
+  } catch (e) { if (!missingSchema(e) && e.code !== 'WARN_DATA_TRUNCATED') throw e; }
+  const list = [...rows.values()];
+  return {
+    singles: list.reduce((s, r) => s + r.singles, 0), packages: list.reduce((s, r) => s + r.packages, 0), revenue: money(list.reduce((s, r) => s + r.revenue, 0)),
+    sessionsDone: list.reduce((s, r) => s + r.sessionsDone, 0),
+    outstanding: { orders: open.length, paidSessions: paidLeft, bonusSessions: bonusLeft, value: money(Number(M.formatCents(valueCents))) },
+    trial,
+    byTreatment: list.sort((a, b) => b.revenue - a.revenue || b.sessionsDone - a.sessionsDone),
   };
 }
 
@@ -122,6 +201,8 @@ FROM coupon_redemptions r JOIN orders o ON o.id=r.order_id WHERE r.status='activ
     // 回購率: members of the range who bought more than once (before or within the range).
     repeatRate: members.size ? Math.round((again / members.size) * 1000) / 10 : 0,
     bands, coupons,
+    byTier: await byMemberField(pool, orders, 'tier', TIER_LABELS, '未分級'),
+    bySource: await byMemberField(pool, orders, 'signup_source', SOURCE_LABELS, '未填寫'),
   };
 }
 

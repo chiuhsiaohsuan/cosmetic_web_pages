@@ -23,9 +23,16 @@ describe('product page content (v2)', () => {
     const el = f.nativeElement as HTMLElement;
     expect(Array.from(el.querySelectorAll('[role=tab]')).map((b) => b.textContent!.trim())).toEqual(['產品特色', '使用說明']);
     expect(el.querySelector('.content-panel img')).toBeTruthy();
-    (el.querySelectorAll('[role=tab]')[1] as HTMLButtonElement).click();
+    // The end of a block leads to the next one; the last block has no such link.
+    expect(el.querySelector('.next-tab')!.textContent).toContain('使用說明');
+    (el.querySelector('.next-tab') as HTMLButtonElement).click();
     f.detectChanges();
     expect(el.querySelector('.content-panel')!.textContent).toContain('早晚使用');
+    expect(el.querySelectorAll('[role=tab]')[1].getAttribute('aria-selected')).toBe('true');
+    expect(el.querySelector('.next-tab')).toBeNull();
+    (el.querySelectorAll('[role=tab]')[0] as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el.querySelector('.content-panel img')).toBeTruthy();
     expect(el.textContent).toContain('30ml');
     f.componentRef.setInput('images', []);
     f.detectChanges();

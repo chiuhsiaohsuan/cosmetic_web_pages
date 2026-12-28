@@ -56,8 +56,10 @@ test('對話旁的會員資料: last orders and coming appointments on the first
       created_at: '2026-12-18T02:00:00.000000Z', first_item: '玫瑰保濕精華液', item_count: 2 }]]],
     [/COUNT\(\*\) AS n FROM orders/, () => [[{ n: 7 }]]],
     [/FROM service_appointments a/, () => [[{ id: '3', order_id: '58', order_no: '261215ABCDEF', starts_at: '2026-12-24T08:00:00.000000Z', service: '鑽石亮白護理' }]]],
+    [/SELECT id,member_no FROM users WHERE id IN/, () => [[{ id: 6, member_no: 'CY260002' }]]],
   ]);
   const r = await S.conversation(p, '5', { after: '0' });
+  assert.equal(r.conversation.memberNo, 'CY260002');
   assert.equal(r.member.orderCount, 7);
   assert.deepEqual(r.member.orders[0], { id: '61', orderNo: '261218NHPTZM', total: '1280.00', orderStatus: '已出貨', paymentStatus: '已付款',
     createdAt: '2026-12-18T02:00:00.000Z', item: '玫瑰保濕精華液', itemCount: 2 });
