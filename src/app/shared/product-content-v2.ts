@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
 
 /** Product page content (version 2): basic-info rows and ordered blocks shown as tabs. */
 export interface ContentAttribute { label: string; value: string; }
@@ -84,7 +84,8 @@ export class ProductFacts {
 }
 
 /**
- * Storefront product content: basic-info rows, then tabs (one per block). Without a layout it shows
+ * Storefront product content: basic-info rows, then tabs (one per block). The tab bar stays under the site header
+ * while the content is read (a long 產品特色 image strip), and each block ends with a link to the next one. Without a layout it shows
  * the plain description and the introduction images, as before.
  */
 @Component({
@@ -101,7 +102,7 @@ export class ProductFacts {
       @if (visible().length) {
         <nav class="content-tabs" role="tablist" aria-label="商品內容">
           @for (s of visible(); track $index) {
-            <button type="button" role="tab" [attr.aria-selected]="active() === $index" [class.on]="active() === $index" (click)="active.set($index)">{{ s.title }}</button>
+            <button type="button" role="tab" [attr.aria-selected]="active() === $index" [class.on]="active() === $index" (click)="select($index)">{{ s.title }}</button>
           }
         </nav>
         @if (visible()[active()]; as s) {
@@ -110,6 +111,9 @@ export class ProductFacts {
               @for (url of images(); track url) { <img [src]="url" [alt]="name() + ' ' + s.title" loading="lazy" /> }
             } @else {
               <p class="text">{{ s.body }}</p>
+            }
+            @if (visible()[active() + 1]; as next) {
+              <button type="button" class="next-tab" (click)="select(active() + 1)">{{ next.title }} <span aria-hidden="true">&gt;</span></button>
             }
           </section>
         }
@@ -132,4 +136,28 @@ export class ProductContent {
   readonly rows = computed(() => (this.layout()?.attributes ?? []).filter((a) => !(this.skins().length && a.label === '適合膚質')));
   /** A gallery tab without images is hidden. */
   readonly visible = computed(() => (this.layout()?.sections ?? []).filter((s) => s.kind === 'text' || this.images().length));
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /**
+   * Shows tab i. When the reader had scrolled down into the old content (the tab bar is stuck under the header),
+   * the page goes back to the top of the new content so it is read from the start.
+   */
+  select(i: number) {
+    this.active.set(i);
+    const bar = this.host.nativeElement.querySelector<HTMLElement>('.content-tabs');
+    if (!bar || typeof window === 'undefined') return;
+    // On a narrow screen the bar scrolls sideways: keep the chosen name in view.
+    const button = bar.querySelectorAll<HTMLElement>('button')[i];
+    if (button && bar.scrollWidth > bar.clientWidth) bar.scrollTo?.({ left: Math.max(0, button.offsetLeft - (bar.clientWidth - button.offsetWidth) / 2), behavior: 'smooth' });
+    const header = document.querySelector('app-navbar .header')?.getBoundingClientRect().bottom ?? 0;
+    const host = this.host.nativeElement.getBoundingClientRect().top;
+    const barTop = bar.getBoundingClientRect().top;
+    if (barTop > header + 1 || host >= header) return; // the bar is in its own place: nothing to move
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Bring the bar back to its own place just under the header. A stuck bar reports its stuck position, so its own
+    // place is read from what comes before it (the basic-info rows, or the top of this block).
+    const before = bar.previousElementSibling as HTMLElement | null;
+    const place = before ? before.getBoundingClientRect().bottom + parseFloat(getComputedStyle(before).marginBottom || '0') : host;
+    window.scrollTo({ top: place + window.scrollY - Math.max(0, header), behavior: reduce ? 'auto' : 'smooth' });
+  }
 }

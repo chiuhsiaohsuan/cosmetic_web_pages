@@ -4,10 +4,15 @@ import { environment } from '../../enviroments/enviroment';
 
 /** 優惠券 (schema 063). */
 export type DiscountType = 'amount' | 'percent' | 'free_shipping';
-export interface CouponTerms { discountType: DiscountType; amountOff: number | null; percentOff: number | null; maxDiscount: number | null; minAmount: number | null; }
+/** 適用對象 (087): 商品, 療程 (單堂與包堂) or 商品與療程. */
+export type CouponScope = 'goods' | 'treatment' | 'all';
+export const SCOPE_LABEL: Record<CouponScope, string> = { goods: '商品', treatment: '療程', all: '商品與療程' };
+/** 不限時間 (087): an open-ended coupon or wallet entry ends in year 9999. */
+export const openEnded = (iso: string | null | undefined) => !!iso && iso >= '9999-01-01';
+export interface CouponTerms { discountType: DiscountType; amountOff: number | null; percentOff: number | null; maxDiscount: number | null; minAmount: number | null; scope?: CouponScope; scopeLabel?: string; }
 export type WalletStatus = 'available' | 'used' | 'expired' | 'disabled';
 export interface WalletCoupon extends CouponTerms {
-  id: string; name: string; source: 'birthday' | 'first_order' | 'manual' | 'referral_welcome' | 'referral_reward' | 'code' | 'tier_upgrade'; status: WalletStatus;
+  id: string; name: string; source: 'birthday' | 'first_order' | 'first_treatment' | 'manual' | 'referral_welcome' | 'referral_reward' | 'code' | 'tier_upgrade'; status: WalletStatus;
   validFrom: string; validUntil: string; usedOrderId: string | null;
 }
 export interface Wallet { available: WalletCoupon[]; others: WalletCoupon[]; }
@@ -21,20 +26,20 @@ export type CouponChoice = { code: string } | { memberCouponId: string };
 export interface AppliedCoupon { couponId: string; memberCouponId: string | null; name: string; code: string | null; discountType: DiscountType; discount: string; shippingWaived: string; }
 
 export type CouponKind = 'code' | 'member';
-export type AutoIssue = 'none' | 'birthday' | 'first_order' | 'referral_welcome' | 'referral_reward' | 'tier_blue' | 'tier_red';
+export type AutoIssue = 'none' | 'birthday' | 'first_order' | 'first_treatment' | 'referral_welcome' | 'referral_reward' | 'tier_blue' | 'tier_red';
 /** 使用對象: 藍鑽以上 / 紅鑽 are 會員等級 (084). */
 export type CouponAudience = 'all' | 'members' | 'blue' | 'red';
 export interface AdminCoupon extends CouponTerms {
-  id: string; name: string; campaignTag: string; kind: CouponKind; code: string | null; autoIssue: AutoIssue; audience: CouponAudience;
-  validDays: number | null; totalLimit: number | null; perBuyerLimit: number | null; startsAt: string; endsAt: string;
+  id: string; name: string; campaignTag: string; kind: CouponKind; scope?: CouponScope; code: string | null; autoIssue: AutoIssue; audience: CouponAudience;
+  validDays: number | null; totalLimit: number | null; perBuyerLimit: number | null; startsAt: string; endsAt: string; noEnd?: boolean;
   isEnabled: boolean; version: string; used: number; issued: number;
   /** 未取消訂單的成效：筆數、折抵（含免運）與訂單金額，皆為整數元。 */
   orders: number; discountTotal: number; salesTotal: number;
 }
 export interface CouponInput {
-  kind: CouponKind; name: string; campaignTag?: string; code?: string; audience?: CouponAudience; autoIssue?: AutoIssue; discountType: DiscountType;
+  kind: CouponKind; scope: CouponScope; name: string; campaignTag?: string; code?: string; audience?: CouponAudience; autoIssue?: AutoIssue; discountType: DiscountType;
   amountOff?: number | null; percentOff?: number | null; maxDiscount?: number | null; minAmount?: number | null;
-  validDays?: number | null; totalLimit?: number | null; perBuyerLimit?: number | null; startsAt: string; endsAt: string; isEnabled: boolean; version?: string;
+  validDays?: number | null; totalLimit?: number | null; perBuyerLimit?: number | null; startsAt: string; endsAt?: string; noEnd?: boolean; isEnabled: boolean; version?: string;
 }
 export interface CouponUsage {
   page: number; more: boolean; issued: number; issuedUsed: number;
@@ -42,8 +47,8 @@ export interface CouponUsage {
 }
 export interface IssueResult { given: number; already: number; notFound: string[]; }
 
-export const SOURCE_LABEL: Record<WalletCoupon['source'], string> = { birthday: '生日券', first_order: '首購券', manual: '會員優惠券', referral_welcome: '推薦好友禮', referral_reward: '推薦好友獎勵', code: '優惠代碼', tier_upgrade: '等級升級禮' };
-export const AUTO_LABEL: Record<AutoIssue, string> = { none: '後台手動發放', birthday: '生日券（生日月份自動發放）', first_order: '首購券（自動發給尚未購物的會員）',
+export const SOURCE_LABEL: Record<WalletCoupon['source'], string> = { birthday: '生日券', first_order: '首購券', first_treatment: '療程首次體驗券', manual: '會員優惠券', referral_welcome: '推薦好友禮', referral_reward: '推薦好友獎勵', code: '優惠代碼', tier_upgrade: '等級升級禮' };
+export const AUTO_LABEL: Record<AutoIssue, string> = { none: '後台手動發放', birthday: '生日券（生日月份自動發放）', first_order: '首購券（自動發給尚未購物的會員）', first_treatment: '療程首次體驗券（自動發給尚未購買療程的會員，限單堂）',
   referral_welcome: '推薦好友・新會員券（以推薦碼註冊時發放）', referral_reward: '推薦好友・推薦人券（好友第一筆訂單完成時發放）',
   tier_blue: '藍鑽升級禮（升級為藍鑽會員時發放）', tier_red: '紅鑽升級禮（升級為紅鑽會員時發放）' };
 export const AUDIENCE_LABEL: Record<CouponAudience, string> = { all: '所有人（含訪客）', members: '限會員', blue: '限藍鑽以上會員', red: '限紅鑽會員' };

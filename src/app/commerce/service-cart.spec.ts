@@ -59,4 +59,35 @@ describe('treatment cart (own checkout in the shopping cart)', () => {
     http.expectOne((r) => r.url.endsWith('/commerce/service-orders')).flush({ orderId: '902' });
     expect((await done).created).toEqual([{ serviceId: '3', name: '療程 3（5 堂）', orderId: '902' }]);
   });
+
+  it('療程首次體驗券 (087): applied to a 單堂 treatment, sent with the checkout quote; a refused coupon stops that order', async () => {
+    store.add(item('3'));
+    const applying = store.applyCoupon('3', { code: 'TRIAL2026' });
+    const check = http.expectOne((r) => r.url.endsWith('/commerce/services/3/quote'));
+    expect(check.request.body).toEqual({ coupon: { code: 'TRIAL2026' } });
+    check.flush({ quoteToken: 'x', pricing: { total: '1300.00', couponDiscount: '300.00' }, coupon: { name: '體驗折 300' }, couponRejected: null, couponOptions: [] });
+    expect(await applying).toBeNull();
+    expect(store.total()).toBe(1300);
+    expect(store.items()[0]).toEqual(expect.objectContaining({ couponName: '體驗折 300', couponDiscount: 300 }));
+
+    let done = store.checkout({ name: '王小明', phone: '0912345678', email: 'a@example.test' });
+    let quote = http.expectOne((r) => r.url.endsWith('/commerce/services/3/quote'));
+    expect(quote.request.body).toEqual({ coupon: { code: 'TRIAL2026' } });
+    quote.flush({ quoteToken: 'q3', pricing: { total: '1600.00' }, coupon: null, couponRejected: { message: '療程首次體驗券限從未購買過療程的會員使用' }, couponOptions: [] });
+    const r = await done;
+    expect(r.created).toEqual([]);
+    expect(r.failed[0].message).toContain('療程首次體驗券限從未購買過療程的會員使用');
+    expect(store.items()[0].coupon).toBeUndefined();
+    expect(store.total()).toBe(1600);
+
+    const refused = store.applyCoupon('3', { code: 'NOPE2026' });
+    http.expectOne((r) => r.url.endsWith('/commerce/services/3/quote')).flush({ quoteToken: 'x', pricing: { total: '1600.00' }, coupon: null, couponRejected: { message: '查無此優惠代碼，或已過期' }, couponOptions: [] });
+    expect(await refused).toBe('查無此優惠代碼，或已過期');
+    store.add({ ...item('5'), packageId: '9', sessions: 5 });
+    const onPlan = store.applyCoupon('5', { code: 'TRIAL2026' });
+    const planQuote = http.expectOne((r) => r.url.endsWith('/commerce/services/5/quote'));
+    expect(planQuote.request.body).toEqual({ packageId: '9', coupon: { code: 'TRIAL2026' } });
+    planQuote.flush({ quoteToken: 'x', pricing: { total: '2000.00' }, coupon: null, couponRejected: { message: '療程首次體驗券限單堂使用，包堂方案不能使用' }, couponOptions: [] });
+    expect(await onPlan).toBe('療程首次體驗券限單堂使用，包堂方案不能使用');
+  });
 });

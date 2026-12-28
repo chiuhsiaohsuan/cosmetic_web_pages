@@ -57,6 +57,7 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
    @for(o of visibleOrders();track o.id){
     <article class="item">
      <div class="item-main"><strong>{{ o | orderNo }} {{o.receiver_name}}</strong><span>{{serviceName(o.service_product_id)}}@if(sessionText(o)){・{{sessionText(o)}}}</span>
+      @if(o.sessions?.giftNote){<span class="pill" [class.on]="!!o.sessions.giftGivenAt">加贈贈品：{{o.sessions.giftNote}}・{{o.sessions.giftGivenAt?'已交付':'未交付'}}</span>}
       @if(o.appointment_status==='scheduled'){<span class="pill on">已預約 {{when(o.starts_at)}}</span>}@else{<span class="pill">尚未預約</span>}</div>
      <div class="item-actions">
       <button type="button" [class.secondary]="o.appointment_status==='scheduled'" (click)="pickOrder(o)">{{o.appointment_status==='scheduled'?'改期':'安排時段'}}</button>
@@ -64,6 +65,7 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
        <button type="button" class="secondary" (click)="orderId=o.id;cancel()">取消預約</button>
        <button type="button" (click)="completeService(o)">療程已完成</button>
       }
+      @if(o.sessions?.giftNote&&!o.sessions.giftGivenAt){<button type="button" class="secondary" (click)="giftGiven(o)">贈品已交付</button>}
      </div>
      @if(orderId===o.id){
       <div class="picker">
@@ -220,6 +222,8 @@ export class ServiceSchedulePage {
   const n=Math.min(s.used+1,s.total);
   return n>=s.total?'確認訂單 '+orderRef(o)+' 的第 '+n+' / '+s.total+' 堂（最後一堂）已完成？完成後訂單結案，無法再預約或退款。'
    :'確認訂單 '+orderRef(o)+' 的第 '+n+' / '+s.total+' 堂已完成？完成後會員可預約第 '+(n+1)+' 堂。';}
+ /** 包堂加贈 (087): the plan's gift was handed over (recorded once). */
+ async giftGiven(o:any){if(!(await this.dialog.confirm('確認訂單 '+orderRef(o)+' 的加贈贈品「'+o.sessions.giftNote+'」已交付給會員？',{title:'贈品已交付',okText:'確認已交付'})))return;return this.mutate('/admin/orders/'+o.id+'/gift-given',{},'POST','');}
  async completeService(o:any){if(!(await this.dialog.confirm(this.completeText(o),{title:'療程完成',okText:'確認完成'})))return;return this.mutate('/admin/orders/'+o.id+'/complete-service',{},'POST','');}
  /** Slots grouped by Taipei calendar day, in time order. */
  slotDays(){const days=new Map<string,any[]>();for(const s of [...this.slots()].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))){const key=new Date(Date.parse(s.starts_at)+8*3600000).toISOString().slice(0,10);if(!days.has(key))days.set(key,[]);days.get(key)!.push(s);}return [...days].map(([date,slots])=>({date:date+'T00:00:00+08:00',slots}));}

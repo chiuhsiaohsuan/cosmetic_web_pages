@@ -239,8 +239,9 @@ export class AdminPoints implements OnInit {
     this.busy.set(false);
   }
   reconcile() {
-    const id = this.memberId();
-    if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647) {
+    // 會員編號 (CY260001) or the internal number.
+    const id = this.memberId().trim().toUpperCase().replace(/^#/, '');
+    if (!/^CY\d{6,}$/.test(id) && (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647)) {
       this.auditError.set('請輸入有效的會員編號。');
       return;
     }

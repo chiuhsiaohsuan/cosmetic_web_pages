@@ -30,7 +30,7 @@ const blank = (): NotificationFilter => ({ member: '', order: '', kind: '', from
         <button type="button" class="refresh-btn secondary admin-action-refresh" (click)="load()" [disabled]="loading()" aria-label="重新整理" title="重新整理">↻</button></header>
       @if (error()) { <p class="admin-notice error" role="alert">{{ error() }}</p> }
       <form class="note-filters" (ngSubmit)="search()" aria-label="篩選通知紀錄">
-        <label>會員<input name="member" [(ngModel)]="draft.member" maxlength="254" placeholder="Email 或會員編號" /></label>
+        <label>會員<input name="member" [(ngModel)]="draft.member" maxlength="254" placeholder="Email 或會員編號，例如 CY260001" /></label>
         <label>訂單編號<input name="order" [(ngModel)]="draft.order" maxlength="21" autocomplete="off" placeholder="例如 261217K7Q4M2" /></label>
         <label>通知種類<select name="kind" [(ngModel)]="draft.kind"><option value="">全部</option>@for (k of kinds; track k[0]) {<option [value]="k[0]">{{ k[1] }}</option>}</select></label>
         <label>LINE 推播<select name="line" [(ngModel)]="draft.line">@for (l of lineFilters; track l.id) {<option [value]="l.id">{{ l.label }}</option>}</select></label>
@@ -52,7 +52,7 @@ const blank = (): NotificationFilter => ({ member: '', order: '', kind: '', from
             <tbody>
               @for (n of items(); track n.id) {
                 <tr><td class="when">{{ n.not_before | date:'yyyy/MM/dd HH:mm':'+0800' }}</td><td class="what">{{ kind(n) }}</td>
-                  <td><span class="pick"><button type="button" class="link" (click)="only('member', $any(n).user_id)" title="只看這位會員的通知">會員 #{{ $any(n).user_id }}</button></span></td>
+                  <td><span class="pick"><button type="button" class="link" (click)="only('member', $any(n).memberNo || $any(n).user_id)" title="只看這位會員的通知">{{ $any(n).memberNo || '會員 #' + $any(n).user_id }}</button></span></td>
                   <td>@if (n.order_id) {<span class="pick"><button type="button" class="link" (click)="only('order', n.order_id)" title="只看這筆訂單的通知">{{ n | orderNo }}</button></span>} @else {—}</td>
                   <td><span class="state" [attr.data-state]="n.inAppDelivered === true ? 'sent' : 'missing'">{{ n.inAppDelivered === true ? '已送達' : '未查到紀錄' }}</span></td>
                   <td><span class="state" [attr.data-state]="n.status">{{ status(n) }}</span></td></tr>

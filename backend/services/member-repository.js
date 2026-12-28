@@ -20,6 +20,9 @@ function createMemberRepository(pool) {
         Object.hasOwn(p, 'birthday')
           ? rows('UPDATE users SET name=?,phone=?,birthday=? WHERE id=?', [p.name, p.phone, p.birthday, id])
           : rows('UPDATE users SET name=?,phone=? WHERE id=?', [p.name, p.phone, id]),
+      /** 顯示用會員號 (085); null before 085 or while it is being issued. */
+      memberNo: (id) =>
+        one('SELECT member_no AS memberNo FROM users WHERE id=?', [id]).then((r) => r?.memberNo || null, (e) => (e.code === 'ER_BAD_FIELD_ERROR' ? null : Promise.reject(e))),
       profile: (id) =>
         one("SELECT name,phone,DATE_FORMAT(birthday,'%Y-%m-%d') AS birthday FROM users WHERE id=?", [id]),
       listAddresses: (id) =>

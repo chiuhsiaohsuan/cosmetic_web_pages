@@ -220,3 +220,61 @@ test('新增優惠碼 (082): a running code is kept once per member until it end
   await assert.rejects(C.claim(pool(used), '5', { code: 'XMAS2026' }, NOW), /您已使用過/);
   await assert.rejects(C.claim(pool(conn()), '5', { code: 'x!' }, NOW), { status: 400 });
 });
+
+test('適用對象 (087): 商品, 療程 (單堂與包堂) or 商品與療程; free shipping never on a treatment', async () => {
+  const list = [coupon({ code: 'CARE2026', scope: 'treatment' }), coupon({ code: 'BOTH2026', scope: 'all' }),
+    coupon({ code: 'SHIP2026', scope: 'all', discount_type: 'free_shipping', amount_off: null }), coupon({ code: 'GOOD2026' })];
+  const at = async (code, scope) => { const r = await check(conn({ coupons: list }), { req: { code }, scope, shippingCents: scope === 'goods' ? 6000n : 0n }); return r.ok ? 'ok' : r.message; };
+  assert.equal(await at('CARE2026', 'treatment'), 'ok');
+  assert.equal(await at('CARE2026', 'treatment_plan'), 'ok');
+  assert.equal(await at('CARE2026', 'goods'), '此優惠券限療程使用');
+  assert.equal(await at('BOTH2026', 'goods'), 'ok');
+  assert.equal(await at('BOTH2026', 'treatment_plan'), 'ok');
+  assert.equal(await at('GOOD2026', 'treatment'), '此優惠券限商品使用，不適用療程');
+  assert.equal(await at('SHIP2026', 'goods'), 'ok');
+  assert.equal(await at('SHIP2026', 'treatment'), '免運費優惠券不適用療程');
+  assert.equal(C.terms(list[1]).scopeLabel, '商品與療程');
+  assert.equal(C.terms(coupon()).scope, 'goods', 'before 087 every coupon is for goods');
+});
+
+test('療程首次體驗券 (087): like 首購券, given once to members with no treatment order, and only for their first 單堂', async () => {
+  const trial = coupon({ id: '8', kind: 'member', code: null, audience: 'members', valid_days: 30, auto_issue: 'first_treatment', scope: 'treatment' });
+  const mc = { id: '3', user_id: '5', coupon_id: '8', source: 'first_treatment', status: 'available', valid_from: '2026-12-01T00:00:00.000000Z', valid_until: '2026-12-31T00:00:00.000000Z' };
+  const withServices = (n) => { const c = conn({ coupons: [trial], given: [{ ...mc }] }), base = c.query.bind(c);
+    c.query = async (sql, a) => (sql.includes("t.kind='service'") && sql.startsWith('SELECT COUNT') ? [[{ n }]] : base(sql, a)); return c; };
+  const at = async (n, scope) => { const r = await check(withServices(n), { req: { memberCouponId: '3' }, scope, shippingCents: 0n }); return r.ok ? 'ok' : r.message; };
+  assert.equal(await at(0, 'treatment'), 'ok');
+  assert.equal(await at(1, 'treatment'), '療程首次體驗券限第一次購買療程使用');
+  assert.equal(await at(0, 'treatment_plan'), '療程首次體驗券限單堂使用，包堂方案不能使用');
+  assert.equal(await at(0, 'goods'), '此優惠券限療程使用');
+  // Given automatically, once, like 首購券.
+  const given = [], c = conn({ coupons: [trial], given, users: [{ id: 5 }] }), base = c.query.bind(c), seen = [];
+  c.query = async (sql, a) => { if (sql.includes("c.auto_issue=?")) seen.push(a[0]); return base(sql, a); };
+  assert.equal(await C.issueAutomatic(c, { now: NOW }), 1);
+  assert.deepEqual(given.map((g) => g.issue_key), ['first_treatment:5']);
+  assert.ok(seen.includes('first_treatment'));
+  const insert = c.writes.find(([sql]) => sql.startsWith('INSERT INTO member_coupons'));
+  assert.equal(insert[1][3], 'first_treatment');
+});
+
+test('後台 input (087): 適用對象 is one of three; 療程券 not free shipping; 療程首次體驗券 is for 療程', () => {
+  const base = { name: '療程', discountType: 'amount', amountOff: 300, startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2027-01-01T00:00:00.000Z' };
+  assert.equal(C.input({ ...base, code: 'TRY2026', audience: 'all' }, 'code').scope, 'goods');
+  assert.equal(C.input({ ...base, code: 'TRY2026', audience: 'all', scope: 'treatment' }, 'code').scope, 'treatment');
+  assert.equal(C.input({ ...base, autoIssue: 'first_treatment', validDays: 30, scope: 'treatment' }, 'member').autoIssue, 'first_treatment');
+  const fails = (body, kind, message) => assert.throws(() => C.input({ ...base, ...body }, kind), (e) => e.message === message);
+  fails({ code: 'TRY2026', audience: 'all', scope: 'treatment_trial' }, 'code', '請選擇適用對象');
+  fails({ code: 'TRY2026', audience: 'all', scope: 'treatment', discountType: 'free_shipping' }, 'code', '療程券不能設為免運費');
+  fails({ autoIssue: 'first_treatment', validDays: 30, scope: 'goods' }, 'member', '療程首次體驗券的適用對象請選「療程」');
+});
+
+test('不限時間 (087): no end is kept as the far end and shown as noEnd; a real end must still follow the start', () => {
+  const base = { name: '首購', discountType: 'amount', amountOff: 100, startsAt: '2026-12-01T00:00:00.000Z', autoIssue: 'first_order', validDays: 30 };
+  const v = C.input({ ...base, noEnd: true }, 'member');
+  assert.equal(v.endsAt.toISOString(), C.OPEN_END);
+  assert.equal(C.openEnded('9999-12-31T23:59:59.000Z'), true);
+  assert.equal(C.openEnded('2027-01-01T00:00:00.000Z'), false);
+  assert.throws(() => C.input({ ...base }, 'member'), (e) => e.message === '請填寫結束時間');
+  assert.throws(() => C.input({ ...base, endsAt: '9999-12-31T23:59:59.000Z' }, 'member'), (e) => e.message === '結束時間不正確');
+  assert.equal(C.input({ ...base, endsAt: '2027-01-01T00:00:00.000Z' }, 'member').endsAt.toISOString(), '2027-01-01T00:00:00.000Z');
+});

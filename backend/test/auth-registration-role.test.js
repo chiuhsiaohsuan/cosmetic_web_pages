@@ -15,8 +15,8 @@ test('verified registration fixes member role regardless of client role; login a
   const loginConnectionQueries = [];
   const database = { query(sql, args, cb) {
       if (sql.startsWith('INSERT')) {
-        assert.equal(sql, "INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version)VALUES(?,?,?,?,?,?,'member',?,?)");
-        assert.equal(args.length, 8);
+        assert.equal(sql, "INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version,occupation,signup_source,signup_source_note)VALUES(?,?,?,?,?,?,'member',?,?,?,?,?)");
+        assert.equal(args.length, 11);
         assert.match(args[6], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/); // consent time (UTC)
         assert.equal(args[7], '2026-12-27'); // terms version agreed to
         inserts++;

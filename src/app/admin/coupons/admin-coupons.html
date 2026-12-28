@@ -11,7 +11,7 @@
   </header>
 
   <p class="phase-note" role="note">
-    每筆訂單可使用一張優惠券，在行銷活動（打折、特價、組合、滿額）之後折抵，只適用一般商品，療程與點數商城不適用。訂單在付款前取消（含逾期未付款），優惠券會退回；付款後取消或退貨則不退回。
+    每筆訂單可使用一張優惠券，在行銷活動（打折、特價、組合、滿額）之後折抵。依適用對象使用：「商品」限一般商品；「療程」可用於單堂與包堂；「商品與療程」兩者皆可。療程首次體驗券由系統自動發給尚未購買療程的會員，限第一次購買療程（單堂）。點數商城不適用優惠券。訂單在付款前取消（含逾期未付款），優惠券會退回；付款後取消或退貨則不退回。
   </p>
 
   @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="load()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button></p> }
@@ -53,7 +53,7 @@
                 <td>@if (c.campaignTag) { <span class="tag-line"><button type="button" class="campaign-tag" (click)="tagFilter.set(c.campaignTag)" title="只看這個標籤的優惠券">{{ c.campaignTag }}</button></span> }<strong>{{ c.name }}</strong><small>@if (c.code) {<code>{{ c.code }}</code>} @else {會員優惠券}</small></td>
                 <td>{{ terms(c) }}</td>
                 <td>{{ rules(c) }}</td>
-                <td class="when">{{ when(c.startsAt) }}<br />～ {{ when(c.endsAt) }}</td>
+                <td class="when">@if (c.noEnd || openEnded(c.endsAt)) {不限時間<br /><small>{{ when(c.startsAt) }} 起</small>} @else {{{ when(c.startsAt) }}<br />～ {{ when(c.endsAt) }}}</td>
                 <td class="num">@if (c.kind === 'member') {已發 {{ c.issued }}・}已用 {{ c.used }}{{ c.totalLimit ? ' / ' + c.totalLimit : '' }}</td>
                 <td class="effect">@if (c.orders) {訂單 {{ c.orders }} 筆<small>折抵 NT${{ nt(c.discountTotal) }}</small><small>訂單金額 NT${{ nt(c.salesTotal) }}</small>} @else {<span class="muted">－</span>}</td>
                 <td><span class="admin-status" [attr.data-state]="status(c) === 'active' ? 'active' : status(c) === 'scheduled' ? 'draft' : 'inactive'">{{ statusLabel[status(c)] }}</span></td>
@@ -100,6 +100,10 @@
             <input name="campaignTag" [(ngModel)]="draft.campaignTag" maxlength="20" list="coupon-campaign-tags" placeholder="例如：開幕慶、聖誕優惠" />
             <datalist id="coupon-campaign-tags">@for (t of suggestedTags(); track t) { <option [value]="t"></option> }</datalist>
           </label>
+          <fieldset class="audience wide">
+            <legend>適用對象</legend>
+            @for (s of scopes; track s) { <label class="radio"><input type="radio" name="scope" [value]="s" [ngModel]="draft.scope" (ngModelChange)="setScope($event)" [disabled]="draft.kind === 'member' && draft.autoIssue === 'first_treatment' && s !== 'treatment'" /> {{ scopeLabel[s] }}</label> }
+          </fieldset>
           @if (draft.kind === 'code') {
             <label><span class="field-label">優惠代碼<span class="req" aria-hidden="true">*</span></span>
               <input name="code" [(ngModel)]="draft.code" maxlength="20" required autocomplete="off" class="code-input" placeholder="例如 XMAS2026" />
@@ -110,11 +114,17 @@
             </fieldset>
           } @else {
             <label class="wide"><span class="field-label">發放方式</span>
-              <select name="autoIssue" [(ngModel)]="draft.autoIssue">
+              <select name="autoIssue" [ngModel]="draft.autoIssue" (ngModelChange)="setAutoIssue($event)">
                 @for (a of autoKinds; track a) { <option [value]="a">{{ autoLabel[a] }}</option> }
               </select>
             </label>
           }
+          <fieldset class="audience wide period">
+            <legend>期間</legend>
+            <label class="radio"><input type="radio" name="period" [value]="false" [(ngModel)]="draft.noEnd" /> 指定開始與結束時間</label>
+            <label class="radio"><input type="radio" name="period" [value]="true" [(ngModel)]="draft.noEnd" /> 不限時間</label>
+          </fieldset>
+          @if (!draft.noEnd) {
           <div class="wide date-row">
             <label><span class="field-label">開始（台北時間）<span class="req" aria-hidden="true">*</span></span>
               <input name="starts" type="datetime-local" [(ngModel)]="draft.starts" required />
@@ -123,17 +133,21 @@
               <input name="ends" type="datetime-local" [(ngModel)]="draft.ends" required />
             </label>
           </div>
+          } @else {
+            <p class="hint wide">儲存後立即開始，沒有結束時間；不再使用時請停用。</p>
+          }
         </div>
         @if (draft.kind === 'member') {
           <p class="hint">
             @switch (draft.autoIssue) {
               @case ('birthday') { 期間內，每位會員在生日月份（台北時間）自動收到一張，每年一張；會員修改生日也不會再多拿。 }
               @case ('first_order') { 期間內，自動發給還沒有訂單的會員（含現有會員與新註冊會員），每人一張，限第一筆訂單使用。 }
+              @case ('first_treatment') { 期間內，自動發給還沒有購買過療程的會員（含現有會員與新註冊會員），每人一張，限第一次購買療程（單堂）使用；適用對象固定為「療程」。 }
               @case ('referral_welcome') { 期間內，新會員以好友的推薦碼註冊時自動發給新會員，每人一張。 }
               @case ('referral_reward') { 期間內，以推薦碼註冊的好友第一筆訂單完成後，自動發給推薦人，每位好友一張。 }
               @default { 儲存後，在列表按「發放」輸入會員 Email 發給指定會員。 }
             }
-            同一期間只能啟用一張生日券、一張首購券。會員收到後會有站內通知。
+            同一期間只能啟用一張生日券、一張首購券、一張療程首次體驗券。會員收到後會有站內通知。
           </p>
         }
 
@@ -142,7 +156,7 @@
           <div class="inline">
             <label class="radio"><input type="radio" name="discountType" value="amount" [(ngModel)]="draft.discountType" /> 折抵固定金額</label>
             <label class="radio"><input type="radio" name="discountType" value="percent" [(ngModel)]="draft.discountType" /> 打折</label>
-            <label class="radio"><input type="radio" name="discountType" value="free_shipping" [(ngModel)]="draft.discountType" /> 免運費</label>
+            @if (draft.scope !== 'treatment') { <label class="radio"><input type="radio" name="discountType" value="free_shipping" [(ngModel)]="draft.discountType" /> 免運費</label> }
           </div>
           <div class="grid">
             @if (draft.discountType === 'amount') {
@@ -162,7 +176,7 @@
               <input name="minAmount" type="number" min="1" step="1" [(ngModel)]="draft.minAmount" />
             </label>
           </div>
-          <p class="hint">最低消費以行銷活動折扣後的商品金額計算，不含運費。</p>
+          <p class="hint">@switch (draft.scope) { @case ('treatment') {最低消費以療程金額（單堂或包堂）計算。} @case ('all') {最低消費以這筆訂單的商品金額（行銷活動折扣後、不含運費）或療程金額計算；免運費只適用商品訂單。} @default {最低消費以行銷活動折扣後的商品金額計算，不含運費。} }</p>
         </section>
 
         <section class="block">

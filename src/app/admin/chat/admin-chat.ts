@@ -144,7 +144,7 @@ const LABEL: Record<ChatFilter, string> = { waiting: '待回覆', open: '處理�
               <header class="thread-head">
                 <div>
                   <h2>{{ current()!.name }} <em class="tag" [class.member]="current()!.member">{{ current()!.member ? '會員' : '訪客' }}</em></h2>
-                  <p>{{ current()!.email }}@if (current()!.member) { ・會員編號 {{ current()!.userId }} }</p>
+                  <p>{{ current()!.email }}@if (current()!.member) { ・會員編號 {{ current()!.memberNo || '#' + current()!.userId }} }</p>
                 </div>
                 @if (current()!.status === 'open') {
                   <button type="button" class="secondary" (click)="setStatus('closed')" [disabled]="busy()">標示已處理</button>

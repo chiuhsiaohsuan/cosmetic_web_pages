@@ -50,7 +50,7 @@ export interface CommerceService {
   packages?: ServicePackage[];
 }
 /** 包堂方案: N sessions of a treatment for one price (whole NT$). */
-export interface ServicePackage { id: string; sessions: number; price: string; member_price: string | null; status: 'active' | 'inactive'; }
+export interface ServicePackage { id: string; sessions: number; price: string; member_price: string | null; status: 'active' | 'inactive'; bonus_sessions?: number; gift_note?: string | null; }
 export interface CommerceNotification { id: string; kind: string; status: string; not_before: string; order_id?: string; inAppDelivered?: boolean; lineEnabled?: boolean; lineKind?: boolean; }
 /** 系統狀態: the background worker and the monthly LINE message quota. */
 export interface CommerceHealth {
@@ -107,7 +107,7 @@ export class CommerceAdminApi {
     return this.send('PATCH', `/admin/services/${service.id}/price`, { expectedVersion: service.sku_version, price, memberPrice });
   }
   /** Replaces the treatment's 包堂方案 (plans left out are switched off); the treatment's version moves on when something changed. */
-  setServicePackages(service: { id: string; sku_version: string }, packages: { sessions: number; price: string; memberPrice: string | null }[]) {
+  setServicePackages(service: { id: string; sku_version: string }, packages: { sessions: number; price: string; memberPrice: string | null; bonusSessions?: number; giftNote?: string | null }[]) {
     return this.send<{ version: string; changed: boolean; packages: ServicePackage[] }>('PUT', `/admin/services/${service.id}/packages`, { expectedVersion: service.sku_version, packages });
   }
   completeService(orderId: string | number) { return this.send('POST', `/admin/orders/${orderId}/complete-service`, {}); }

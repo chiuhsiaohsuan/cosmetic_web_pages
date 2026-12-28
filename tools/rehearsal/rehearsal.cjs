@@ -9,7 +9,7 @@
 //   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
 //   node tools/rehearsal/rehearsal.cjs ecpay-on               綠界物流 on ECPay's public stage merchant (applies 061 if missing)
-//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066–084 if missing)
+//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066–087 if missing)
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
 //   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
@@ -398,6 +398,24 @@ async function ecpayPayOn() {
     step('Apply 084-member-tiers.sql');
     docker(['cp', path.join(SCHEMA_DIR, '084-member-tiers.sql'), `${NAME.db}:/tmp/084-member-tiers.sql`]);
     exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/084-member-tiers.sql');
+  }
+  const s085 = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='users' AND column_name='member_no'\"").stdout.trim();
+  if (s085 !== '1') {
+    step('Apply 085-member-numbers.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '085-member-numbers.sql'), `${NAME.db}:/tmp/085-member-numbers.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/085-member-numbers.sql');
+  }
+  const s086 = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='users' AND column_name='signup_source'\"").stdout.trim();
+  if (s086 !== '1') {
+    step('Apply 086-member-signup-survey.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '086-member-signup-survey.sql'), `${NAME.db}:/tmp/086-member-signup-survey.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/086-member-signup-survey.sql');
+  }
+  const s087 = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='coupons' AND column_name='scope'\"").stdout.trim();
+  if (s087 !== '1') {
+    step('Apply 087-treatment-gifts-and-trial-coupons.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '087-treatment-gifts-and-trial-coupons.sql'), `${NAME.db}:/tmp/087-treatment-gifts-and-trial-coupons.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/087-treatment-gifts-and-trial-coupons.sql');
   }
   // ECPay's published 金流 test merchant (developers.ecpay.com.tw 測試介接資訊); not a secret.
   const values = { ECPAY_PAYMENT_ENABLED: 'true', ECPAY_PAYMENT_ENV: 'stage', ECPAY_PAYMENT_MERCHANT_ID: '3002607',

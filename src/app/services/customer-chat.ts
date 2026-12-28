@@ -9,7 +9,7 @@ export interface ChatSettings { available?: boolean; enabled: boolean; hours: st
 export interface ChatThread { settings: ChatSettings; member: boolean; started: boolean; guestName: string | null; unread: number; messages: ChatMessage[]; }
 
 export interface ChatInboxItem {
-  id: string; member: boolean; userId: string | null; name: string; email: string; status: 'open' | 'closed';
+  id: string; member: boolean; userId: string | null; memberNo?: string | null; name: string; email: string; status: 'open' | 'closed';
   unread: number; lastFrom: 'customer' | 'admin' | null; preview: string; lastAt: string | null; createdAt: string;
 }
 export interface ChatTemplate { id: string; title: string; body: string; sort: number; }

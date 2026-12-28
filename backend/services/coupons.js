@@ -12,11 +12,20 @@ const ID = /^[1-9]\d{0,18}$/;
 const DAY = 86400000;
 const KINDS = ['code', 'member'];
 // referral_*: 推薦好友 (075); tier_*: 升級禮, given when a member reaches 藍鑽 / 紅鑽 (會員等級 084).
-const AUTO = ['none', 'birthday', 'first_order', 'referral_welcome', 'referral_reward', 'tier_blue', 'tier_red'];
+// first_treatment (087) = 療程首次體驗券: like 首購券, given to members who never bought a treatment, for their first 單堂.
+const AUTO = ['none', 'birthday', 'first_order', 'first_treatment', 'referral_welcome', 'referral_reward', 'tier_blue', 'tier_red'];
 // 優惠代碼 使用對象: everyone, members, 藍鑽以上 (blue) or 紅鑽 (red) (084).
 const AUDIENCES = ['all', 'members', 'blue', 'red'];
 const TIER_LABEL = { blue: '藍鑽以上會員', red: '紅鑽會員' };
 const TYPES = ['amount', 'percent', 'free_shipping'];
+// 適用對象 (087): goods = 商品 (as before); treatment = 療程（單堂與包堂）; all = 商品與療程.
+const SCOPES = ['goods', 'treatment', 'all'];
+const SCOPE_LABEL = { goods: '商品', treatment: '療程', all: '商品與療程' };
+/** Which coupons an order may use: a goods order (商品), a treatment 單堂, or a treatment 包堂. */
+const FITS = { goods: ['goods', 'all'], treatment: ['treatment', 'all'], treatment_plan: ['treatment', 'all'] };
+/** 不限時間 (087): a coupon with no end is stored with this end (the column stays NOT NULL). */
+const OPEN_END = '9999-12-31T23:59:59.000Z';
+const openEnded = (v) => v != null && String(v) >= '9999-01-01';
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const PAGE = 20;
 
@@ -28,9 +37,18 @@ const reject = (message) => ({ ok: false, message });
 /** Taiwan calendar date (UTC+8, no daylight saving) of an instant: year and month (1-12). */
 const taipei = (d) => { const t = new Date(d.getTime() + 8 * 3600000); return { year: t.getUTCFullYear(), month: t.getUTCMonth() + 1 }; };
 
-const COUPON_COLS = `CAST(c.id AS CHAR) AS id,c.name,c.kind,c.code,c.auto_issue,c.audience,c.discount_type,c.amount_off,c.percent_off_bps,
+let scopeReady = false;
+/** Whether coupons.scope exists (087); before it every coupon is for goods. */
+async function hasScope(c) {
+  if (scopeReady) return true;
+  try { await c.query('SELECT scope FROM coupons LIMIT 0'); scopeReady = true; return true; }
+  catch (e) { if (e.code === 'ER_BAD_FIELD_ERROR') return false; throw e; }
+}
+const scopeCol = async (c) => ((await hasScope(c)) ? 'c.scope' : "'goods' AS scope");
+const COUPON_BASE = `CAST(c.id AS CHAR) AS id,c.name,c.kind,c.code,c.auto_issue,c.audience,c.discount_type,c.amount_off,c.percent_off_bps,
 c.max_discount,c.min_amount,c.valid_days,c.total_limit,c.per_buyer_limit,${utc('c.starts_at')},${utc('c.ends_at')},c.is_enabled,
 CAST(c.version AS CHAR) AS version`;
+const cols = async (c) => `${COUPON_BASE},${await scopeCol(c)}`;
 
 /** What the coupon gives, for every page: amount / percent / free shipping and the minimum. */
 function terms(r) {
@@ -40,6 +58,7 @@ function terms(r) {
     percentOff: r.percent_off_bps == null ? null : Number(r.percent_off_bps) / 100,
     maxDiscount: r.max_discount == null ? null : Number(r.max_discount),
     minAmount: r.min_amount == null ? null : Number(r.min_amount),
+    scope: r.scope || 'goods', scopeLabel: SCOPE_LABEL[r.scope || 'goods'],
   };
 }
 
@@ -67,12 +86,14 @@ const buyerKey = (owner, member, phone) => (member ? 'u:' + owner
  * (and the member coupon) so limits are counted once. Never throws for a coupon that cannot be used: it returns
  * { ok: false, message } and the quote goes on without it.
  */
-async function evaluate(c, { owner, member, phone, req, goodsCents, shippingCents, now = new Date(), lock = false }) {
+async function evaluate(c, { owner, member, phone, req, goodsCents, shippingCents, now = new Date(), lock = false, scope = 'goods' }) {
+  // scope: the order this is for: goods, treatment (單堂) or treatment_plan (包堂).
+  if (!FITS[scope]) scope = 'goods';
   const forUpdate = lock ? ' FOR UPDATE' : '';
   let coupon, given = null;
   try {
     if (req.code) {
-      [[coupon]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.code=?${forUpdate}`, [req.code]);
+      [[coupon]] = await c.query(`SELECT ${await cols(c)} FROM coupons c WHERE c.code=?${forUpdate}`, [req.code]);
       if (!coupon || coupon.kind !== 'code' || !Number(coupon.is_enabled) || new Date(iso(coupon.starts_at)) > now || new Date(iso(coupon.ends_at)) <= now)
         return reject('查無此優惠代碼，或已過期');
       if (coupon.audience === 'members' && !member) return reject('此優惠代碼限會員使用，請先登入會員');
@@ -83,7 +104,7 @@ ${utc('m.valid_from')},${utc('m.valid_until')} FROM member_coupons m WHERE m.id=
       if (!given) return reject('找不到這張優惠券');
       if (given.status !== 'available') return reject('這張優惠券已使用');
       if (new Date(iso(given.valid_from)) > now || new Date(iso(given.valid_until)) <= now) return reject('這張優惠券已過期');
-      [[coupon]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.id=?${forUpdate}`, [given.coupon_id]);
+      [[coupon]] = await c.query(`SELECT ${await cols(c)} FROM coupons c WHERE c.id=?${forUpdate}`, [given.coupon_id]);
       if (!coupon || !Number(coupon.is_enabled)) return reject('這張優惠券已停用');
       if (given.source === 'first_order') {
         const [[o]] = await c.query("SELECT COUNT(*) AS n FROM orders WHERE user_id=? AND order_status<>'已取消'", [owner]);
@@ -93,6 +114,19 @@ ${utc('m.valid_from')},${utc('m.valid_until')} FROM member_coupons m WHERE m.id=
   } catch (e) {
     if (missing(e)) return reject('目前無法使用優惠券');
     throw e;
+  }
+  // 適用對象 (087): each coupon is for 商品, 療程 or both.
+  const own = coupon.scope || 'goods';
+  if (!FITS[scope].includes(own)) {
+    if (scope === 'goods') return reject(`此優惠券限${SCOPE_LABEL[own] || '療程'}使用`);
+    return reject('此優惠券限商品使用，不適用療程');
+  }
+  if (scope !== 'goods' && coupon.discount_type === 'free_shipping') return reject('免運費優惠券不適用療程');
+  // 療程首次體驗券 (087): like 首購券, only before the member's first treatment, and only on a 單堂.
+  if (given && given.source === 'first_treatment') {
+    if (scope !== 'treatment') return reject(scope === 'goods' ? '療程首次體驗券限療程使用' : '療程首次體驗券限單堂使用，包堂方案不能使用');
+    const [[n]] = await c.query("SELECT COUNT(*) AS n FROM orders o JOIN commerce_order_terms t ON t.order_id=o.id WHERE o.user_id=? AND t.kind='service' AND o.order_status<>'已取消'", [owner]);
+    if (Number(n.n) > 0) return reject('療程首次體驗券限第一次購買療程使用');
   }
   if (TIER_LABEL[coupon.audience]) {
     if (!member) return reject(`此優惠代碼限${TIER_LABEL[coupon.audience]}使用，請先登入會員`);
@@ -108,7 +142,7 @@ ${utc('m.valid_from')},${utc('m.valid_until')} FROM member_coupons m WHERE m.id=
   }
   const goods = BigInt(goodsCents), shipping = BigInt(shippingCents);
   if (coupon.min_amount != null && goods < BigInt(coupon.min_amount) * 100n)
-    return reject(`商品金額（行銷活動折扣後）未達 NT$${Number(coupon.min_amount).toLocaleString('en-US')}，無法使用`);
+    return reject(`${scope === 'goods' ? '商品金額（行銷活動折扣後）' : '療程金額'}未達 NT$${Number(coupon.min_amount).toLocaleString('en-US')}，無法使用`);
   let discount = 0n, waived = 0n;
   const goodsDollars = goods / 100n;
   if (coupon.discount_type === 'amount') discount = BigInt(coupon.amount_off) < goodsDollars ? BigInt(coupon.amount_off) : goodsDollars;
@@ -133,17 +167,21 @@ ${utc('m.valid_from')},${utc('m.valid_until')} FROM member_coupons m WHERE m.id=
  * 結帳的「可使用的優惠券」: each of the member's coupons that is still open, checked against this order (no lock, nothing
  * recorded), soonest to expire first. usable + what it takes off, or the reason it cannot be used on this order.
  */
-async function options(c, { owner, phone = null, goodsCents, shippingCents, now = new Date() }) {
+async function options(c, { owner, phone = null, goodsCents, shippingCents, now = new Date(), scope = 'goods' }) {
   let rows;
   try {
-    [rows] = await c.query(`SELECT CAST(m.id AS CHAR) AS id,c.name,c.discount_type,c.amount_off,c.percent_off_bps,c.max_discount,c.min_amount,${utc('m.valid_until')}
-FROM member_coupons m JOIN coupons c ON c.id=m.coupon_id WHERE m.user_id=? AND m.status='available' AND c.is_enabled=1 AND m.valid_from<=? AND m.valid_until>?
-ORDER BY m.valid_until,m.id LIMIT 30`, [owner, sqlDate(now), sqlDate(now)]);
+    // 適用對象 (087): only the coupons for this kind of order are listed.
+    const scoped = await hasScope(c);
+    if (!FITS[scope]) scope = 'goods';
+    if (!scoped && scope !== 'goods') return [];
+    [rows] = await c.query(`SELECT CAST(m.id AS CHAR) AS id,c.name,c.discount_type,c.amount_off,c.percent_off_bps,c.max_discount,c.min_amount,${await scopeCol(c)},${utc('m.valid_until')}
+FROM member_coupons m JOIN coupons c ON c.id=m.coupon_id WHERE m.user_id=? AND m.status='available' AND c.is_enabled=1 AND m.valid_from<=? AND m.valid_until>?${scoped ? ' AND c.scope IN (?)' : ''}
+ORDER BY m.valid_until,m.id LIMIT 30`, [owner, sqlDate(now), sqlDate(now), ...(scoped ? [FITS[scope]] : [])]);
   } catch (e) { if (missing(e)) return []; throw e; }
   const M = require('./money');
   const out = [];
   for (const r of rows) {
-    const x = await evaluate(c, { owner, member: true, phone, req: { memberCouponId: r.id }, goodsCents, shippingCents, now });
+    const x = await evaluate(c, { owner, member: true, phone, req: { memberCouponId: r.id }, goodsCents, shippingCents, now, scope });
     out.push({ memberCouponId: r.id, name: r.name, ...terms(r), validUntil: iso(r.valid_until), usable: x.ok,
       ...(x.ok ? { discount: M.formatCents(x.applied.discountCents), freeShipping: x.applied.shippingWaivedCents > 0n } : { message: x.message }) });
   }
@@ -196,7 +234,7 @@ async function release(c, orderId) {
 /** The enabled automatic coupon of a kind running now (the newest if several were left on). */
 async function autoCoupon(c, kind, now) {
   const at = sqlDate(now);
-  const [[r]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.kind='member' AND c.auto_issue=? AND c.is_enabled=1
+  const [[r]] = await c.query(`SELECT ${await cols(c)} FROM coupons c WHERE c.kind='member' AND c.auto_issue=? AND c.is_enabled=1
 AND c.starts_at<=? AND c.ends_at>? ORDER BY c.id DESC LIMIT 1`, [kind, at, at]);
   return r || null;
 }
@@ -239,6 +277,14 @@ AND NOT EXISTS(SELECT 1 FROM member_coupons m WHERE m.issue_key=CONCAT('birthday
 AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.user_id=u.id AND o.order_status<>'已取消')
 AND NOT EXISTS(SELECT 1 FROM member_coupons m WHERE m.issue_key=CONCAT('first_order:',u.id)) ORDER BY u.id LIMIT ?`, [...args, limit]);
       for (const u of rows) if (await give(c, { coupon: first, userId: u.id, key: `first_order:${u.id}`, source: 'first_order', now })) given++;
+    }
+    // 療程首次體驗券 (087): once, to a member with no treatment order (cancelled ones aside).
+    const trial = await autoCoupon(c, 'first_treatment', now);
+    if (trial) {
+      const [rows] = await c.query(`SELECT u.id FROM users u WHERE ${MEMBERS}${one}
+AND NOT EXISTS(SELECT 1 FROM orders o JOIN commerce_order_terms t ON t.order_id=o.id WHERE o.user_id=u.id AND t.kind='service' AND o.order_status<>'已取消')
+AND NOT EXISTS(SELECT 1 FROM member_coupons m WHERE m.issue_key=CONCAT('first_treatment:',u.id)) ORDER BY u.id LIMIT ?`, [...args, limit]);
+      for (const u of rows) if (await give(c, { coupon: trial, userId: u.id, key: `first_treatment:${u.id}`, source: 'first_treatment', now })) given++;
     }
   } catch (e) {
     if (missing(e)) return 0;
@@ -285,7 +331,7 @@ async function wallet(pool, userId, now = new Date()) {
     await issueAutomatic(c, { now, userId, limit: 1 });
     await c.commit();
     const [rows] = await c.query(`SELECT CAST(m.id AS CHAR) AS id,m.source,m.status,CAST(m.used_order_id AS CHAR) AS used_order_id,${utc('m.valid_from')},
-${utc('m.valid_until')},c.name,c.discount_type,c.amount_off,c.percent_off_bps,c.max_discount,c.min_amount,c.is_enabled
+${utc('m.valid_until')},c.name,c.discount_type,c.amount_off,c.percent_off_bps,c.max_discount,c.min_amount,c.is_enabled,${await scopeCol(c)}
 FROM member_coupons m JOIN coupons c ON c.id=m.coupon_id WHERE m.user_id=? ORDER BY m.id DESC LIMIT 200`, [userId]);
     const items = rows.map((r) => walletItem(r, now));
     const available = items.filter((x) => x.status === 'available').sort((a, b) => a.validUntil.localeCompare(b.validUntil));
@@ -307,7 +353,7 @@ async function claim(pool, userId, body = {}, now = new Date()) {
   const c = await pool.getConnection();
   try {
     await c.beginTransaction();
-    const [[coupon]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.code=? FOR UPDATE`, [code]);
+    const [[coupon]] = await c.query(`SELECT ${await cols(c)} FROM coupons c WHERE c.code=? FOR UPDATE`, [code]);
     if (!coupon || coupon.kind !== 'code' || !Number(coupon.is_enabled) || new Date(iso(coupon.starts_at)) > now || new Date(iso(coupon.ends_at)) <= now)
       V.fail('COUPON_CODE_NOT_FOUND', '查無此優惠代碼，或已過期', 404);
     if (TIER_LABEL[coupon.audience]) {
@@ -355,10 +401,17 @@ function input(body = {}, kind) {
   if (!name || Array.from(name).length > 60 || CONTROL.test(name)) bad('名稱為 1～60 個字');
   const type = body.discountType;
   if (!TYPES.includes(type)) bad('請選擇折扣方式');
-  const startsAt = when(body.startsAt, '開始時間'), endsAt = when(body.endsAt, '結束時間');
+  const scope = body.scope == null || body.scope === '' ? 'goods' : body.scope;
+  if (!SCOPES.includes(scope)) bad('請選擇適用對象');
+  if (scope === 'treatment' && type === 'free_shipping') bad('療程券不能設為免運費');
+  if (kind === 'member' && body.autoIssue === 'first_treatment' && scope !== 'treatment') bad('療程首次體驗券的適用對象請選「療程」');
+  // 不限時間 (087): from the start given (now for a new coupon) with no end.
+  const noEnd = body.noEnd === true;
+  const startsAt = when(body.startsAt, '開始時間'), endsAt = noEnd ? new Date(OPEN_END) : when(body.endsAt, '結束時間');
   if (endsAt <= startsAt) bad('結束時間須晚於開始時間');
+  if (!noEnd && endsAt.getUTCFullYear() >= 9999) bad('結束時間不正確');
   const out = {
-    name, campaignTag: T.tag(body.campaignTag, bad), kind, discountType: type, startsAt, endsAt, isEnabled: body.isEnabled !== false,
+    name, campaignTag: T.tag(body.campaignTag, bad), kind, scope, discountType: type, startsAt, endsAt, isEnabled: body.isEnabled !== false,
     amountOff: type === 'amount' ? whole(body.amountOff, '折抵金額', 1, 1000000, true) : null,
     percentOffBps: type === 'percent' ? whole(body.percentOff, '折扣百分比', 1, 95, true) * 100 : null,
     maxDiscount: type === 'percent' ? whole(body.maxDiscount, '最高折抵金額', 1, 1000000, false) : null,
@@ -380,9 +433,9 @@ function input(body = {}, kind) {
 
 function adminRow(r) {
   return {
-    id: r.id, name: r.name, campaignTag: r.campaign_tag || '', kind: r.kind, code: r.code, autoIssue: r.auto_issue, audience: r.audience, ...terms(r),
+    id: r.id, name: r.name, campaignTag: r.campaign_tag || '', kind: r.kind, scope: r.scope || 'goods', code: r.code, autoIssue: r.auto_issue, audience: r.audience, ...terms(r),
     validDays: r.valid_days == null ? null : Number(r.valid_days), totalLimit: r.total_limit == null ? null : Number(r.total_limit),
-    perBuyerLimit: r.per_buyer_limit == null ? null : Number(r.per_buyer_limit), startsAt: iso(r.starts_at), endsAt: iso(r.ends_at),
+    perBuyerLimit: r.per_buyer_limit == null ? null : Number(r.per_buyer_limit), startsAt: iso(r.starts_at), endsAt: iso(r.ends_at), noEnd: openEnded(iso(r.ends_at)),
     isEnabled: !!Number(r.is_enabled), version: r.version, used: Number(r.used || 0), issued: Number(r.issued || 0),
     orders: Number(r.orders || 0), discountTotal: Number(r.discount_total || 0), salesTotal: Math.round(Number(r.sales_total || 0)),
   };
@@ -391,7 +444,7 @@ function adminRow(r) {
 async function adminList(pool) {
   // 064: deleted coupons are not listed; campaign_tag groups them in 後台.
   const tagged = await T.has064(pool, 'coupons');
-  const [rows] = await pool.query(`SELECT ${COUPON_COLS},${tagged ? 'c.campaign_tag,' : ''}
+  const [rows] = await pool.query(`SELECT ${await cols(pool)},${tagged ? 'c.campaign_tag,' : ''}
 (SELECT COUNT(*) FROM coupon_redemptions x WHERE x.coupon_id=c.id AND x.status='active') AS used,
 (SELECT COUNT(*) FROM member_coupons m WHERE m.coupon_id=c.id) AS issued,
 s.orders,s.discount_total,s.sales_total
@@ -424,7 +477,7 @@ async function assertSingleAuto(c, v, id) {
   if (v.kind !== 'member' || v.autoIssue === 'none' || !v.isEnabled) return;
   const [[other]] = await c.query("SELECT c.name FROM coupons c WHERE c.kind='member' AND c.auto_issue=? AND c.is_enabled=1 AND c.id<>? AND c.ends_at>? AND c.starts_at<? LIMIT 1",
     [v.autoIssue, id || 0, sqlDate(v.startsAt), sqlDate(v.endsAt)]);
-  const label = { birthday: '生日券', first_order: '首購券', referral_welcome: '推薦好友（新會員）券', referral_reward: '推薦好友（推薦人）券',
+  const label = { birthday: '生日券', first_order: '首購券', first_treatment: '療程首次體驗券', referral_welcome: '推薦好友（新會員）券', referral_reward: '推薦好友（推薦人）券',
     tier_blue: '藍鑽升級禮', tier_red: '紅鑽升級禮' }[v.autoIssue];
   if (other) V.fail('COUPON_AUTO_TAKEN', `同一期間已有啟用中的${label}「${other.name}」，請先停用或錯開期間`, 409);
 }
@@ -436,10 +489,10 @@ async function create(pool, body = {}) {
   const v = input(body, body.kind);
   return transaction(pool, async (c) => {
     await assertSingleAuto(c, v, null);
-    const tagged = await tagColumns(c, v);
-    const [r] = await c.query(`INSERT INTO coupons(${tagged ? 'campaign_tag,' : ''}name,code,auto_issue,audience,discount_type,amount_off,percent_off_bps,max_discount,min_amount,valid_days,
-total_limit,per_buyer_limit,starts_at,ends_at,is_enabled,kind,created_at,updated_at) VALUES(${tagged ? '?,' : ''}?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
-    [...(tagged ? [v.campaignTag] : []), ...VALUES(v), v.kind]);
+    const tagged = await tagColumns(c, v), scoped = await scopeColumn(c, v);
+    const [r] = await c.query(`INSERT INTO coupons(${tagged ? 'campaign_tag,' : ''}${scoped ? 'scope,' : ''}name,code,auto_issue,audience,discount_type,amount_off,percent_off_bps,max_discount,min_amount,valid_days,
+total_limit,per_buyer_limit,starts_at,ends_at,is_enabled,kind,created_at,updated_at) VALUES(${tagged ? '?,' : ''}${scoped ? '?,' : ''}?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    [...(tagged ? [v.campaignTag] : []), ...(scoped ? [v.scope] : []), ...VALUES(v), v.kind]);
     return { id: String(r.insertId) };
   });
 }
@@ -449,21 +502,33 @@ async function update(pool, id, body = {}) {
   if (!ID.test(String(body.version ?? ''))) bad('版本不正確，請重新整理後再試');
   return transaction(pool, async (c) => {
     const live = (await T.has064(c, 'coupons')) ? ' AND c.deleted_at IS NULL' : '';
-    const [[row]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.id=?${live} FOR UPDATE`, [id]);
+    const [[row]] = await c.query(`SELECT ${await cols(c)} FROM coupons c WHERE c.id=?${live} FOR UPDATE`, [id]);
     if (!row) V.fail('COUPON_NOT_FOUND', '找不到這張優惠券', 404);
     const v = input(body, row.kind);
-    const tagged = await tagColumns(c, v);
+    const tagged = await tagColumns(c, v), scoped = await scopeColumn(c, v);
+    // 適用對象 cannot change once the coupon was given or used (members already hold it for one kind of order).
+    if (scoped && v.scope !== (row.scope || 'goods')) {
+      const [[n]] = await c.query('SELECT (SELECT COUNT(*) FROM coupon_redemptions WHERE coupon_id=?)+(SELECT COUNT(*) FROM member_coupons WHERE coupon_id=?) AS n', [id, id]);
+      if (Number(n.n)) V.fail('COUPON_SCOPE_LOCKED', '已發放或使用過的優惠券不能修改適用對象；可以停用後另建一張', 409);
+    }
     if (row.kind === 'code' && v.code !== row.code) {
       const [[n]] = await c.query('SELECT COUNT(*) AS n FROM coupon_redemptions WHERE coupon_id=?', [id]);
       if (Number(n.n)) V.fail('COUPON_CODE_LOCKED', '已有訂單使用過這個代碼，不能修改代碼；可以停用後另建一個', 409);
     }
     await assertSingleAuto(c, v, id);
-    const [r] = await c.query(`UPDATE coupons SET ${tagged ? 'campaign_tag=?,' : ''}name=?,code=?,auto_issue=?,audience=?,discount_type=?,amount_off=?,percent_off_bps=?,max_discount=?,min_amount=?,
+    const [r] = await c.query(`UPDATE coupons SET ${tagged ? 'campaign_tag=?,' : ''}${scoped ? 'scope=?,' : ''}name=?,code=?,auto_issue=?,audience=?,discount_type=?,amount_off=?,percent_off_bps=?,max_discount=?,min_amount=?,
 valid_days=?,total_limit=?,per_buyer_limit=?,starts_at=?,ends_at=?,is_enabled=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=?`,
-    [...(tagged ? [v.campaignTag] : []), ...VALUES(v), id, String(body.version)]);
+    [...(tagged ? [v.campaignTag] : []), ...(scoped ? [v.scope] : []), ...VALUES(v), id, String(body.version)]);
     if (r.affectedRows !== 1) V.fail('COUPON_VERSION', '優惠券已有變更，請重新整理後再試', 409);
     return { id: String(id) };
   });
+}
+
+/** Whether 適用對象 can be written: before 087 only a goods coupon can be saved. */
+async function scopeColumn(c, v) {
+  if (await hasScope(c)) return true;
+  if (v.scope !== 'goods') V.fail('COUPON_SCOPE_NOT_READY', '資料庫尚未套用優惠券適用對象（087），請先完成升級', 409);
+  return false;
 }
 
 /** Whether the tag can be written: before 064 only an untagged coupon can be saved. */
@@ -498,7 +563,7 @@ async function issue(pool, adminId, id, body = {}, now = new Date()) {
   if (!emails.length) bad('請輸入會員 Email');
   if (emails.length > 200) bad('一次最多發給 200 位會員');
   return transaction(pool, async (c) => {
-    const [[coupon]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.id=?`, [id]);
+    const [[coupon]] = await c.query(`SELECT ${await cols(c)} FROM coupons c WHERE c.id=?`, [id]);
     if (!coupon) V.fail('COUPON_NOT_FOUND', '找不到這張優惠券', 404);
     if (coupon.kind !== 'member') V.fail('COUPON_NOT_MEMBER', '優惠代碼不需要發放，請直接公布代碼', 409);
     if (!Number(coupon.is_enabled)) V.fail('COUPON_DISABLED', '這張優惠券已停用，請先啟用', 409);
@@ -521,7 +586,7 @@ async function issueToTier(pool, adminId, id, body, now) {
   if (!Tiers.TIERS.includes(body.tier)) bad('請選擇會員等級');
   const tiers = Tiers.TIERS.filter((t) => Tiers.reaches(t, body.tier));
   return transaction(pool, async (c) => {
-    const [[coupon]] = await c.query(`SELECT ${COUPON_COLS} FROM coupons c WHERE c.id=?`, [id]);
+    const [[coupon]] = await c.query(`SELECT ${await cols(c)} FROM coupons c WHERE c.id=?`, [id]);
     if (!coupon) V.fail('COUPON_NOT_FOUND', '找不到這張優惠券', 404);
     if (coupon.kind !== 'member') V.fail('COUPON_NOT_MEMBER', '優惠代碼不需要發放，請直接公布代碼', 409);
     if (!Number(coupon.is_enabled)) V.fail('COUPON_DISABLED', '這張優惠券已停用，請先啟用', 409);
@@ -559,4 +624,4 @@ ${utc('r.released_at')},u.role,u.email FROM coupon_redemptions r JOIN users u ON
   };
 }
 
-module.exports = { claim, options, autoCoupon, give, terms, request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, remove, issue, usage, taipei, buyerKey };
+module.exports = { SCOPES, SCOPE_LABEL, FITS, OPEN_END, openEnded, _resetScope: () => { scopeReady = false; }, claim, options, autoCoupon, give, terms, request, evaluate, publicApplied, record, release, issueAutomatic, remindExpiring, wallet, input, adminList, create, update, remove, issue, usage, taipei, buyerKey };

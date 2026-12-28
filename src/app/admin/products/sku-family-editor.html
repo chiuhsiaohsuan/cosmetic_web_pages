@@ -118,7 +118,7 @@
             <p class="hint">按「儲存變更」後生效；已成立的訂單維持原價格。上下架請用右側的按鈕。</p>
             @if (isService()) {
               <h3 class="plan-title">包堂方案</h3>
-              <p class="hint">顧客可選單堂或包堂；包堂一次付清，之後每次預約一堂，不限使用期限。</p>
+              <p class="hint">顧客可選單堂或包堂；包堂一次付清，之後每次預約一堂，不限使用期限。加贈堂數不另收費，退款時不折算；加贈贈品於後台訂單標記交付。</p>
               @if (plans().length) {
                 <div class="plan-table">
                   <div class="plan-row plan-head"><span>堂數</span><span>售價（元）</span><span>會員價（元）</span><span>每堂均價</span><span></span></div>
@@ -129,6 +129,10 @@
                       <input type="number" inputmode="numeric" [name]="'plan-member-' + i" [ngModel]="p.memberPrice" (ngModelChange)="setPlan(i, 'memberPrice', $event)" min="1" step="1" placeholder="同售價" aria-label="會員價" />
                       <span class="plan-avg">{{ planAverage(p) ? 'NT$ ' + planAverage(p) : '—' }}</span>
                       <button type="button" class="link danger" (click)="removePlan(i)">移除</button>
+                    </div>
+                    <div class="plan-extra">
+                      <label><span>加贈堂數</span><input type="number" inputmode="numeric" [name]="'plan-bonus-' + i" [ngModel]="p.bonus" (ngModelChange)="setPlan(i, 'bonus', $event)" min="0" max="20" step="1" placeholder="0" /></label>
+                      <label class="plan-gift"><span>加贈贈品</span><input type="text" [name]="'plan-gift-' + i" [ngModel]="p.gift" (ngModelChange)="setPlan(i, 'gift', $event)" maxlength="100" placeholder="例如：保養組一份（不填＝無）" /></label>
                     </div>
                   }
                 </div>

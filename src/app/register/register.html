@@ -13,7 +13,7 @@
         </div>
 
         <div class="input-group">
-            <label for="birthday">出生年月日<span class="optional">（選填）</span></label>
+            <label for="birthday">出生年月日</label>
             <input type="date" id="birthday" [(ngModel)]="birthday" name="birthday" min="1900-01-01" [max]="today"
                 autocomplete="bday" (ngModelChange)="clearError('birthday')" (blur)="blur('birthday')"
                 [attr.aria-invalid]="error('birthday') ? 'true' : null" aria-describedby="birthday-msg">
@@ -58,7 +58,7 @@
         </div>
 
         <div class="input-group">
-            <label for="phone">手機<span class="optional">（選填）</span></label>
+            <label for="phone">手機</label>
             <input type="tel" id="phone" [(ngModel)]="phone" name="phone" placeholder="例如 0912345678" inputmode="tel"
                 maxlength="12" autocomplete="tel" (ngModelChange)="clearError('phone')" (blur)="blur('phone')"
                 [attr.aria-invalid]="error('phone') ? 'true' : null" aria-describedby="phone-msg">
@@ -66,7 +66,34 @@
         </div>
 
         <div class="input-group">
-            <label for="referralCode">推薦碼<span class="optional">（選填）</span></label>
+            <label for="occupation">職業</label>
+            <input type="text" id="occupation" [(ngModel)]="occupation" name="occupation" placeholder="例如 上班族、學生" maxlength="50"
+                autocomplete="organization-title" (ngModelChange)="clearError('occupation')"
+                [attr.aria-invalid]="error('occupation') ? 'true' : null" aria-describedby="occupation-msg">
+            @if (error('occupation')) { <p class="field-error" id="occupation-msg" role="alert">{{ error('occupation') }}</p> }
+        </div>
+
+        <fieldset class="input-group source-group" aria-describedby="source-msg">
+            <legend><span class="field-label">得知管道<span class="req" aria-hidden="true">*</span></span></legend>
+            <div class="source-options">
+                @for (s of sources; track s.value) {
+                    <label class="source-option">
+                        <input type="radio" name="signupSource" [value]="s.value" [(ngModel)]="signupSource" (ngModelChange)="clearError('signupSource')"
+                            [attr.aria-invalid]="error('signupSource') && !signupSource ? 'true' : null">
+                        <span>{{ s.label }}@if (s.value === 'other') {：}</span>
+                    </label>
+                    @if (s.value === 'other') {
+                        <input type="text" class="source-note" name="signupSourceNote" [(ngModel)]="signupSourceNote" maxlength="50"
+                            aria-label="其他得知管道" placeholder="請說明" (focus)="pickOther()" (ngModelChange)="pickOther()"
+                            [attr.aria-invalid]="error('signupSource') && signupSource === 'other' ? 'true' : null">
+                    }
+                }
+            </div>
+            @if (error('signupSource')) { <p class="field-error" id="source-msg" role="alert">{{ error('signupSource') }}</p> }
+        </fieldset>
+
+        <div class="input-group">
+            <label for="referralCode">推薦碼</label>
             <input type="text" id="referralCode" [(ngModel)]="referralCode" name="referralCode" placeholder="好友分享的 8 碼推薦碼" maxlength="8" autocomplete="off" autocapitalize="characters">
         </div>
 

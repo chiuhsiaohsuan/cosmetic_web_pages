@@ -180,6 +180,7 @@ function createAuthRouter({
   });
   /** The version of 會員權益與條款 a new member agrees to (its 最後更新日期); change it whenever the terms change. */
   const MEMBER_TERMS_VERSION = '2026-12-27';
+  const SIGNUP_SOURCES = ['friend', 'social', 'onsite', 'other']; // 親友介紹 / 社群媒體 / 現場體驗 / 其他 (086)
   app.post('/register', async (req, res) => {
     const { name, birthday, password, phone, email } = req.body;
     // 會員權益與條款＋隱私權政策 (083): registration needs the box ticked; the time and terms version are recorded.
@@ -212,17 +213,33 @@ function createAuthRouter({
     if (phoneValue && phoneValue.length > 30) {
       return res.status(400).json({ success: false, field: 'phone', message: '手機號碼過長' });
     }
+    // 註冊問卷 (086): 職業 optional; 得知管道 one of four (the form requires it; a client without it registers without one);
+    // 其他 needs a short note.
+    const occupationValue = optionalText(req.body.occupation);
+    if (occupationValue && occupationValue.length > 50) return res.status(400).json({ success: false, field: 'occupation', message: '職業最多 50 字' });
+    const sourceValue = optionalText(req.body.signupSource);
+    if (sourceValue && !SIGNUP_SOURCES.includes(sourceValue)) return res.status(400).json({ success: false, field: 'signupSource', message: '請選擇得知管道' });
+    const sourceNote = sourceValue === 'other' ? optionalText(req.body.signupSourceNote) : null;
+    if (sourceValue === 'other' && !sourceNote) return res.status(400).json({ success: false, field: 'signupSourceNote', message: '請填寫其他得知管道' });
+    if (sourceNote && sourceNote.length > 50) return res.status(400).json({ success: false, field: 'signupSourceNote', message: '其他得知管道最多 50 字' });
     const bcrypt = require('bcrypt');
     const hashPassword = await bcrypt.hash(password, 10);
     // Verified self-registration grants buyer membership, never a client-selected role.
-    const sql = `INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version)VALUES(?,?,?,?,?,?,'member',?,?)`;
     const acceptedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
     const values = [nameValue, birthdayValue, hashPassword, phoneValue, email, 'active'];
-    const insert = (done) => db.query(sql, [...values, acceptedAt, MEMBER_TERMS_VERSION], (err, result) => {
-      if (err?.code !== 'ER_BAD_FIELD_ERROR') return done(err, result);
-      // Database without 083 yet: still register, without the consent record (the box was ticked all the same).
-      console.warn('[register] users.terms_accepted_at missing: apply schema 083');
-      db.query(`INSERT INTO users(name,birthday,password,phone,email,status,role)VALUES(?,?,?,?,?,?,'member')`, values, done);
+    // Newest schema first. Without 086 the answers are not kept; without 083 neither is the consent record
+    // (the box was ticked all the same).
+    const attempts = [
+      ["INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version,occupation,signup_source,signup_source_note)VALUES(?,?,?,?,?,?,'member',?,?,?,?,?)",
+        [...values, acceptedAt, MEMBER_TERMS_VERSION, occupationValue, sourceValue, sourceNote], 'apply schema 086'],
+      ["INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version)VALUES(?,?,?,?,?,?,'member',?,?)",
+        [...values, acceptedAt, MEMBER_TERMS_VERSION], 'apply schema 083'],
+      ["INSERT INTO users(name,birthday,password,phone,email,status,role)VALUES(?,?,?,?,?,?,'member')", values],
+    ];
+    const insert = (done, i = 0) => db.query(attempts[i][0], attempts[i][1], (err, result) => {
+      if (err?.code !== 'ER_BAD_FIELD_ERROR' || i === attempts.length - 1) return done(err, result);
+      console.warn('[register] users columns missing: ' + attempts[i][2]);
+      insert(done, i + 1);
     });
 
     insert((err, result) => {
@@ -237,6 +254,8 @@ function createAuthRouter({
       // 註冊完成後刪除驗證碼
       verificationCodes.delete(email);
       // 推薦好友 (075): a code from the shared link links this member to the referrer. Never fails the registration.
+      // 顯示用會員號 (085): issued now; if this fails the worker gives one within 10 minutes. Never fails the registration.
+      if (result?.insertId && typeof db.promise === 'function') require('../services/member-numbers').assign(db.promise(), result.insertId).catch((e) => console.warn('[register] member number:', e.code || e.message));
       if (req.body.referralCode && result?.insertId) require('../services/referrals').attach(db.promise(), result.insertId, req.body.referralCode).catch(() => {});
       res.json({
         success: true,

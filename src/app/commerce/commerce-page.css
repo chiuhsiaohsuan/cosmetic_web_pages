@@ -65,3 +65,4 @@
 .cancel-box{margin-top:22px}
 .cancel-box>summary{color:var(--color-muted)}
 .plan-progress { margin: 0 0 8px; color: #31533c; }
+.plan-gift { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; color: #31533c; }

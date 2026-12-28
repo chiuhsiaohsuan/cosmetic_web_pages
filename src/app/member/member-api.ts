@@ -58,7 +58,7 @@ export class MemberApi {
   /** 基本資料 as stored, including the birthday (which the login session does not carry). */
   readProfile() {
     return this.features.profile
-      ? this.http.get<{ name: string; phone: string; birthday: string | null }>(this.url + '/profile', { withCredentials: true })
+      ? this.http.get<{ name: string; phone: string; birthday: string | null; memberNo?: string | null }>(this.url + '/profile', { withCredentials: true })
       : this.unavailable();
   }
   addresses() {

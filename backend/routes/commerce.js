@@ -45,10 +45,13 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   const group=(await Groups.forOrders(c,[String(order.id)])).get(String(order.id))||null;
   let sessions=null;
   if(terms.kind==='service'){const SP=require('../services/service-packages'),s=(await SP.sessionsFor(c,[String(order.id)])).get(String(order.id));
-   if(s)sessions={total:s.total,used:s.used,log:await SP.sessionLog(c,order.id),unusedValue:s.total>1?require('../services/money').formatCents(SP.unusedValueCents(terms.goods_paid,terms.refunded_goods,s.total,s.used)):null};}
+   // 包堂加贈 (087): free sessions and the gift; the refund counts the paid sessions only.
+   if(s)sessions={total:s.total,used:s.used,bonus:s.bonus||0,giftNote:s.giftNote||null,giftGivenAt:s.giftGivenAt||null,log:await SP.sessionLog(c,order.id),...(()=>{if(s.total<=1)return {unusedValue:null};const v=SP.refundValue(terms.goods_paid,terms.refunded_goods,s);return {unusedValue:require('../services/money').formatCents(v.cents),paidLeft:v.paidLeft};})()};}
   return {sessions,payment_group:group,order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,payment_method:order.payment_method,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
  }));
- router.post('/services/:id/quote',work(async(c,req)=>{if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);const packageId=req.body?.packageId;if(packageId!=null&&!/^[1-9][0-9]{0,18}$/.test(String(packageId)))P.fail('SERVICE_PACKAGE_NOT_AVAILABLE','包堂方案不正確',400);return Services.quote(c,actor(req),req.params.id,{tokens,discountBps,packageId:packageId==null?null:String(packageId)});}));
+ router.post('/services/:id/quote',work(async(c,req)=>{if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);const packageId=req.body?.packageId;if(packageId!=null&&!/^[1-9][0-9]{0,18}$/.test(String(packageId)))P.fail('SERVICE_PACKAGE_NOT_AVAILABLE','包堂方案不正確',400);
+  // 療程首次體驗券 (087): { code } or { memberCouponId }; couponApplied stays on the server.
+  const {couponApplied,...q}=await Services.quote(c,actor(req),req.params.id,{tokens,discountBps,packageId:packageId==null?null:String(packageId),coupon:require('../services/coupons').request(req.body?.coupon),withOptions:true});return q;}));
  router.post('/service-orders',work((c,req)=>{V.fields(req.body,['name','phone','email','quoteToken']);if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);return Services.createOrder(c,actor(req),req.body,req.get('Idempotency-Key'),{tokens,discountBps,now:now()});}));
  router.post('/orders/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-payment',req.get('Idempotency-Key'),{orderId:req.params.id,...req.body},()=>O.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
  // 合併匯款: orders from one cart checkout are paid with one transfer (schema 052).
@@ -80,6 +83,8 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.post('/admin/orders/:id/reject-payment',work((c,req)=>{V.fields(req.body,['reason']);return S.idempotent(c,actor(req),'reject-payment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>O.rejectReport(c,actor(req),req.params.id,req.body.reason,now()));}));
  router.post('/admin/payment-groups/:id/confirm-payment',work((c,req)=>{V.fields(req.body,['bankReceivedAt']);return S.idempotent(c,actor(req),'confirm-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.confirmPayment(c,actor(req),req.params.id,req.body,now()));}));
  router.post('/admin/payment-groups/:id/reject-payment',work((c,req)=>{V.fields(req.body,['reason']);return S.idempotent(c,actor(req),'reject-group-payment',req.get('Idempotency-Key'),{groupId:req.params.id,...req.body},()=>Groups.rejectReport(c,actor(req),req.params.id,req.body.reason,now()));}));
+ // 包堂加贈 (087): the plan's gift was handed over.
+ router.post('/admin/orders/:id/gift-given',work((c,req)=>require('../services/service-packages').markGift(c,actor(req),req.params.id,now())));
  router.post('/admin/orders/:id/complete-service',work((c,req)=>O.complete(c,actor(req),req.params.id,now(),{service:true})));
  router.post('/admin/orders/:id/appointment',work((c,req)=>{V.fields(req.body,['expectedVersion','startsAt','endsAt','cancel','slotId']);return S.idempotent(c,actor(req),'appointment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>Services.appointment(c,actor(req),req.params.id,req.body,now(),{slotsEnabled:env.SERVICE_SLOTS_ENABLED==='true',holdsEnabled:env.SERVICE_BOOKING_REQUESTS_ENABLED==='true',clock:now}));}));
  // 刷退並核准: the refund goes back to the card through 綠界 DoAction, then the 退款 is approved. Its own transactions.

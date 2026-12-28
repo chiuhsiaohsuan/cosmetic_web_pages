@@ -9,6 +9,7 @@ import { AdminMemberService } from '../../services/admin-member';
 import { AuthService } from '../../services/auth';
 import { SkinAnalysisService, SkinAnalysisRecord } from '../../services/skinAnalysis';
 import { ADMIN_TIER_NAMES, MemberTierPanel } from './member-tier-panel';
+import { signupSourceLabel } from '../../shared/signup-sources';
 
 @Component({
   selector: 'app-member',
@@ -24,6 +25,8 @@ export class AdminMemberComponent {
   loading = signal(false);
   error = signal('');
   needsReview = signal(false);
+  /** 註冊問卷 得知管道 (086). */
+  readonly sourceLabel = signupSourceLabel;
   readonly uncertainMessage = '操作結果不明，請關閉確認視窗並重新讀取會員列表核對，不要重複提交。';
   private writeError(error: any, fallback: string): string {
     if (error?.status === 0 || error?.error?.code === 'COMMIT_UNKNOWN') {
@@ -39,7 +42,7 @@ export class AdminMemberComponent {
       (u) =>
         !q ||
         String(u.id) === q.replace(/^#/, '') ||
-        [u.name, u.email, u.phone].some((v) =>
+        [u.name, u.email, u.phone, u.memberNo].some((v) =>
           String(v || '')
             .toLowerCase()
             .includes(q),

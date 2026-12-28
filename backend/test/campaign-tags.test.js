@@ -111,7 +111,7 @@ test('after 064 the admin lists hide deleted rows and carry the tag; saving writ
   const conn = { query: async (sql, args) => { if (/^INSERT INTO coupons/.test(sql)) { writes.push([sql, args]); return [{ insertId: 11 }]; } return [[]]; },
     beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release() {} };
   await C.create({ getConnection: async () => conn, query: conn.query }, { kind: 'code', name: '聖誕券', code: 'XMAS2026', audience: 'all', discountType: 'amount', amountOff: 100, startsAt: '2026-12-10T00:00:00.000Z', endsAt: '2026-12-31T00:00:00.000Z', campaignTag: '聖誕優惠' });
-  assert.match(writes[0][0], /^INSERT INTO coupons\(campaign_tag,name,/);
+  assert.match(writes[0][0], /^INSERT INTO coupons\(campaign_tag,(scope,)?name,/);
   assert.equal(writes[0][1][0], '聖誕優惠');
   T._reset();
 });

@@ -23,7 +23,7 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
   for(const row of due){const value=await transaction(async c=>{
    const {order,terms}=await S.locked(c,row.order_id);if(!owned(order.user_id))throw Error('Worker scope mismatch');if(order.payment_status!=='未付款'||order.order_status!=='待付款'||terms.reported_at||new Date(P.fromSql(terms.payment_due_at))>at)return {skipped:true};
    if(terms.kind==='physical')await require('./sku-orders').cancel(c,String(order.user_id),String(order.id),{reason:'當日匯款期限已過，未回報付款'},{key:'commerce-expiry-order-'+order.id,systemExpiry:true,expiryAt:at,notificationEnv:{COMMERCE_RELEASE_ENABLED:'true',IN_APP_NOTIFICATIONS_ENABLED:'true'}});
-   else{await c.query("UPDATE orders SET order_status='已取消',cancel_reason='付款逾期',cancelled_at=? WHERE id=?",[P.sqlDate(at),order.id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[order.id]);await require('./commerce-notifications').enqueue(c,{userId:order.user_id,kind:'order_cancelled',eventKey:'order:'+order.id+':cancelled'});}
+   else{await c.query("UPDATE orders SET order_status='已取消',cancel_reason='付款逾期',cancelled_at=? WHERE id=?",[P.sqlDate(at),order.id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[order.id]);await require('./coupons').release(c,order.id);await require('./commerce-notifications').enqueue(c,{userId:order.user_id,kind:'order_cancelled',eventKey:'order:'+order.id+':cancelled'});}
    return {orderId:String(order.id)};
   });result.expiredOrders.push(value);}
   // 匯款期限提醒: once, when a bank-transfer order's deadline is within REMIND_BEFORE (6 h) and it was placed at least
@@ -44,6 +44,8 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
    const referrals=await transaction(c=>require('./referrals').rewardDue(c,{now:at}));if(referrals)result.referralRewards=referrals;
    // 會員等級 (084): tiers whose 12 months are up are renewed or lowered, missed upgrades are made, and members are told 30 days before.
    const tiers=await transaction(c=>require('./member-tiers').review(c,{now:at})).catch(e=>{result.tierError=e.code||'UNKNOWN';return null;});if(tiers&&(tiers.reviewed||tiers.upgraded||tiers.reminded))result.tiers=tiers;
+   // 顯示用會員號 (085): members registered by a site older than 085 get their number.
+   const numbered=await transaction(c=>require('./member-numbers').assignMissing(c,{now:at})).catch(e=>{result.memberNoError=e.code||'UNKNOWN';return 0;});if(numbered)result.memberNumbers=numbered;
    // 登入紀錄 (075): kept 90 days.
    const purged=await transaction(c=>require('./login-events').purge(c)).catch(e=>{result.loginEventsError=e.code||'UNKNOWN';return 0;});if(purged)result.loginEventsPurged=purged;
    // 線上客服 (076): threads with no message for a year.

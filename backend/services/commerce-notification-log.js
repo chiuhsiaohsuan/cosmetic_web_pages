@@ -35,6 +35,8 @@ async function filters(c, q = {}) {
   const member = text(q.member).replace(/^#/, '');
   if (member) {
     if (ID.test(member)) { where.push('n.user_id=?'); args.push(member); }
+    // 會員編號 (085), e.g. CY260001.
+    else if (/^cy\d{6,}$/i.test(member)) { where.push('n.user_id=?'); args.push((await require('./member-numbers').idOf(c, member)) || '0'); }
     else if (/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(member)) {
       const [[u]] = await c.query('SELECT id FROM users WHERE email_canonical=? LIMIT 1', [member.toLowerCase()]);
       where.push('n.user_id=?'); args.push(u ? String(u.id) : '0');
@@ -67,6 +69,8 @@ async function page(c, env, q = {}) {
   const items = await list(c, env, f, PAGE + 1);
   const more = items.length > PAGE;
   if (more) items.pop();
+  const numbers = await require('./member-numbers').numbersOf(c, items.map((n) => n.user_id));
+  for (const n of items) n.memberNo = numbers.get(String(n.user_id)) || null;
   return { items, nextBefore: more ? items[items.length - 1].id : null };
 }
 

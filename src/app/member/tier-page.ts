@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+import { TierGem } from '../shared/tier-gem';
 import { environment } from '../../enviroments/enviroment';
 
 export type MemberTier = 'white' | 'blue' | 'red';
@@ -22,7 +23,7 @@ const REASONS: Record<TierEvent['reason'], string> = { upgrade: '升級', renew:
 /** 會員等級 (schema 084): the member's tier, the last 12 months' 消費額, progress to the next tier and each tier's 權益. */
 @Component({
   selector: 'app-member-tier-page',
-  imports: [RouterLink],
+  imports: [RouterLink, TierGem],
   template: `<section class="tier-page" aria-labelledby="tier-title">
     <h2 id="tier-title">會員等級</h2>
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
@@ -32,7 +33,7 @@ const REASONS: Record<TierEvent['reason'], string> = { upgrade: '升級', renew:
       @else {
         <div [class]="'card tier-' + d.tier">
           <p class="label">目前等級</p>
-          <p class="name"><span class="gem" aria-hidden="true">◆</span>{{ d.name }}</p>
+          <p class="name"><app-tier-gem class="gem" />{{ d.name }}</p>
           <p class="meta">
             @if (d.until) { 等級保留至 {{ date(d.until) }}，屆時依近 12 個月消費重新評估 }
             @else { 近 12 個月消費達門檻即自動升級 }
@@ -53,7 +54,7 @@ const REASONS: Record<TierEvent['reason'], string> = { upgrade: '升級', renew:
             <tbody>
               @for (t of d.tiers ?? []; track t.tier) {
                 <tr [class.current]="t.tier === d.tier">
-                  <th scope="row"><span [class]="'dot tier-' + t.tier" aria-hidden="true">◆</span>{{ t.name }}@if (t.tier === d.tier) {<small>（目前）</small>}</th>
+                  <th scope="row"><app-tier-gem [class]="'dot tier-' + t.tier" />{{ t.name }}@if (t.tier === d.tier) {<small>（目前）</small>}</th>
                   <td>{{ t.tier === 'white' ? '註冊即享' : 'NT$ ' + money(t.minSpend) + ' 以上' }}</td>
                   <td>{{ shipping(t) }}</td>
                   <td>{{ t.tier === 'white' ? '會員價、點數回饋、生日禮' : '升級禮券、等級專屬活動與優惠券、點數商城限定兌換' }}</td>

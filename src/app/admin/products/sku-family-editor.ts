@@ -34,7 +34,8 @@ export interface SkuRow {
   stockReason: string;
 }
 interface GalleryRow { assetId: string | null; file: File | null; preview: string; }
-interface PlanRow { sessions: string; price: string; memberPrice: string; }
+/** 包堂加贈 (087): bonus = free sessions, gift = 加贈贈品 (text). */
+interface PlanRow { sessions: string; price: string; memberPrice: string; bonus: string; gift: string; }
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_IMAGE = 40 * 1024 * 1024 /* larger photos are scaled down before upload (shared/image-upload.ts) */;
 const CREATED_NOTICE = '商品已建立。確認內容無誤後，按「儲存並上架販售」即可在前台販售。';
@@ -336,7 +337,7 @@ export class SkuFamilyEditor implements OnDestroy {
         }
         if (this.isService() && current.skus[0] && this.plansChanged()) {
           const head = current.skus[0];
-          await this.commerce.setServicePackages({ id: head.skuId, sku_version: head.skuVersion }, this.plans().map((p) => ({ sessions: Number(p.sessions), price: p.price.trim(), memberPrice: p.memberPrice.trim() || null })));
+          await this.commerce.setServicePackages({ id: head.skuId, sku_version: head.skuVersion }, this.plans().map((p) => ({ sessions: Number(p.sessions), price: p.price.trim(), memberPrice: p.memberPrice.trim() || null, bonusSessions: Number(p.bonus.trim() || 0), giftNote: p.gift.trim() || null })));
           current = await firstValueFrom(this.api.family(current.familyId));
         }
         for (const row of this.managedElsewhere() ? [] : this.rows()) {
@@ -457,12 +458,13 @@ export class SkuFamilyEditor implements OnDestroy {
     try {
       const service = (await this.commerce.services()).find((s) => s.id === productId);
       const rows = (service?.packages ?? []).filter((p) => p.status === 'active')
-        .map((p) => ({ sessions: String(p.sessions), price: String(Number(p.price)), memberPrice: p.member_price == null ? '' : String(Number(p.member_price)) }));
+        .map((p) => ({ sessions: String(p.sessions), price: String(Number(p.price)), memberPrice: p.member_price == null ? '' : String(Number(p.member_price)),
+          bonus: p.bonus_sessions ? String(p.bonus_sessions) : '', gift: p.gift_note ?? '' }));
       this.savedPlans = rows.map((r) => ({ ...r }));
       this.plans.set(rows);
     } catch { this.savedPlans = []; this.plans.set([]); }
   }
-  addPlan() { if (this.plans().length < this.maxPlans) this.plans.update((list) => [...list, { sessions: '', price: '', memberPrice: '' }]); }
+  addPlan() { if (this.plans().length < this.maxPlans) this.plans.update((list) => [...list, { sessions: '', price: '', memberPrice: '', bonus: '', gift: '' }]); }
   removePlan(index: number) { this.plans.update((list) => list.filter((_, i) => i !== index)); }
   setPlan(index: number, field: keyof PlanRow, value: unknown) {
     this.plans.update((list) => list.map((p, i) => (i === index ? { ...p, [field]: this.text(value) } : p)));
@@ -481,11 +483,14 @@ export class SkuFamilyEditor implements OnDestroy {
       if (!/^[1-9]\d*$/.test(p.price.trim())) return '包堂售價須為正整數。';
       const member = p.memberPrice.trim();
       if (member && (!/^[1-9]\d*$/.test(member) || Number(member) > Number(p.price))) return '包堂會員價須為正整數，且不可高於包堂售價。';
+      const bonus = p.bonus.trim();
+      if (bonus && (!/^\d+$/.test(bonus) || Number(bonus) > 20 || Number(p.sessions) + Number(bonus) > 50)) return '加贈堂數須為 0 到 20 的整數，且與包堂堂數合計不超過 50 堂。';
+      if (p.gift.trim().length > 100) return '加贈贈品最多 100 字。';
     }
     return '';
   }
   private plansChanged() {
-    const key = (list: PlanRow[]) => JSON.stringify(list.map((p) => [Number(p.sessions), Number(p.price), p.memberPrice.trim() ? Number(p.memberPrice) : null]).sort((a, b) => Number(a[0]) - Number(b[0])));
+    const key = (list: PlanRow[]) => JSON.stringify(list.map((p) => [Number(p.sessions), Number(p.price), p.memberPrice.trim() ? Number(p.memberPrice) : null, Number(p.bonus.trim() || 0), p.gift.trim()]).sort((a, b) => Number(a[0]) - Number(b[0])));
     return key(this.plans()) !== key(this.savedPlans);
   }
   private servicePriceChanged(sku: AdminSku) {

@@ -342,8 +342,16 @@ ON DUPLICATE KEY UPDATE points_cost=VALUES(points_cost),status=VALUES(status),pe
   admin.get(
     '/members/:userId/reconciliation',
     handler((req) => {
-      const userId = repo.parseIntId(req.params.userId);
-      return repo.readSnapshot(pool, (c) => repo.reconcileMember(c, userId, { now: now() }));
+      return (async () => {
+        // 會員編號 (085, e.g. CY260001) or the internal id.
+        let userId = req.params.userId;
+        if (/^cy\d{6,}$/i.test(userId)) {
+          userId = await require('../services/member-numbers').idOf(pool, userId);
+          if (!userId) throw Object.assign(new Error('找不到這個會員編號'), { status: 404, code: 'MEMBER_NOT_FOUND' });
+        }
+        userId = repo.parseIntId(userId);
+        return repo.readSnapshot(pool, (c) => repo.reconcileMember(c, userId, { now: now() }));
+      })();
     }),
   );
   // Manual, admin-triggered lifecycle runs. No scheduler is started; a second flag keeps them off.
