@@ -106,8 +106,7 @@
             </label>
             <fieldset class="audience">
               <legend>使用對象</legend>
-              <label class="radio"><input type="radio" name="audience" value="all" [(ngModel)]="draft.audience" /> 所有人（含訪客）</label>
-              <label class="radio"><input type="radio" name="audience" value="members" [(ngModel)]="draft.audience" /> 限會員</label>
+              @for (a of audiences; track a) { <label class="radio"><input type="radio" name="audience" [value]="a" [(ngModel)]="draft.audience" /> {{ audienceLabel[a] }}</label> }
             </fieldset>
           } @else {
             <label class="wide"><span class="field-label">發放方式</span>
@@ -204,9 +203,19 @@
         <button type="button" class="icon-text" (click)="closeIssue()" aria-label="關閉">✕</button>
       </header>
       <div class="dialog-body">
+        <label class="block-label"><span class="field-label">發放對象</span>
+          <select name="issueTo" [(ngModel)]="issueTo">
+            <option value="emails">指定會員 Email</option>
+            <option value="white">所有會員</option>
+            <option value="blue">藍鑽以上會員（藍鑽、紅鑽）</option>
+            <option value="red">紅鑽會員</option>
+          </select>
+        </label>
+        @if (issueTo === 'emails') {
         <label class="block-label"><span class="field-label">會員 Email（每行一個，或以逗號分隔；一次最多 200 位）</span>
           <textarea name="emails" rows="6" [(ngModel)]="emails"></textarea>
         </label>
+        }
         <p class="hint">每位會員收到一張，發放後 {{ c.validDays }} 天內有效，並收到站內通知。</p>
         @if (issueResult(); as r) {
           <p class="notice success" role="status">已發給 {{ r.given }} 位會員{{ r.already ? '；' + r.already + ' 位這次已發過' : '' }}。</p>
@@ -216,7 +225,7 @@
       </div>
       <footer class="dialog-foot">
         <button type="button" class="secondary" (click)="closeIssue()" [disabled]="saving()">關閉</button>
-        <button type="submit" class="primary" [disabled]="saving() || !emails.trim()">{{ saving() ? '發放中…' : '發放' }}</button>
+        <button type="submit" class="primary" [disabled]="saving() || (issueTo === 'emails' && !emails.trim())">{{ saving() ? '發放中…' : '發放' }}</button>
       </footer>
     </form>
   </dialog>

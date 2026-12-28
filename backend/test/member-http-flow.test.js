@@ -243,7 +243,7 @@ test('HTTP registration verification, canonical storage and duplicate Email 409'
   assert.equal((await call('/send-verification-code', { email }, jar)).status, 200);
   const code = mails.at(-1).html.match(/<h1>(\d{6})<\/h1>/)[1];
   assert.equal((await call('/verify-email', { email: 'NEW@example.test', code }, jar)).status, 200);
-  const body = { email, name: 'Synthetic', birthday: '2000-01-01', phone: '0912345678', password };
+  const body = { email, name: 'Synthetic', birthday: '2000-01-01', phone: '0912345678', password, acceptTerms: true };
   assert.equal((await call('/register', body, jar)).status, 200);
   assert.equal(f.state.users.at(-1).email, 'new@example.test');
   await call('/send-verification-code', { email }, jar);
@@ -267,7 +267,7 @@ for (const n of [100, 101, 200, 201, 254, 255])
       (
         await call(
           '/register',
-          { email, name: 'Synthetic', birthday: '2000-01-01', phone: '0912345678', password },
+          { email, name: 'Synthetic', birthday: '2000-01-01', phone: '0912345678', password, acceptTerms: true },
           jar,
         )
       ).status,

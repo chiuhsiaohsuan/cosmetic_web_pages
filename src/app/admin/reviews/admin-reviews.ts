@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AdminReview, ProductReviewsApi, REASON_CODES, REASONS, ReasonCode, ReviewAction, ReviewStatus, STATUS_LABEL } from '../../services/product-reviews';
+import { AdminReview, MaskedTerm, ProductReviewsApi, REASON_CODES, REASONS, ReasonCode, ReviewAction, ReviewStatus, STATUS_LABEL } from '../../services/product-reviews';
 import { ReviewStars } from '../../shared/review-stars';
 import { ReviewPhotos } from '../../shared/review-photos';
 
@@ -35,10 +35,53 @@ export class AdminReviews {
   error = signal('');
   message = signal('');
   /** The row whose 退回 / 隱藏 / 回覆 box is open, the reason picked and what is typed in it. */
-  open = signal<{ id: string; kind: 'reject' | 'hide' | 'reply' } | null>(null);
+  open = signal<{ id: string; kind: 'reject' | 'hide' | 'reply' | 'mask' } | null>(null);
+  /** 敏感字詞清單 and the word being typed into it. */
+  terms = signal<MaskedTerm[]>([]);
+  newTerm = '';
   reasonCode: ReasonCode | '' = '';
   text = '';
-  constructor() { this.load(); }
+  constructor() { this.load(); this.loadTerms(); }
+  loadTerms() { this.api.terms().subscribe({ next: (r) => this.terms.set(r.items), error: () => this.terms.set([]) }); }
+  addTerm() {
+    const term = this.newTerm.trim();
+    if (!term) return;
+    this.error.set(''); this.message.set('');
+    this.api.addTerm(term).subscribe({
+      next: (r) => { this.terms.set(r.items); this.newTerm = ''; this.message.set('已加入敏感字詞，商品頁的評論會以 * 顯示這個字詞。'); this.load(); },
+      error: (e) => this.error.set(e?.error?.message || '字詞無法加入，請稍後再試'),
+    });
+  }
+  removeTerm(t: MaskedTerm) {
+    this.error.set(''); this.message.set('');
+    this.api.removeTerm(t.id).subscribe({
+      next: (r) => { this.terms.set(r.items); this.message.set('已移除「' + t.term + '」。'); this.load(); },
+      error: (e) => this.error.set(e?.error?.message || '字詞無法移除，請稍後再試'),
+    });
+  }
+  /** 遮蔽字詞: opens the box with the text selected in the review (if any) already filled in. */
+  openMask(r: AdminReview) {
+    const picked = (typeof window !== 'undefined' ? window.getSelection()?.toString() ?? '' : '').trim();
+    this.open.set({ id: r.id, kind: 'mask' }); this.error.set('');
+    this.text = picked && r.body.toLowerCase().includes(picked.toLowerCase()) && Array.from(picked).length <= 30 ? picked : '';
+  }
+  saveMask(r: AdminReview, terms: string[]) {
+    this.busy.set(r.id); this.error.set(''); this.message.set('');
+    this.api.mask(r.id, r.version, terms).subscribe({
+      next: (x) => {
+        this.busy.set(''); this.text = '';
+        this.rows.set(this.rows().map((y) => (y.id === r.id ? { ...y, maskTerms: x.maskTerms, shownBody: x.shownBody, version: x.version } : y)));
+        this.message.set('已更新遮蔽字詞。');
+      },
+      error: (e) => { this.busy.set(''); this.error.set(e?.error?.message || '遮蔽字詞無法儲存，請重新整理後再試'); },
+    });
+  }
+  addMask(r: AdminReview) {
+    const term = this.text.trim();
+    if (!term) return this.error.set('請輸入或在心得中選取要遮蔽的字詞。');
+    this.saveMask(r, [...(r.maskTerms ?? []).filter((t) => t !== term), term]);
+  }
+  unmask(r: AdminReview, term: string) { this.saveMask(r, (r.maskTerms ?? []).filter((t) => t !== term)); }
   show(status: ReviewStatus) { this.status.set(status); this.page.set(1); this.open.set(null); this.message.set(''); this.load(); }
   go(page: number) { this.page.set(page); this.load(); }
   load() {
@@ -48,7 +91,7 @@ export class AdminReviews {
       error: (e) => { this.loading.set(false); this.rows.set([]); this.error.set(e?.error?.message || '商品評論暫時無法載入'); },
     });
   }
-  edit(r: AdminReview, kind: 'reject' | 'hide' | 'reply') { this.open.set({ id: r.id, kind }); this.reasonCode = ''; this.text = kind === 'reply' ? r.reply ?? '' : ''; this.error.set(''); }
+  edit(r: AdminReview, kind: 'reject' | 'hide' | 'reply' | 'mask') { this.open.set({ id: r.id, kind }); this.reasonCode = ''; this.text = kind === 'reply' ? r.reply ?? '' : ''; this.error.set(''); }
   reasonText(r: AdminReview) { return r.reasonCode ? REASONS[r.reasonCode] + (r.reasonNote ? '：' + r.reasonNote : '') : ''; }
   act(r: AdminReview, action: ReviewAction) {
     const needsReason = action === 'reject' || action === 'hide';

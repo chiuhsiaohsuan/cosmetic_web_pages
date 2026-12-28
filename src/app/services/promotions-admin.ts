@@ -21,8 +21,9 @@ export interface PromotionInput {
   campaignTag?: string;
   kind: PromotionKind;
   scope?: 'all' | 'targets';
-  /** 'members' = 會員限定 (guest buyers do not get it). Bonus points are always members only. */
-  audience?: 'all' | 'members';
+  /** 'members' = 會員限定 (guest buyers do not get it). Bonus points are always members only.
+   *  'blue' / 'red' (084) = 藍鑽以上 / 紅鑽會員限定, for 滿額優惠, 贈品 and 加價購 only. */
+  audience?: 'all' | 'members' | 'blue' | 'red';
   percentOffBps?: number | null;
   minAmount?: number | null;
   discountAmount?: number | null;
@@ -124,7 +125,9 @@ const money = (n: number) => 'NT$ ' + n.toLocaleString('en-US');
 /** One-line summary for the list, e.g. 「全館 85 折」「滿 NT$ 3,000 折 NT$ 300・免運」. */
 export function summary(p: Promotion): string {
   const text = body(p);
-  return p.audience === 'members' && p.kind !== 'bonus_points' ? `會員限定・${text}` : text;
+  if (p.kind === 'bonus_points') return text;
+  const label = { members: '會員限定', blue: '藍鑽以上限定', red: '紅鑽限定' }[p.audience as string];
+  return label ? `${label}・${text}` : text;
 }
 function body(p: Promotion): string {
   switch (p.kind) {

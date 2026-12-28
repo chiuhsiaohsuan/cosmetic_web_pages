@@ -123,12 +123,13 @@ export class MiniCart {
   });
   private readonly announcements = toSignal(inject(PromotionAnnouncementsApi).items$, { initialValue: [] as PromotionAnnouncement[] });
   private readonly member = inject(CartService).isMember;
+  private readonly tier = inject(CartService).memberTier;
   /** 滿額優惠 progress for the goods in the cart (as on the cart page; checkout decides). */
   readonly progress = computed(() => {
     const lines = this.store.lines();
     if (!lines.length) return null;
     const goods = Number(sumMoney(lines.map((l) => l.subtotal ?? '0.00')));
-    const h = thresholdProgress(this.announcements(), goods, this.member());
+    const h = thresholdProgress(this.announcements(), goods, this.member(), this.tier());
     if (!h) return null;
     return { reached: h.reached, next: h.next ? { ...h.next, missingText: this.money.transform(h.next.missing, '1.0-0'), percent: Math.round(h.next.ratio * 100) } : null };
   });

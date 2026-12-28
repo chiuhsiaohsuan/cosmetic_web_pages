@@ -5,9 +5,13 @@ const {memory}=require('./line-p3-memory.cjs');
 const {service}=require('../services/line');
 const {createLineIdentity}=require('../services/line-oauth-identity');
 test('binding status reports configured enqueue mode without claiming worker delivery',async()=>{
-  const env={LINE_OFFICIAL_ENABLED:'false',LINE_SENDER_MODE:'mock',LINE_DB_RESERVATION:'true',LINE_RESERVATION_STRATEGY:'db',DB_NAME:'cosmetic_test_review_mode',LINE_OFFICIAL_DATABASE:'cosmetic_test_review_mode',LINE_OFFICIAL_SERVER_UUID:'123e4567-e89b-42d3-a456-426614174000',LINE_OFFICIAL_ACTIVATION_ID:'123e4567-e89b-42d3-a456-426614174001',LINE_OFFICIAL_ACTIVATED_AT:'2026-10-20T00:00:00.000Z'};
-  const before=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));Object.assign(process.env,env);
-  try{const f=fixture();assert.equal((await f.api.status(1000)).sender_mode,'mock');process.env.LINE_OFFICIAL_ENABLED='true';process.env.LINE_SENDER_MODE='line';assert.equal((await f.api.status(1000)).sender_mode,'line');}
+  const env={COMMERCE_LINE_SEND_APPROVED:undefined,LINE_MESSAGING_CHANNEL_ACCESS_TOKEN:undefined,LINE_OFFICIAL_ENABLED:'false',LINE_SENDER_MODE:'mock',LINE_DB_RESERVATION:'true',LINE_RESERVATION_STRATEGY:'db',DB_NAME:'cosmetic_test_review_mode',LINE_OFFICIAL_DATABASE:'cosmetic_test_review_mode',LINE_OFFICIAL_SERVER_UUID:'123e4567-e89b-42d3-a456-426614174000',LINE_OFFICIAL_ACTIVATION_ID:'123e4567-e89b-42d3-a456-426614174001',LINE_OFFICIAL_ACTIVATED_AT:'2026-10-20T00:00:00.000Z'};
+  const before=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));for(const [k,v] of Object.entries(env))if(v===undefined)delete process.env[k];else process.env[k]=v;
+  try{const f=fixture();assert.equal((await f.api.status(1000)).sender_mode,'mock');process.env.LINE_OFFICIAL_ENABLED='true';process.env.LINE_SENDER_MODE='line';assert.equal((await f.api.status(1000)).sender_mode,'line');
+    // v2: the commerce worker sends through the same binding (official v1 sender off).
+    process.env.LINE_OFFICIAL_ENABLED='false';process.env.COMMERCE_LINE_SEND_APPROVED='true';
+    assert.equal((await f.api.status(1000)).sender_mode,'mock','approval without a Messaging token is not a real sender');
+    process.env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN='synthetic-token';assert.equal((await f.api.status(1000)).sender_mode,'line');}
   finally{for(const [k,v] of Object.entries(before))if(v===undefined)delete process.env[k];else process.env[k]=v;}
 });
 function fixture(identity){

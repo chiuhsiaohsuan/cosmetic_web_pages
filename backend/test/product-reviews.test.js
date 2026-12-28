@@ -10,6 +10,8 @@ function fakePool(handlers) {
     log.push({ sql, args });
     for (const [re, fn] of handlers) if (re.test(sql)) return fn(sql, args);
     if (/FROM product_review_photos WHERE review_id IN/.test(sql)) return [[]]; // 評論照片 (074): none unless a test says so
+    if (/FROM review_masked_terms|SELECT id, mask_terms FROM/.test(sql)) return [[]]; // 敏感字遮蔽 (081): nothing unless a test says so
+    if (/SET mask_terms=NULL/.test(sql)) return [{ affectedRows: 1 }];
     throw Error('unexpected SQL: ' + sql.slice(0, 80));
   };
   const conn = { query, beginTransaction: async () => log.push({ sql: 'BEGIN' }), commit: async () => log.push({ sql: 'COMMIT' }),
@@ -244,4 +246,28 @@ test('評論照片 are shown to anyone only once approved; to the writer and 後
   assert.deepEqual(out.oldImages, ['review-photos/a.webp']);
   assert.equal(out.review.status, 'approved');
   assert.ok(!p.log.some((x) => /status=/.test(x.sql) && /UPDATE/.test(x.sql)));
+});
+
+test('敏感字遮蔽 (081): list words and the words picked from a review show as one * per character on the storefront only', async () => {
+  assert.equal(S.maskText('擦了三天就根治痘痘，ABC 也說有療效', ['根治', '療效', 'abc']), '擦了三天就**痘痘，*** 也說有**');
+  assert.equal(S.maskText('抗發炎和發炎', ['發炎', '抗發炎']), '***和**'); // overlapping words
+  assert.equal(S.maskText('沒有要遮的字', []), '沒有要遮的字');
+  const body = '用了一週痘痘消炎了，推薦給 LINE 好友 abc123';
+  const p = fakePool([
+    [/SELECT rating, COUNT/, () => [[{ rating: 5, n: 1, texts: 1 }]]],
+    [/WHERE family_id=\? AND status='approved'/, () => [[{ id: 5, rating: 5, body, display_name: null, reply: null, created_at: '2026-12-10T02:00:00.000000Z' }]]],
+    [/FROM review_masked_terms/, () => [[{ id: 1, term: '消炎' }]]],
+    [/SELECT id, mask_terms FROM/, () => [[{ id: 5, mask_terms: ['abc123'] }]]],
+  ]);
+  const page = await S.publicList(p, '7');
+  assert.equal(page.items[0].body, '用了一週痘痘**了，推薦給 LINE 好友 ******');
+  // 後台 picks words: each must be in the text; at most 20; the earlier pick is replaced.
+  const rowFor = fakePool([[/SELECT id, body, version FROM product_reviews/, () => [[{ id: 5, body, version: 3 }]]],
+    [/UPDATE product_reviews SET mask_terms=\?/, () => [{ affectedRows: 1 }]]]);
+  await assert.rejects(S.setMask(rowFor, '5', { version: '3', terms: ['不存在'] }), /不在這則評論/);
+  await assert.rejects(S.setMask(rowFor, '5', { version: '3', terms: Array(21).fill('痘') }), /最多遮蔽 20/);
+  const done = await S.setMask(rowFor, '5', { version: '3', terms: [' line ', 'LINE'] });
+  assert.deepEqual(done.maskTerms, ['line', 'LINE']);
+  assert.equal(done.shownBody, '用了一週痘痘消炎了，推薦給 **** 好友 abc123');
+  assert.deepEqual(rowFor.log.find((x) => /SET mask_terms=\?/.test(x.sql)).args, [JSON.stringify(['line', 'LINE']), '5', '3']);
 });

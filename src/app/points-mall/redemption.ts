@@ -17,7 +17,7 @@ const REASONS: Record<string, string> = {
   POINTS_DEBT: '帳戶有待處理的點數負債，請聯絡客服。', SHIPPING_RESTRICTED: '此商品有特殊配送限制，目前無法兌換。',
   SHIPPING_CONFIG_INVALID: '商品配送設定不完整，目前無法兌換。', SHIPPING_POLICY_UNDECIDED: '運費付款規則尚未確定，目前無法兌換。',
   REDEMPTION_ADDRESS_NOT_FOUND: '所選地址已不存在或不屬於您，請重新選擇。',
-  REDEMPTION_ITEM_UNAVAILABLE: '商品已下架或暫停兌換，請返回商城。', REDEMPTION_PERIOD_CLOSED: '目前不在兌換期間。',
+  REDEMPTION_ITEM_UNAVAILABLE: '商品已下架或暫停兌換，請返回商城。', REDEMPTION_PERIOD_CLOSED: '目前不在兌換期間。', POINTS_TIER_REQUIRED: '此商品限定會員等級兌換，您目前的等級尚無法兌換。',
   REDEMPTION_LIMIT: '超過商品每單兌換上限。', POINTS_DISABLED: '點數功能尚未開放。',
 };
 const failure = (e: any) => REASONS[e?.error?.code] || (e?.status === 401 ? '登入已逾時，請重新登入。' : '暫時無法核對兌換資料，請稍後重查；尚未建立訂單。');

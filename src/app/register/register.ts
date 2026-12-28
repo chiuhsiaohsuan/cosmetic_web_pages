@@ -7,7 +7,7 @@ import { normalizeEmail } from '../services/email-policy';
 import { validResetPassword } from '../shared/password-reset';
 import { focusFirstInvalid } from '../shared/form-guard';
 
-type Field = 'name' | 'birthday' | 'email' | 'code' | 'phone' | 'password' | 'confirmPassword';
+type Field = 'name' | 'birthday' | 'email' | 'code' | 'phone' | 'password' | 'confirmPassword' | 'terms';
 const CODE_PATTERN = /^\d{6}$/;
 const PHONE_PATTERN = /^09\d{8}$/;
 const RESEND_SECONDS = 60;
@@ -26,7 +26,7 @@ export function readReferral(fromLink: string | null): string {
 }
 
 /**
- * Member sign-up. Required: 姓名、電子郵件（含驗證碼）、密碼、確認密碼. Optional: 出生年月日、手機.
+ * Member sign-up. Required: 姓名、電子郵件（含驗證碼）、密碼、確認密碼、同意會員權益與條款及隱私權政策. Optional: 出生年月日、手機.
  * Every field shows its own message; a failed submit (here or from the server) jumps to the first field to fix.
  * The e-mail code is checked automatically once six digits are typed (no separate button to forget).
  */
@@ -50,6 +50,8 @@ export class Register implements OnDestroy {
   password = '';
   phone = '';
   confirmPassword = '';
+  /** 我已閱讀並同意《會員權益與條款》及《隱私權政策》(083): required; the server records when and which version. */
+  acceptTerms = false;
   /** 推薦好友 (075): from the shared link (?ref=), kept for 30 days in case the visitor signs up later; editable. */
   referralCode = readReferral(inject(ActivatedRoute).snapshot.queryParamMap.get('ref'));
 
@@ -105,12 +107,14 @@ export class Register implements OnDestroy {
       case 'confirmPassword':
         if (!this.confirmPassword) return '請再次輸入密碼';
         return this.confirmPassword === this.password ? '' : '兩次輸入的密碼不一致';
+      case 'terms':
+        return this.acceptTerms ? '' : '請閱讀並勾選同意會員權益與條款及隱私權政策';
     }
   }
   /** On leaving a field: show its message only if something was typed (empty fields wait for the submit). */
   blur(field: Field) {
     const value = { name: this.name, birthday: this.birthday, email: this.email, code: this.verificationCode,
-      phone: this.phone, password: this.password, confirmPassword: this.confirmPassword }[field];
+      phone: this.phone, password: this.password, confirmPassword: this.confirmPassword, terms: '' }[field];
     if (!value) return;
     const message = this.check(field);
     if (message) this.setError(field, message); else this.clearError(field);
@@ -180,7 +184,7 @@ export class Register implements OnDestroy {
   async register() {
     if (this.submitting() || this.codeState() === 'verifying') return;
     this.formError.set('');
-    const fields: Field[] = ['name', 'birthday', 'email', 'code', 'phone', 'password', 'confirmPassword'];
+    const fields: Field[] = ['name', 'birthday', 'email', 'code', 'phone', 'password', 'confirmPassword', 'terms'];
     const found: Partial<Record<Field, string>> = {};
     for (const f of fields) { const m = this.check(f); if (m) found[f] = m; }
     this.errors.set(found);
@@ -193,7 +197,7 @@ export class Register implements OnDestroy {
 
     this.submitting.set(true);
     const referral = this.referralCode.trim().toUpperCase();
-    this.api.register(this.name.trim(), this.birthday, this.password, this.phone.replace(/[\s-]/g, ''), normalizeEmail(this.email)!, REFERRAL.test(referral) ? referral : undefined)
+    this.api.register(this.name.trim(), this.birthday, this.password, this.phone.replace(/[\s-]/g, ''), normalizeEmail(this.email)!, REFERRAL.test(referral) ? referral : undefined, this.acceptTerms)
       .subscribe({
         next: () => {
           this.submitting.set(false);
@@ -216,6 +220,7 @@ export class Register implements OnDestroy {
       });
   }
   private fieldForServerError(field: unknown, message: string, status: number): Field | null {
+    if (field === 'acceptTerms') return 'terms';
     if (typeof field === 'string' && ['name', 'birthday', 'phone', 'email', 'password'].includes(field)) return field as Field;
     if (message.includes('驗證')) return 'code';
     if (status === 409 || message.includes('信箱') || message.includes('Email')) return 'email';

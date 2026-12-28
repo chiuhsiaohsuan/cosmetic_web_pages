@@ -185,6 +185,12 @@
               <legend>適用對象</legend>
               <label class="radio"><input type="radio" name="audience" value="all" [(ngModel)]="draft.audience" (ngModelChange)="preview.set(null)" /> 所有人（含訪客結帳）</label>
               <label class="radio"><input type="radio" name="audience" value="members" [(ngModel)]="draft.audience" (ngModelChange)="preview.set(null)" /> 僅限會員（會員限定）</label>
+              @if (draft.kind === 'threshold' || draft.kind === 'gift' || draft.kind === 'addon') {
+                <label class="radio"><input type="radio" name="audience" value="blue" [(ngModel)]="draft.audience" /> 藍鑽以上會員</label>
+                <label class="radio"><input type="radio" name="audience" value="red" [(ngModel)]="draft.audience" /> 紅鑽會員</label>
+              } @else if (draft.audience === 'blue' || draft.audience === 'red') {
+                <p class="hint" role="alert">會員等級限定只適用於滿額優惠、贈品與加價購，請改選其他對象。</p>
+              }
             </fieldset>
           }
           <label><span class="field-label">開始（台北時間）<span class="req" aria-hidden="true">*</span></span>

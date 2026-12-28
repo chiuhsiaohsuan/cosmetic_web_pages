@@ -151,7 +151,7 @@ const comparison = (lines) =>
  * The money part of a quote: 優惠組合 / 加價購, 滿額優惠 / 滿額贈, the release pricing and the coupon, on the cart's
  * lines with the listed shipping fee. Shared by quote (with the recipient) and preview (the cart page, no recipient yet).
  */
-async function priceCart(c, cart, p, { listedShippingFee, couponRequest, actor, phone, couponLock = false }) {
+async function priceCart(c, cart, p, { listedShippingFee, couponRequest, actor, phone, couponLock = false, withOptions = false }) {
   const total = cart.items.reduce(
       (n, x) => n + (x.subtotal ? M.parseMoneyToCents(x.subtotal) : 0n),
       0n,
@@ -159,28 +159,43 @@ async function priceCart(c, cart, p, { listedShippingFee, couponRequest, actor, 
     shipping = M.parseMoneyToCents(listedShippingFee);
   if (total + shipping > M.MAX_CENTS) V.fail('SKU_CART_TOTAL_OVERFLOW', '報價金額超出範圍', 409);
   const release = calculationVersion(p) === RELEASE_CALCULATION_VERSION;
+  // 會員等級 (084): the buyer's tier picks the tier-only 滿額優惠 / 滿額贈 / 加價購 and the tier's free shipping.
+  const Tiers = require('./member-tiers');
+  const viewer = cart.member === false ? false : await Tiers.viewerTier(c, actor);
   // 優惠組合 (phase 5, release pricing only): 組合價 / 搭配優惠 come off the lines they use, before 滿額.
   let combo = release ? await E.combosFor(c, cart.items, { isMember: cart.member !== false }) : null;
   // 加價購 (075): a line discount like 優惠組合, decided on the goods after 優惠組合 (the add-on line itself not counted).
   if (combo) {
     const afterCombo = total - combo.lineCents.reduce((n, x) => n + x, 0n);
-    const addon = E.addonsFor(await E.activeAddons(c, cart.member !== false), cart.items, afterCombo, combo.lineCents);
+    const addon = E.addonsFor(await E.activeAddons(c, viewer), cart.items, afterCombo, combo.lineCents);
     if (addon.applied.length) combo = { applied: [...combo.applied, ...addon.applied], lineCents: combo.lineCents.map((x, i) => x + addon.lineCents[i]) };
   }
   const priced = cart.items.map((x, i) => [x, i]).filter(([x]) => x.subtotal);
   const comboCents = combo ? combo.lineCents.reduce((n, x) => n + x, 0n) : 0n;
   const comboLines = comboCents ? priced.map(([, i]) => combo.lineCents[i]) : null;
   // 滿額優惠 (行銷活動 phase 3, release pricing only): goods at their (promotion) prices after 優惠組合, before shipping, decide it.
-  const deal = release ? E.bestThreshold(await E.activeThresholds(c, cart.member !== false), total - comboCents, shipping) : null;
+  const deal = release ? E.bestThreshold(await E.activeThresholds(c, viewer), total - comboCents, shipping) : null;
   let shippingFee = deal?.freeShipping ? '0.00' : listedShippingFee;
+  // 等級免運 (084): 藍鑽 / 紅鑽 goods (after 行銷活動, before the coupon) reaching the tier's free-shipping amount ship free.
+  let tierShipping = null;
+  if (release && viewer && viewer !== 'white' && shippingFee !== '0.00' && shipping > 0n) {
+    const tiers = await Tiers.settings(c), min = tiers?.[viewer]?.freeShippingMin;
+    if (min != null && total - comboCents - (deal ? deal.discountCents : 0n) >= BigInt(min) * 100n) {
+      tierShipping = { tier: viewer, name: Tiers.NAMES[viewer], minAmount: M.formatCents(BigInt(min) * 100n), waivedShippingFee: listedShippingFee };
+      shippingFee = '0.00';
+    }
+  }
   // 滿額贈 (075): decided on the same goods as 滿額優惠; the order takes it from the gift's stock.
-  const gift = release ? E.bestGift(await E.activeGifts(c, cart.member !== false), total - comboCents) : null;
-  const threshold = deal ? { promotionId: deal.id, name: deal.name, membersOnly: deal.membersOnly, minAmount: M.formatCents(deal.minCents),
+  const gift = release ? E.bestGift(await E.activeGifts(c, viewer), total - comboCents) : null;
+  const threshold = deal ? { promotionId: deal.id, name: deal.name, membersOnly: deal.membersOnly, tier: deal.tier ?? null, minAmount: M.formatCents(deal.minCents),
     discount: M.formatCents(deal.discountCents), freeShipping: deal.freeShipping, waivedShippingFee: deal.freeShipping ? listedShippingFee : '0.00' } : null;
   let pricing=release?require('./commerce-policy').pricing(priced.map(([x])=>x.subtotal),shippingFee,p.discountBps||0,deal?deal.discountCents:0n,comboLines):null;
   // 優惠券 (063, release pricing only): one per order, on the goods left after 行銷活動; a coupon that cannot be used
   // leaves the quote as it was and says why (couponRejected).
-  let coupon = null, couponApplied = null, couponRejected = null;
+  let coupon = null, couponApplied = null, couponRejected = null, couponOptions = null;
+  // 可使用的優惠券: the member's coupons checked against the goods before any coupon (one coupon per order).
+  if (withOptions && pricing && cart.member !== false)
+    couponOptions = await require('./coupons').options(c, { owner: actor, phone, goodsCents: M.parseMoneyToCents(pricing.subtotal), shippingCents: M.parseMoneyToCents(shippingFee) });
   if (couponRequest) {
     const Coupons = require('./coupons');
     const checked = !pricing ? { ok: false, message: '目前無法使用優惠券' } : await Coupons.evaluate(c, { owner: actor, member: cart.member !== false,
@@ -193,9 +208,9 @@ async function priceCart(c, cart, p, { listedShippingFee, couponRequest, actor, 
       coupon = Coupons.publicApplied(couponApplied, pricing.couponDiscount ? M.parseMoneyToCents(pricing.couponDiscount) : 0n);
     }
   }
-  return { total, release, combo, comboLines, deal, gift, threshold, pricing, shippingFee, coupon, couponApplied, couponRejected };
+  return { total, release, combo, comboLines, deal, gift, threshold, tierShipping, pricing, shippingFee, coupon, couponApplied, couponRejected, couponOptions };
 }
-async function quote(c, owner, body, { codec: tokens, policy: configured, authVersion = 0, couponLock = false }) {
+async function quote(c, owner, body, { codec: tokens, policy: configured, authVersion = 0, couponLock = false, withOptions = false }) {
   const p = policy(configured);
   V.fields(body, methodsMode(p) ? ['recipient', 'previousQuoteToken', 'deliveryCode', 'coupon'] : ['recipient', 'previousQuoteToken', 'coupon']);
   // 優惠券 (063): { code } or { memberCouponId }; checked below, after 行銷活動.
@@ -248,15 +263,16 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
       blockers.push({ skuId: l.skuId, code: 'SKU_DELIVERY_NOT_APPROVED' });
   }
   const listedShippingFee = delivery ? delivery.fee : p.shippingFee;
-  const { total, combo, comboLines, threshold, gift, pricing, shippingFee, coupon, couponApplied, couponRejected } =
-    await priceCart(c, cart, p, { listedShippingFee, couponRequest, actor, phone: address.phone, couponLock });
+  const { total, combo, comboLines, threshold, tierShipping, gift, pricing, shippingFee, coupon, couponApplied, couponRejected, couponOptions } =
+    await priceCart(c, cart, p, { listedShippingFee, couponRequest, actor, phone: address.phone, couponLock, withOptions });
   // What each combo took off, and each priced line's share (the order snapshots both; refunds read the paid amounts).
   const combos = comboLines ? { combos: combo.applied, comboLines: comboLines.map((x) => M.formatCents(x)) } : {};
   if(pricing)for(const item of cart.items){if(item.regularPrice)require('./commerce-policy').integerMoney(item.regularPrice);if(item.memberPrice)require('./commerce-policy').integerMoney(item.memberPrice);}
   const quotedTotal=pricing?pricing.total:M.formatCents(total+M.parseMoneyToCents(listedShippingFee));
   // 點數贈點 preview for members (display only: the order pins the promotion running when it is placed).
-  let bonus=null;
-  if(pricing&&cart.member!==false){const goods=M.parseMoneyToCents(pricing.subtotal),b=E.bestBonus(await E.activeBonuses(c),goods);if(b)bonus={promotionId:b.promotionId,name:b.name,estimatedPoints:E.pointsWithBonus(Number(goods/100n),goods,b)};}
+  // Members also see the points the whole order would earn: NT$1 of goods paid (after discounts, without shipping) = 1 point.
+  let bonus=null,points=null;
+  if(pricing&&cart.member!==false){const goods=M.parseMoneyToCents(pricing.subtotal),base=Number(goods/100n),b=E.bestBonus(await E.activeBonuses(c),goods);if(b)bonus={promotionId:b.promotionId,name:b.name,estimatedPoints:E.pointsWithBonus(base,goods,b)};points={estimated:b?bonus.estimatedPoints:base};}
   const envelope = {
     calculationVersion: calculationVersion(p),
     ownerId: actor,
@@ -276,6 +292,7 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...(pricing?{pricing}:{}),
     ...combos,
     ...(threshold ? { threshold } : {}),
+    ...(tierShipping ? { tierShipping } : {}),
     ...(gift ? { gift } : {}),
     ...(coupon ? { coupon, couponRequest } : {}),
   };
@@ -299,10 +316,13 @@ async function quote(c, owner, body, { codec: tokens, policy: configured, authVe
     ...(pricing?{pricing}:{}),
     ...combos,
     ...(threshold ? { threshold } : {}),
+    ...(tierShipping ? { tierShipping } : {}),
     ...(gift ? { gift } : {}),
     ...(bonus ? { bonus } : {}),
+    ...(points ? { points } : {}),
     ...(coupon ? { coupon } : {}),
     ...(couponRejected ? { couponRejected } : {}),
+    ...(couponOptions ? { couponOptions } : {}),
     policyVersion: p.version,
     quoteToken: blockers.length ? null : tokens.issue(envelope, p.ttlSeconds),
     expiresInSeconds: p.ttlSeconds,
@@ -332,7 +352,7 @@ async function preview(c, owner, body, { policy: configured }) {
     const fees = (await require('./shipping-methods').list(c, { channel: 'general' })).map((m) => M.parseMoneyToCents(m.fee));
     listedShippingFee = M.formatCents(fees.length ? fees.reduce((a, b) => (b < a ? b : a)) : 0n);
   }
-  const r = await priceCart(c, cart, p, { listedShippingFee, couponRequest, actor: cart.ownerId, phone: null });
+  const r = await priceCart(c, cart, p, { listedShippingFee, couponRequest, actor: cart.ownerId, phone: null, withOptions: true });
   const regular = cart.items.reduce((n, x) => n + (x.regularPrice ? M.parseMoneyToCents(x.regularPrice) * BigInt(x.quantity) : 0n), 0n);
   const goods = r.pricing ? M.parseMoneyToCents(r.pricing.subtotal) : r.total;
   return {
@@ -342,8 +362,10 @@ async function preview(c, owner, body, { policy: configured }) {
     promotionDiscount: M.formatCents(regular - goods - (r.pricing?.couponDiscount ? M.parseMoneyToCents(r.pricing.couponDiscount) : 0n)),
     ...(r.threshold ? { threshold: { name: r.threshold.name, discount: r.threshold.discount, freeShipping: r.threshold.freeShipping } } : {}),
     ...(r.gift ? { gift: r.gift } : {}),
+    ...(r.tierShipping ? { tierShipping: { name: r.tierShipping.name, minAmount: r.tierShipping.minAmount } } : {}),
     ...(r.coupon ? { coupon: { name: r.coupon.name, code: r.coupon.code, discountType: r.coupon.discountType, discount: r.coupon.discount, freeShipping: r.coupon.shippingWaived !== '0.00' } } : {}),
     ...(r.couponRejected ? { couponRejected: r.couponRejected } : {}),
+    ...(r.couponOptions ? { couponOptions: r.couponOptions } : {}),
     subtotal: M.formatCents(goods),
     blocked: cart.items.some((x) => x.status !== 'available'),
   };

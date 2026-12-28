@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { CommercePage, taipeiInputToUtc, paymentDeadlineForDisplay } from './commerce-page';
 import { DatePipe } from '@angular/common';
 import { AuthService } from '../services/auth';
@@ -15,7 +15,7 @@ describe('release commerce UI', () => {
   let http: HttpTestingController;
   const base = environment.apiUrl + '/commerce';
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [CommercePage], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: AuthService, useValue: { getUser: () => ({ id: 1000, role: 'member' }), restoreSession: () => of({ user: { id: 1000, role: 'member' } }) } }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [CommercePage], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: AuthService, useValue: { getUser: () => ({ id: 1000, role: 'member' }), restoreSession: () => of({ user: { id: 1000, role: 'member' } }), loginStatus$: NEVER } }] }).compileComponents();
     page = TestBed.runInInjectionContext(() => new CommercePage());
     http = TestBed.inject(HttpTestingController);
   });

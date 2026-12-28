@@ -118,3 +118,12 @@ input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .sku-fields { grid-template-columns: minmax(0, 1fr); }
   .stock-adjustment, .advanced { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 包堂方案 */
+.plan-title { margin: 20px 0 4px; font-size: 15px; }
+.plan-table { display: grid; gap: 8px; margin-bottom: 12px; }
+.plan-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr) 110px 56px; gap: 10px; align-items: center; }
+.plan-head { color: #59655d; font-size: 13px; }
+.plan-avg { color: #59655d; font-size: 14px; }
+.plan-row .link { background: none; border: 0; padding: 0; color: #b4232c; cursor: pointer; font-size: 14px; }
+@media (max-width: 640px) { .plan-row { grid-template-columns: 70px 1fr 1fr; } .plan-head span:nth-child(n+4), .plan-avg { display: none; } }

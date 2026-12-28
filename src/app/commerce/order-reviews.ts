@@ -45,6 +45,7 @@ interface Draft { familyId: string; reviewId: string | null; version: string | n
                     <app-review-stars [rating]="r.rating" />
                     <span class="by">{{ r.displayName || '匿名' }}</span>
                     @if (r.body) { <p>{{ r.body }}</p> }
+                    @if (r.shownBody && r.status === 'approved') { <p class="masked-note">部分字詞依評論刊登規範在商品頁以 * 顯示：{{ r.shownBody }}</p> }
                     <div class="photo-row">
                     <app-review-photos [ids]="r.photos || []" scope="member" [removable]="true" [busy]="photoBusy() === it.familyId"
                       (remove)="removePhoto(it, $event)" />

@@ -75,6 +75,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         description: '會員資料、帳號狀態與服務紀錄',
       },
       {
+        label: '會員等級',
+        path: '/admin/member-tiers',
+        icon: 'tiers',
+        description: '白鑽 / 藍鑽 / 紅鑽的升級門檻與免運',
+      },
+      {
         label: '點數管理',
         path: '/admin/points',
         icon: 'points',
@@ -175,7 +181,7 @@ export const SIDEBAR_SECTIONS: ReadonlyArray<{ label: string; paths: string[] }>
   { label: '商品', paths: ['/admin/products', '/admin/reviews', '/admin/product-categories'] },
   { label: '療程預約', paths: ['/admin/service-schedule'] },
   { label: '線上客服', paths: ['/admin/chat'] },
-  { label: '會員與點數', paths: ['/admin/members', '/admin/points', '/admin/points-mall'] },
+  { label: '會員與點數', paths: ['/admin/members', '/admin/member-tiers', '/admin/points', '/admin/points-mall'] },
   { label: '行銷', paths: ['/admin/promotions', '/admin/coupons'] },
   { label: '網站內容', paths: ['/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news'] },
   { label: '設定', paths: ['/admin/shipping-methods', '/admin/payment-settings', '/admin/notifications', '/admin/security'] },

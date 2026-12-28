@@ -19,7 +19,7 @@ function calendarCsv(year, holidays = []) {
   }
   return rows.join('\n');
 }
-function fixture(shipping = { mode: 'fixed' }, extra = {}) {
+function fixture(shipping = { mode: 'fixed' }, { tierLimit = {}, ...extra } = {}) {
   let data = { tables: {}, balance: 1000, holds: {}, stock: { '30': 5, '31': 5 }, calls: [] };
   let time = '2026-11-18T00:00:00.000Z', fault, tail = Promise.resolve(), commits = 0;
   const sqlCalls = [];
@@ -177,6 +177,7 @@ function fixture(shipping = { mode: 'fixed' }, extra = {}) {
           if (sql.includes('cancelled_at')) r.order_status = '\u5df2\u53d6\u6d88'; else r.payment_status = '\u5df2\u4ed8\u6b3e';
           return ok();
         }
+        if (sql === 'SELECT role,tier FROM users WHERE id=?') { data.calls.push('tier'); return [[{ role: 'member', tier: tierLimit.user ?? 'white' }]]; }
         if (sql.startsWith('UPDATE payments')) { rows('payments').find(r => r.id === args.at(-1)).status = sql.includes('confirmed_at') ? '\u5df2\u78ba\u8a8d' : '\u5df2\u9000\u56de'; return ok(); }
         throw Error('Unmodelled SQL: ' + sql);
       },
@@ -188,7 +189,8 @@ function fixture(shipping = { mode: 'fixed' }, extra = {}) {
     metadata: { async metadata(_c, id) { return { family_id: '1', name: 'SKU ' + id, variant_label: 'A', product_code: 'P' + id, options_json: {}, price: '100.00' }; } },
     read: { repository() { return { async offer(id) { return { active: true, kind: 'fixed_physical', policyVersion: Shipping.VERSION,
       temperature: 'ambient', deliveryCodes: ['post'], stock: data.stock[id], perOrderLimit: 5, pointsEach: 100,
-      offerVersion: '1', skuVersion: '1', familyVersion: '1', memberLimitUnit: 'unlimited', memberLimitScope: 'sku_lifetime' }; } }; } },
+      offerVersion: '1', skuVersion: '1', familyVersion: '1', memberLimitUnit: 'unlimited', memberLimitScope: 'sku_lifetime',
+      ...(tierLimit.min ? { minTier: id === '31' ? tierLimit.min : 'white' } : {}) }; } }; } },
     points: {
       async reserve(_c, i) { if (i.points > data.balance - Object.values(data.holds).filter(h => h.state === 'active').reduce((s, h) => s + h.points, 0)) throw Error('insufficient');
         data.holds[i.orderId] = { points: i.points, state: 'active' }; data.calls.push('points.reserve'); },
@@ -230,6 +232,20 @@ test('multi-SKU reservation holds aggregate points and each SKU without debiting
   assert.equal((await f.app.redeem(member, body(), key(1))).replayed, true);
   await assert.rejects(f.app.redeem(member, { ...body(), expectedShippingFee: '0.00' }, key(1)), { code: 'POINTS_MALL_IDEMPOTENCY_CONFLICT' });
   assert.equal(f.rows('orders').length, 1);
+});
+test('限定兌換 (084): a tier-limited offer refuses lower tiers before any hold, and only then reads the member tier', async () => {
+  const plain = fixture();
+  await plain.app.redeem(member, body(), key(1));
+  assert.equal(plain.data().calls.includes('tier'), false);
+  for (const [min, user, ok] of [['blue', 'white', false], ['red', 'blue', false], ['blue', 'blue', true], ['blue', 'red', true], ['red', 'red', true]]) {
+    const f = fixture({ mode: 'fixed' }, { tierLimit: { min, user } });
+    if (ok) assert.equal((await f.app.redeem(member, body(), key(1))).reservedPoints, 400, min + '/' + user);
+    else {
+      await assert.rejects(f.app.redeem(member, body(), key(1)), { code: 'POINTS_TIER_REQUIRED' }, min + '/' + user);
+      assert.deepEqual(f.data().holds, {}); assert.deepEqual(f.data().stock, { '30': 5, '31': 5 });
+      assert.equal(f.rows('orders').length, 0);
+    }
+  }
 });
 test('paid redeem checks the real approved calendar in its transaction and rolls back on invalid coverage', async () => {
   for (const [calendar, code] of [['missing', 'POINTS_CALENDAR_SELECTION_MISSING'],

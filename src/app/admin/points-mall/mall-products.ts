@@ -10,8 +10,11 @@ import { COMMERCE_RELEASE_UI } from '../../commerce/commerce-features';
 import { environment } from '../../../enviroments/enviroment';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-const blank = () => ({ name: '', description: '', categoryId: '', pointsCost: null as number | null, perOrderLimit: 1, stock: 0, active: true });
-interface RowEdit { pointsCost: number; perOrderLimit: number; active: boolean; delta: number | null; reason: string; }
+type MinTier = 'white' | 'blue' | 'red';
+const blank = () => ({ name: '', description: '', categoryId: '', pointsCost: null as number | null, perOrderLimit: 1, stock: 0, active: true, minTier: 'white' as MinTier });
+interface RowEdit { pointsCost: number; perOrderLimit: number; active: boolean; minTier: MinTier; delta: number | null; reason: string; }
+/** 限定兌換 (084). */
+export const MIN_TIER_LABEL: Record<MinTier, string> = { white: '所有會員', blue: '藍鑽以上會員', red: '紅鑽會員' };
 
 /** Points-mall products: add (with image, points and stock), adjust points/limits/stock, switch on/off. */
 @Component({
@@ -34,7 +37,9 @@ export class AdminMallProducts implements OnDestroy {
   readonly preview = signal('');
   readonly editing = signal<string | null>(null);
   form = blank();
-  edit: RowEdit = { pointsCost: 1, perOrderLimit: 1, active: true, delta: null, reason: '' };
+  edit: RowEdit = { pointsCost: 1, perOrderLimit: 1, active: true, minTier: 'white', delta: null, reason: '' };
+  readonly minTiers: MinTier[] = ['white', 'blue', 'red'];
+  readonly minTierLabel = MIN_TIER_LABEL;
   private image: File | null = null;
   private readonly assetBase = `${environment.apiUrl}/v2/admin/catalog/assets/`;
 
@@ -86,7 +91,8 @@ export class AdminMallProducts implements OnDestroy {
     try {
       const asset = await firstValueFrom(this.api.uploadAsset(this.image));
       await firstValueFrom(this.api.createMallProduct({ name: f.name.trim(), description: f.description, categoryId: f.categoryId,
-        mainAssetId: asset.assetId, pointsCost: f.pointsCost!, perOrderLimit: f.perOrderLimit, stock: f.stock, active: f.active }));
+        mainAssetId: asset.assetId, pointsCost: f.pointsCost!, perOrderLimit: f.perOrderLimit, stock: f.stock, active: f.active,
+        ...(f.minTier !== 'white' ? { minTier: f.minTier } : {}) }));
       this.notice.set(`已新增「${f.name.trim()}」${f.active ? '，點數商城已可兌換' : '（尚未開放兌換）'}。`);
       this.adding.set(false); this.clearImage();
     } catch (e) { this.error.set(this.message(e, '新增失敗。')); }
@@ -97,7 +103,7 @@ export class AdminMallProducts implements OnDestroy {
   open(p: MallProduct) {
     if (this.editing() === p.skuId) { this.editing.set(null); return; }
     this.editing.set(p.skuId); this.error.set(''); this.notice.set('');
-    this.edit = { pointsCost: p.pointsCost ?? 1, perOrderLimit: p.perOrderLimit ?? 1, active: p.offerStatus === 'active', delta: null, reason: '' };
+    this.edit = { pointsCost: p.pointsCost ?? 1, perOrderLimit: p.perOrderLimit ?? 1, active: p.offerStatus === 'active', minTier: p.minTier ?? 'white', delta: null, reason: '' };
   }
   async save(p: MallProduct) {
     if (this.busy()) return;
@@ -107,8 +113,10 @@ export class AdminMallProducts implements OnDestroy {
     if (e.delta !== null && (!Number.isInteger(e.delta) || p.stock + e.delta < 0)) { this.error.set('庫存調整須為整數，且調整後不可小於 0。'); return; }
     this.busy.set(true); this.error.set(''); this.notice.set('');
     try {
-      if (e.pointsCost !== p.pointsCost || e.perOrderLimit !== p.perOrderLimit || e.active !== (p.offerStatus === 'active'))
-        await firstValueFrom(this.api.updateMallOffer(p.skuId, { expectedOfferVersion: p.offerVersion!, pointsCost: e.pointsCost, perOrderLimit: e.perOrderLimit, active: e.active }));
+      const tierChanged = e.minTier !== (p.minTier ?? 'white');
+      if (e.pointsCost !== p.pointsCost || e.perOrderLimit !== p.perOrderLimit || e.active !== (p.offerStatus === 'active') || tierChanged)
+        await firstValueFrom(this.api.updateMallOffer(p.skuId, { expectedOfferVersion: p.offerVersion!, pointsCost: e.pointsCost, perOrderLimit: e.perOrderLimit, active: e.active,
+          ...(tierChanged ? { minTier: e.minTier } : {}) }));
       if (e.delta) await firstValueFrom(this.api.adjustStock(p.skuId, p.stockVersion, e.delta, e.reason.trim() || '商城庫存調整'));
       this.notice.set(`已更新「${p.name}」。`);
       this.editing.set(null);
@@ -119,7 +127,7 @@ export class AdminMallProducts implements OnDestroy {
   private message(e: unknown, fallback: string) {
     const d = e as { status?: number; error?: { message?: string; code?: string } };
     if (d.status === 409 && /VERSION/.test(d.error?.code || '')) return '資料已被其他人更新，請重新整理頁面。';
-    if (d.status === 503) return '商品管理功能目前未開放，請聯繫系統管理員。';
+    if (d.status === 503) return d.error?.code === 'MALL_SCHEMA_MISSING' && d.error.message ? d.error.message : '商品管理功能目前未開放，請聯繫系統管理員。';
     return d.error?.message || fallback;
   }
 }

@@ -13,6 +13,9 @@ function createPromotionAdminRouter({ pool, verifyToken, verifyAdmin }) {
       if (e.code === 'ER_BAD_FIELD_ERROR' || (e.code === 'ER_NO_SUCH_TABLE' && /promotion_bundle_items/.test(e.message || '')))
         return res.status(503).json({ code: 'PROMOTION_SCHEMA_MISSING', message: '資料庫尚未套用 058（優惠組合）' });
       // 059 adds the 'tag' target type (搭配優惠 by 商品標籤); before it the value is refused as truncated.
+      // 084 adds the blue / red (會員等級) audiences.
+      if (e.code === 'WARN_DATA_TRUNCATED' && /audience/.test(e.message || ''))
+        return res.status(503).json({ code: 'PROMOTION_SCHEMA_MISSING', message: '資料庫尚未套用 084（會員等級）' });
       if (e.code === 'WARN_DATA_TRUNCATED' && /target_type/.test(e.message || ''))
         return res.status(503).json({ code: 'PROMOTION_SCHEMA_MISSING', message: '資料庫尚未套用 059（商品標籤範圍）' });
       if (e.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ code: 'PROMOTION_SCHEMA_MISSING', message: '資料庫尚未套用 054（行銷活動）' });

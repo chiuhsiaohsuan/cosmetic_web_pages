@@ -21,6 +21,8 @@ async function postCompletion(c,order,terms,now){
  // 訪客結帳: guest buyers do not earn points.
  const [[buyer]]=await c.query('SELECT role FROM users WHERE id=?',[order.user_id]);if(buyer?.role==='guest')return {status:'guest_no_points'};
  if(order.order_status!=='已完成'||order.payment_status!=='已付款'||!terms.completed_at)return {status:'not_completed'};
+ // 會員等級 (084): a completed order may lift the buyer to 藍鑽 / 紅鑽 (never fails the order; see member-tiers).
+ await require('./member-tiers').afterCompletion(c,order.user_id,now);
  if(!['none','partial'].includes(terms.refund_state)||await openRefunds(c,order.id))return {status:'held_refund'};
  const goodsPaidCents=M.parseMoneyToCents(String(terms.goods_paid)),refundedCents=M.parseMoneyToCents(String(terms.refunded_goods));
  if(refundedCents>goodsPaidCents)P.fail('POINTS_DATA_INVALID','商品退款金額超過實付金額',503);

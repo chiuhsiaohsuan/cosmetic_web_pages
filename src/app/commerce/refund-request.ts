@@ -67,6 +67,8 @@ export class RefundRequestDialog implements OnInit {
   close() { this.dialog()?.nativeElement.close?.(); this.closed.emit(); }
   backdrop(e: MouseEvent) { e.stopPropagation(); if (e.target === e.currentTarget) this.close(); }
 
+  /** 包堂: the order is N sessions; a refund returns the sessions not used yet, for the amount the server worked out. */
+  plan() { const s = this.detail()?.sessions; return s && s.total > 1 && s.unusedValue != null ? s : null; }
   submit() {
     const detail = this.detail(), order = detail.order;
     const shipping = Number(this.refundShipping), picked = this.refundReason.trim(), other = this.refundReasonOther.trim();
@@ -85,7 +87,7 @@ export class RefundRequestDialog implements OnInit {
       if (!items.length && shipping === 0) { this.invalid.emit('請選擇要退回的商品數量。'); return; }
       body = { items, shippingAmount: shipping, reason };
     } else {
-      const goods = Number(this.refundGoods);
+      const goods = this.plan() ? Number(this.plan()!.unusedValue) : Number(this.refundGoods);
       if (!Number.isSafeInteger(goods) || goods < 0) { this.invalid.emit('商品退款金額必須為非負整數。'); return; }
       if (goods === 0 && shipping === 0) { this.invalid.emit('請填寫商品或運費退款金額。'); return; }
       body = { goodsAmount: goods, shippingAmount: shipping, reason };

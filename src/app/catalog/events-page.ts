@@ -56,7 +56,7 @@ export const EVENTS_TITLE = '活動專區';
     <ng-template #card let-e>
       <article class="event">
         <header>
-          <span class="kind">{{ label(e) }}@if (e.membersOnly) {・會員限定}</span>
+          <span class="kind">{{ label(e) }}@if (e.tier === 'blue') {・藍鑽以上限定} @else if (e.tier === 'red') {・紅鑽限定} @else if (e.membersOnly) {・會員限定}</span>
           <h3>{{ e.name }}</h3>
           <p class="headline">{{ headline(e) }}</p>
         </header>

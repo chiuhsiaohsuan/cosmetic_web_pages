@@ -6,10 +6,13 @@ import { AuthService } from './auth';
 import { environment } from '../../enviroments/enviroment';
 import { productPrices, productPriceStrings } from '../shared/product-pricing';
 import { sumMoney, multiplyMoney, subtractMoney } from '../shared/money';
+import { Tier, tierOf } from '../shared/member-tier';
 @Injectable({ providedIn: 'root' })
 export class CartService {
   cartItems = signal<any[]>([]);
   isMember = signal(false);
+  /** 會員等級 (084) of the signed-in member, for tier-only offer hints ('white' for guests). */
+  memberTier = signal<Tier>('white');
   loading = signal(false);
   busy = signal(false);
   error = signal('');
@@ -39,7 +42,7 @@ export class CartService {
   ) {
     this.authService.loginStatus$?.pipe(takeUntilDestroyed(this.destroy)).subscribe((logged) => {
       if (!logged) this.useGuestCart();
-      else this.isMember.set(this.authService.getUser?.()?.role !== 'guest');
+      else { this.isMember.set(this.authService.getUser?.()?.role !== 'guest'); this.memberTier.set(tierOf(this.authService.getUser?.())); }
     });
   }
   unitPrice(item: any) {
@@ -59,6 +62,7 @@ export class CartService {
     this.owner = null;
     this.generation++;
     this.isMember.set(false);
+    this.memberTier.set('white');
     this.loading.set(false);
     this.busy.set(false);
     this.error.set('');
@@ -88,6 +92,7 @@ export class CartService {
       this.cartItems.set([]);
     }
     this.isMember.set(true);
+    this.memberTier.set(tierOf(user));
     this.loading.set(true);
     this.error.set('');
     const epoch = this.generation;

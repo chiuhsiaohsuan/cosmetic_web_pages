@@ -184,3 +184,39 @@ test('到期提醒: one in-app notice per coupon in its last 3 days, skipping co
   const gone = { async query() { throw Object.assign(Error('no table'), { code: 'ER_NO_SUCH_TABLE' }); } };
   assert.equal(await C.remindExpiring(gone, { now: NOW }), 0, 'before 063 the worker carries on');
 });
+
+test('可使用的優惠券: each open member coupon is checked against this order (usable with its discount, or why not)', async () => {
+  const given = [
+    { id: '21', coupon_id: '8', user_id: '5', source: 'manual', status: 'available', valid_from: '2026-12-01T00:00:00.000000Z', valid_until: '2026-12-20T00:00:00.000000Z' },
+    { id: '22', coupon_id: '9', user_id: '5', source: 'manual', status: 'available', valid_from: '2026-12-01T00:00:00.000000Z', valid_until: '2026-12-30T00:00:00.000000Z' },
+  ];
+  const coupons = [coupon({ id: '8', kind: 'member', code: null, amount_off: 200 }), coupon({ id: '9', kind: 'member', code: null, min_amount: 3000 })];
+  const base = conn({ coupons, given });
+  const c = { async query(sql, args) {
+    if (sql.includes("WHERE m.user_id=? AND m.status='available'")) return [[
+      { id: '21', name: '會員折 200', discount_type: 'amount', amount_off: 200, percent_off_bps: null, max_discount: null, min_amount: null, valid_until: '2026-12-20T00:00:00.000000Z' },
+      { id: '22', name: '滿 3000 折 100', discount_type: 'amount', amount_off: 100, percent_off_bps: null, max_discount: null, min_amount: 3000, valid_until: '2026-12-30T00:00:00.000000Z' }]];
+    return base.query(sql, args);
+  } };
+  const list = await C.options(c, { owner: '5', goodsCents: 150000n, shippingCents: 6000n, now: NOW });
+  assert.deepEqual(list.map((x) => [x.memberCouponId, x.usable, x.discount ?? x.message]),
+    [['21', true, '200.00'], ['22', false, '商品金額（行銷活動折扣後）未達 NT$3,000，無法使用']]);
+  assert.equal(base.writes.length, 0); // nothing recorded or locked
+});
+
+test('新增優惠碼 (082): a running code is kept once per member until it ends; used-up or unknown codes are refused', async () => {
+  const pool = (c) => ({ getConnection: async () => ({ ...c, beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release() {} }) });
+  const c = conn();
+  const saved = await C.claim(pool(c), '5', { code: ' xmas2026 ' }, NOW);
+  assert.equal(saved.name, '聖誕折 100');
+  const [sql, args] = c.writes.find(([s]) => s.startsWith('INSERT INTO member_coupons'));
+  assert.match(sql, /'code','available'/);
+  assert.deepEqual([args[0], args[1], args[2], args[4]], ['7', '5', 'code:7:5', '2027-01-01 00:00:00.000']);
+  await assert.rejects(C.claim(pool(c), '5', { code: 'XMAS2026' }, NOW), { status: 409, code: 'COUPON_CODE_SAVED' });
+  await assert.rejects(C.claim(pool(conn()), '5', { code: 'NOPE2026' }, NOW), { status: 404 });
+  await assert.rejects(C.claim(pool(conn({ coupons: [coupon({ kind: 'member', code: 'XMAS2026' })] })), '5', { code: 'XMAS2026' }, NOW), { status: 404 });
+  await assert.rejects(C.claim(pool(conn({ coupons: [coupon({ ends_at: '2026-12-01T00:00:00.000000Z' })] })), '5', { code: 'XMAS2026' }, NOW), { status: 404 });
+  const used = conn({ coupons: [coupon({ per_buyer_limit: 1 })], redemptions: [{ coupon_id: '7', status: 'active', buyer_key: 'u:5' }] });
+  await assert.rejects(C.claim(pool(used), '5', { code: 'XMAS2026' }, NOW), /您已使用過/);
+  await assert.rejects(C.claim(pool(conn()), '5', { code: 'x!' }, NOW), { status: 400 });
+});

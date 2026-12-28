@@ -63,6 +63,97 @@ function text(value, label, max, required = true) {
 const utc = (col, as = col) => `DATE_FORMAT(${col},'%Y-%m-%dT%H:%i:%s.%fZ') AS ${as}`;
 const iso = (v) => (v == null ? null : String(v).replace(/(\.\d{3})\d{3}Z$/, '$1Z'));
 const COLS = `id,family_id,order_id,user_id,rating,body,display_name,status,reason_code,reason_note,reply,version,${utc('created_at')},${utc('reviewed_at')},${utc('replied_at')}`;
+// 評論敏感字遮蔽 (schema 081): words of the 敏感字詞清單 and the words 後台 picked out of a review show as * on the
+// storefront, one per character; the member's own text is kept. Before 081 nothing is masked.
+const MAX_TERMS = 500, MAX_REVIEW_TERMS = 20, TERM_CHARS = 30;
+const maskMissing = (e) => e && (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_FIELD_ERROR');
+/** The text with every occurrence of the terms (letters compared without case) turned into one * per character. */
+function maskText(value, terms) {
+  if (!value || !terms.length) return value;
+  const cps = Array.from(value), low = cps.map((c) => c.toLowerCase()), hide = new Array(cps.length).fill(false);
+  for (const term of terms) {
+    const t = Array.from(String(term).toLowerCase());
+    if (!t.length) continue;
+    for (let i = 0; i + t.length <= low.length; i++) {
+      let k = 0;
+      while (k < t.length && low[i + k] === t[k]) k++;
+      if (k === t.length) for (k = 0; k < t.length; k++) hide[i + k] = true;
+    }
+  }
+  return cps.map((c, i) => (hide[i] && !/\s/.test(c) ? '*' : c)).join('');
+}
+/** 敏感字詞清單 (oldest first); empty before 081. */
+async function listTerms(pool) {
+  try {
+    const [rows] = await pool.query('SELECT id, term FROM review_masked_terms ORDER BY id');
+    return rows.map((r) => ({ id: String(r.id), term: r.term }));
+  } catch (e) { if (maskMissing(e)) return []; throw e; }
+}
+/** The extra words 後台 picked for each review (review id → [terms]); none before 081. */
+async function reviewTerms(pool, ids) {
+  const out = new Map();
+  if (!ids.length) return out;
+  try {
+    const [rows] = await pool.query(`SELECT id, mask_terms FROM product_reviews WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
+    for (const r of rows) {
+      let list = r.mask_terms;
+      if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = null; } }
+      out.set(String(r.id), Array.isArray(list) ? list.filter((t) => typeof t === 'string') : []);
+    }
+  } catch (e) { if (!maskMissing(e)) throw e; }
+  return out;
+}
+/** A function giving the storefront text of a review: the list's words and the review's own picked words masked. */
+async function masker(pool, ids) {
+  if (!ids.length) return (_rid, body) => body;
+  const [list, own] = await Promise.all([listTerms(pool), reviewTerms(pool, ids)]);
+  const shared = list.map((t) => t.term);
+  return (rid, body) => maskText(body, [...shared, ...(own.get(String(rid)) || [])]);
+}
+function term(value) {
+  if (typeof value !== 'string') invalid('字詞格式不正確');
+  const s = value.trim();
+  if (!s || chars(s) > TERM_CHARS) invalid(`字詞須為 1 到 ${TERM_CHARS} 個字`);
+  if (/[\n\r]/.test(s) || CONTROL.test(s)) invalid('字詞含有無法顯示的字元');
+  return s;
+}
+async function addTerm(pool, body = {}) {
+  const value = term(body.term);
+  try {
+    const [[n]] = await pool.query('SELECT COUNT(*) AS n FROM review_masked_terms');
+    if (Number(n.n) >= MAX_TERMS) invalid(`敏感字詞最多 ${MAX_TERMS} 個`);
+    await pool.query('INSERT INTO review_masked_terms(term, created_at) VALUES(?, UTC_TIMESTAMP(3))', [value]);
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') fail(409, 'REVIEW_TERM_EXISTS', '這個字詞已在清單中');
+    if (maskMissing(e)) fail(503, 'REVIEW_MASKING_UNAVAILABLE', '資料庫尚未套用 081（評論敏感字遮蔽）');
+    throw e;
+  }
+  return { items: await listTerms(pool) };
+}
+async function removeTerm(pool, termId) {
+  const tid = id(termId, '字詞');
+  try { await pool.query('DELETE FROM review_masked_terms WHERE id=?', [tid]); }
+  catch (e) { if (maskMissing(e)) fail(503, 'REVIEW_MASKING_UNAVAILABLE', '資料庫尚未套用 081（評論敏感字遮蔽）'); throw e; }
+  return { items: await listTerms(pool) };
+}
+/** 後台 picks the words of one written review to mask (replacing the earlier pick); each must appear in the text. */
+async function setMask(pool, reviewId, body = {}) {
+  const rid = id(reviewId), ver = version(body.version);
+  if (!Array.isArray(body.terms) || body.terms.length > MAX_REVIEW_TERMS) invalid(`每則評論最多遮蔽 ${MAX_REVIEW_TERMS} 個字詞`);
+  const [[old]] = await pool.query('SELECT id, body, version FROM product_reviews WHERE id=?', [rid]);
+  if (!old || !old.body) fail(404, 'REVIEW_NOT_FOUND', '找不到這則評論');
+  const low = old.body.toLowerCase();
+  const terms = [...new Set(body.terms.map(term))];
+  if (terms.some((t) => !low.includes(t.toLowerCase()))) invalid('要遮蔽的字詞不在這則評論中');
+  let r;
+  try {
+    [r] = await pool.query('UPDATE product_reviews SET mask_terms=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=?',
+      [terms.length ? JSON.stringify(terms) : null, rid, ver]);
+  } catch (e) { if (maskMissing(e)) fail(503, 'REVIEW_MASKING_UNAVAILABLE', '資料庫尚未套用 081（評論敏感字遮蔽）'); throw e; }
+  if (!r.affectedRows) fail(409, 'REVIEW_VERSION', '評論已有變更，請重新整理後再試');
+  const shown = maskText(old.body, [...(await listTerms(pool)).map((t) => t.term), ...terms]);
+  return { id: rid, maskTerms: terms, shownBody: shown, version: String(Number(ver) + 1) };
+}
 const reasonText = (r) => (r.reason_code ? REASONS[r.reason_code] + (r.reason_note ? `：${r.reason_note}` : '') : null);
 
 // The general products of one of the member's own orders that may be reviewed.
@@ -86,9 +177,9 @@ async function photosOf(pool, ids) {
   } catch (e) { if (!photosMissing(e)) throw e; }
   return out;
 }
-function memberView(r, photos = []) {
+function memberView(r, photos = [], shown = r.body) {
   return {
-    photos,
+    photos, ...(shown !== r.body ? { shownBody: shown } : {}),
     id: String(r.id), rating: Number(r.rating), body: r.body, displayName: r.display_name, status: r.status,
     reason: reasonText(r), reply: r.reply, createdAt: iso(r.created_at), version: String(r.version),
   };
@@ -104,7 +195,8 @@ async function mine(pool, userId, orderId) {
   const [rows] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE order_id=? AND user_id=?`, [o, userId]);
   const by = new Map(rows.map((r) => [String(r.family_id), r]));
   const photos = await photosOf(pool, rows.map((r) => String(r.id)));
-  const view = (r) => memberView(r, photos.get(String(r.id)) || []);
+  const mask = await masker(pool, rows.map((r) => String(r.id)));
+  const view = (r) => memberView(r, photos.get(String(r.id)) || [], mask(r.id, r.body));
   return { items: items.map((x) => ({ familyId: x.family_id, name: x.name, review: by.has(x.family_id) ? view(by.get(x.family_id)) : null })) };
 }
 
@@ -146,8 +238,10 @@ async function edit(pool, userId, reviewId, body = {}) {
      version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND user_id=? AND version=?`,
     [v.rating, v.body, v.displayName, set.status, set.reasonCode, set.reasonNote, rid, userId, ver]);
   if (!r.affectedRows) fail(409, 'REVIEW_VERSION', '評論已有變更，請重新整理後再試');
+  // New text: the words 後台 picked from the old text no longer apply.
+  if (!sameText) await pool.query('UPDATE product_reviews SET mask_terms=NULL WHERE id=?', [rid]).catch((e) => { if (!maskMissing(e)) throw e; });
   const [[row]] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE id=? AND user_id=?`, [rid, userId]);
-  return { review: memberView(row, photos) };
+  return { review: memberView(row, photos, (await masker(pool, [rid]))(rid, row.body)) };
 }
 
 /**
@@ -239,10 +333,11 @@ async function publicList(pool, familyId, { sort = 'new', page = 1 } = {}) {
     `SELECT id,rating,body,display_name,reply,${utc('replied_at')},${utc('created_at')} FROM product_reviews
      WHERE family_id=? AND status='approved' AND body IS NOT NULL ORDER BY ${order} LIMIT ? OFFSET ?`, [fid, PAGE, (p - 1) * PAGE]) : [[]];
   const photos = await photosOf(pool, rows.map((r) => String(r.id)));
+  const mask = await masker(pool, rows.map((r) => String(r.id)));
   return {
     summary: { count, average, stars, texts },
     page: p, pages: Math.max(1, Math.ceil(texts / PAGE)),
-    items: rows.map((r) => ({ id: String(r.id), rating: Number(r.rating), body: r.body, name: r.display_name || '匿名', verified: true,
+    items: rows.map((r) => ({ id: String(r.id), rating: Number(r.rating), body: mask(r.id, r.body), name: r.display_name || '匿名', verified: true,
       createdAt: iso(r.created_at), reply: r.reply, repliedAt: iso(r.replied_at), photos: photos.get(String(r.id)) || [] })),
   };
 }
@@ -272,13 +367,14 @@ async function adminList(pool, { status = 'pending', page = 1 } = {}) {
   const total = Object.fromEntries(STATUSES.map((s) => [s, 0]));
   for (const c of counts) total[c.status] = Number(c.n);
   const photos = await photosOf(pool, rows.map((r) => String(r.id)));
+  const own = await reviewTerms(pool, rows.map((r) => String(r.id))), mask = await masker(pool, rows.map((r) => String(r.id)));
   return {
     counts: total, page: p, pages: Math.max(1, Math.ceil(total[status] / size)),
     items: rows.map((r) => ({
       id: String(r.id), familyId: String(r.family_id), productName: r.product_name, slug: r.slug, orderId: String(r.order_id),
       rating: Number(r.rating), body: r.body, displayName: r.display_name, status: r.status, reasonCode: r.reason_code,
       reasonNote: r.reason_note, reply: r.reply, createdAt: iso(r.created_at), reviewedAt: iso(r.reviewed_at), version: String(r.version),
-      photos: photos.get(String(r.id)) || [],
+      photos: photos.get(String(r.id)) || [], maskTerms: own.get(String(r.id)) || [], shownBody: mask(r.id, r.body),
     })),
   };
 }
@@ -326,4 +422,4 @@ async function reply(pool, reviewId, body = {}) {
   return { id: rid, reply: row.reply, version: String(row.version) };
 }
 
-module.exports = { REASONS, MAX_PHOTOS, input, addPhoto, removePhoto, photoFile, mine, submit, edit, publicList, summaries, adminList, decide, reply };
+module.exports = { REASONS, MAX_PHOTOS, maskText, listTerms, addTerm, removeTerm, setMask, input, addPhoto, removePhoto, photoFile, mine, submit, edit, publicList, summaries, adminList, decide, reply };

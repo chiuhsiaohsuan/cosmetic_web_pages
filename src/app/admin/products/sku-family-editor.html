@@ -116,6 +116,25 @@
               <label><span>會員價（元）</span><input type="number" inputmode="numeric" name="service-member-price" [ngModel]="serviceMemberPrice()" (ngModelChange)="serviceMemberPrice.set(text($event))" min="1" step="1" placeholder="同售價" /></label>
             </div>
             <p class="hint">按「儲存變更」後生效；已成立的訂單維持原價格。上下架請用右側的按鈕。</p>
+            @if (isService()) {
+              <h3 class="plan-title">包堂方案</h3>
+              <p class="hint">顧客可選單堂或包堂；包堂一次付清，之後每次預約一堂，不限使用期限。</p>
+              @if (plans().length) {
+                <div class="plan-table">
+                  <div class="plan-row plan-head"><span>堂數</span><span>售價（元）</span><span>會員價（元）</span><span>每堂均價</span><span></span></div>
+                  @for (p of plans(); track $index; let i = $index) {
+                    <div class="plan-row">
+                      <input type="number" inputmode="numeric" [name]="'plan-sessions-' + i" [ngModel]="p.sessions" (ngModelChange)="setPlan(i, 'sessions', $event)" min="2" max="50" step="1" aria-label="堂數" />
+                      <input type="number" inputmode="numeric" [name]="'plan-price-' + i" [ngModel]="p.price" (ngModelChange)="setPlan(i, 'price', $event)" min="1" step="1" aria-label="售價" />
+                      <input type="number" inputmode="numeric" [name]="'plan-member-' + i" [ngModel]="p.memberPrice" (ngModelChange)="setPlan(i, 'memberPrice', $event)" min="1" step="1" placeholder="同售價" aria-label="會員價" />
+                      <span class="plan-avg">{{ planAverage(p) ? 'NT$ ' + planAverage(p) : '—' }}</span>
+                      <button type="button" class="link danger" (click)="removePlan(i)">移除</button>
+                    </div>
+                  }
+                </div>
+              }
+              @if (plans().length < maxPlans) { <button type="button" class="secondary" (click)="addPlan()">＋ 新增包堂方案</button> }
+            }
           }
         </section>
         } @else {

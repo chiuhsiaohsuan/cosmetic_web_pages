@@ -2,12 +2,13 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { catchError, map, of, shareReplay } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
+import { Tier, mayGet } from './member-tier';
 
 /** 滿額贈 running now (075): a gift packed with orders whose goods reach minAmount. Display only: checkout decides. */
-export interface GiftOffer { id: string; name: string; membersOnly: boolean; minAmount: string; giftName: string; quantity: number; }
+export interface GiftOffer { id: string; name: string; membersOnly: boolean; tier?: 'blue' | 'red' | null; minAmount: string; giftName: string; quantity: number; }
 /** 加價購 running now (075): one option at addonPrice (up to limit pieces) when the other goods reach minAmount. */
 export interface AddonOffer {
-  id: string; name: string; membersOnly: boolean; minAmount: string; addonPrice: string; limit: number;
+  id: string; name: string; membersOnly: boolean; tier?: 'blue' | 'red' | null; minAmount: string; addonPrice: string; limit: number;
   sku: { skuId: string; familyId: string; familyName: string; label: string; regularPrice: string; imageUrl: string | null };
 }
 export interface CartOffers { gifts: GiftOffer[]; addons: AddonOffer[]; }
@@ -32,8 +33,8 @@ export class CartOffersApi {
 }
 
 /** 滿額贈 hint: the gift reached (highest threshold) and the next one still to reach. */
-export function giftProgress(gifts: GiftOffer[], goods: number, isMember: boolean) {
-  const mine = gifts.filter((g) => isMember || !g.membersOnly).sort((a, b) => Number(a.minAmount) - Number(b.minAmount));
+export function giftProgress(gifts: GiftOffer[], goods: number, isMember: boolean, tier: Tier = 'white') {
+  const mine = gifts.filter((g) => mayGet(g, isMember, tier)).sort((a, b) => Number(a.minAmount) - Number(b.minAmount));
   if (!mine.length) return null;
   const reached = [...mine].reverse().find((g) => goods >= Number(g.minAmount)) ?? null;
   const nextGift = mine.find((g) => goods < Number(g.minAmount)) ?? null;
@@ -41,9 +42,9 @@ export function giftProgress(gifts: GiftOffer[], goods: number, isMember: boolea
 }
 
 /** 加價購 rows for the cart: how far each is, and how many pieces are already in the cart. */
-export function addonRows(addons: AddonOffer[], lines: { skuId: string; quantity: number; subtotal: number }[], isMember: boolean) {
+export function addonRows(addons: AddonOffer[], lines: { skuId: string; quantity: number; subtotal: number }[], isMember: boolean, tier: Tier = 'white') {
   const goods = lines.reduce((n, l) => n + l.subtotal, 0);
-  return addons.filter((a) => isMember || !a.membersOnly).map((a) => {
+  return addons.filter((a) => mayGet(a, isMember, tier)).map((a) => {
     const own = lines.filter((l) => l.skuId === a.sku.skuId);
     const others = goods - own.reduce((n, l) => n + l.subtotal, 0);
     const inCart = own.reduce((n, l) => n + l.quantity, 0);

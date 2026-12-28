@@ -92,7 +92,7 @@ export class FamilyDetail {
   private location = inject(Location);
   private pricing = inject(CartService);
   /** Items in the cart (same count as the navbar badge). */
-  readonly cartCount = this.skuCart.count;
+  readonly cartCount = this.skuCart.badgeCount;
   /**
    * Division names as set in 後台 › 商品分類 (null until loaded: the crumb waits rather than flashing an old name).
    * A division that is switched off has no page, so it gets no crumb; if the list cannot load, the built-in name is used.

@@ -77,6 +77,24 @@ describe('優惠券', () => {
       expect(past[1].textContent).toContain('已過期');
     });
 
+    it('新增優惠碼: a typed code is checked, sent upper-cased, and the list reloads; the server message is shown when refused', () => {
+      const f = TestBed.createComponent(MemberCoupons), c = f.componentInstance;
+      f.detectChanges();
+      http.expectOne(`${api}/member/coupons`).flush({ available: [], others: [] });
+      c.code = 'x!'; c.claim();
+      expect(c.claimError()).toContain('4～20');
+      http.expectNone(`${api}/member/coupons/claim`);
+      c.code = ' xmas2026 '; c.claim();
+      const req = http.expectOne(`${api}/member/coupons/claim`);
+      expect(req.request.body).toEqual({ code: 'XMAS2026' });
+      req.flush({ name: '聖誕折 100', discountType: 'amount', amountOff: 100, percentOff: null, maxDiscount: null, minAmount: null, validUntil: '2027-01-01T00:00:00.000Z' });
+      expect(c.claimed()).toContain('聖誕折 100');
+      expect(c.code).toBe('');
+      http.expectOne(`${api}/member/coupons`).flush({ available: [], others: [] });
+      c.code = 'XMAS2026'; c.claim();
+      http.expectOne(`${api}/member/coupons/claim`).flush({ message: '這個優惠代碼已在您的優惠券中' }, { status: 409, statusText: 'Conflict' });
+      expect(c.claimError()).toBe('這個優惠代碼已在您的優惠券中');
+    });
     it('says so when there is no coupon, and offers a retry when loading fails', () => {
       const f = TestBed.createComponent(MemberCoupons);
       f.detectChanges();

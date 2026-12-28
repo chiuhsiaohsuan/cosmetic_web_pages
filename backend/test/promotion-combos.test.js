@@ -398,8 +398,8 @@ test('活動專區: running 滿額優惠 and 點數贈點 for the storefront; �
   assert.match(sql, /kind IN \('threshold','bonus_points'\)/);
   assert.match(sql, /is_enabled=1/);
   assert.deepEqual(items, [
-    { id: '3', name: '滿千免運', kind: 'threshold', membersOnly: false, sideTitle: '', sideText: '滿千免運費', endsAt: '2026-12-20T00:00:00.000Z', threshold: { minAmount: 1000, discountAmount: 0, freeShipping: true } },
-    { id: '4', name: '雙倍點數', kind: 'bonus_points', membersOnly: true, sideTitle: '', sideText: '', endsAt: '2026-12-31T00:00:00.000Z', bonus: { minAmount: 0, bonusPoints: null, pointsMultiplier: 2 } },
+    { id: '3', name: '滿千免運', kind: 'threshold', membersOnly: false, tier: null, sideTitle: '', sideText: '滿千免運費', endsAt: '2026-12-20T00:00:00.000Z', threshold: { minAmount: 1000, discountAmount: 0, freeShipping: true } },
+    { id: '4', name: '雙倍點數', kind: 'bonus_points', membersOnly: true, tier: null, sideTitle: '', sideText: '', endsAt: '2026-12-31T00:00:00.000Z', bonus: { minAmount: 0, bonusPoints: null, pointsMultiplier: 2 } },
   ]);
   const old = { query: async () => { throw Object.assign(Error('old'), { code: 'ER_NO_SUCH_TABLE' }); } };
   assert.deepEqual(await E.publicEvents(old), []);

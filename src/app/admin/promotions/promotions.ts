@@ -23,7 +23,7 @@ type MixReward = 'percent' | 'amount' | 'set';
 interface ZoneDraft { quantity: number | null; targets: PromotionTarget[]; }
 const MAX_ZONES = 3;
 interface Draft {
-  id: string | null; version: string | null; name: string; campaignTag: string; kind: PromotionKind; enabled: boolean; audience: 'all' | 'members';
+  id: string | null; version: string | null; name: string; campaignTag: string; kind: PromotionKind; enabled: boolean; audience: 'all' | 'members' | 'blue' | 'red';
   starts: string; ends: string;
   zhe: number | null; scope: 'all' | 'targets'; targets: PromotionTarget[];
   prices: PriceLine[];

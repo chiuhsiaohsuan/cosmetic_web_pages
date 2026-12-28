@@ -73,6 +73,7 @@ test('滿額優惠: the best threshold promotion takes money off and waives ship
  assert.deepEqual([quote.subtotal,quote.shippingFee,quote.total],['1950.00','0.00','1950.00']);
  assert.deepEqual([quote.threshold.promotionId,quote.threshold.discount,quote.threshold.freeShipping,quote.threshold.waivedShippingFee],['2','50.00',true,'80.00']);
  assert.equal(quote.pricing.promotionDiscount,'50.00');
+ assert.deepEqual(quote.points,{estimated:1950}); // goods paid after the discount, shipping not counted
  const body={items:[{skuId:String(product.id),quantity:1}],quoteToken:quote.quoteToken,recipient,paymentMethod:'bank_transfer',receiverEmail:'synthetic@example.invalid'};
  const c=await f.pool.getConnection();const original=c.query.bind(c);c.query=async(sql,args)=>{const m=metadata(sql);if(m)return m;if(sql.startsWith('INSERT INTO commerce_order_terms')){f.state.commerceTerms.push(args);return [{affectedRows:1}];}return original(sql,args);};
  try{await c.beginTransaction();const result=await Orders.create(c,'1000',body,{key:'release-order-0000002',codec,policy:p,isolationLevel:'READ COMMITTED'});await c.commit();
@@ -99,6 +100,7 @@ test('點數贈點 is pinned on a member order when it is placed',async()=>relea
  const cart=await Cart.get(f,'1000',policy);await Cart.mutate(f,'1000',[{skuId:String(product.id),quantity:1}],cart.revision,'release-cart-00000003',policy);
  const codec=Q.codec(Buffer.alloc(32,9)),quote=(await Q.quote(wrapped,'1000',{recipient},{codec,policy:p})).result;
  assert.deepEqual(quote.bonus,{promotionId:'9',name:'點數加倍',estimatedPoints:4000});
+ assert.deepEqual(quote.points,{estimated:4000}); // the order's whole estimate, bonus included
  const body={items:[{skuId:String(product.id),quantity:1}],quoteToken:quote.quoteToken,recipient,paymentMethod:'bank_transfer',receiverEmail:'synthetic@example.invalid'};
  const c=await f.pool.getConnection();const original=c.query.bind(c);c.query=async(sql,args)=>{const m=metadata(sql);if(m)return m;if(sql.startsWith('INSERT INTO commerce_order_terms')){f.state.commerceTerms.push(args);return [{affectedRows:1}];}return original(sql,args);};
  try{await c.beginTransaction();await Orders.create(c,'1000',body,{key:'release-order-0000003',codec,policy:p,isolationLevel:'READ COMMITTED'});await c.commit();

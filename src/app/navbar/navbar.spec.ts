@@ -6,6 +6,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Navbar } from './navbar';
 import { AuthService } from '../services/auth';
 import { SkuCartStore } from '../catalog/sku-cart';
+import { ServiceCartStore } from '../commerce/service-cart';
+import { MallCartStore } from '../points-mall/mall-cart';
 
 describe('Navbar', () => {
   let component: Navbar;
@@ -69,6 +71,15 @@ describe('Navbar', () => {
     expect(fixture.nativeElement.querySelector('.cart-link .badge').textContent.trim()).toBe('3');
     store.lines.set([]); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.cart-link .badge')).toBeNull();
+  });
+  it('adds treatments and points items to the cart icon number', () => {
+    const http = TestBed.inject(HttpTestingController);
+    http.match((r) => r.url.endsWith('/cart/capabilities')).forEach((r) => r.flush({ cartEnabled: true, checkoutAllowed: false }));
+    TestBed.inject(SkuCartStore).lines.set([{ quantity: 2 }] as never);
+    TestBed.inject(ServiceCartStore).items.set([{ serviceId: '5' }] as never);
+    TestBed.inject(MallCartStore).items.set([{ skuId: '9', quantity: 1 }] as never);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.cart-link .badge').textContent.trim()).toBe('4');
   });
   it('product disclosure opens by button, closes on Escape and outside click, and retains all-products link', () => {
     fixture.detectChanges();

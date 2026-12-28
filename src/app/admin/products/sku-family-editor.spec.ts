@@ -145,13 +145,25 @@ describe('product editor', () => {
     await flushAll();
     const svc = family({ productKind: 'service', status: 'active', skus: [sku({ status: 'active', regularPrice: '1800.00', memberPrice: '1500.00', skuVersion: '4' })] });
     h.expectOne((r) => r.url.endsWith('/families/9')).flush(svc);
+    await flushAll();
+    h.expectOne((r) => r.method === 'GET' && r.url.endsWith('/admin/services')).flush({ items: [
+      { id: '501', packages: [{ id: '7', sessions: 5, price: '8000.00', member_price: null, status: 'active' }, { id: '8', sessions: 10, price: '15000.00', member_price: null, status: 'inactive' }] }] });
     await f.whenStable(); f.detectChanges();
+    expect(c.plans()).toEqual([{ sessions: '5', price: '8000', memberPrice: '' }]);
+    expect(c.planAverage(c.plans()[0])).toBe('1,600');
     expect(c.servicePrice()).toBe('1800');
     expect(c.serviceMemberPrice()).toBe('1500');
     c.serviceMemberPrice.set('1900');
     expect(await c.save()).toBe(false);
     expect(c.error()).toContain('會員價');
     c.servicePrice.set('2000'); c.serviceMemberPrice.set('');
+    c.addPlan(); c.setPlan(1, 'sessions', 5); c.setPlan(1, 'price', 4000);
+    expect(await c.save()).toBe(false);
+    expect(c.error()).toContain('不可重複');
+    c.setPlan(1, 'sessions', 3); c.setPlan(1, 'memberPrice', 4500);
+    expect(await c.save()).toBe(false);
+    expect(c.error()).toContain('包堂會員價');
+    c.setPlan(1, 'memberPrice', '');
     const saving = c.save();
     await flushAll();
     h.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/families/9')).flush({ ...svc, version: '2' });
@@ -161,7 +173,15 @@ describe('product editor', () => {
     price.flush({ productId: '501', version: '5' });
     await flushAll();
     h.expectOne((r) => r.method === 'GET' && r.url.endsWith('/families/9')).flush(family({ productKind: 'service', status: 'active', version: '2', skus: [sku({ status: 'active', regularPrice: '2000.00', skuVersion: '5' })] }));
+    await flushAll();
+    const plans = h.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/admin/services/501/packages'));
+    expect(plans.request.body).toEqual({ expectedVersion: '5', packages: [{ sessions: 5, price: '8000', memberPrice: null }, { sessions: 3, price: '4000', memberPrice: null }] });
+    plans.flush({ version: '6', changed: true, packages: [] });
+    await flushAll();
+    h.expectOne((r) => r.method === 'GET' && r.url.endsWith('/families/9')).flush(family({ productKind: 'service', status: 'active', version: '2', skus: [sku({ status: 'active', regularPrice: '2000.00', skuVersion: '6' })] }));
     expect(await saving).toBe(true);
+    await flushAll();
+    h.expectOne((r) => r.method === 'GET' && r.url.endsWith('/admin/services')).flush({ items: [] });
     expect(c.servicePrice()).toBe('2000');
   });
   describe('moving a product to another category', () => {
@@ -183,6 +203,8 @@ describe('product editor', () => {
       h.expectOne((r) => r.url.endsWith('/taxonomy')).flush(moveTaxonomy);
       await flushAll();
       h.expectOne((r) => r.url.endsWith('/families/9')).flush(saved);
+      await flushAll();
+      h.match((r) => r.url.endsWith('/admin/services')).forEach((r) => r.flush({ items: [] }));
       await f.whenStable(); f.detectChanges();
       return { f, c };
     }
@@ -242,6 +264,8 @@ describe('product editor', () => {
       await flushAll();
       h.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/families/9')).flush({ ...svc, version: '2' });
       expect(await saving).toBe(true);
+      await flushAll();
+      h.match((r) => r.url.endsWith('/admin/services')).forEach((r) => r.flush({ items: [] }));
       expect(confirm).not.toHaveBeenCalled();
     });
   });

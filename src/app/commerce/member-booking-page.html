@@ -130,8 +130,9 @@
           <article class="request-card treatment-card">
             <div class="tc-main">
               <h3>{{treatmentName(o)}}</h3>
+              @if(sessionText(o)){<p class="tc-sessions">包堂 {{sessionText(o)}}</p>}
               <p>購買訂單 {{ o | orderNo }} · 已核對收款</p>
-              @if(o.starts_at){<p>預約時間：{{o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800'}}（台灣時間）</p>}
+              @if(o.starts_at && o.appointment_status!=='completed'){<p>預約時間：{{o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800'}}（台灣時間）</p>}
               @if(treatmentState(o)==='unavailable'){<p>目前無可用預約權益，請聯繫客服確認；請勿重新付款。</p>}
             </div>
             <div class="tc-side">
@@ -201,7 +202,7 @@
                       [(ngModel)]="orderId"
                       (ngModelChange)="chooseOrder()" /><span class="option-copy"
                       ><strong>{{ o.name }}</strong
-                      ><small>訂單 {{ o | orderNo }}<span class="paid-label">已付款</span></small></span
+                      ><small>訂單 {{ o | orderNo }}@if(sessionText(o)){・{{ sessionText(o) }}}<span class="paid-label">已付款</span></small></span
                     ><span class="radio-mark" aria-hidden="true"></span
                   ></label>
                 }
@@ -264,7 +265,7 @@
               @if (selectedSlot(); as selected) {
                 <div class="booking-summary" aria-live="polite">
                   <span class="summary-label">確認這次的安排</span
-                  ><strong>{{ selectedOrder()?.name }}</strong>
+                  ><strong>{{ selectedOrder()?.name }}@if(sessionText(selectedOrder())){（{{ sessionText(selectedOrder()) }}）}</strong>
                   <p>
                     {{ selected.startsAt | date: 'M 月 d 日' : '+0800' }}
                     {{ weekday(selected.startsAt) }} ·

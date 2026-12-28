@@ -26,9 +26,11 @@ export interface CheckoutOrder {
   onlinePayment?: 'open' | 'paid' | null;
 }
 export interface CheckoutQuote { request: Record<string, unknown>; totalPoints: number; shippingFee: string; paymentRequired: boolean; reservation: false; serverNow: string; }
-export interface CheckoutProduct { skuId: string; name: string; label: string; pointsEach: number; stock: number; perOrderLimit: number; }
+export interface CheckoutProduct { skuId: string; name: string; label: string; pointsEach: number; stock: number; perOrderLimit: number; minTier?: 'white' | 'blue' | 'red'; }
 /** Guest-visible mall item (public catalog). */
-export interface PublicMallItem { skuId: string; familyId: string; name: string; label: string; description: string; contentLayout?: ContentLayout | null; imageId: string | null; pointsEach: number; stock: number; perOrderLimit: number; startsAt: string | null; endsAt: string | null; }
+export interface PublicMallItem { skuId: string; familyId: string; name: string; label: string; description: string; contentLayout?: ContentLayout | null; imageId: string | null; pointsEach: number; stock: number; perOrderLimit: number; startsAt: string | null; endsAt: string | null;
+  /** 限定兌換 (084): lowest member tier allowed to redeem. */
+  minTier?: 'white' | 'blue' | 'red'; }
 export interface CheckoutCapabilities { protocol: string; enabled: boolean; delivery: { code: string; label: string; fee: string; destination: string; ecpay?: string }[]; bankTransferInstructions?: string | null; fulfillment?: boolean; }
 export interface ExpirableList { serverNow: string; nextBefore: string | null; due: { orderId: string; ownerId: string; totalPoints: number; shippingFee: string; paymentDueAt: string }[]; reviewOverdue: { orderId: string; paymentId: string; reviewDueAt: string }[]; }
 export interface BatchResult { results: { orderId: string; status: 'expired' | 'skipped' | 'failed' | 'not_attempted'; code?: string; replayed?: boolean; outcome?: string; requestKey: string }[]; counts: { requested: number; expired: number; skipped: number; failed: number; notAttempted: number }; complete: boolean; }
@@ -37,7 +39,7 @@ export const CHECKOUT_ACTIONS: readonly string[] = ['redeem', 'submit', 'cancel'
 
 const MESSAGES: Record<string, string> = {
   OUT_OF_STOCK: '庫存不足，請調整數量後重新核對。', POINTS_INSUFFICIENT: '可使用點數不足。',
-  REDEMPTION_LIMIT: '超過單筆兌換上限。', MEMBER_LIMIT: '已達此商品的會員兌換上限。', REDEMPTION_PERIOD_CLOSED: '商品不在兌換期間內。',
+  REDEMPTION_LIMIT: '超過單筆兌換上限。', MEMBER_LIMIT: '已達此商品的會員兌換上限。', REDEMPTION_PERIOD_CLOSED: '商品不在兌換期間內。', POINTS_TIER_REQUIRED: '此商品限定會員等級兌換，您目前的等級尚無法兌換。',
   POINTS_OFFER_UNAVAILABLE: '商品目前無法兌換，請重新整理商品列表。',
   POINTS_OFFER_CHANGED: '商品點數或版本已變更，請重新核對。', POINTS_SHIPPING_FEE_CHANGED: '運費已變更，請重新核對。',
   POINTS_CART_INVALID: '請至少選擇一項商品（最多 50 項）。', POINTS_CART_DUPLICATE_SKU: '商品重複，請重新選擇。',

@@ -279,6 +279,41 @@
       - **指令（root，socket）：** `echo "1a57b6f8a783a00784977671757e46328efd93282b201ec8acca78248960e05f  backend/schema/cosmetic_v2/079-staff-removal-faq-defaults.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/079-staff-removal-faq-defaults.sql`。
       - **驗證：** 900 為 tables 131、fk 239、checks 155、triggers 56、wrongDefiner 0；`SHOW COLUMNS FROM cosmetic_v2.service_schedule_resources LIKE 'removed_at'` 有一列；`SELECT COUNT(*) FROM cosmetic_v2.chat_faqs` 原本為 0 時變為 6。
       - **回退：** `ALTER TABLE cosmetic_v2.service_schedule_resources DROP COLUMN removed_at`（已移除的人員會重新出現，其時段維持關閉）。預設常見問題可在後台刪除。後端照舊運作。
+- [ ] **080 療程包堂（2026-12-25 新增，baseline-36，增量升級）：**
+  - **內容：** 新增 `service_packages`（每個療程的包堂方案：堂數 2–50、售價、會員價；同一療程同堂數只有一筆，停用的方案保留給舊訂單）；`service_entitlements` 新增 `sessions_total`（預設 1）、`sessions_used`（預設 0）、`package_id`，並以 CHECK 確保已用堂數不超過總堂數；新增 `service_session_logs`（每完成一堂一筆，同一訂單同堂次只有一筆）。既有療程訂單一律視為 1 堂，行為不變。
+  - **權限：** 站台帳號新增 `service_packages` 的 SELECT／INSERT／UPDATE、`service_session_logs` 的 SELECT／INSERT；點數商城帳號不變。站台權限變為 134 物件、102 可寫入。
+      - **時機：** 079 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：前台只顯示單堂，後台儲存包堂方案會顯示資料庫尚未套用 080，其餘照常。
+      - **指令（root，socket）：** `echo "7902e6f8061678d1434884aa9c6cfca31a599aeb63dd224a93df8844ca60baf2  backend/schema/cosmetic_v2/080-service-packages.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/080-service-packages.sql`。
+      - **驗證：** 900 為 tables 133、fk 243、checks 158、triggers 56、wrongDefiner 0；`SHOW TABLES FROM cosmetic_v2 LIKE 'service_%'` 含 `service_packages` 與 `service_session_logs`；`SHOW COLUMNS FROM cosmetic_v2.service_entitlements LIKE 'sessions_%'` 有兩列。
+      - **回退：** 尚未有人購買包堂時，可依序 `DROP TABLE cosmetic_v2.service_session_logs`、`ALTER TABLE cosmetic_v2.service_entitlements DROP CHECK chk_service_entitlement_sessions, DROP FOREIGN KEY fk_service_entitlement_package, DROP COLUMN package_id, DROP COLUMN sessions_used, DROP COLUMN sessions_total`、`DROP TABLE cosmetic_v2.service_packages`。已有包堂訂單時不要回退資料庫，只回退後端（舊後端會把包堂訂單當成單堂處理，需人工對照）。
+- [ ] **081 評論敏感字遮蔽（2026-12-25 新增，baseline-37，增量升級）：**
+  - **內容：** 新增 `review_masked_terms`（敏感字詞清單，每個 1–30 字、不重複；表為空時寫入 10 個療效用語）；`product_reviews` 新增 `mask_terms`（審核時從該則評論另外選出要遮蔽的字詞，JSON 陣列）。商品頁以一字一個 * 顯示這些字詞，會員自己的原文不變、後台可看原文。既有評論不變（NULL）。
+  - **權限：** 站台帳號新增 `review_masked_terms` 的 SELECT／INSERT／DELETE；`product_reviews` 已有 UPDATE。點數商城帳號不變。站台權限變為 135 物件、103 可寫入。
+      - **時機：** 080 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：評論照常顯示、不遮蔽，後台加字詞會顯示資料庫尚未套用 081。
+      - **指令（root，socket）：** `echo "cbbc26738a810abe07979e1efe3eca59125b3f403b9677d5ba7709b0b2054bcd  backend/schema/cosmetic_v2/081-review-masking.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/081-review-masking.sql`。
+      - **驗證：** 900 為 tables 134、fk 243、checks 159、triggers 56、wrongDefiner 0；`SELECT COUNT(*) FROM cosmetic_v2.review_masked_terms` 原本不存在時為 10；`SHOW COLUMNS FROM cosmetic_v2.product_reviews LIKE 'mask_terms'` 有一列。
+      - **回退：** `ALTER TABLE cosmetic_v2.product_reviews DROP COLUMN mask_terms`、`DROP TABLE cosmetic_v2.review_masked_terms`（商品頁評論恢復顯示原文；已用遮蔽通過的評論需再檢查）。後端照舊運作。
+- [ ] **082 會員自行新增優惠碼（2026-12-25 新增，baseline-38，增量升級）：**
+  - **內容：** `member_coupons.source` 增加 `code`（會員在「我的優惠券」輸入優惠代碼後存成自己的優惠券，每個代碼每人一次，期限到代碼結束；使用時仍計入代碼的總次數與每人次數）。既有值與資料不變。
+  - **權限：** 不變（站台帳號已有 `member_coupons` 的 SELECT／INSERT／UPDATE）。站台權限仍為 135 物件、103 可寫入。
+      - **時機：** 081 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：會員按「新增」會顯示資料庫尚未套用 082，其餘照常。
+      - **指令（root，socket）：** `echo "ba1a70467e5781fc8c2cb1287274551948019bc59006f81fe405fb543566f019  backend/schema/cosmetic_v2/082-coupon-code-wallet.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/082-coupon-code-wallet.sql`。
+      - **驗證：** 900 為 tables 134、fk 243、checks 159、triggers 56、wrongDefiner 0；`SHOW COLUMNS FROM cosmetic_v2.member_coupons LIKE 'source'` 的型別含 `'code'`。
+      - **回退：** 尚無會員新增優惠碼時，可改回原本的 enum（`ALTER TABLE cosmetic_v2.member_coupons MODIFY COLUMN source enum('birthday','first_order','manual','referral_welcome','referral_reward') NOT NULL`）；已有 `code` 資料時不要回退資料庫，只回退後端。
+- [ ] **083 註冊同意會員權益與條款（2026-12-25 新增，baseline-39，增量升級）：**
+  - **內容：** `users` 新增 `terms_accepted_at`（同意時間，UTC）與 `terms_version`（同意的條款版本，例如 `2026-12-25`）。註冊須勾選「會員權益與條款」及「隱私權政策」，後端拒絕未勾選的註冊並記下時間與版本。既有會員為 NULL，不需補勾。
+  - **權限：** 不變（站台帳號已有 `users` 的 SELECT／INSERT／UPDATE）。站台權限仍為 135 物件、103 可寫入。
+      - **時機：** 082 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：照常註冊（仍須勾選），只是不會記下同意時間與版本，PM2 日誌會出現 `apply schema 083` 提醒。
+      - **指令（root，socket）：** `echo "41d3360d46a89431eada7c422474c5e13ffbd88f5c1f1665b90893d455e5b7a1  backend/schema/cosmetic_v2/083-member-terms-consent.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/083-member-terms-consent.sql`。
+      - **驗證：** 900 為 tables 134、fk 243、checks 159、triggers 56、wrongDefiner 0；`SHOW COLUMNS FROM cosmetic_v2.users LIKE 'terms_%'` 有兩列。
+      - **回退：** `ALTER TABLE cosmetic_v2.users DROP COLUMN terms_accepted_at, DROP COLUMN terms_version`（會失去已記錄的同意紀錄，建議只回退後端）。
+- [ ] **084 會員等級 白鑽 / 藍鑽 / 紅鑽（2026-12-27 新增，baseline-40，增量升級）：**
+  - **內容：** 新表 `member_tier_settings`（藍鑽 / 紅鑽的近 12 個月消費門檻與等級免運門檻，預設 10,000 / 30,000、免運未設定）與 `member_tier_events`（等級異動紀錄）；`users` 新增 `tier`（預設 white）、`tier_since`、`tier_until`；`coupons.audience` 加 blue / red、`auto_issue` 加 tier_blue / tier_red；`member_coupons.source` 加 tier_upgrade；`promotions.audience` 加 blue / red；`points_redemption_items` 新增 `min_tier`（預設 white）。既有會員全部從白鑽開始，套用時不重算；之後由背景工作每 10 分鐘補升近 12 個月已達門檻的會員。
+  - **權限：** 站台帳號 `member_tier_settings` SELECT／UPDATE、`member_tier_events` SELECT／INSERT。站台權限變為 137 物件、105 可寫入；商城帳號不變。
+      - **時機：** 083 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：所有會員視為白鑽，等級頁顯示「即將推出」，後台會員等級頁顯示「資料庫尚未套用 084」。
+      - **指令（root，socket）：** `echo "4528a5d50ea914538de60fa180d08eaba480a4f779cf4217c9b3bc9dafd4f63f  backend/schema/cosmetic_v2/084-member-tiers.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/084-member-tiers.sql`。
+      - **驗證：** 900 為 tables 136、fk 244、checks 160、triggers 56、wrongDefiner 0；`SELECT tier,min_spend FROM cosmetic_v2.member_tier_settings` 有 blue / red 兩列；`SELECT tier,COUNT(*) FROM cosmetic_v2.users GROUP BY tier` 全為 white。
+      - **回退：** 尚未有藍鑽 / 紅鑽會員、等級券或等級活動時，可只回退後端（資料表留著無害）。已有資料時不要回退資料庫。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

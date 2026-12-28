@@ -34,6 +34,7 @@ export interface SkuRow {
   stockReason: string;
 }
 interface GalleryRow { assetId: string | null; file: File | null; preview: string; }
+interface PlanRow { sessions: string; price: string; memberPrice: string; }
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_IMAGE = 40 * 1024 * 1024 /* larger photos are scaled down before upload (shared/image-upload.ts) */;
 const CREATED_NOTICE = '商品已建立。確認內容無誤後，按「儲存並上架販售」即可在前台販售。';
@@ -86,6 +87,10 @@ export class SkuFamilyEditor implements OnDestroy {
   /** Treatment price (whole NT$); saved with 儲存變更. */
   readonly servicePrice = signal('');
   readonly serviceMemberPrice = signal('');
+  /** 包堂方案 being edited (堂數, 售價, 會員價 as typed) and the ones on the server, to tell whether they changed. */
+  readonly plans = signal<PlanRow[]>([]);
+  private savedPlans: PlanRow[] = [];
+  readonly maxPlans = 10;
   /** Treatments: price is set when created; sale status is switched here. */
   readonly isService = computed(() => this.family()?.productKind === 'service');
   /** Points-mall products: points, stock and on/off live on the points mall page. */
@@ -187,6 +192,7 @@ export class SkuFamilyEditor implements OnDestroy {
     const first = family.skus[0];
     this.servicePrice.set(first ? String(Number(first.regularPrice)) : '');
     this.serviceMemberPrice.set(first?.memberPrice == null ? '' : String(Number(first.memberPrice)));
+    if (family.productKind === 'service' && first) void this.loadPlans(first.skuId);
     this.gallery.set((family.mediaAssetIds || []).map((assetId) => ({ assetId, file: null, preview: '' })));
   }
   private rowFromSku(sku: AdminSku): SkuRow {
@@ -328,6 +334,11 @@ export class SkuFamilyEditor implements OnDestroy {
           await this.commerce.setServicePrice({ id: sku.skuId, sku_version: sku.skuVersion }, this.servicePrice().trim(), this.serviceMemberPrice().trim() || null);
           current = await firstValueFrom(this.api.family(current.familyId));
         }
+        if (this.isService() && current.skus[0] && this.plansChanged()) {
+          const head = current.skus[0];
+          await this.commerce.setServicePackages({ id: head.skuId, sku_version: head.skuVersion }, this.plans().map((p) => ({ sessions: Number(p.sessions), price: p.price.trim(), memberPrice: p.memberPrice.trim() || null })));
+          current = await firstValueFrom(this.api.family(current.familyId));
+        }
         for (const row of this.managedElsewhere() ? [] : this.rows()) {
           const sku = this.skuInput(row, await this.asset(row.imageFile, row.imageAssetId));
           if (row.skuId) current = await firstValueFrom(this.api.patchSku(current.familyId, row.skuId, { ...sku, expectedSkuVersion: current.skus.find((item) => item.skuId === row.skuId)!.skuVersion, expectedFamilyVersion: current.version }));
@@ -439,7 +450,43 @@ export class SkuFamilyEditor implements OnDestroy {
     const price = this.servicePrice().trim(), member = this.serviceMemberPrice().trim();
     if (!/^[1-9]\d*$/.test(price)) return '療程售價須為正整數。';
     if (member && (!/^[1-9]\d*$/.test(member) || Number(member) > Number(price))) return '會員價須為正整數，且不可高於售價。';
+    return this.planProblem();
+  }
+  // ---------- 包堂方案 ----------
+  private async loadPlans(productId: string) {
+    try {
+      const service = (await this.commerce.services()).find((s) => s.id === productId);
+      const rows = (service?.packages ?? []).filter((p) => p.status === 'active')
+        .map((p) => ({ sessions: String(p.sessions), price: String(Number(p.price)), memberPrice: p.member_price == null ? '' : String(Number(p.member_price)) }));
+      this.savedPlans = rows.map((r) => ({ ...r }));
+      this.plans.set(rows);
+    } catch { this.savedPlans = []; this.plans.set([]); }
+  }
+  addPlan() { if (this.plans().length < this.maxPlans) this.plans.update((list) => [...list, { sessions: '', price: '', memberPrice: '' }]); }
+  removePlan(index: number) { this.plans.update((list) => list.filter((_, i) => i !== index)); }
+  setPlan(index: number, field: keyof PlanRow, value: unknown) {
+    this.plans.update((list) => list.map((p, i) => (i === index ? { ...p, [field]: this.text(value) } : p)));
+  }
+  /** 每堂均價 of a plan as typed (member price when set), or '' while it is not a valid number yet. */
+  planAverage(p: PlanRow) {
+    const sessions = Number(p.sessions), price = Number(p.memberPrice.trim() || p.price);
+    return sessions >= 2 && price > 0 ? Math.round(price / sessions).toLocaleString('zh-TW') : '';
+  }
+  private planProblem() {
+    const seen = new Set<number>();
+    for (const p of this.plans()) {
+      if (!/^[1-9]\d*$/.test(p.sessions.trim()) || Number(p.sessions) < 2 || Number(p.sessions) > 50) return '包堂堂數須為 2 到 50 的整數。';
+      if (seen.has(Number(p.sessions))) return '包堂堂數不可重複。';
+      seen.add(Number(p.sessions));
+      if (!/^[1-9]\d*$/.test(p.price.trim())) return '包堂售價須為正整數。';
+      const member = p.memberPrice.trim();
+      if (member && (!/^[1-9]\d*$/.test(member) || Number(member) > Number(p.price))) return '包堂會員價須為正整數，且不可高於包堂售價。';
+    }
     return '';
+  }
+  private plansChanged() {
+    const key = (list: PlanRow[]) => JSON.stringify(list.map((p) => [Number(p.sessions), Number(p.price), p.memberPrice.trim() ? Number(p.memberPrice) : null]).sort((a, b) => Number(a[0]) - Number(b[0])));
+    return key(this.plans()) !== key(this.savedPlans);
   }
   private servicePriceChanged(sku: AdminSku) {
     const member = this.serviceMemberPrice().trim();

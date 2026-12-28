@@ -146,7 +146,7 @@
               <p class="spec">療程服務・付款核對後預約時段</p>
               <p class="member">NT$ {{ (t.memberPrice ?? t.price) | number: '1.0-0' }}</p>
             </div>
-            <div class="quantity fixed" aria-label="數量">1 次</div>
+            <div class="quantity fixed" aria-label="數量">{{ (t.sessions ?? 1) > 1 ? "共 " + t.sessions + " 堂" : "1 次" }}</div>
             <div class="subtotal">
               <span>小計</span><strong>NT$ {{ (t.memberPrice ?? t.price) | number: '1.0-0' }}</strong>
             </div>
@@ -211,7 +211,7 @@
         <ul>
           @for (r of addons(); track r.offer.id) {
             <li>
-              <img [src]="r.offer.sku.imageUrl || '/catalog-placeholder.svg'" alt="" loading="lazy" width="56" height="56" />
+              <img [src]="api.image(r.offer.sku.imageUrl)" alt="" loading="lazy" width="56" height="56" />
               <span class="addon-name">{{ r.offer.sku.familyName }}@if (r.offer.sku.label) { <small>{{ r.offer.sku.label }}</small> }</span>
               <span class="addon-price"><s>NT$ {{ r.offer.sku.regularPrice | number: '1.0-0' }}</s> <strong>NT$ {{ r.offer.addonPrice | number: '1.0-0' }}</strong></span>
               <span class="addon-action">
@@ -250,15 +250,23 @@
               } @else if (preview()?.couponRejected; as r) {
                 <p class="error" role="alert">{{ r.message }} <button type="button" class="link-button" (click)="removeCoupon()">移除</button></p>
               }
-              @if (myCoupons().length) {
-                <label class="coupon-pick">我的優惠券
-                  <select [ngModel]="couponPick" (ngModelChange)="pickCoupon($event)" name="cartCouponPick" [disabled]="previewBusy()">
-                    <option value="">不使用</option>
-                    @for (c of myCoupons(); track c.id) {
-                      <option [value]="c.id">{{ c.name }}・{{ couponTerms(c) }}・{{ c.validUntil | date: 'y/M/d' : '+0800' }} 到期</option>
-                    }
-                  </select>
+              @if (couponList().length) {
+            <div class="coupon-list" role="radiogroup" [attr.aria-label]="'我的優惠券'">
+              <p class="coupon-list-title">我的優惠券</p>
+              @for (o of couponList(); track o.memberCouponId) {
+                <label class="coupon-option" [class.selected]="couponPick === o.memberCouponId" [class.unusable]="o.usable === false">
+                  <input type="radio" [name]="'couponOption'" [value]="o.memberCouponId" [checked]="couponPick === o.memberCouponId"
+                    [disabled]="o.usable === false || couponBusy()" (change)="pickCoupon(o.memberCouponId)" />
+                  <span class="co-body">
+                    <strong>{{ o.name }}</strong>
+                    <small>{{ couponTerms(o) }}・{{ o.validUntil | date: 'y/M/d' : '+0800' }} 到期</small>
+                    @if (o.usable === true) { <span class="co-save">{{ o.freeShipping ? '可免運費' : '可折 NT$ ' + (toNumber(o.discount) | number: '1.0-0') }}</span> }
+                    @else if (o.usable === false) { <span class="co-why">{{ o.message }}</span> }
+                  </span>
                 </label>
+              }
+              @if (couponPick) { <button type="button" class="link-button" (click)="pickCoupon('')" [disabled]="couponBusy()">不使用優惠券</button> }
+            </div>
               }
               <div class="coupon-code">
                 <label>優惠代碼<input [(ngModel)]="couponCode" name="cartCouponCode" maxlength="20" autocomplete="off" autocapitalize="characters"
@@ -280,6 +288,7 @@
                 <div><dt>商品金額</dt><dd>NT$ {{ v.regularSubtotal | number: '1.0-0' }}</dd></div>
                 @if (+v.promotionDiscount > 0) { <div><dt>會員與活動優惠</dt><dd class="minus">− NT$ {{ v.promotionDiscount | number: '1.0-0' }}</dd></div> }
                 @if (v.threshold?.freeShipping) { <div><dt>滿額優惠（{{ v.threshold!.name }}）</dt><dd>免運費</dd></div> }
+                @else if (v.tierShipping; as t) { <div><dt>{{ t.name }}滿 NT$ {{ t.minAmount | number: '1.0-0' }}</dt><dd>免運費</dd></div> }
                 @if (v.coupon; as c) {
                   @if (c.freeShipping) { <div><dt>優惠券（{{ c.name }}）</dt><dd>免運費</dd></div> }
                   @else { <div><dt>優惠券（{{ c.name }}）</dt><dd class="minus">− NT$ {{ c.discount | number: '1.0-0' }}</dd></div> }
@@ -455,15 +464,23 @@
                 <button type="button" class="link-button" (click)="removeCoupon()">移除</button></p>
             }
           }
-          @if (myCoupons().length) {
-            <label class="coupon-pick">我的優惠券
-              <select [ngModel]="couponPick" (ngModelChange)="pickCoupon($event)" name="couponPick" [disabled]="store.busy()">
-                <option value="">不使用</option>
-                @for (c of myCoupons(); track c.id) {
-                  <option [value]="c.id">{{ c.name }}・{{ couponTerms(c) }}・{{ c.validUntil | date: 'y/M/d' : '+0800' }} 到期</option>
-                }
-              </select>
-            </label>
+          @if (couponList().length) {
+            <div class="coupon-list" role="radiogroup" [attr.aria-label]="'我的優惠券'">
+              <p class="coupon-list-title">我的優惠券</p>
+              @for (o of couponList(); track o.memberCouponId) {
+                <label class="coupon-option" [class.selected]="couponPick === o.memberCouponId" [class.unusable]="o.usable === false">
+                  <input type="radio" [name]="'couponOption'" [value]="o.memberCouponId" [checked]="couponPick === o.memberCouponId"
+                    [disabled]="o.usable === false || couponBusy()" (change)="pickCoupon(o.memberCouponId)" />
+                  <span class="co-body">
+                    <strong>{{ o.name }}</strong>
+                    <small>{{ couponTerms(o) }}・{{ o.validUntil | date: 'y/M/d' : '+0800' }} 到期</small>
+                    @if (o.usable === true) { <span class="co-save">{{ o.freeShipping ? '可免運費' : '可折 NT$ ' + (toNumber(o.discount) | number: '1.0-0') }}</span> }
+                    @else if (o.usable === false) { <span class="co-why">{{ o.message }}</span> }
+                  </span>
+                </label>
+              }
+              @if (couponPick) { <button type="button" class="link-button" (click)="pickCoupon('')" [disabled]="couponBusy()">不使用優惠券</button> }
+            </div>
           }
           <div class="coupon-code">
             <label>優惠代碼<input [(ngModel)]="couponCode" name="couponCode" maxlength="20" autocomplete="off" autocapitalize="characters"
@@ -522,14 +539,21 @@
               }
               <div>
                 <dt>運費{{ q.delivery ? '（' + q.delivery.label + '）' : '' }}</dt>
-                <dd>@if (q.coupon && +q.coupon.shippingWaived > 0) {<s class="waived">NT$ {{ q.coupon.shippingWaived | number: '1.0-0' }}</s> 免運（優惠券）} @else if (q.threshold?.freeShipping) {<s class="waived">NT$ {{ q.threshold!.waivedShippingFee | number: '1.0-0' }}</s> 免運} @else {NT$ {{ q.shippingFee | number: '1.0-0' }}}</dd>
+                <dd>@if (q.coupon && +q.coupon.shippingWaived > 0) {<s class="waived">NT$ {{ q.coupon.shippingWaived | number: '1.0-0' }}</s> 免運（優惠券）} @else if (q.threshold?.freeShipping) {<s class="waived">NT$ {{ q.threshold!.waivedShippingFee | number: '1.0-0' }}</s> 免運} @else if (q.tierShipping; as t) {<s class="waived">NT$ {{ t.waivedShippingFee | number: '1.0-0' }}</s> 免運（{{ t.name }}）} @else {NT$ {{ q.shippingFee | number: '1.0-0' }}}</dd>
               </div>
               <div>
                 <dt>應付總額</dt>
                 <dd>NT$ {{ q.total | number: '1.0-0' }}</dd>
               </div>
+              @if (q.points; as pt) {
+                <div class="points-line">
+                  <dt>此單可得點數</dt>
+                  <dd>{{ pt.estimated | number }} 點</dd>
+                </div>
+              }
             </dl>
-            @if (q.bonus; as b) { <p class="bonus-note">本筆訂單預計回饋 <strong>{{ b.estimatedPoints | number }} 點</strong>（含「{{ b.name }}」，訂單完成後發放）</p> }
+            @if (q.bonus; as b) { <p class="bonus-note">已含「{{ b.name }}」加碼點數，訂單完成後發放</p> }
+            @else if (q.points) { <p class="points-note">點數於訂單完成後發放</p> }
             @if (q.pricing) { <p>優惠已計入上方金額，運費不計入回饋點數。</p> }
             @if (q.blockers.length) {
               <p class="error">商品庫存或配送方式有變動，請調整購物車或收件資料後再試。</p>

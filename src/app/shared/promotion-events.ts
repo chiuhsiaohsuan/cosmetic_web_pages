@@ -6,6 +6,8 @@ import { environment } from '../../enviroments/enviroment';
 /** A 打折, 特價, 滿額優惠 or 點數贈點 running now, for the 活動專區 page (搭配優惠 come from PromotionCombosApi). */
 export interface PromotionEvent {
   id: string; name: string; kind: 'percent_off' | 'sale_price' | 'threshold' | 'bonus_points'; membersOnly: boolean;
+  /** 會員等級 (084): 藍鑽以上 / 紅鑽 only. */
+  tier?: 'blue' | 'red' | null;
   sideTitle: string; sideText: string; endsAt: string;
   threshold?: { minAmount: number; discountAmount: number; freeShipping: boolean };
   bonus?: { minAmount: number; bonusPoints: number | null; pointsMultiplier: number | null };

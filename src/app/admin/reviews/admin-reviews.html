@@ -7,8 +7,22 @@
   </header>
 
   <p class="phase-note" role="note">
-    評分低或內容負面，不是退回或隱藏的理由；不刊登負評可能構成引人錯誤的表示。心得顯示在官網上可能被視為商品廣告，含醫療效能用語（如治療、消炎、美白淡斑、除皺）時請退回。
+    評分低或內容負面，不是退回或隱藏的理由；不刊登負評可能構成引人錯誤的表示。心得顯示在官網上可能被視為商品廣告：敏感字詞清單中的字詞會自動以 * 顯示；只有少數字詞不適合時，可用「遮蔽字詞」遮住後再通過，整篇都不適合才退回。
   </p>
+
+  <details class="terms-panel">
+    <summary>敏感字詞清單 <span>{{ terms().length }}</span></summary>
+    <p class="muted">清單中的字詞在商品頁的所有評論都會以 *（一字一個）顯示，會員自己看到的原文不變。</p>
+    <ul class="term-tags">
+      @for (t of terms(); track t.id) {
+        <li>{{ t.term }}<button type="button" (click)="removeTerm(t)" [attr.aria-label]="'移除 ' + t.term" title="移除">×</button></li>
+      } @empty { <li class="muted">尚未新增</li> }
+    </ul>
+    <form class="term-add" (ngSubmit)="addTerm()">
+      <input name="newTerm" [(ngModel)]="newTerm" maxlength="30" placeholder="輸入字詞，例如：美白淡斑" aria-label="新增敏感字詞" />
+      <button type="submit" [disabled]="!newTerm.trim()">加入</button>
+    </form>
+  </details>
 
   @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
   @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
@@ -35,11 +49,29 @@
                 <td><app-review-stars [rating]="r.rating" /></td>
                 <td class="body">
                   <p>{{ r.body }}</p>
+                  @if (r.shownBody && r.shownBody !== r.body) { <p class="shown"><strong>商品頁顯示</strong>{{ r.shownBody }}</p> }
+                  @if (r.maskTerms?.length) {
+                    <ul class="term-tags small" aria-label="這則評論另外遮蔽的字詞">
+                      @for (t of r.maskTerms; track t) { <li>{{ t }}<button type="button" (click)="unmask(r, t)" [disabled]="busy() === r.id" [attr.aria-label]="'取消遮蔽 ' + t" title="取消遮蔽">×</button></li> }
+                    </ul>
+                  }
                   <app-review-photos [ids]="r.photos || []" scope="admin" />
                   @if (r.reasonCode) { <p class="reason">{{ r.status === 'hidden' ? '隱藏原因' : '退回原因' }}：{{ reasonText(r) }}</p> }
                   @if (r.reply && open()?.id !== r.id) { <p class="reply"><strong>品牌回覆</strong>{{ r.reply }}</p> }
                   @if (open(); as o) {
                     @if (o.id === r.id) {
+                      @if (o.kind === 'mask') {
+                      <form class="inline-box" (ngSubmit)="addMask(r)">
+                        <label>
+                          <span>要遮蔽的字詞（只用於這則評論；可先在心得中選取文字再按「遮蔽字詞」）</span>
+                          <input name="maskTerm" [(ngModel)]="text" maxlength="30" />
+                        </label>
+                        <div class="box-actions">
+                          <button type="submit" [disabled]="busy() === r.id">遮蔽</button>
+                          <button type="button" class="secondary" (click)="open.set(null)">完成</button>
+                        </div>
+                      </form>
+                      } @else {
                       <form class="inline-box" (ngSubmit)="o.kind === 'reply' ? saveReply(r) : act(r, o.kind)">
                         @if (o.kind !== 'reply') {
                           <label>
@@ -60,6 +92,7 @@
                           <button type="button" class="secondary" (click)="open.set(null)">取消</button>
                         </div>
                       </form>
+                      }
                     }
                   }
                 </td>
@@ -70,10 +103,12 @@
                   @switch (r.status) {
                     @case ('pending') {
                       <button type="button" (click)="act(r, 'approve')" [disabled]="busy() === r.id">通過</button>
+                      <button type="button" class="secondary" (mousedown)="$event.preventDefault()" (click)="openMask(r)" [disabled]="busy() === r.id">遮蔽字詞</button>
                       <button type="button" class="secondary" (click)="edit(r, 'reject')" [disabled]="busy() === r.id">退回</button>
                     }
                     @case ('approved') {
                       <button type="button" class="secondary" (click)="edit(r, 'reply')" [disabled]="busy() === r.id">{{ r.reply ? '修改回覆' : '回覆' }}</button>
+                      <button type="button" class="secondary" (mousedown)="$event.preventDefault()" (click)="openMask(r)" [disabled]="busy() === r.id">遮蔽字詞</button>
                       <button type="button" class="secondary" (click)="edit(r, 'hide')" [disabled]="busy() === r.id">隱藏</button>
                     }
                     @case ('hidden') {

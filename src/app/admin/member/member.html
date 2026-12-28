@@ -53,7 +53,7 @@
       <div class="admin-table-scroll" role="region" aria-label="會員列表" tabindex="0">
         <table class="member-table">
           <thead>
-            <tr><th>會員</th><th>電話</th><th>角色</th><th>狀態</th><th>操作</th></tr>
+            <tr><th>會員</th><th>電話</th><th>角色</th><th>等級</th><th>狀態</th><th>操作</th></tr>
           </thead>
           <tbody>
             @for (user of filteredUsers(); track user.id) {
@@ -64,6 +64,7 @@
                 </td>
                 <td>{{ user.phone || '—' }}</td>
                 <td><span class="role" [class.admin]="user.role === 'admin'">{{ user.role === 'admin' ? '管理員' : '會員' }}</span></td>
+                <td>@if (user.role === 'member') { <span class="tier-badge" [attr.data-tier]="user.tier || 'white'">{{ tierName(user.tier) }}</span> } @else { — }</td>
                 <td><span class="admin-status" [attr.data-state]="user.status === 'active' ? 'active' : 'disabled'">{{ user.status === 'active' ? '啟用' : '停權' }}</span></td>
                 <td>
                   <div class="row-actions">
@@ -113,7 +114,12 @@
         <div><dt>Email</dt><dd>{{ selectedUser().email }}</dd></div>
         <div><dt>電話</dt><dd>{{ selectedUser().phone || '—' }}</dd></div>
         <div><dt>生日</dt><dd>{{ selectedUser().birthday || '—' }}</dd></div>
+        <div><dt>同意條款</dt><dd>@if (selectedUser().termsAcceptedAt) { {{ selectedUser().termsAcceptedAt | date: 'yyyy/MM/dd HH:mm' : '+0800' }}（{{ selectedUser().termsVersion }} 版） } @else { — }</dd></div>
       </dl>
+
+      @if (selectedUser().role === 'member') {
+        <app-member-tier-panel [userId]="selectedUser().id" [tier]="selectedUser().tier" [until]="selectedUser().tierUntil" (changed)="tierChanged(selectedUser().id, $event)" />
+      }
 
       <div class="skin-analysis">
         <h4>肌膚檢測紀錄 @if (skinAnalysisRecords().length) { <small>共 {{ skinAnalysisRecords().length }} 筆</small> }</h4>

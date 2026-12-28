@@ -77,6 +77,11 @@ function createProductReviewRouters({ pool, verifyToken, verifyAdmin }) {
   admin.use(verifyToken, verifyAdmin, noStore);
   admin.get('/photos/:photoId', photo(pool, () => ({ admin: true }), () => 'private, no-store'));
   admin.get('/', run((req) => S.adminList(pool, { status: req.query.status || 'pending', page: req.query.page })));
+  // 敏感字詞清單 (081) and the words picked out of one review; the storefront shows them as *.
+  admin.get('/terms', run(async () => ({ items: await S.listTerms(pool) })));
+  admin.post('/terms', run((req) => S.addTerm(pool, req.body)));
+  admin.delete('/terms/:termId', run((req) => S.removeTerm(pool, req.params.termId)));
+  admin.put('/:id/mask', run((req) => S.setMask(pool, req.params.id, req.body)));
   admin.post('/:id/decision', run((req) => S.decide(pool, req.user.id, req.params.id, req.body)));
   admin.put('/:id/reply', run((req) => S.reply(pool, req.params.id, req.body)));
   return { publicRouter, member, admin };

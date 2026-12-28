@@ -178,8 +178,14 @@ function createAuthRouter({
       message: 'Email 驗證成功',
     });
   });
+  /** The version of 會員權益與條款 a new member agrees to (its 最後更新日期); change it whenever the terms change. */
+  const MEMBER_TERMS_VERSION = '2026-12-27';
   app.post('/register', async (req, res) => {
     const { name, birthday, password, phone, email } = req.body;
+    // 會員權益與條款＋隱私權政策 (083): registration needs the box ticked; the time and terms version are recorded.
+    if (req.body.acceptTerms !== true) {
+      return res.status(400).json({ success: false, field: 'acceptTerms', message: '請閱讀並勾選同意會員權益與條款及隱私權政策' });
+    }
 
     // 檢查 Email 是否已驗證
     const verification = verificationCodes.get(email);
@@ -209,9 +215,17 @@ function createAuthRouter({
     const bcrypt = require('bcrypt');
     const hashPassword = await bcrypt.hash(password, 10);
     // Verified self-registration grants buyer membership, never a client-selected role.
-    const sql = `INSERT INTO users(name,birthday,password,phone,email,status,role)VALUES(?,?,?,?,?,?,'member')`;
+    const sql = `INSERT INTO users(name,birthday,password,phone,email,status,role,terms_accepted_at,terms_version)VALUES(?,?,?,?,?,?,'member',?,?)`;
+    const acceptedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const values = [nameValue, birthdayValue, hashPassword, phoneValue, email, 'active'];
+    const insert = (done) => db.query(sql, [...values, acceptedAt, MEMBER_TERMS_VERSION], (err, result) => {
+      if (err?.code !== 'ER_BAD_FIELD_ERROR') return done(err, result);
+      // Database without 083 yet: still register, without the consent record (the box was ticked all the same).
+      console.warn('[register] users.terms_accepted_at missing: apply schema 083');
+      db.query(`INSERT INTO users(name,birthday,password,phone,email,status,role)VALUES(?,?,?,?,?,?,'member')`, values, done);
+    });
 
-    db.query(sql, [nameValue, birthdayValue, hashPassword, phoneValue, email, 'active'], (err, result) => {
+    insert((err, result) => {
       if (err) {
         return res
           .status(err.code === 'ER_DUP_ENTRY' ? 409 : 500)
@@ -346,15 +360,20 @@ function createAuthRouter({
   });
 
   app.get('/me', verifyToken, (req, res) => {
-    const sql = `
-        SELECT id, name, email, phone, role
+    // 會員等級 (084): tier (white / blue / red) for the storefront's tier-only offers; a database without 084 reads without it.
+    const sql = (tier) => `
+        SELECT id, name, email, phone, role${tier ? ', tier' : ''}
         FROM users
         WHERE id = ?
           AND is_deleted = 0
           AND status != 'disabled'
     `;
+    const read = (done) => db.query(sql(true), [req.user.id], (err, result) => {
+      if (err?.code === 'ER_BAD_FIELD_ERROR') return db.query(sql(false), [req.user.id], done);
+      done(err, result);
+    });
 
-    db.query(sql, [req.user.id], (err, result) => {
+    read((err, result) => {
       if (err) {
         return res.status(500).json({
           message: '資料庫錯誤',

@@ -54,7 +54,8 @@ export class ApiService {
       password:string,
       phone:string,
       email:string,
-      referralCode?:string
+      referralCode?:string,
+      acceptTerms = false
       ){
 
       return this.http.post(
@@ -65,7 +66,9 @@ export class ApiService {
           password,
           phone,
           email,
-          ...(referralCode ? { referralCode } : {})
+          ...(referralCode ? { referralCode } : {}),
+          // 會員權益與條款＋隱私權政策 (083): the server refuses a registration without it.
+          acceptTerms
           }
       );
     }
