@@ -145,36 +145,36 @@
               <a [routerLink]="['/services', t.serviceId]">{{ t.name }}</a>
               <p class="spec">療程服務・付款核對後預約時段</p>
               <p class="member">NT$ {{ (t.memberPrice ?? t.price) | number: '1.0-0' }}</p>
-              @if (store.logged()) {
-                <div class="trial-coupon">
-                  @if (t.coupon) {
-                    <p class="trial-applied">{{ t.couponName }}<strong>－NT$ {{ t.couponDiscount | number: '1.0-0' }}</strong><button type="button" class="link-button" (click)="services.clearCoupon(t.serviceId)" [disabled]="serviceBusy()">取消使用</button></p>
-                  } @else {
-                    <button type="button" class="link-button" (click)="openTrial(t.serviceId)" [attr.aria-expanded]="trialFor() === t.serviceId" [disabled]="serviceBusy()">使用優惠券</button>
-                    @if (trialFor() === t.serviceId) {
-                      <div class="trial-panel">
-                        @if (trialOptions() === null) { <p class="muted" role="status">正在查詢可用的優惠券…</p> }
-                        @else {
-                          @for (o of trialOptions(); track o.memberCouponId) {
-                            <button type="button" class="trial-option" (click)="useTrial(t.serviceId, { memberCouponId: o.memberCouponId })" [disabled]="trialBusy()">{{ o.name }}<span>－NT$ {{ o.discount | number: '1.0-0' }}</span></button>
-                          }
-                          <form class="trial-code" (ngSubmit)="useTrialCode(t.serviceId)">
-                            <input name="trialCode" [(ngModel)]="trialCode" maxlength="20" autocomplete="off" placeholder="優惠代碼" aria-label="療程優惠代碼" />
-                            <button type="submit" class="secondary" [disabled]="trialBusy() || !trialCode.trim()">套用</button>
-                          </form>
-                        }
-                        @if (trialError()) { <p class="trial-error" role="alert">{{ trialError() }}</p> }
-                        <p class="muted">可使用適用對象為療程、商品與療程的優惠券；療程首次體驗券限第一次購買療程（單堂）。</p>
-                      </div>
-                    }
-                  }
-                </div>
-              }
             </div>
             <div class="quantity fixed" aria-label="數量">{{ (t.sessions ?? 1) > 1 ? "共 " + t.sessions + " 堂" : "1 次" }}</div>
             <div class="subtotal">
               <span>小計</span><strong>NT$ {{ services.price(t) | number: '1.0-0' }}</strong>
             </div>
+            @if (store.logged()) {
+              <div class="trial-coupon line-coupon">
+                @if (t.coupon) {
+                  <p class="trial-applied">{{ t.couponName }}<strong>－NT$ {{ t.couponDiscount | number: '1.0-0' }}</strong><button type="button" class="link-button" (click)="services.clearCoupon(t.serviceId)" [disabled]="serviceBusy()">取消使用</button></p>
+                } @else {
+                  <button type="button" class="link-button" (click)="openTrial(t.serviceId)" [attr.aria-expanded]="trialFor() === t.serviceId" [disabled]="serviceBusy()">使用優惠券</button>
+                  @if (trialFor() === t.serviceId) {
+                    <div class="trial-panel">
+                      @if (trialOptions() === null) { <p class="muted" role="status">正在查詢可用的優惠券…</p> }
+                      @else {
+                        @for (o of trialOptions(); track o.memberCouponId) {
+                          <button type="button" class="trial-option" (click)="useTrial(t.serviceId, { memberCouponId: o.memberCouponId })" [disabled]="trialBusy()">{{ o.name }}<span>－NT$ {{ o.discount | number: '1.0-0' }}</span></button>
+                        }
+                        <form class="trial-code" (ngSubmit)="useTrialCode(t.serviceId)">
+                          <input name="trialCode" [(ngModel)]="trialCode" maxlength="20" autocomplete="off" placeholder="優惠代碼" aria-label="療程優惠代碼" />
+                          <button type="submit" class="secondary" [disabled]="trialBusy() || !trialCode.trim()">套用</button>
+                        </form>
+                      }
+                      @if (trialError()) { <p class="trial-error" role="alert">{{ trialError() }}</p> }
+                      <p class="muted">可使用適用對象為療程、商品與療程的優惠券；療程首次體驗券限第一次購買療程（單堂）。</p>
+                    </div>
+                  }
+                }
+              </div>
+            }
           </article>
         }
       </section>
