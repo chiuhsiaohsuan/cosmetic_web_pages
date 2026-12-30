@@ -133,7 +133,8 @@ function createRouter({ env = process.env, verifyToken, verifyAdmin, csrf, clock
   if (![verifyToken, verifyAdmin, csrf].every(f => typeof f === 'function')) { status.reasons.push('MIDDLEWARE_REQUIRED'); return outer; }
   const pool = (createPool || (o => require('mysql2/promise').createPool(o)))({ host: cfg.db.host, port: cfg.db.port, database: cfg.db.database,
     user: cfg.db.user, password: cfg.db.password, connectionLimit: 6, waitForConnections: true, connectTimeout: 5000, charset: 'utf8mb4',
-    multipleStatements: false, supportBigNumbers: true, bigNumberStrings: true, dateStrings: true, timezone: 'Z' });
+    multipleStatements: false, supportBigNumbers: true, bigNumberStrings: true, dateStrings: true, timezone: 'Z',
+    ...require('./mysql-loopback-auth').loopbackAuthOptions(cfg.db.host) });
   outer.ready = preflight(pool, cfg, clock).then(() => {
     // Production delivery options are the admin-managed shipping methods enabled for the points mall.
     const application = Checkout.create({ pool, verifyTarget: target(cfg), shipping: cfg.shipping, clock, fulfillment: cfg.fulfillment,

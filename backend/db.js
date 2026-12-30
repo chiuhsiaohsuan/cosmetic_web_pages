@@ -18,5 +18,6 @@ if (process.env.UAT_RUN_MODE === 'uat-local' || uatTarget) {
     waitForConnections: true,
     connectTimeout: 5000,
     charset: 'utf8mb4',
+    ...require('./services/mysql-loopback-auth').loopbackAuthOptions(process.env.DB_HOST),
   });
 }
