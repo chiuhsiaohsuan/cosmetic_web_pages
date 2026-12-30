@@ -22,6 +22,8 @@ function notificationText(kind,details={}){
  if(kind==='package_sessions_left'&&treatment&&Number.isInteger(details.sessionsLeft)&&details.sessionsLeft>0)return '您的'+treatment+'還有 '+details.sessionsLeft+' 堂可以使用，歡迎至會員中心「療程預約」選擇方便的時段。';
  if(kind==='service_revisit'&&treatment&&Number.isInteger(details.days))return '距離您上次體驗'+treatment+'已經 '+details.days+' 天，歡迎再次預約，我們很期待再為您服務。';
  if(kind==='survey_invite'){const title=typeof details.surveyTitle==='string'&&details.surveyTitle?'「'+details.surveyTitle+'」':'問卷',gift=details.reward===true?'填寫完成可獲得一張優惠券。':'';return (treatment?(details.about==='goods'?'感謝您購買':'感謝您體驗')+treatment+'，邀請您花 1 分鐘填寫'+title+'，您的意見能幫助我們做得更好。':'邀請您填寫'+title+'，您的意見能幫助我們做得更好。')+gift;}
+ // 會員自己取消 (090): the session can be booked again online.
+ if(kind==='appointment_cancelled'&&details.byMember===true)return '您已取消療程預約。若需要重新預約，請至會員中心「我的療程」選擇時段。';
  if(!['appointment_confirmed','appointment_reminder'].includes(kind))return base;
  const value=details.startsAt;
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)||!Number.isFinite(Date.parse(value)))return base;

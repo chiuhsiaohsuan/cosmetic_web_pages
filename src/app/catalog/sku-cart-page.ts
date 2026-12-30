@@ -34,6 +34,7 @@ import { FavoritesStore } from './favorites';
 import { RecentlyViewedStrip } from './product-strip';
 import { CouponChoice, CouponOption, CouponsApi, WalletCoupon, couponTerms, openEnded } from '../services/coupons';
 import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-payment';
+import { StoredValueApi } from '../services/stored-value';
 @Component({
   selector: 'app-sku-cart-page',
   imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, AddressFields, SkuOrderPreview, ConfirmRemove, RecentlyViewedStrip],
@@ -102,6 +103,16 @@ export class SkuCartPage {
     if (this.mallPay === 'bank_transfer') this.mallPay = 'ecpay:' + first.code;
   });
   serviceOnline() { return this.onlineCode(this.servicePay); }
+  // 儲值金 (091): treatments-only checkout may pay with the member's balance first.
+  private storedValue = inject(StoredValueApi);
+  readonly svBalance = signal<number | null>(null);
+  useSv = true;
+  loadStoredValue() {
+    if (this.auth.getUser()?.role !== 'member') { this.svBalance.set(null); return; }
+    this.storedValue.view().then((v) => this.svBalance.set(v.available && (v.total ?? 0) > 0 ? v.total! : null)).catch(() => this.svBalance.set(null));
+  }
+  /** What the balance takes off the treatments, and what is left to pay. */
+  svCovers() { const b = this.useSv ? this.svBalance() ?? 0 : 0, t = this.services.total(); return { used: Math.min(b, t), due: Math.max(0, t - b) }; }
   /** Points-only checkout: how a shipping fee (and treatments in the cart) is paid. */
   mallPay = 'bank_transfer';
   mallOnline() { return this.mallQuote()?.shippingFee !== '0.00' || this.services.items().length ? this.onlineCode(this.mallPay) : null; }
@@ -136,8 +147,12 @@ export class SkuCartPage {
     if (this.serviceBusy() || !this.services.items().length) return;
     this.serviceBusy.set(true); this.serviceResult.set(null);
     try {
-      const r = await this.services.checkout({ name: this.serviceContact.name.trim(), phone: this.serviceContact.phone.trim(), email: this.serviceContact.email.trim() });
-      const ids = r.created.map((c) => c.orderId).filter((x): x is string => !!x);
+      const useSv = this.useSv && !!this.svBalance();
+      const r = await this.services.checkout({ name: this.serviceContact.name.trim(), phone: this.serviceContact.phone.trim(), email: this.serviceContact.email.trim() }, { useStoredValue: useSv });
+      const all = r.created.map((c) => c.orderId).filter((x): x is string => !!x);
+      // 儲值金 (091): orders the balance paid in full need no payment; one it paid in part is paid on its own.
+      const unpaid = r.created.filter((c) => c.orderId && !c.storedValue?.paid);
+      const ids = unpaid.filter((c) => !c.storedValue).map((c) => c.orderId as string);
       let groupId: string | null = null;
       // Two or more treatments: one payment for all of them (合併付款).
       if (ids.length > 1) {
@@ -145,8 +160,10 @@ export class SkuCartPage {
         catch { r.failed.push({ serviceId: '', name: '合併匯款', unknown: false, message: '訂單已成立，但未能設定合併匯款，請到「我的訂單」分別匯款或聯絡客服。' }); }
       }
       this.serviceResult.set(r);
-      const pay = ids.length === 1 || groupId ? this.serviceOnline() : null;
-      if (ids.length && !r.failed.length) void this.router.navigate(['/orders'], { queryParams: { orderId: ids[0], created: '1', ...(groupId ? { group: groupId } : {}), ...(pay ? { pay } : {}) } });
+      if (useSv) this.loadStoredValue();
+      const first = unpaid[0]?.orderId ?? all[0];
+      const pay = unpaid.length && (unpaid.length === 1 || (groupId && unpaid.length === ids.length)) ? this.serviceOnline() : null;
+      if (all.length && !r.failed.length) void this.router.navigate(['/orders'], { queryParams: { orderId: first, created: '1', ...(groupId ? { group: groupId } : {}), ...(pay ? { pay } : {}) } });
     }
     finally { this.serviceBusy.set(false); }
   }
@@ -527,6 +544,7 @@ export class SkuCartPage {
       this.pendingPick = { store: decodePickedStore(q.get('cvs')), draft: takeDraft(), error: q.has('cvsError') || !decodePickedStore(q.get('cvs')) };
     this.mall.sync();
     this.services.sync();
+    if (this.services.items().length) this.loadStoredValue();
     void this.ecpay.load();
     if (this.mall.items().length) {
       this.points.summary().subscribe({ next: (s) => this.available.set(s.available), error: () => this.available.set(null) });

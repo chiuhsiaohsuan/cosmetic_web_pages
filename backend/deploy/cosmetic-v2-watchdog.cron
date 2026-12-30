@@ -1,0 +1,7 @@
+# /etc/cron.d/cosmetic-v2-watchdog  (root:root 0644; cron.d file names must not contain a dot)
+# Every 5 minutes: is the API answering, can the database be logged in to, is the disk above 2 GB free.
+# Mails COMMERCE_ALERT_EMAIL after two failed runs in a row, every 6 hours while it lasts, and when it clears.
+# Install replaces @NODE@ with `command -v node`. Result: tail /home/chengyi/cosmetic-v2-watchdog.log
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+*/5 * * * * chengyi cd /home/chengyi/cosmetic_v2_release/backend && COSMETIC_ENV_FILE=/home/chengyi/cosmetic-secrets/cosmetic-v2.env @NODE@ tools/site-watchdog.cjs >> /home/chengyi/cosmetic-v2-watchdog.log 2>&1

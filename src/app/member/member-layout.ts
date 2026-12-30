@@ -12,6 +12,7 @@ export const MEMBER_NAVIGATION = [
   {url:'/member/points',label:'我的點數',description:'回饋、效期與使用紀錄',icon:'M12 3 15 9l6 1-4.5 4.5 1 6.5L12 18l-5.5 3 1-6.5L3 10l6-1 3-6Z'},
   {url:'/member/tier',label:'會員等級',description:'等級權益與升級進度',icon:'M6 3h12l3 6-9 12L3 9l3-6Z M3 9h18 M9 3l3 6 3-6'},
   {url:'/member/coupons',label:'我的優惠券',description:'生日券、首購券與會員優惠',icon:'M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Z M15 7v12'},
+  {url:'/member/stored-value',label:'我的儲值金',description:'儲值享優惠，支付療程費用',icon:'M3 7h18v12H3z M3 11h18 M7 15h4'},
   {url:'/member/referral',label:'推薦好友',description:'分享推薦碼，好友與您都有優惠',icon:'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M2 20a6 6 0 0 1 12 0 M14 14.5A6 6 0 0 1 22 20'},
   {url:'/member/favorites',label:'我的收藏',description:'喜歡的商品都在這裡',icon:'M12 20.5 4.6 13.3a4.8 4.8 0 0 1 0-6.8 4.7 4.7 0 0 1 6.7 0l.7.7.7-.7a4.7 4.7 0 0 1 6.7 0 4.8 4.8 0 0 1 0 6.8Z'},
   {url:'/member/surveys',label:'問卷',description:'分享體驗與心得，幫助我們更好',icon:'M8 4h8v3H8z M6 5H5v16h14V5h-1 M8 12l2 2 4-4 M8 17h8'},

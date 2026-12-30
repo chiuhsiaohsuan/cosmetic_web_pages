@@ -87,6 +87,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         description: '白鑽 / 藍鑽 / 紅鑽的升級門檻與免運',
       },
       {
+        label: '儲值金',
+        path: '/admin/stored-value',
+        icon: 'points',
+        description: '儲值方案、會員餘額、門市儲值與退還',
+      },
+      {
         label: '點數管理',
         path: '/admin/points',
         icon: 'points',
@@ -193,7 +199,7 @@ export const SIDEBAR_SECTIONS: ReadonlyArray<{ label: string; paths: string[] }>
   { label: '商品', paths: ['/admin/products', '/admin/reviews', '/admin/product-categories'] },
   { label: '療程預約', paths: ['/admin/service-schedule', '/admin/service-followups'] },
   { label: '線上客服', paths: ['/admin/chat'] },
-  { label: '會員與點數', paths: ['/admin/members', '/admin/member-tiers', '/admin/points', '/admin/points-mall'] },
+  { label: '會員與點數', paths: ['/admin/members', '/admin/member-tiers', '/admin/stored-value', '/admin/points', '/admin/points-mall'] },
   { label: '行銷', paths: ['/admin/promotions', '/admin/coupons', '/admin/surveys'] },
   { label: '網站內容', paths: ['/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news'] },
   { label: '設定', paths: ['/admin/shipping-methods', '/admin/payment-settings', '/admin/notifications', '/admin/security'] },

@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal, ElementRef, ViewChild, DestroyRef, DOCUMENT } from '@angular/core';
 import { focusField } from '../shared/form-guard';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -11,7 +11,7 @@ import { LIFF_BOOKING_CLIENT } from './liff-booking-client';
 import { OrderNoPipe, orderRef } from '../shared/order-no';
 @Component({
   selector: 'app-member-booking',
-  imports: [OrderNoPipe, DatePipe, FormsModule, RouterLink],
+  imports: [OrderNoPipe, DatePipe, FormsModule, RouterLink, NgTemplateOutlet],
   templateUrl: './member-booking-page.html',
   styleUrl: './member-booking-page.css',
 })
@@ -105,6 +105,38 @@ export class MemberBookingPage {
   selectedStatusLabel = computed(() => this.historyFilters.find(f => f.value === this.historyStatus())?.label || '');
   orderId = '';
   slotId = '';
+  // 會員線上改期 / 取消 (090): until changeHours before a confirmed appointment; 0 = contact the shop.
+  changeHours = signal(0);
+  changeTarget = signal<{ orderId: string; mode: 'reschedule' | 'cancel' } | null>(null);
+  changeSlots = signal<any[]>([]);
+  changeSlotId = '';
+  canChange(o: any) { const h = this.changeHours(); return h > 0 && o?.appointment_status === 'scheduled' && !!o.starts_at && Date.parse(o.starts_at) - Date.now() >= h * 3600000; }
+  upcoming(o: any) { return !!o?.starts_at && Date.parse(o.starts_at) > Date.now(); }
+  /** A 改期申請 waiting for the shop (the confirmed time stays until then). */
+  pendingChange(o: any) { return this.requests().find((r) => String(r.order_id) === String(o?.order_id) && r.status === 'pending'); }
+  /** The treatment whose confirmed appointment a history card shows (only its newest approved request). */
+  scheduledFor(r: any) { return r?.status === 'approved' && r.appointment_state === 'scheduled' ? this.treatments().find((o) => String(o.order_id) === String(r.order_id) && o.appointment_status === 'scheduled') : undefined; }
+  isChanging(o: any, mode: 'reschedule' | 'cancel') { const t = this.changeTarget(); return !!t && t.orderId === String(o?.order_id) && t.mode === mode; }
+  closeChange() { this.changeTarget.set(null); this.changeSlots.set([]); this.changeSlotId = ''; }
+  async startReschedule(o: any) {
+    if (this.busy() || this.unknown() || this.refreshRequired()) return;
+    this.changeTarget.set({ orderId: String(o.order_id), mode: 'reschedule' }); this.changeSlots.set([]); this.changeSlotId = '';
+    this.busy.set(true); this.error.set('');
+    try { this.changeSlots.set((await this.read<any>('/orders/' + encodeURIComponent(String(o.order_id)) + '/slots?reschedule=1')).items); }
+    catch (e) { this.feedback(e); } finally { this.busy.set(false); }
+  }
+  startCancel(o: any) { if (!this.busy() && !this.unknown()) { this.changeSlots.set([]); this.changeTarget.set({ orderId: String(o.order_id), mode: 'cancel' }); } }
+  async submitReschedule(o: any) {
+    if (!this.changeSlotId) { this.error.set('請選擇新的到訪時段。'); return; }
+    const body = { orderId: String(o.order_id), slotId: this.changeSlotId, reschedule: true };
+    this.closeChange();
+    return this.mutate('', body);
+  }
+  cancelAppointment(o: any) {
+    const body = { expectedVersion: o.appointment_version, orderId: String(o.order_id) };
+    this.closeChange();
+    return this.mutate('/appointments/' + encodeURIComponent(String(o.order_id)) + '/cancel', { expectedVersion: body.expectedVersion }, body.orderId);
+  }
   pendingKey: string | null = null;
   hasPendingRequest = computed(() => this.requests().some((r) => r.status === 'pending'));
   selectedOrder() {
@@ -125,6 +157,8 @@ export class MemberBookingPage {
     });
     void this.load();
   }
+  /** A card's badge: an approved request whose appointment was later cancelled or moved says so (090). */
+  requestLabel(r: any) { return r?.status === 'approved' && r.appointment_state === 'cancelled' ? '預約已取消' : r?.status === 'approved' && r.appointment_state === 'moved' ? '已改期' : r?.reschedule_from ? '改期確認中' : this.statusLabel(r?.status); }
   statusLabel(s: string) {
     return (
       (
@@ -162,6 +196,7 @@ export class MemberBookingPage {
         !list.items.some((r: any) => String(r.order_id) === String(o.id) && r.status === 'pending'),
     );
     this.requests.set(list.items);
+    this.changeHours.set(Number.isInteger(list.memberChangeHours) ? list.memberChangeHours : 0);
     this.orders.set(available);
     this.treatments.set(treatments);
     if(this.treatmentsMode&&!this.treatmentTabInitialized){
@@ -244,7 +279,7 @@ export class MemberBookingPage {
       this.busy.set(false);
     }
   }
-  async mutate(path: string, body: unknown) {
+  async mutate(path: string, body: unknown, historyOrderId = '') {
     if (this.busy() || this.unknown() || this.refreshRequired()) return;
     this.busy.set(true);
     this.error.set('');
@@ -265,7 +300,9 @@ export class MemberBookingPage {
       committed = true;
       this.pendingKey = null;
       this.notice.set(
-        result?.status === 'expired' ? '申請已到期，暫占已釋放。' : '操作已完成，請核對申請狀態。',
+        result?.status === 'expired' ? '申請已到期，暫占已釋放。'
+          : path.startsWith('/appointments/') ? '預約已取消，這堂療程可以再重新預約。'
+          : (body as any)?.reschedule ? '已送出改期申請，服務人員確認前原預約仍為您保留。' : '操作已完成，請核對申請狀態。',
       );
       await this.refresh();
     } catch (e) {
@@ -287,7 +324,7 @@ export class MemberBookingPage {
       this.busy.set(false);
       if(committed&&this.treatmentsMode&&!this.refreshRequired()){
         this.historyStatus.set(path===''?'pending':'all');
-        this.navigateScreen('history',String((body as any)?.orderId||this.historyOrderId()||''));
+        this.navigateScreen('history',String((body as any)?.orderId||historyOrderId||this.historyOrderId()||''));
       }
     }
   }

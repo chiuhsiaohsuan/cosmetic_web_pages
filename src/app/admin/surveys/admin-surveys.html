@@ -12,6 +12,34 @@
   @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="load()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button></p> }
   @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
 
+  @if (low().items.length) {
+    <section class="admin-list-card low-panel" aria-labelledby="low-title">
+      <h2 id="low-title">低分回覆待處理 <span class="low-count">{{ low().count | number }}</span></h2>
+      <p class="hint">評分 1–2 顆星或推薦分數 0–6 的回覆。請主動聯繫填寫人，處理後按「標示已處理」。</p>
+      <div class="admin-table-scroll" tabindex="0">
+        <table class="promo-table low-table">
+          <thead><tr><th>填寫時間</th><th>問卷</th><th>填寫人</th><th>商品 / 療程</th><th>低分題目</th><th></th></tr></thead>
+          <tbody>
+            @for (l of low().items; track l.id) {
+              <tr>
+                <td class="when">{{ time(l.submittedAt) }}</td>
+                <td>{{ l.surveyTitle }}</td>
+                <td class="who">{{ l.member }}</td>
+                <td>{{ l.productName || '－' }}@if (l.resourceName) {<small>{{ l.resourceName }}</small>}</td>
+                <td class="low-items">@for (x of l.low; track $index) {<span>{{ x }}</span>}</td>
+                <td class="ops">
+                  <button type="button" class="secondary" (click)="results(l)">查看回覆</button>
+                  <button type="button" class="secondary" (click)="followUp(l)" [disabled]="following() === l.id">標示已處理</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (low().count > low().items.length) { <p class="hint">只列出最新 {{ low().items.length }} 筆。</p> }
+    </section>
+  }
+
   @if (loading()) {
     <p role="status">正在載入…</p>
   } @else if (!rows().length && !error()) {

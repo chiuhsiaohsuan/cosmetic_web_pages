@@ -177,7 +177,8 @@ async function start(c, actor, orderId, { method } = {}, { cfg, now = new Date()
     if (order.payment_status === '已付款') fail('ECPAY_ALREADY_PAID', t.scope === 'group' ? '這筆合併付款已付款' : '此訂單已付款', 409);
     if (order.order_status !== '待付款' || order.payment_status !== '未付款' || tm.reported_at)
       fail('ECPAY_NOT_ALLOWED', order.payment_status === '待確認' ? '已回報匯款，等待核對中，不能再線上付款' : '此訂單目前不能付款', 409);
-    total += cents(order.total_amount); earlier(tm.payment_due_at); terms.push(tm); userId ??= order.user_id;
+    // 儲值金 (091): what the balance already paid is not paid again.
+    total += cents(order.total_amount) - (await require('./stored-value').usedOn(c, id)) * 100; earlier(tm.payment_due_at); terms.push(tm); userId ??= order.user_id;
   }
   for (const id of t.mall) {
     await lockMall(c, id);
@@ -241,7 +242,8 @@ async function apply(c, cfg, fields, source, { now = new Date(), actor = null } 
   const no = String(fields.MerchantTradeNo || '');
   if (fields.MerchantID !== cfg.merchantId || !/^[A-Z0-9]{1,20}$/i.test(no)) return { known: false };
   const [[hint]] = await c.query('SELECT scope,CAST(order_id AS CHAR) AS order_id FROM ecpay_payments WHERE merchant_trade_no=?', [no]);
-  if (!hint) return { known: false };
+  // 儲值金 (091): a top-up's MerchantTradeNo starts with T and lives in stored_value_topups.
+  if (!hint) return /^T/i.test(no) ? require('./stored-value').applyTopup(c, cfg, fields, source, { now }) : { known: false };
   const t = await covered(c, hint.scope, hint.order_id);
   for (const id of t.cash) await S.locked(c, id);
   for (const id of t.mall) await lockMall(c, id);

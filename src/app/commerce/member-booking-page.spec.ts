@@ -360,4 +360,73 @@ describe('member and LIFF booking UI (offline mocks only)', () => {
     await p.submit();
     http.expectNone(base);
   });
+  it('090: a confirmed appointment can be moved (a 改期申請) or cancelled until the hours before it', async () => {
+    const p = page(), load = p.load();
+    http.expectOne(base + '/capabilities').flush({ enabled: true });
+    await Promise.resolve(); await Promise.resolve();
+    http.expectOne(base).flush({ memberChangeHours: 24, items: [
+      { id: '7', order_id: '13', status: 'approved', appointment_state: 'scheduled' },
+      { id: '6', order_id: '14', status: 'approved', appointment_state: 'cancelled' },
+      { id: '5', order_id: '15', status: 'approved', appointment_state: 'moved' },
+      { id: '4', order_id: '16', status: 'pending', reschedule_from: '2027-01-05T02:00:00.000Z' },
+    ] });
+    await Promise.resolve(); await Promise.resolve();
+    http.expectOne(base + '/orders').flush({ items: [] });
+    await load;
+    expect(p.changeHours()).toBe(24);
+    expect(p.requests().map((r) => p.requestLabel(r))).toEqual(['已確認預約', '預約已取消', '已改期', '改期確認中']);
+    const soon = new Date(Date.now() + 23 * 3600000).toISOString(), later = new Date(Date.now() + 72 * 3600000).toISOString();
+    const o = { order_id: '13', appointment_status: 'scheduled', appointment_version: '2', starts_at: later };
+    expect(p.canChange(o)).toBe(true);
+    expect(p.canChange({ ...o, starts_at: soon })).toBe(false);
+    expect(p.canChange({ ...o, appointment_status: 'completed' })).toBe(false);
+    expect(p.pendingChange({ order_id: '16' })?.id).toBe('4');
+    const reading = p.startReschedule(o);
+    http.expectOne(base + '/orders/13/slots?reschedule=1').flush({ items: [{ id: '9', startsAt: later, endsAt: later, remaining: 1 }] });
+    await reading;
+    expect(p.isChanging(o, 'reschedule')).toBe(true);
+    expect(p.changeSlots().length).toBe(1);
+    await p.submitReschedule(o);
+    expect(p.error()).toBe('請選擇新的到訪時段。');
+    p.startCancel(o);
+    expect(p.isChanging(o, 'cancel')).toBe(true);
+    const cancelling = p.cancelAppointment(o);
+    const post = http.expectOne(base + '/appointments/13/cancel');
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toEqual({ expectedVersion: '2' });
+    expect(post.request.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(p.changeTarget()).toBeNull();
+    post.flush({ appointmentId: '20', status: 'cancelled' });
+    await Promise.resolve(); await Promise.resolve();
+    http.expectOne(base).flush({ memberChangeHours: 24, items: [] });
+    await Promise.resolve(); await Promise.resolve();
+    http.expectOne(base + '/orders').flush({ items: [] });
+    await cancelling;
+    expect(p.notice()).toBe('預約已取消，這堂療程可以再重新預約。');
+  });
+  it('090: the 改期申請 sends the new slot with reschedule; nothing is offered when the shop switched it off', async () => {
+    const p = page(), load = p.load();
+    http.expectOne(base + '/capabilities').flush({ enabled: true });
+    await Promise.resolve(); await Promise.resolve();
+    http.expectOne(base).flush({ items: [] });
+    await Promise.resolve(); await Promise.resolve();
+    http.expectOne(base + '/orders').flush({ items: [] });
+    await load;
+    const o = { order_id: '13', appointment_status: 'scheduled', appointment_version: '2', starts_at: new Date(Date.now() + 72 * 3600000).toISOString() };
+    expect(p.changeHours()).toBe(0);
+    expect(p.canChange(o)).toBe(false);
+    p.changeHours.set(24);
+    p.changeTarget.set({ orderId: '13', mode: 'reschedule' });
+    p.changeSlotId = '9';
+    const sending = p.submitReschedule(o);
+    const post = http.expectOne(base);
+    expect(post.request.body).toEqual({ orderId: '13', slotId: '9', reschedule: true });
+    post.flush({ id: '30', status: 'pending' });
+    await Promise.resolve(); await Promise.resolve();
+    http.expectOne(base).flush({ memberChangeHours: 24, items: [] });
+    await Promise.resolve(); await Promise.resolve();
+    http.expectOne(base + '/orders').flush({ items: [] });
+    await sending;
+    expect(p.notice()).toBe('已送出改期申請，服務人員確認前原預約仍為您保留。');
+  });
 });

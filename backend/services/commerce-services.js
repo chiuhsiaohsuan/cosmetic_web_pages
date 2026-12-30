@@ -92,11 +92,14 @@ async function createOrder(c,actor,body,key,{tokens,discountBps=0,now=new Date()
   else if(fresh.snapshot.sessions>1)await c.query('INSERT INTO service_entitlements(order_id,order_item_id,product_id,user_id,sessions_total,package_id) VALUES(?,?,?,?,?,?)',[o.insertId,item.insertId,signed.productId,actor.id,fresh.snapshot.sessions,fresh.snapshot.packageId]);
   else await c.query('INSERT INTO service_entitlements(order_id,order_item_id,product_id,user_id) VALUES(?,?,?,?)',[o.insertId,item.insertId,signed.productId,actor.id]);
   await N.enqueue(c,{userId:actor.id,kind:'order_created',details:{orderId:String(o.insertId)},eventKey:'order:'+o.insertId+':created'});
+  // 儲值金 (091): pay with the balance at once (all of it, or as much as there is; the rest is paid the usual way).
+  if(body.useStoredValue===true){const sv=await require('./stored-value').useForOrder(c,actor,o.insertId,now);return {orderId:String(o.insertId),total:current.pricing.total,orderStatus:sv.paid?'已成立':'待付款',paymentStatus:sv.paid?'已付款':'未付款',...terms,storedValue:{used:sv.used,due:sv.due,paid:sv.paid}};}
   return {orderId:String(o.insertId),total:current.pricing.total,orderStatus:'待付款',paymentStatus:'未付款',...terms};
  });
 }
-async function appointment(c,actor,id,body,now=new Date(),{slotsEnabled=process.env.SERVICE_SLOTS_ENABLED==='true',holdsEnabled=process.env.SERVICE_BOOKING_REQUESTS_ENABLED==='true',excludeRequestId=null,clock=()=>now}={}){
- if(actor.role!=='admin')P.fail('ADMIN_REQUIRED','需要管理員權限',403);
+async function appointment(c,actor,id,body,now=new Date(),{slotsEnabled=process.env.SERVICE_SLOTS_ENABLED==='true',holdsEnabled=process.env.SERVICE_BOOKING_REQUESTS_ENABLED==='true',excludeRequestId=null,clock=()=>now,byMember=false}={}){
+ // 會員線上取消 (090) comes through service-booking-member-changes.memberCancel only.
+ if(actor.role!=='admin'&&!(byMember&&actor.role==='member'&&body.cancel===true))P.fail('ADMIN_REQUIRED','需要管理員權限',403);
  if(holdsEnabled&&!slotsEnabled)P.fail('SCHEDULE_DISABLED','預約申請已啟用，不能繞過時段管理',503);
  const {order,terms}=await S.locked(c,id,actor);
  if(terms.kind!=='service'||order.payment_status!=='已付款'||order.order_status!=='已成立'||terms.refund_state==='full'||await require('./commerce-points').openRefunds(c,id))P.fail('BOOKING_NOT_ALLOWED','收款前、退款中或非待履約療程不可預約',409);
@@ -109,12 +112,14 @@ async function appointment(c,actor,id,body,now=new Date(),{slotsEnabled=process.
  if(!slotsEnabled&&old?.slot_id)P.fail('SCHEDULE_DISABLED','此預約須透過已核准的時段管理操作',503);
  if(holdsEnabled&&!excludeRequestId){const [pending]=await c.query("SELECT id FROM service_booking_requests WHERE order_id=? AND status='pending' AND expires_at>? FOR UPDATE",[id,P.sqlDate(now)]);if(pending.length)P.fail('BOOKING_REQUEST_PENDING','此訂單有待確認申請，請先由申請清單核准或拒絕',409);}
  const slotId=slotsEnabled?await require('./service-schedule').reserve(c,{old,body,start,end,cancel,productId:entitlement.product_id,holdsEnabled,excludeRequestId,now,clock}):null;
+ // 預約紀錄 (090): the approved request behind a confirmed appointment that is now cancelled or moved says so.
+ if(old?.status==='scheduled'&&(cancel||start.getTime()!==Date.parse(P.fromSql(old.starts_at)))){try{const [[last]]=await c.query("SELECT CAST(MAX(id) AS CHAR) AS id FROM service_booking_requests WHERE order_id=? AND status='approved'",[id]);if(last?.id)await c.query('UPDATE service_booking_requests SET ended=? WHERE id=? AND ended IS NULL',[cancel?'cancelled':'moved',last.id]);}catch(e){if(e?.code!=='ER_BAD_FIELD_ERROR'&&e?.code!=='ER_NO_SUCH_TABLE')throw e;}}
  let appointmentId=old&&String(old.id),version=old?V.increment(String(old.version)):'1';
  if(old)await c.query('UPDATE service_appointments SET starts_at=?,ends_at=?,status=?,version=version+1,updated_at=?'+(slotsEnabled?',slot_id=?':'')+' WHERE id=?',[P.sqlDate(cancel?P.fromSql(old.starts_at):start),P.sqlDate(cancel?P.fromSql(old.ends_at):end),cancel?'cancelled':'scheduled',P.sqlDate(now),...(slotsEnabled?[slotId]:[]),old.id]);
  else{await c.query('INSERT INTO service_appointments(order_id,user_id,starts_at,ends_at,created_by,updated_at'+(slotsEnabled?',slot_id':'')+') VALUES(?,?,?,?,?,?'+(slotsEnabled?',?':'')+')',[id,order.user_id,P.sqlDate(start),P.sqlDate(end),actor.id,P.sqlDate(now),...(slotsEnabled?[slotId]:[])]);appointmentId=await require('./sku-repository').lastId(c);}
  await c.query('UPDATE service_entitlements SET status=? WHERE order_id=?',[cancel?'available':'booked',id]);
- await N.enqueue(c,{userId:order.user_id,kind:cancel?'appointment_cancelled':'appointment_confirmed',eventKey:'appointment:'+appointmentId+':'+version+':notice',appointmentId,appointmentVersion:version,details:{orderId:String(id),startsAt:cancel?P.fromSql(old.starts_at):start.toISOString()}});
+ await N.enqueue(c,{userId:order.user_id,kind:cancel?'appointment_cancelled':'appointment_confirmed',eventKey:'appointment:'+appointmentId+':'+version+':notice',appointmentId,appointmentVersion:version,details:{orderId:String(id),startsAt:cancel?P.fromSql(old.starts_at):start.toISOString(),...(byMember?{byMember:true}:{})}});
  if(!cancel)for(const hours of [24,2]){const at=new Date(start.getTime()-hours*3600000);if(at>=now)await N.enqueue(c,{userId:order.user_id,kind:'appointment_reminder',inApp:false,eventKey:'appointment:'+appointmentId+':'+version+':'+hours,notBefore:at,appointmentId,appointmentVersion:version,details:{orderId:String(id),startsAt:start.toISOString()}});}
- await S.audit(c,actor,id,cancel?'cancel_appointment':'schedule_appointment',{appointmentId,version});return {appointmentId,version:String(version),status:cancel?'cancelled':'scheduled'};
+ await S.audit(c,actor,id,cancel?(byMember?'member_cancel_appointment':'cancel_appointment'):'schedule_appointment',{appointmentId,version});return {appointmentId,version:String(version),status:cancel?'cancelled':'scheduled'};
 }
 module.exports={catalog,publicCatalog,createCatalog,updatePrice,quote,createOrder,appointment};

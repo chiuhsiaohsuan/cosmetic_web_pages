@@ -22,7 +22,7 @@ export interface ServiceCartItem {
 /** What a treatment quote says about a coupon. */
 interface ServiceQuote { quoteToken: string; pricing: { total: string; couponDiscount?: string | null }; coupon: { name: string } | null; couponRejected: { message: string } | null; couponOptions: CouponOption[] }
 export interface ServiceContact { name: string; phone: string; email: string }
-export interface ServiceCheckoutResult { created: { serviceId: string; name: string; orderId: string | null }[]; failed: { serviceId: string; name: string; message: string; unknown: boolean }[] }
+export interface ServiceCheckoutResult { created: { serviceId: string; name: string; orderId: string | null; storedValue?: { used: number; due: number; paid: boolean } }[]; failed: { serviceId: string; name: string; message: string; unknown: boolean }[] }
 
 /**
  * Treatments in the shopping cart. A treatment is bought as its own order (no shipping, booked after payment),
@@ -118,7 +118,7 @@ export class ServiceCartStore {
   }
 
   /** Creates one treatment order per treatment (fresh 5-minute quote each); successful ones leave the cart. */
-  async checkout(contact: ServiceContact): Promise<ServiceCheckoutResult> {
+  async checkout(contact: ServiceContact, { useStoredValue = false }: { useStoredValue?: boolean } = {}): Promise<ServiceCheckoutResult> {
     const result: ServiceCheckoutResult = { created: [], failed: [] };
     for (const item of [...this.items()]) {
       try {
@@ -139,12 +139,13 @@ export class ServiceCartStore {
         const tag = item.serviceId + ':' + (item.packageId ?? '');
         let key = this.keys.get(tag);
         if (!key) { key = crypto.randomUUID(); this.keys.set(tag, key); }
-        const order = await firstValueFrom(this.http.post<{ orderId?: string | number; order_id?: string | number }>(this.base + '/service-orders',
-          { quoteToken: quote.quoteToken, name: contact.name, phone: contact.phone, email: contact.email }, { headers: { 'Idempotency-Key': key } }));
+        // 儲值金 (091): each order takes what the balance still has, the first ones first.
+        const order = await firstValueFrom(this.http.post<{ orderId?: string | number; order_id?: string | number; storedValue?: { used: number; due: number; paid: boolean } }>(this.base + '/service-orders',
+          { quoteToken: quote.quoteToken, name: contact.name, phone: contact.phone, email: contact.email, ...(useStoredValue ? { useStoredValue: true } : {}) }, { headers: { 'Idempotency-Key': key } }));
         this.keys.delete(tag);
         this.remove(item.serviceId);
         const id = order?.orderId ?? order?.order_id ?? null;
-        result.created.push({ serviceId: item.serviceId, name: item.name, orderId: id === null ? null : String(id) });
+        result.created.push({ serviceId: item.serviceId, name: item.name, orderId: id === null ? null : String(id), ...(order?.storedValue?.used ? { storedValue: order.storedValue } : {}) });
       } catch (e) {
         const err = e as HttpErrorResponse;
         const unknown = !(err instanceof HttpErrorResponse) || err.status === 0 || err.status >= 500 || err.error?.outcome === 'unknown';

@@ -1,0 +1,27 @@
+.sv-admin { display: grid; gap: 16px; }
+.sv-table th, .sv-table td { text-align: center; vertical-align: middle; white-space: nowrap; }
+.sv-table tr.inactive td { color: #8a948d; }
+.sv-table tr.selected td { background: #f3f7f1; }
+.sv-table td.actions { display: flex; gap: 6px; justify-content: center; }
+.sv-table td.minus { color: #8a4b2a; }
+.sv-table .muted { white-space: normal; }
+.muted { color: #6b766e; font-size: 13px; }
+.sv-plan-form { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 12px; padding: 16px; border-top: 1px solid #e2e7e0; }
+.sv-plan-form h3 { flex-basis: 100%; margin: 0; font-size: 15px; text-align: center; }
+.sv-plan-form label { display: grid; gap: 4px; font-size: 13px; color: #4f5b53; }
+.sv-plan-form label.check { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding-bottom: 10px; }
+.sv-plan-form input:not([type='checkbox']) { width: 150px; }
+.sv-plan-form input[name='pName'] { width: 240px; }
+.form-actions { display: flex; justify-content: center; gap: 8px; }
+.sv-plan-form .form-actions { flex-basis: 100%; }
+.sv-search { display: flex; justify-content: center; gap: 8px; padding: 12px 16px 0; }
+.sv-search input { width: min(320px, 100%); }
+.sv-detail .admin-list-header { position: relative; padding-right: 60px; }
+.sv-detail .admin-list-header .close { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); width: 34px; height: 34px; min-height: 0; padding: 0; border: 1px solid #cdd8c7; border-radius: 999px; background: #fff; box-shadow: none; font-size: 22px; line-height: 1; cursor: pointer; color: #4f5b53; }
+.sv-detail-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; padding: 16px; }
+.sv-box { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid #e2e7e0; border-radius: 10px; background: #fbfcfa; }
+.sv-box h3 { margin: 0; font-size: 15px; }
+.sv-box p { margin: 0; }
+.sv-box label { display: grid; gap: 4px; font-size: 13px; color: #4f5b53; }
+.sv-history-title { margin: 8px 16px; font-size: 15px; text-align: center; }
+.rules { margin: 0 16px; padding-left: 20px; color: #4f5b53; font-size: 13px; line-height: 1.8; }

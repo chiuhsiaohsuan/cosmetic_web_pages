@@ -61,6 +61,7 @@ export const routes: Routes = [
         { path: 'member/points', canActivate: [memberGuard], loadComponent: () => import('./member/points').then((m) => m.PointsPage) },
         { path: 'member/tier', canActivate: [memberGuard], loadComponent: () => import('./member/tier-page').then((m) => m.MemberTierPage) },
         { path: 'member/coupons', canActivate: [memberGuard], loadComponent: () => import('./member/coupons').then((m) => m.MemberCoupons) },
+        { path: 'member/stored-value', canActivate: [memberGuard], loadComponent: () => import('./member/stored-value-page').then((m) => m.MemberStoredValue) },
         { path: 'member/referral', canActivate: [memberGuard], loadComponent: () => import('./member/referral-page').then((m) => m.ReferralPage) },
         // 問卷 (088): the surveys the member was invited to.
         { path: 'member/surveys', canActivate: [memberGuard], loadComponent: () => import('./member/surveys-page').then((m) => m.MemberSurveys) },
@@ -142,6 +143,7 @@ export const routes: Routes = [
       { path: 'points-mall', canMatch: [() => inject(COMMERCE_RELEASE_UI)], loadComponent: () => import('./admin/points-mall/mall-products').then(m => m.AdminMallProducts) },
       { path: 'points-mall', loadComponent: () => import('./admin/points-mall/points-mall').then(m => m.AdminPointsMall) },
       { path: 'member-tiers', loadComponent: () => import('./admin/member/member-tiers-admin').then((m) => m.MemberTiersAdmin) },
+      { path: 'stored-value', loadComponent: () => import('./admin/stored-value/admin-stored-value').then((m) => m.AdminStoredValue) },
       { path: 'members', loadComponent: () => import('./admin/member/member').then((m) => m.AdminMemberComponent) },
       { path: 'articles', loadComponent: () => import('./admin/articles/articles').then((m) => m.AdminArticlesComponent) },
       { path: 'articles/add', loadComponent: () => import('./admin/articles/admin-article-add/admin-article-add').then((m) => m.AdminArticleAddComponent) },

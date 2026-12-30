@@ -12,7 +12,7 @@ async function reportPayment(c,actor,id,body,now=new Date()){
  if(!(await require('./payment-settings').read(c)).enabled.bank_transfer)P.fail('BANK_TRANSFER_DISABLED','目前不接受銀行轉帳回報，請改用線上付款或聯絡客服',409);
  const {order,terms}=await S.locked(c,id,actor);if(order.payment_status!=='未付款'||order.order_status!=='待付款')P.fail('PAYMENT_NOT_REPORTABLE','目前不能重複回報付款',409);
  if(now>=new Date(P.fromSql(terms.payment_due_at)))P.fail('PAYMENT_DEADLINE_PASSED','付款回報已逾期，請聯絡客服核對',409);
- if(M.parseMoneyToCents(body.amount)!==M.parseMoneyToCents(order.total_amount)||typeof body.payerName!=='string'||!body.payerName.trim()||body.payerName.length>50||!/^\d{5}$/.test(body.accountLast5))P.fail('PAYMENT_DETAILS_INVALID','匯款資料或金額不符');
+ if(M.parseMoneyToCents(body.amount)!==BigInt(await require('./stored-value').dueOf(c,order))*100n||typeof body.payerName!=='string'||!body.payerName.trim()||body.payerName.length>50||!/^\d{5}$/.test(body.accountLast5))P.fail('PAYMENT_DETAILS_INVALID','匯款資料或金額不符');
  const [r]=await c.query("INSERT INTO payments(order_id,payer_name,account_last5,amount,status) VALUES(?,?,?,?,'待確認')",[id,body.payerName.trim(),body.accountLast5,P.integerMoney(body.amount)]);
  await c.query("UPDATE orders SET payment_status='待確認' WHERE id=?",[id]);await c.query('UPDATE commerce_order_terms SET reported_at=?,version=version+1 WHERE order_id=?',[P.sqlDate(now),id]);return {paymentId:String(r.insertId),status:'awaiting_review'};
 }
@@ -173,7 +173,9 @@ async function decideRefund(c,actor,id,body,now=new Date()){
   if(goodsCents>paidCents||shipping>terms.shipping_paid)P.fail('REFUND_AMOUNT_INVALID','累計退款超額',409);
   const state=goodsCents===paidCents?'full':'partial';
   await c.query('UPDATE commerce_order_terms SET refunded_goods=?,refunded_shipping=?,refund_state=?,version=version+1 WHERE order_id=?',[goods,shipping,state,order.id]);
-  result=await Points.recover(c,{order,terms:{...terms,refunded_goods:goods,refunded_shipping:shipping,refund_state:state},refundId:id,actor,now});
+  // 儲值金 (091): the balance gets back its share of a refund of an order it paid for (the rest is refunded as usual).
+  if(terms.kind==='service')result.storedValue=await require('./stored-value').applyRefund(c,{order,terms,refundId:id,amount:r.goods_amount,actor,now});
+  result={...result,...(await Points.recover(c,{order,terms:{...terms,refunded_goods:goods,refunded_shipping:shipping,refund_state:state},refundId:id,actor,now}))};
   // 會員等級 (084): if the tier rested on this order and no longer reaches it, the member goes back down.
   await require('./member-tiers').afterRefund(c,order.user_id,order.id,now);
   // 包堂 (080) with sessions used: the refund of the unused sessions ends the plan; the order is then completed for what was used.
@@ -224,7 +226,7 @@ async function cancelOne(c,actor,id,body,key,now){
  return S.idempotent(c,actor,'cancel-service',key,{orderId:String(id),reason:body.reason},async()=>{
   if(order.order_status==='已取消')return {orderId:String(id),cancelled:true};
   if(order.payment_status!=='未付款'||order.order_status!=='待付款')P.fail('CANCEL_NOT_ALLOWED','收款或核帳中請先由客服處理退款',409);
-  const reason=V.text(body.reason,200);await c.query("UPDATE orders SET order_status='已取消',cancel_reason=?,cancelled_at=? WHERE id=?",[reason,P.sqlDate(now),id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[id]);await require('./coupons').release(c,id);await N.enqueue(c,{userId:order.user_id,kind:'order_cancelled',details:{orderId:String(id)},eventKey:'order:'+id+':cancelled'});return {orderId:String(id),cancelled:true};
+  const reason=V.text(body.reason,200);await c.query("UPDATE orders SET order_status='已取消',cancel_reason=?,cancelled_at=? WHERE id=?",[reason,P.sqlDate(now),id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[id]);await require('./coupons').release(c,id);await require('./stored-value').returnForCancelled(c,id,now);await N.enqueue(c,{userId:order.user_id,kind:'order_cancelled',details:{orderId:String(id)},eventKey:'order:'+id+':cancelled'});return {orderId:String(id),cancelled:true};
  });
 }
 async function rejectReport(c,actor,id,reason,now=new Date()){
@@ -238,4 +240,4 @@ async function assertPhysicalFulfillment(c,id){
  if(terms.kind!=='physical')P.fail('SERVICE_HAS_NO_SHIPMENT','療程應使用預約核銷，不可建立實體出貨',409);
  if(['full','requested','processing'].includes(terms.refund_state)||await Points.openRefunds(c,id))P.fail('REFUND_FULFILLMENT_HELD','退款中或已全額退款，不可出貨',409);
 }
-module.exports={record,reportPayment,confirmPayment,confirmOnlinePayment,markCollected,complete,requestRefund,decideRefund,cancel,rejectReport,assertPhysicalFulfillment};
+module.exports={record,markPaid,reportPayment,confirmPayment,confirmOnlinePayment,markCollected,complete,requestRefund,decideRefund,cancel,rejectReport,assertPhysicalFulfillment};

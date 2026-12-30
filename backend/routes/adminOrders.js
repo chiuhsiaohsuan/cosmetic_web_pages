@@ -115,13 +115,14 @@ router.put(
 // group (052), for 付款方式.
 // Display only: if it cannot be read, the orders are listed without it.
 async function withOnline(orders) {
-  let online = new Map(), groups = new Map();
+  let online = new Map(), groups = new Map(), stored = new Map();
   const ids = orders.map((o) => String(o.id));
   try {
     online = await require('../services/ecpay-payments').latestForOrders(s.pool, ids);
     groups = await require('../services/payment-groups').forOrders(s.pool, ids);
+    stored = await require('../services/stored-value').usesFor(s.pool, ids);
   } catch (e) { console.error({ event: 'admin_orders_online_payment_failed', code: e.code || 'UNKNOWN' }); }
-  return orders.map((o) => ({ ...o, online_payment: online.get(String(o.id)) || null, payment_group: groups.get(String(o.id)) || null }));
+  return orders.map((o) => ({ ...o, online_payment: online.get(String(o.id)) || null, payment_group: groups.get(String(o.id)) || null, stored_value: stored.get(String(o.id)) || null }));
 }
 // 綠界物流: book the parcel, the label form (posted by the admin's browser to ECPay), the latest status.
 const L = require('../services/ecpay-orders');

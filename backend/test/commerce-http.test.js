@@ -36,6 +36,7 @@ function fixture({enableRules=false}={}){
   if(sql.includes('FROM payment_method_settings'))return [state.paymentSettings||[]];
   if(sql.includes('FROM ecpay_card_refunds'))return [state.cardRefunds||[]];
   if(sql.includes('FROM commerce_refund_accounts'))return [state.refundAccounts||[]];
+  if(/stored_value_/.test(sql))return [[]]; // 儲值金 (091): none here
   throw Error('Unexpected API SQL: '+sql);
  },beginTransaction:async()=>{snapshot=structuredClone(state);},commit:async()=>{snapshot=null;if(hooks.failCommit){hooks.failCommit=false;throw Error('lost acknowledgement');}},rollback:async()=>{if(snapshot){Object.assign(state,snapshot);snapshot=null;}},release(){},destroy(){}};
  const verifyToken=createVerifyToken({database:{query(_sql,ids,cb){cb(null,[{role:Number(ids[0])===2?'admin':'member',status:'active',is_deleted:0,auth_version:0}]);}},enabled:()=>true,secret:()=>env.JWT_SECRET});

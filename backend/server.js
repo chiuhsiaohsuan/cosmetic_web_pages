@@ -104,7 +104,7 @@ const adminSkuEnv = skuProduction?.adminEnv || skuAdminEnv;
 const adminSkuApproved = skuProduction ? (skuProduction.on.adminWrite || skuProduction.on.stock) : skuTestExecutionApproved;
 const commercePolicy=require('./services/commerce-policy');
 const effectiveShippingPolicy=commercePolicy.configureShipping(skuProduction?.policy || skuTestPolicy);
-app.use('/api/commerce',require('./routes/commerce').createCommerceRouter({pool:db.promise(),verifyToken,verifyAdmin,env:process.env,quoteKey:skuProduction?.quoteKey||skuQuoteKey,shippingPolicy:effectiveShippingPolicy,health:commerceHealth}));
+app.use('/api/commerce',require('./routes/commerce').createCommerceRouter({pool:db.promise(),verifyToken,verifyAdmin,env:process.env,quoteKey:skuProduction?.quoteKey||skuQuoteKey,shippingPolicy:effectiveShippingPolicy,health:commerceHealth,mailer:transporter}));
 app.use('/api/v2/admin/catalog',require('./routes/sku-catalog').createSkuAdminRouter({pool:db.promise(),verifyToken,verifyAdmin,env:adminSkuEnv,executionApproved:adminSkuApproved,canAdjustStock:user=>(skuProduction ? skuProduction.on.stock : skuTestStockApproved)&&user?.role==='admin'}));
 app.use('/api/v2/admin/catalog/taxonomy',require('./routes/sku-taxonomy').createSkuTaxonomyRouter({pool:db.promise(),verifyToken,verifyAdmin,env:adminSkuEnv,executionApproved:skuProduction ? skuProduction.on.adminWrite : skuTestExecutionApproved}));
 app.use('/api/v2',require('./routes/sku-public').createPublicCatalogRouter({pool:db.promise(),env:skuProduction?.publicEnv || skuAdminEnv,readApproved:skuProduction ? skuProduction.on.publicRead : skuCatalogReadApproved,quantityPreviewLimit:skuProduction ? (skuProduction.on.cart ? skuProduction.policy.maxQuantity : 0) : skuTestQuantityPreviewLimit}));
@@ -196,7 +196,7 @@ app.use('/api/admin/member-tiers', tierRouters.admin);
 // 療程後續關懷 (088): 後台 › 回訪提醒.
 app.use('/api/admin/service-followups', require('./routes/service-followups').createServiceFollowupRouters({ pool: db.promise(), verifyToken, verifyAdmin }).admin);
 // 問卷 (088): 填寫 (/api/surveys), 會員中心 › 問卷, 後台 › 問卷.
-const surveyRouters = require('./routes/surveys').createSurveyRouters({ pool: db.promise(), verifyToken, verifyAdmin });
+const surveyRouters = require('./routes/surveys').createSurveyRouters({ pool: db.promise(), verifyToken, verifyAdmin, mailer: transporter, env: process.env });
 app.use('/api/surveys', surveyRouters.site);
 app.use('/api/member/surveys', surveyRouters.member);
 app.use('/api/admin/surveys', surveyRouters.admin);

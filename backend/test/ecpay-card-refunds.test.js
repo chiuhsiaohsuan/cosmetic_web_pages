@@ -25,6 +25,7 @@ function world({ goods = '500.00', shipping = 60, paid = 560, group = null, atte
     if (/^INSERT INTO ecpay_card_refunds/.test(sql)) { db.attempts.push({ id: String(db.attempts.length + 1), refund_id: a[0], payment_id: a[1], amount: a[2], status: 'sending' }); return [{}]; }
     if (/^UPDATE ecpay_card_refunds SET status='sending'/.test(sql)) { Object.assign(db.attempts.find((x) => x.id === a[4]), { status: 'sending', amount: a[1] }); return [{}]; }
     if (/^UPDATE ecpay_card_refunds SET status=\?/.test(sql)) { Object.assign(db.attempts.find((x) => x.refund_id === a[5]), { status: a[0], actions: a[1], rtn_code: a[2], rtn_msg: a[3] }); return [{}]; }
+    if (/stored_value_/.test(sql)) return [[]]; // 儲值金 (091): none here
     throw Error('unexpected ' + sql);
   } };
   return { db, c };

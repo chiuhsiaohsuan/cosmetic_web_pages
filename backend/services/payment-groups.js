@@ -83,6 +83,8 @@ async function create(c, actor, body, now = new Date()) {
       P.fail('PAYMENT_GROUP_NOT_ALLOWED', '只有尚未付款的銀行匯款訂單可以合併匯款', 409);
     if (now - new Date(P.fromSql(terms.created_at)) > GROUP_WINDOW_MS || now >= new Date(P.fromSql(terms.payment_due_at)))
       P.fail('PAYMENT_GROUP_NOT_ALLOWED', '只能合併剛建立的訂單', 409);
+    // 儲值金 (091): an order the balance paid part of is paid on its own.
+    if (await require('./stored-value').usedOn(c, id)) P.fail('PAYMENT_GROUP_NOT_ALLOWED', '已使用儲值金的訂單請個別付款', 409);
     total += money(order.total_amount); cash++;
   }
   if (!cash) P.fail('PAYMENT_GROUP_INVALID', '合併匯款至少要有一張一般或療程訂單');
