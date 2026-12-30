@@ -9,11 +9,14 @@
 //   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
 //   node tools/rehearsal/rehearsal.cjs ecpay-on               綠界物流 on ECPay's public stage merchant (applies 061 if missing)
-//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066–088 if missing)
+//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066–091 if missing)
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
 //   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
 //                                                            --worktree deploys uncommitted and new files too
+//   node tools/rehearsal/rehearsal.cjs start                  start the stopped containers and PM2 again (after a reboot)
+//   node tools/rehearsal/rehearsal.cjs db-restart-check       empty MySQL's login cache (= a MySQL restart) and restart PM2;
+//                                                            PASS when both processes stay up. Run after every dependency upgrade.
 //   node tools/rehearsal/rehearsal.cjs status | logs | web | down
 const { spawnSync, spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
@@ -423,6 +426,24 @@ async function ecpayPayOn() {
     docker(['cp', path.join(SCHEMA_DIR, '088-service-followups-and-surveys.sql'), `${NAME.db}:/tmp/088-service-followups-and-surveys.sql`]);
     exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/088-service-followups-and-surveys.sql');
   }
+  const s089 = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='survey_responses' AND column_name='low_score'\"").stdout.trim();
+  if (s089 !== '1') {
+    step('Apply 089-survey-low-scores.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '089-survey-low-scores.sql'), `${NAME.db}:/tmp/089-survey-low-scores.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/089-survey-low-scores.sql');
+  }
+  const s090 = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='service_booking_settings'\"").stdout.trim();
+  if (s090 !== '1') {
+    step('Apply 090-member-booking-changes.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '090-member-booking-changes.sql'), `${NAME.db}:/tmp/090-member-booking-changes.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/090-member-booking-changes.sql');
+  }
+  const s091 = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cosmetic_v2' AND table_name='stored_value_accounts'\"").stdout.trim();
+  if (s091 !== '1') {
+    step('Apply 091-stored-value.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '091-stored-value.sql'), `${NAME.db}:/tmp/091-stored-value.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/091-stored-value.sql');
+  }
   // ECPay's published 金流 test merchant (developers.ecpay.com.tw 測試介接資訊); not a secret.
   const values = { ECPAY_PAYMENT_ENABLED: 'true', ECPAY_PAYMENT_ENV: 'stage', ECPAY_PAYMENT_MERCHANT_ID: '3002607',
     ECPAY_PAYMENT_HASH_KEY: 'pwFHCqoQZGmho4w6', ECPAY_PAYMENT_HASH_IV: 'EkRm7iFT261dpevs', ECPAY_PAYMENT_API_BASE: 'http://localhost:' + PORT.web,
@@ -549,6 +570,56 @@ async function app(flags = []) {
   await waitFor('API restarted', 60, async () => (await get('/api/commerce/capabilities').catch(() => null))?.status === 200);
   console.log('API OK after redeploy.');
 }
+// ---------- start (after the laptop or Docker restarted) ----------
+async function start() {
+  for (const n of Object.values(NAME)) if (!exists(n)) throw Error(`${n} is missing. Run "up" first.`);
+  step('Containers');
+  docker(['start', NAME.db]);
+  await waitFor('MySQL ready', 90, async () => exec(NAME.db, 'mysqladmin ping --silent', { allowFail: true, quiet: true }).status === 0);
+  // The app and mail containers share the database container's network, so they start after it.
+  docker(['start', NAME.mail, NAME.app]);
+  step('PM2');
+  asApp('pm2 ping >/dev/null 2>&1', { allowFail: true }); // starts the PM2 daemon, which prints a banner first
+  const apps = JSON.parse(asApp('pm2 jlist 2>/dev/null', { allowFail: true }).stdout.trim().split('\n').pop() || '[]');
+  if (!apps.length) asApp(`pm2 resurrect >/dev/null 2>&1 || (cd ${RELEASE}/backend && COSMETIC_ENV_FILE=${ENV_FILE} pm2 start ecosystem.config.cjs >/dev/null && pm2 save >/dev/null)`);
+  await waitFor('API listening', 90, async () => (await get('/api/commerce/capabilities').catch(() => null))?.status === 200);
+  await status();
+  console.log('\nStarted. The front end is not served yet: run "web" for http://localhost:' + PORT.web);
+}
+
+// ---------- db-restart-check ----------
+// mysql2 >= 3.25 needs the loopback public-key option for MySQL 8.4's caching_sha2_password after a MySQL
+// restart (the fast-auth cache is empty); a plain API restart never shows that. FLUSH PRIVILEGES empties
+// the same cache without restarting the container (the app shares its network).
+async function dbRestartCheck() {
+  if (!exists(NAME.app)) throw Error('Rehearsal is not running. Run "up" or "start" first.');
+  const pattern = 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED|preflight failed|ER_ACCESS_DENIED|ECONNREFUSED';
+  const errorCount = () => Number(asApp(`cat ~/.pm2/logs/*-error*.log 2>/dev/null | grep -cE '${pattern}' || true`).stdout.trim() || 0);
+  const procs = () => JSON.parse(asApp('pm2 jlist').stdout || '[]').map((p) => ({ name: p.name, status: p.pm2_env.status, restarts: p.pm2_env.restart_time }));
+  step('Empty MySQL login cache (FLUSH PRIVILEGES) and restart PM2');
+  const before = errorCount();
+  rootSql('FLUSH PRIVILEGES');
+  asApp('pm2 restart all >/dev/null');
+  let ok = true;
+  try { await waitFor('API listening', 60, async () => (await get('/api/commerce/capabilities').catch(() => null))?.status === 200); }
+  catch (e) { ok = false; console.log('FAIL: ' + e.message); }
+  await sleep(20000); // a crash loop shows up as a growing restart count
+  const first = procs(); await sleep(15000); const second = procs();
+  for (const p of second) {
+    const grew = p.restarts !== first.find((q) => q.name === p.name)?.restarts;
+    console.log(`${p.name}: ${p.status} (restarts ${p.restarts}${grew ? ', still restarting' : ''})`);
+    if (p.status !== 'online' || grew) ok = false;
+  }
+  const mall = await get('/api/points-mall/checkout-capabilities').then((r) => r.json()).catch(() => null);
+  console.log('points mall checkout: ' + JSON.stringify(mall).slice(0, 160));
+  if (JSON.stringify(mall || {}).includes('PUBLIC_KEY')) ok = false;
+  const added = errorCount() - before;
+  console.log(`database login errors in the PM2 logs since the restart: ${added}`);
+  if (added > 0) { ok = false; console.log(asApp(`cat ~/.pm2/logs/*-error*.log | grep -E '${pattern}' | tail -4`).stdout.trim()); }
+  console.log(ok ? '\nPASS: the backend starts after a MySQL restart.' : '\nFAIL: the backend does not come back after a MySQL restart.');
+  if (!ok) process.exitCode = 1;
+}
+
 async function get(p) { return fetch(API + p, { signal: AbortSignal.timeout(5000) }); }
 async function waitFor(label, seconds, check) {
   for (let i = 0; i < seconds; i++) { if (await check()) return; await sleep(1000); }
@@ -557,7 +628,7 @@ async function waitFor(label, seconds, check) {
 
 async function main([cmd, ...rest]) {
   const commands = { up: () => up(rest), 'promote-admin': () => promoteAdmin(rest[0]), calendar: () => calendar(rest[0]),
-    'mall-on': mallOn, 'ecpay-on': ecpayOn, 'ecpay-pay': ecpayPayOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app: () => app(rest), status, logs, web, down };
+    'mall-on': mallOn, 'ecpay-on': ecpayOn, 'ecpay-pay': ecpayPayOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app: () => app(rest), start, 'db-restart-check': dbRestartCheck, status, logs, web, down };
   if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(5, 16).join('\n')); process.exitCode = 1; return; }
   await commands[cmd]();
 }

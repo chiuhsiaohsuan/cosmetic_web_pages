@@ -106,3 +106,8 @@ input:not([type=checkbox]), select, textarea { box-sizing: border-box; width: 10
 .chips .chip.active .n { background: rgba(255, 255, 255, .22); }
 .order-search { max-width: 260px; }
 .more { justify-self: center; margin-top: 12px; }
+
+/* 會員線上改期 / 取消 (090) */
+.member-change label { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; white-space: nowrap; width: auto !important; flex: none; }
+.member-change input[type=number] { width: 6em !important; flex: none; }
+.reschedule-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #fff4e0; color: #8a5a00; font-size: 12px; font-weight: 600; vertical-align: middle; }

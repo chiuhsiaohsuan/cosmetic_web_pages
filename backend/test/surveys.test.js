@@ -141,8 +141,10 @@ test('自動發送 (商品): completed goods orders with a chosen product; a sur
 
 const inviteRow = (over = {}) => ({ id: '900', surveyId: '1', userId: 6, productId: '3', resourceId: '2', sessionNo: 2, expiresAt: '2027-01-27 04:00:00.000000',
   responseId: null, productName: '水光', sessionsTotal: 6, ...over });
-function submitPool({ survey = {}, invite = null, dup = false, coupon = null } = {}) {
+function submitPool({ survey = {}, invite = null, dup = false, coupon = null, before089 = false } = {}) {
   return fake([
+    [/^INSERT INTO survey_responses\(.*low_score/, () => { if (before089) throw Object.assign(Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' }); if (dup) throw Object.assign(Error('dup'), { code: 'ER_DUP_ENTRY' }); return [{ insertId: 77 }]; }],
+    [/SELECT member_no AS memberNo FROM users WHERE id=\?/, () => [[{ memberNo: 'CY260006' }]]],
     [/FROM survey_invitations i LEFT JOIN products/, () => [invite ? [invite] : []]],
     [/FROM surveys s WHERE s.(id|public_code)=\?/, () => [[surveyRow(survey)]]],
     [/FROM survey_questions WHERE survey_id=\? AND hidden=0/, () => [Q]],
@@ -164,7 +166,7 @@ test('邀請連結: answered without signing in, once, within the deadline; the 
   const coupon = { id: 7, name: '感謝填答 100 元', valid_days: 30, kind: 'member', is_enabled: 1 };
   const pool = submitPool({ survey: { id: '1', audience: 'members', rewardCouponId: '7' }, invite: inviteRow(), coupon });
   const r = await S.submit(pool, { by: 'invitation', token }, undefined, { answers: good }, { now });
-  assert.deepEqual(r, { submitted: true, thanks: '謝謝您', reward: { name: '感謝填答 100 元' } });
+  assert.deepEqual(r, { submitted: true, thanks: '謝謝您', reward: { name: '感謝填答 100 元' }, lowAlert: null });
   const ins = pool.log.find((q) => /^INSERT INTO survey_responses/.test(q.sql)).args;
   assert.deepEqual(ins.slice(0, 7), ['1', '900', 'invitation', '6', null, '3', '2']);
   assert.equal(pool.log.find((q) => /^INSERT INTO member_coupons/.test(q.sql)).args[2], 'survey:77');
@@ -268,4 +270,101 @@ test('the built-in 療程體驗問卷 cannot be deleted; a sent survey cannot go
     (e) => e.code === 'SURVEY_STATUS_INVALID');
   await assert.rejects(S.setStatus(fake([[/SELECT version FROM surveys/, () => [[{ version: '2' }]]], [/FROM survey_questions/, () => [[Q[0]]]]]), 1, '5', { status: 'open', expectedVersion: '2' }),
     (e) => e.message === '請先新增至少 1 題再發布');
+});
+
+test('低分提醒: rating 1–2 or 推薦分數 0–6 marks the answer; the alert names the survey, the member and the low answers', async () => {
+  const q = [{ id: '6', type: 'rating', title: '整體滿意度' }, { id: '7', type: 'nps', title: '推薦意願' }, { id: '8', type: 'number', title: '年齡' }];
+  assert.deepEqual(S.lowItems(q, { '6': 3, '7': 7, '8': 1 }), []);
+  assert.deepEqual(S.lowItems(q, { '6': 2, '7': 6 }).map((x) => [x.questionId, x.value, x.max]), [['6', 2, 5], ['7', 6, 10]]);
+  assert.deepEqual(S.lowItems(q, { '6': 1, '7': 0 }).map((x) => x.value), [1, 0]);
+  assert.deepEqual(S.lowItems(q, { '7': 'x' }), []);
+
+  const pool = submitPool({ survey: { id: '1', audience: 'members' }, invite: inviteRow() });
+  const r = await S.submit(pool, { by: 'invitation', token }, undefined, { answers: { ...good, '6': 1, '7': 4 } }, { now });
+  const ins = pool.log.find((x) => /^INSERT INTO survey_responses/.test(x.sql));
+  assert.match(ins.sql, /low_score/);
+  assert.equal(ins.args.at(-1), 1);
+  assert.deepEqual(r.lowAlert, { responseId: '77', surveyId: '1', surveyTitle: '講座回饋', who: 'CY260006',
+    items: [{ questionId: '6', title: '整體滿意度', type: 'rating', value: 1, max: 5 }, { questionId: '7', title: '推薦意願', type: 'nps', value: 4, max: 10 }] });
+  const mail = S.lowAlertMail(r.lowAlert);
+  assert.equal(mail.subject, '【網站通知】問卷收到低分回覆');
+  assert.match(mail.text, /問卷：講座回饋\n填寫人：CY260006/);
+  assert.match(mail.text, /・整體滿意度：1 \/ 5 顆星\n・推薦意願：4 \/ 10 分/);
+  assert.match(mail.text, /標示已處理/);
+
+  const fine = submitPool();
+  const ok = await S.submit(fine, { by: 'link', code: 'Abc123Def456' }, undefined, { answers: good }, { now });
+  assert.equal(ok.lowAlert, null);
+  assert.equal(fine.log.find((x) => /^INSERT INTO survey_responses/.test(x.sql)).args.at(-1), 0);
+  const anon = await S.submit(submitPool(), { by: 'link', code: 'Abc123Def456' }, undefined, { answers: { ...good, '6': 2 } }, { now });
+  assert.equal(anon.lowAlert.who, '未登入');
+});
+
+test('低分提醒 before 089: the answer is still saved (without the mark), and 後台 says 089 is missing', async () => {
+  const pool = submitPool({ before089: true });
+  const r = await S.submit(pool, { by: 'link', code: 'Abc123Def456' }, undefined, { answers: { ...good, '6': 1 } }, { now });
+  assert.equal(r.submitted, true);
+  const inserts = pool.log.filter((x) => /^INSERT INTO survey_responses/.test(x.sql));
+  assert.equal(inserts.length, 2);
+  assert.doesNotMatch(inserts[1].sql, /low_score/);
+  const badField = fake([[/./, () => { throw Object.assign(Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' }); }]]);
+  assert.deepEqual(await S.lowScores(badField), { available: false, count: 0, items: [] });
+  await assert.rejects(S.followUp(badField, 1, '77', {}, { now }), (e) => e.code === 'SURVEY_LOW_SCHEMA_MISSING' && e.status === 503);
+});
+
+test('低分待處理: newest first across surveys with the low answers; 標示已處理 records who and when, and can be undone', async () => {
+  const pool = fake([
+    [/WHERE r.low_score=1 AND r.followed_up_at IS NULL ORDER BY/, (_sql, args) => { assert.deepEqual(args, [100]); return [[
+      { id: '77', surveyId: '5', surveyTitle: '講座回饋', userId: '6', memberNo: 'CY260006', productName: '水光', resourceName: null, answers: JSON.stringify({ '6': 2, '7': 9 }), submittedAt: '2026-12-28 03:00:00.000000' },
+      { id: '76', surveyId: '5', surveyTitle: '講座回饋', userId: null, memberNo: null, productName: null, resourceName: null, answers: { '7': 3 }, submittedAt: '2026-12-27 03:00:00.000000' }]]; }],
+    [/SELECT COUNT\(\*\) AS n FROM survey_responses WHERE low_score=1 AND followed_up_at IS NULL/, () => [[{ n: 2 }]]],
+    [/FROM survey_questions WHERE survey_id=\?/, () => [Q]],
+  ]);
+  const list = await S.lowScores(pool);
+  assert.equal(list.count, 2);
+  assert.deepEqual(list.items.map((x) => [x.id, x.member, x.low]), [['77', 'CY260006', ['整體滿意度：2 / 5 顆星']], ['76', '未登入', ['推薦意願：3 / 10 分']]]);
+  assert.equal(list.items[0].submittedAt, '2026-12-28T03:00:00.000Z');
+
+  const upd = fake([[/^UPDATE survey_responses SET followed_up_at=\?,followed_up_by=\? WHERE id=\? AND low_score=1/, (_sql, args) => [{ affectedRows: args[2] === '77' ? 1 : 0 }]]]);
+  assert.deepEqual(await S.followUp(upd, 3, '77', {}, { now }), { id: '77', followedUpAt: now.toISOString() });
+  assert.deepEqual(upd.log[0].args, ['2026-12-28 04:00:00.000', 3, '77']);
+  assert.deepEqual(await S.followUp(upd, 3, '77', { done: false }, { now }), { id: '77', followedUpAt: null });
+  assert.deepEqual(upd.log[1].args, [null, null, '77']);
+  await assert.rejects(S.followUp(upd, 3, '78', {}, { now }), (e) => e.status === 404);
+  await assert.rejects(S.followUp(upd, 3, 'x', {}, { now }), (e) => e.status === 404);
+});
+
+test('低分提醒 e-mail: sent to COMMERCE_ALERT_EMAIL after a low answer, never shown to the visitor, and a mail failure does not fail the answer', async (t) => {
+  const express = require('express');
+  const { createSurveyRouters } = require('../routes/surveys');
+  const sent = [], logs = [];
+  const mk = (mailer, env) => {
+    const pool = submitPool();
+    const { site } = createSurveyRouters({ pool, verifyToken: (_q, _s, n) => n(), verifyAdmin: (_q, _s, n) => n(), now: () => now, mailer, env, log: (m) => logs.push(m) });
+    const app = express(); app.use(express.json()); app.use('/s', site);
+    const srv = app.listen(0, '127.0.0.1');
+    t.after(() => new Promise((r) => { srv.closeAllConnections(); srv.close(r); }));
+    return new Promise((r) => srv.once('listening', () => r('http://127.0.0.1:' + srv.address().port)));
+  };
+  const post = async (base, answers) => (await fetch(base + '/s/p/Abc123Def456', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers }) })).json();
+  const env = { COMMERCE_ALERT_EMAIL: 'ops@example.test', MAIL_FROM: 'site@example.test' };
+  const base = await mk({ sendMail: async (m) => { sent.push(m); } }, env);
+  const low = await post(base, { ...good, '6': 1 });
+  assert.equal(low.submitted, true);
+  assert.equal('lowAlert' in low, false);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'ops@example.test');
+  assert.equal(sent[0].subject, '【網站通知】問卷收到低分回覆');
+  await post(base, good);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(sent.length, 1); // a good answer sends nothing
+  const failing = await mk({ sendMail: async () => { throw Error('SMTP down'); } }, env);
+  assert.equal((await post(failing, { ...good, '6': 2 })).submitted, true);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(logs.at(-1), /survey_low_alert.*mail_failed/);
+  const noAddress = await mk({ sendMail: async (m) => { sent.push(m); } }, {});
+  await post(noAddress, { ...good, '6': 1 });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(sent.length, 1);
 });

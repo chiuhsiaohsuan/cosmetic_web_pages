@@ -95,4 +95,22 @@ describe('admin schedule UI (offline HTTP mocks)',()=>{
   req.flush({message:'此服務人員還有 1 個未來時段已有預約或待確認的申請，請先改期或取消後再移除'},{status:409,statusText:'Conflict'});await done;
   expect(page.error()).toContain('1 個未來時段');expect(page.unknown()).toBe(false);
  });
+ it('090: reads and saves the member change hours, and marks a 改期申請 with its original time',async()=>{
+  const fixture=TestBed.createComponent(ServiceSchedulePage),c=fixture.componentInstance;fixture.detectChanges();
+  http.expectOne(base+'/booking/capabilities').flush({enabled:true,requestsEnabled:true});await Promise.resolve();
+  http.expectOne(base+'/booking').flush({resources:[],slots:[],rules:[],qualifications:[]});await Promise.resolve();
+  http.expectOne(base+'/admin/services').flush({items:[]});await Promise.resolve();
+  http.expectOne(base+'/booking/orders').flush({items:[]});await Promise.resolve();
+  http.expectOne(base+'/booking/requests').flush({items:[{id:'4',order_id:'16',order_no:'261230ABCDEF',status:'pending',starts_at:'2099-01-03T02:00:00.000Z',ends_at:'2099-01-03T03:00:00.000Z',expires_at:'2099-01-02T02:00:00.000Z',reschedule_from:'2099-01-02T02:00:00.000Z'}]});await Promise.resolve();
+  http.expectOne(base+'/booking/member-change-settings').flush({available:true,hours:24,version:'1'});
+  await fixture.whenStable();fixture.detectChanges();
+  const el=fixture.nativeElement as HTMLElement;
+  expect(el.querySelector('.reschedule-tag')!.textContent).toBe('改期');expect(el.textContent).toContain('原預約 ');
+  expect(c.changeHoursDraft).toBe(24);
+  c.tab.set('setup');fixture.detectChanges();expect(el.querySelector('.member-change h2')!.textContent).toBe('會員線上改期與取消');
+  c.changeHoursDraft=200;await c.saveChangeHours();expect(c.error()).toBe('請輸入 0 到 168 之間的整數小時');http.expectNone(base+'/booking/member-change-settings');
+  c.changeHoursDraft=12;const saving=c.saveChangeHours();const put=http.expectOne(base+'/booking/member-change-settings');
+  expect(put.request.method).toBe('PUT');expect(put.request.body).toEqual({hours:12,expectedVersion:'1'});
+  put.flush({available:true,hours:12,version:'2'});await saving;expect(c.changeSettings()!.hours).toBe(12);expect(c.notice()).toContain('已儲存');
+ });
 });

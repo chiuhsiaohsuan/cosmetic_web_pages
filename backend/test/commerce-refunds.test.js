@@ -42,7 +42,8 @@ function fixture({kind='service',orderItems=[],shippingPaid=0}={}){
   if(sql.startsWith('UPDATE commerce_order_terms SET completed_at=')){state.terms.completed_at=a[0];return [{affectedRows:1}];}
   if(sql.startsWith('SELECT role FROM users'))return [[{role:'guest'}]];
   if(sql.includes('sessions_total,sessions_used FROM service_entitlements'))return [state.plan?[{order_id:String(state.order?.id??'1'),sessions_total:state.plan.total,sessions_used:state.plan.used}]:[]];
-  throw Error('Unexpected refund SQL: '+sql);
+  if (/stored_value_/.test(sql)) return [[]]; // 儲值金 (091): none here
+    throw Error('Unexpected refund SQL: '+sql);
  },async beginTransaction(){snapshot=structuredClone(state);},async commit(){state.commits++;snapshot=null;},async rollback(){Object.assign(state,snapshot);state.rollbacks++;},release(){}};
  const run=fn=>S.transaction({getConnection:async()=>c},fn);
  return {state,c,run,failAudit(){fault=true;}, request:(amount=199,key='refund-synthetic-00001')=>run(c=>O.requestRefund(c,member,'30',{goodsAmount:amount,shippingAmount:0,reason:'Synthetic refund'},key,at)),

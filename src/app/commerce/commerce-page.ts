@@ -24,6 +24,7 @@ import { ServiceCartStore } from './service-cart';
 import { SkuCartStore } from '../catalog/sku-cart';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 import { cancelMallParts, mallCancelLeft, submitMallShipping } from './payment-group-mall';
+import { StoredValueApi, storedValuePayLabel } from '../services/stored-value';
 import { EcpayPaymentApi, EcpayPayment, EcpayMethod, EcpayOutcome, ECPAY_ACTION, ONLINE_NOTICE, isEcpayMethod } from '../services/ecpay-payment';
 
 import { OrderNoPipe, orderRefs } from '../shared/order-no';
@@ -139,6 +140,7 @@ export class CommercePage {
       this.services.set((await firstValueFrom(this.http.get<any>(this.base + '/services'))).items);
       if (this.user() && !this.catalogMode()) {
         this.orders.set((await firstValueFrom(this.http.get<any>(this.base + '/orders'))).items);
+        this.loadStoredValue();
         if (this.admin()) {
           this.services.set((await firstValueFrom(this.http.get<any>(this.base + '/admin/services'))).items);
           this.refunds.set((await firstValueFrom(this.http.get<any>(this.base + '/admin/refunds'))).items);
@@ -202,7 +204,31 @@ export class CommercePage {
   canPayOnline(d: any): boolean {
     return !this.admin() && !!this.ecpay.methods().length && d.order.payment_status === '未付款' && d.order.order_status === '待付款' && !this.pendingNumber();
   }
-  payLabel(o: any): string { return o?.payment_method === 'cash_on_delivery' ? '超商取貨付款' : o?.online_payment?.methodName || '銀行匯款'; }
+  payLabel(o: any): string { return storedValuePayLabel(o?.stored_value, o?.payment_method === 'cash_on_delivery' ? '超商取貨付款' : o?.online_payment?.methodName || '銀行匯款'); }
+  // ---------- 儲值金 (091) ----------
+  private storedValue = inject(StoredValueApi);
+  /** The member's balance (null: none, not a member, or before 091). */
+  readonly svBalance = signal<number | null>(null);
+  useSv = true;
+  private loadStoredValue() {
+    if (this.admin() || !this.user() || this.guest()) { this.svBalance.set(null); return; }
+    this.storedValue.view().then((v) => this.svBalance.set(v.available && (v.total ?? 0) > 0 ? v.total! : null)).catch(() => this.svBalance.set(null));
+  }
+  /** What is left to pay for the order (its total less what the balance paid). */
+  due(d: any): number { return d?.stored_value ? Number(d.stored_value.due) : Number(d?.order?.total_amount ?? 0); }
+  canUseStoredValue(d: any): boolean {
+    return !this.admin() && !!this.svBalance() && d?.order?.kind === 'service' && !d.stored_value && !d.payment_group && d.order.payment_status === '未付款' && d.order.order_status === '待付款' && !this.pendingNumber();
+  }
+  async useStoredValue(orderId: string) {
+    if (this.busy() || this.unknown()) return;
+    this.busy.set(true); this.error.set(''); this.notice.set('');
+    try {
+      const r = await this.storedValue.useForOrder(String(orderId));
+      this.busy.set(false);
+      await this.load(); await this.detail(String(orderId));
+      this.notice.set(r.paid ? '已使用儲值金 NT$ ' + r.used.toLocaleString('en-US') + ' 付款，訂單已成立，可以前往預約。' : '已使用儲值金折抵 NT$ ' + r.used.toLocaleString('en-US') + '，尚需付款 NT$ ' + r.due.toLocaleString('en-US') + '。');
+    } catch (e) { this.busy.set(false); this.showError(e); }
+  }
   /** Leave for ECPay's payment page (信用卡) or to take an ATM account / 超商代碼. */
   async payOnline(orderId: string, method: EcpayMethod) {
     if (this.busy() || this.unknown()) return;
@@ -241,7 +267,7 @@ export class CommercePage {
     this.notice.set(ONLINE_NOTICE[result]);
     return true;
   }
-  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);if(this.guest())this.payerName||=String(r?.order?.receiver_name||'').trim();this.loadOnline(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : r.order.total_amount))); } catch (e) { this.showError(e); } }
+  async detail(id: string) { this.error.set('');try { const r = await firstValueFrom(this.http.get<any>(this.base + '/orders/' + encodeURIComponent(id)));this.selected.set(r);if(this.guest())this.payerName||=String(r?.order?.receiver_name||'').trim();this.loadOnline(id);this.amount = String(Math.round(Number(r.payment_group ? r.payment_group.total : this.due(r)))); } catch (e) { this.showError(e); } }
   async getQuote(id: string) { this.error.set('');try { this.quote.set(await firstValueFrom(this.http.post<any>(this.base + '/services/' + encodeURIComponent(id) + '/quote', {})));setTimeout(()=>this.document.getElementById('service-quote')?.scrollIntoView({behavior:'smooth',block:'start'}),0); } catch (e) { this.showError(e); } }
   async mutate(path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST') {
     if (this.busy() || this.unknown()) return; this.busy.set(true); this.error.set('');this.notice.set('');
@@ -257,7 +283,7 @@ export class CommercePage {
       else { this.pendingKey = null;this.showError(e); }
     } finally { this.busy.set(false);if (succeeded&&!this.unknown()) await this.load(); }
   }
-  async buy() { const q = this.quote();if(q)await this.mutate('/service-orders', { quoteToken: q.quoteToken, name: this.name, phone: this.phone, email: this.email }); }
+  async buy() { const q = this.quote();if(q)await this.mutate('/service-orders', { quoteToken: q.quoteToken, name: this.name, phone: this.phone, email: this.email, ...(this.useSv && this.svBalance() ? { useStoredValue: true } : {}) }); }
   /** 合併匯款: one report for every order in the group (amount = group total). */
   transferredAt = '';
   // Only needed for a combined report that includes a redemption; resolved lazily so the page does not start the points service.

@@ -66,3 +66,9 @@
 .cancel-box>summary{color:var(--color-muted)}
 .plan-progress { margin: 0 0 8px; color: #31533c; }
 .plan-gift { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; color: #31533c; }
+/* 儲值金 (091) */
+.pay-stored-value { margin: 0 0 14px; padding: 14px 16px; border: 1px solid #cdd8c7; border-radius: 12px; background: #f6faf4; }
+.pay-stored-value .hint { margin: 4px 0 0; }
+.pay-stored-value .pay-online-actions { justify-content: center; }
+.use-stored-value { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
+.use-stored-value input { width: 18px; height: 18px; margin: 0; }

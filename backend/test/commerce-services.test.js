@@ -52,7 +52,10 @@ function fixture(){
   if(sql.includes('sessions_total,sessions_used FROM service_entitlements'))return [s.entitlement?[{order_id:String(s.entitlement.order_id),sessions_total:s.entitlement.sessions_total||1,sessions_used:s.entitlement.sessions_used||0}]:[]];
   if(sql.startsWith('INSERT INTO service_session_logs')){(s.sessionLogs||=[]).push(a);return [{affectedRows:1}];}
   if(sql.startsWith('UPDATE service_entitlements SET sessions_used=')){s.entitlement.sessions_used=a[0];return [{affectedRows:1}];}
-  throw Error('Unexpected service SQL: '+sql);
+  // 預約紀錄 (090): no booking request behind these appointments.
+  if(sql.startsWith('SELECT CAST(MAX(id) AS CHAR) AS id FROM service_booking_requests'))return [[{id:null}]];
+  if (/stored_value_/.test(sql)) return [[]]; // 儲值金 (091): none here
+    throw Error('Unexpected service SQL: '+sql);
  }
  return {s,query};
 }

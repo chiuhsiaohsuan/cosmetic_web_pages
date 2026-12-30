@@ -589,3 +589,7 @@ button.secondary.bar-btn:hover:not(:disabled) { background: #eef3ea; }
 .coupon-list .link-button { justify-self: start; }
 .quote-result .points-line dt, .quote-result .points-line dd { color: var(--promo-gold-ink); font-weight: 600; }
 .quote-result .points-note { margin: 10px 0 0; color: #6d7a70; font-size: 14px; }
+/* 儲值金 (091) */
+.use-stored-value { display: flex; align-items: center; gap: 8px; flex-basis: 100%; font-weight: 500; cursor: pointer; }
+.use-stored-value input { width: 18px; height: 18px; margin: 0; }
+.service-checkout-foot .sv-cover { flex-basis: 100%; margin-top: -6px; font-size: 14px; }

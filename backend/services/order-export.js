@@ -65,6 +65,9 @@ async function exportOrders(pool, q = {}) {
   catch (e) { if (e.code !== 'ER_NO_SUCH_TABLE' && e.code !== 'ER_BAD_FIELD_ERROR') throw e; }
   let online = new Map();
   try { online = await require('./ecpay-payments').latestForOrders(pool, ids.map(String)); } catch { /* 綠界 not set up: bank transfer label */ }
+  // 儲值金 (091): treatments paid with the balance.
+  let stored = new Map();
+  try { stored = await require('./stored-value').usesFor(pool, ids.map(String)); } catch { /* before 091 */ }
   const byOrder = new Map(ids.map((id) => [id, { lines: [], count: 0, goods: 0, fee: null, delivery: '' }]));
   for (const it of items) {
     const o = byOrder.get(it.order_id); if (!o) continue;
@@ -82,7 +85,8 @@ async function exportOrders(pool, q = {}) {
     items: orders.map((r) => {
       const o = byOrder.get(r.id), fee = o.fee ?? 0, total = money(r.total_amount);
       const paidOnline = online.get(String(r.id));
-      const method = paidOnline?.status === 'paid' ? paidOnline.methodName || '線上付款' : METHOD[r.payment_method] || r.payment_method;
+      const base = paidOnline?.status === 'paid' ? paidOnline.methodName || '線上付款' : METHOD[r.payment_method] || r.payment_method;
+      const sv = stored.get(String(r.id)), method = !sv ? base : sv.used >= total ? '儲值金' : '儲值金＋' + base;
       if (payment === 'online' && paidOnline?.status !== 'paid') return null;
       if (payment === 'bank_transfer' && paidOnline?.status === 'paid') return null;
       return {

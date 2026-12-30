@@ -17,7 +17,18 @@ const run = (fn) => async (req, res) => {
 };
 const noStore = (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); };
 
-function createSurveyRouters({ pool, verifyToken, verifyAdmin, now = () => new Date() }) {
+function createSurveyRouters({ pool, verifyToken, verifyAdmin, now = () => new Date(), mailer = null, env = process.env, log = console.error }) {
+  // 低分提醒 (089): one e-mail to COMMERCE_ALERT_EMAIL per low answer, after it is saved; a mail failure never fails the answer.
+  const answer = async (req) => {
+    const { lowAlert, ...out } = await S.submit(pool, ref(req), req.user, req.body, { now: now() });
+    if (lowAlert && mailer && env.COMMERCE_ALERT_EMAIL) {
+      const { subject, text } = S.lowAlertMail(lowAlert);
+      Promise.resolve().then(() => mailer.sendMail({ from: env.MAIL_FROM_NAME ? { name: env.MAIL_FROM_NAME, address: env.MAIL_FROM } : env.MAIL_FROM,
+        to: env.COMMERCE_ALERT_EMAIL, subject, text }))
+        .catch((e) => log(JSON.stringify({ kind: 'survey_low_alert', status: 'mail_failed', message: String(e?.message || e).slice(0, 200) })));
+    }
+    return out;
+  };
   // In-memory per-IP limits: reading a form, and answering (a 公開連結 can be answered without an account).
   const reads = limiter(120, 60_000), writes = limiter(10, 600_000);
   const limit = (check) => (req, res, next) => {
@@ -30,9 +41,9 @@ function createSurveyRouters({ pool, verifyToken, verifyAdmin, now = () => new D
   const site = express.Router();
   site.use(noStore);
   site.get('/i/:token', limit(reads), optionalUser(verifyToken), run((req) => S.form(pool, ref(req), req.user, { now: now() })));
-  site.post('/i/:token', limit(writes), optionalUser(verifyToken), run((req) => S.submit(pool, ref(req), req.user, req.body, { now: now() })));
+  site.post('/i/:token', limit(writes), optionalUser(verifyToken), run(answer));
   site.get('/p/:code', limit(reads), optionalUser(verifyToken), run((req) => S.form(pool, ref(req), req.user, { now: now() })));
-  site.post('/p/:code', limit(writes), optionalUser(verifyToken), run((req) => S.submit(pool, ref(req), req.user, req.body, { now: now() })));
+  site.post('/p/:code', limit(writes), optionalUser(verifyToken), run(answer));
 
   const member = express.Router();
   member.use(verifyToken, noStore);
@@ -42,6 +53,8 @@ function createSurveyRouters({ pool, verifyToken, verifyAdmin, now = () => new D
   admin.use(verifyToken, verifyAdmin, noStore);
   admin.get('/', run(() => S.adminList(pool)));
   admin.post('/', run((req) => S.create(pool, req.user.id, req.body)));
+  admin.get('/low-scores', run(() => S.lowScores(pool)));
+  admin.put('/responses/:responseId/follow-up', run((req) => S.followUp(pool, req.user.id, req.params.responseId, req.body, { now: now() })));
   admin.get('/:id', run((req) => S.adminGet(pool, req.params.id)));
   admin.put('/:id', run((req) => S.update(pool, req.user.id, req.params.id, req.body)));
   admin.put('/:id/status', run((req) => S.setStatus(pool, req.user.id, req.params.id, req.body)));

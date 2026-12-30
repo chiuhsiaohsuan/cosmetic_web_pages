@@ -9,6 +9,7 @@ function pool(handlers) {
   return { log, query: async (sql, args) => {
     log.push({ sql, args });
     for (const [re, fn] of handlers) if (re.test(sql)) return fn(sql, args);
+    if (/stored_value_/.test(sql)) return [[]]; // 儲值金 (091): none here
     throw Error('unexpected SQL: ' + sql.slice(0, 80));
   } };
 }

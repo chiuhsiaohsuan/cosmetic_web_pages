@@ -33,7 +33,7 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
     <h2>會員預約申請</h2>
     @for(r of pendingRequests();track r.id){
      <article class="item">
-      <div class="item-main"><strong>訂單 {{ r | orderNo }}</strong><span>{{when(r.starts_at,true)}} – {{r.ends_at | date:'HH:mm':'+0800'}}</span><small>保留至 {{r.expires_at | date:'MM/dd HH:mm':'+0800'}}，逾時自動釋放</small></div>
+      <div class="item-main"><strong>訂單 {{ r | orderNo }}@if(r.reschedule_from){<span class="reschedule-tag">改期</span>}</strong>@if(r.reschedule_from){<small>原預約 {{when(r.reschedule_from,true)}}，核准後改到下列時間</small>}<span>{{when(r.starts_at,true)}} – {{r.ends_at | date:'HH:mm':'+0800'}}</span><small>保留至 {{r.expires_at | date:'MM/dd HH:mm':'+0800'}}，逾時自動釋放</small></div>
       <div class="item-actions">
        <button type="button" (click)="decide(r,true)">核准</button>
        <input [(ngModel)]="r.draftReason" maxlength="300" placeholder="拒絕原因（會員看得到）" aria-label="拒絕原因">
@@ -145,6 +145,16 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
 
  <!-- ===== Setup ===== -->
  @if(tab()==='setup'){
+  @if(requestsEnabled() && changeSettings(); as cs){
+  <section class="admin-form-card member-change">
+   <h2>會員線上改期與取消</h2>
+   @if(!cs.available){<p class="hint">資料庫尚未套用 090（會員線上改期與取消），會員目前需聯繫服務人員改期或取消。</p>}@else{
+   <p class="hint">已確認的預約，在開始前多少小時以前，會員可以在「我的療程」自行取消，或選新時段送出改期申請（改期仍由這裡的「會員預約申請」確認）。設為 0 表示不開放，會員需聯繫服務人員。</p>
+   <div class="row add-row"><label>開始前<input type="number" min="0" max="168" step="1" [(ngModel)]="changeHoursDraft" aria-label="可線上改期或取消的時限（小時）">小時以前</label><button type="button" (click)="saveChangeHours()" [disabled]="busy()">儲存</button></div>
+   <small class="muted">目前：{{cs.hours ? '開始前 '+cs.hours+' 小時以前可線上改期或取消' : '不開放線上改期與取消'}}</small>
+   }
+  </section>
+  }
   <section class="admin-form-card">
    <h2>服務人員</h2>
    <ul class="tags">@for(r of activeResources();track r.id){<li>{{r.name}}<button type="button" class="tag-remove" (click)="removeResource(r)" [disabled]="busy()" [attr.aria-label]="'移除 '+r.name" title="移除">×</button></li>} @empty {<li class="empty-tag">尚未新增</li>}</ul>
@@ -189,6 +199,10 @@ export class ServiceSchedulePage {
  resources=signal<any[]>([]);slots=signal<any[]>([]);orders=signal<any[]>([]);
  rules=signal<any[]>([]);services=signal<any[]>([]);weeklyPreview=signal<any>(null);private previewBody:any=null;
  requests=signal<any[]>([]);requestsEnabled=signal(false);
+ /** 會員線上改期 / 取消 (090). */
+ changeSettings=signal<{available:boolean;hours:number;version:string|null}|null>(null);changeHoursDraft=24;
+ async saveChangeHours(){const cs=this.changeSettings();if(!cs?.available||this.busy())return;const hours=Number(this.changeHoursDraft);if(!Number.isInteger(hours)||hours<0||hours>168){this.error.set('請輸入 0 到 168 之間的整數小時');return;}
+  this.busy.set(true);this.error.set('');try{const r=await firstValueFrom(this.http.put<any>(this.base+'/booking/member-change-settings',{hours,expectedVersion:cs.version}));this.changeSettings.set(r);this.changeHoursDraft=r.hours;this.notice.set('已儲存會員線上改期與取消的時限。');}catch(e){this.feedback(e);}finally{this.busy.set(false);}}
  qualifications=signal<any[]>([]);qualificationResourceId='';qualificationProductId='';qualificationActive=false;
  ruleProductId='';durationMinutes=60;beforeMinutes=0;afterMinutes=0;
  readonly weekdayLabels=['週日','週一','週二','週三','週四','週五','週六'];weekdays=[false,true,true,true,true,true,false];fromDate='';toDate='';opensAt='09:00';closesAt='18:00';slotMinutes=60;excludeDates='';
@@ -236,7 +250,8 @@ export class ServiceSchedulePage {
  const data=await firstValueFrom(this.http.get<any>(this.base+'/booking'));this.resources.set(data.resources);this.slots.set(data.slots.map((s:any)=>({...s,draftCapacity:s.capacity})));this.rules.set(data.rules||[]);this.qualifications.set(data.qualifications||[]);
  const services=await firstValueFrom(this.http.get<any>(this.base+'/admin/services'));this.services.set(services.items);
  const orders=await firstValueFrom(this.http.get<any>(this.base+'/booking/orders'));this.orders.set(orders.items);
- if(this.requestsEnabled()){const requests=await firstValueFrom(this.http.get<any>(this.base+'/booking/requests'));this.requests.set(requests.items);}else this.requests.set([]);}
+ if(this.requestsEnabled()){const requests=await firstValueFrom(this.http.get<any>(this.base+'/booking/requests'));this.requests.set(requests.items);
+  try{const cs=await firstValueFrom(this.http.get<any>(this.base+'/booking/member-change-settings'));this.changeSettings.set(cs);this.changeHoursDraft=cs.hours;}catch{this.changeSettings.set(null);}}else this.requests.set([]);}
  async load(){if(this.busy()||this.unknown())return;this.busy.set(true);this.error.set('');try{await this.refresh();this.refreshRequired.set(false);}catch(e){this.refreshRequired.set(true);this.feedback(e);}finally{this.busy.set(false);}}
  async mutate(path:string,body:unknown,method='POST',prefix='/booking'){if(this.busy()||this.unknown()||this.refreshRequired())return;this.busy.set(true);this.error.set('');this.notice.set('');this.pendingKey=crypto.randomUUID();let committed=false;
  try{const result=await firstValueFrom(this.http.request<any>(method,this.base+prefix+path,{body,headers:{'Idempotency-Key':this.pendingKey}}));committed=true;this.pendingKey=null;this.weeklyPreview.set(null);this.previewBody=null;this.notice.set(result?.status==='expired'?'申請已到期，未建立預約，暫占已釋放。':'操作已完成。');await this.refresh();}

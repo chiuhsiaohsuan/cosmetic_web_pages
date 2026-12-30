@@ -38,6 +38,8 @@ async function report(pool, q = {}) {
   if (orders.length) {
     try { online = await require('./ecpay-payments').latestForOrders(pool, orders.map((o) => String(o.id))); } catch { /* 綠界 not set up */ }
   }
+  // 儲值金 (091): treatments paid with the balance (in whole: 儲值金; in part: 儲值金＋ the rest's method).
+  const stored = orders.length ? await require('./stored-value').usesFor(pool, orders.map((o) => String(o.id))) : new Map();
   const series = new Map(buckets(start, end, monthly).map((k) => [k, { period: k, revenue: 0, orders: 0 }]));
   const methods = new Map();
   let revenue = 0;
@@ -48,7 +50,8 @@ async function report(pool, q = {}) {
     const b = series.get(key);
     if (b) { b.revenue = money(b.revenue + amount); b.orders += 1; }
     const paid = online.get(String(o.id));
-    const label = paid?.status === 'paid' ? paid.methodName || '線上付款' : METHOD[o.payment_method] || o.payment_method;
+    const base = paid?.status === 'paid' ? paid.methodName || '線上付款' : METHOD[o.payment_method] || o.payment_method;
+    const sv = stored.get(String(o.id)), label = !sv ? base : sv.used >= amount ? '儲值金' : '儲值金＋' + base;
     const m = methods.get(label) || { method: label, revenue: 0, orders: 0 };
     m.revenue = money(m.revenue + amount); m.orders += 1;
     methods.set(label, m);

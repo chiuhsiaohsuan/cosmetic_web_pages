@@ -35,13 +35,16 @@ describe('admin overview to-do counts', () => {
     h.expectOne((r) => r.url.endsWith('/admin/reviews') && r.params.get('status') === 'pending').flush({ counts: { pending: 2, approved: 9, rejected: 0, hidden: 0 }, page: 1, pages: 1, items: [] });
     h.expectOne((r) => r.url.endsWith('/booking/capabilities')).flush({ enabled: true, requestsEnabled: true });
     h.expectOne((r) => r.url.endsWith('/ecpay/admin/unapplied')).flush({ items: [{}, {}] });
+    // 問卷低分 (089): shown only while some are waiting.
+    h.expectOne((r) => r.url.endsWith('/surveys/low-scores')).flush({ available: true, count: 2, items: [] });
     h.expectOne((r) => r.url.endsWith('/admin/chat') && r.params.get('status') === 'waiting').flush({ counts: { waiting: 3, open: 4, closed: 1, all: 5 }, page: 1, pages: 1, items: [] });
     await flush();
     h.expectOne((r) => r.url.endsWith('/booking/requests')).flush({ items: [{ status: 'pending' }, { status: 'confirmed' }] });
     await flush(); f.detectChanges();
     const counts = Object.fromEntries(f.componentInstance.todos().map((t) => [t.key, t.count]));
-    expect(counts).toEqual({ payments: 1, shipping: 1, mall: 3, refunds: 2, chat: 3, bookings: 1, reviews: 2, online: 2, cardRefunds: 1 });
-    expect(f.nativeElement.querySelectorAll('.todo-card.has-work').length).toBe(9);
+    expect(counts).toEqual({ payments: 1, shipping: 1, mall: 3, refunds: 2, chat: 3, bookings: 1, reviews: 2, online: 2, cardRefunds: 1, surveyLow: 2 });
+    expect(f.nativeElement.querySelectorAll('.todo-card.has-work').length).toBe(10);
+    expect(TestBed.inject(AdminTodos).byPath().get('/admin/surveys')).toBe(2);
     // 付款核對 carries both the reported transfer and the unapplied online payments; 退款 both of its own.
     expect(TestBed.inject(AdminTodos).byPath().get('/admin/payments')).toBe(3);
   });

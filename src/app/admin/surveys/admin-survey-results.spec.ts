@@ -51,4 +51,48 @@ describe('AdminSurveyResults (088)', () => {
     expect(cells).toContain('4 / 5');
     expect(cells).toContain('10 / 10');
   });
+
+  it('marks 低分 answers, filters to them and records 標示已處理 (089)', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const f = TestBed.createComponent(AdminSurveyResults);
+    f.componentRef.setInput('surveyId', '1');
+    f.detectChanges();
+    const http = TestBed.inject(HttpTestingController), el = f.nativeElement as HTMLElement, c = f.componentInstance;
+    http.expectOne((r) => r.url.endsWith('/surveys/1/report')).flush(report);
+    c.showResponses();
+    const row = { id: '9', via: 'invitation', member: 'CY260006', productName: '水光', resourceName: null, submittedAt: '2026-12-29T02:00:00.000Z', rewarded: false,
+      answers: { '6': 2, '7': 9 }, lowScore: true, followedUpAt: null };
+    http.expectOne((r) => r.url.endsWith('/surveys/1/responses')).flush({ page: 1, more: false, lowReady: true, items: [row] });
+    f.detectChanges();
+    expect(el.querySelector('.low-badge')!.textContent).toBe('低分');
+    expect(Array.from(el.querySelectorAll('td.low-ans')).map((t) => t.textContent!.trim())).toEqual(['2 / 5']);
+    (el.querySelector('.only-low input') as HTMLInputElement).click();
+    f.detectChanges();
+    const filtered = http.expectOne((r) => r.url.endsWith('/surveys/1/responses'));
+    expect(filtered.request.params.get('low')).toBe('1');
+    filtered.flush({ page: 1, more: false, lowReady: true, items: [row] });
+    f.detectChanges();
+    (Array.from(el.querySelectorAll('.follow button')).find((b) => b.textContent!.includes('標示已處理')) as HTMLButtonElement).click();
+    const put = http.expectOne((r) => r.url.endsWith('/surveys/responses/9/follow-up'));
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ done: true });
+    put.flush({ id: '9', followedUpAt: '2026-12-30T03:00:00.000Z' });
+    f.detectChanges();
+    expect(el.querySelector('.follow')!.textContent).toContain('已處理 2026/12/30 11:00');
+    expect(el.querySelector('.follow button')!.textContent).toContain('改回待處理');
+  });
+
+  it('hides the 低分 column before 089', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const f = TestBed.createComponent(AdminSurveyResults);
+    f.componentRef.setInput('surveyId', '1');
+    f.detectChanges();
+    const http = TestBed.inject(HttpTestingController), el = f.nativeElement as HTMLElement;
+    http.expectOne((r) => r.url.endsWith('/surveys/1/report')).flush(report);
+    f.componentInstance.showResponses();
+    http.expectOne((r) => r.url.endsWith('/surveys/1/responses')).flush({ page: 1, more: false, lowReady: false, items: [] });
+    f.detectChanges();
+    expect(el.querySelector('.only-low')).toBeNull();
+    expect(el.textContent).not.toContain('低分處理');
+  });
 });

@@ -15,7 +15,8 @@ async function main(){
     ssl={rejectUnauthorized:true,ca:require('node:fs').readFileSync(process.env.LINE_DB_TLS_CA_FILE)};
   }
   const pool=require('mysql2/promise').createPool({host:process.env.DB_HOST,port:Number(process.env.DB_PORT),database:policy.database,
-    user:process.env.DB_USER,password:process.env.DB_PASSWORD,ssl,connectionLimit:2,connectTimeout:5000,timezone:'Z'});
+    user:process.env.DB_USER,password:process.env.DB_PASSWORD,ssl,connectionLimit:2,connectTimeout:5000,timezone:'Z',
+    ...(ssl?{}:require('../services/mysql-loopback-auth').loopbackAuthOptions(process.env.DB_HOST))});
   let stopping=false;process.on('SIGINT',()=>{stopping=true;});process.on('SIGTERM',()=>{stopping=true;});
   const transaction=async fn=>{const c=await pool.getConnection();try{await c.beginTransaction();const r=await fn(c);await c.commit();return r;}catch(e){await c.rollback();throw e;}finally{c.release();}};
   const worker=createOfficialWorker({env:process.env,query:pool.query.bind(pool),transaction,

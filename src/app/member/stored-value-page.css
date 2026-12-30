@@ -1,0 +1,27 @@
+.sv-notice { margin: 0 0 14px; padding: 12px 16px; border-radius: 10px; background: #eef5ee; color: #2f6b43; }
+.sv-error { margin: 0 0 14px; padding: 12px 16px; border-radius: 10px; background: #fbeeec; color: #a3392b; }
+.sv-balance { text-align: center; }
+.sv-total { margin: 6px 0 4px; font-size: 34px; font-weight: 600; color: var(--member-green, #405e48); font-variant-numeric: tabular-nums; }
+.meta { margin: 6px 0 0; font-size: 14px; color: var(--member-muted, #5d6b60); }
+.empty-note { color: var(--member-muted, #5d6b60); }
+.sv-plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.sv-plans .sv-plan { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 6px; width: 100%; min-height: 0; white-space: normal; line-height: 1.5; padding: 16px; border: 1px solid #cdd8c7; border-radius: 12px; background: #fffefa; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.sv-plan:hover { border-color: var(--member-green, #405e48); }
+.sv-plan.selected { border: 2px solid var(--member-green, #405e48); padding: 15px; background: #f3f7f1; }
+.sv-plan-name { font-weight: 600; font-size: 16px; }
+.sv-plan-pay { font-size: 14px; }
+.sv-plan-bonus { padding: 2px 8px; border-radius: 999px; background: #f6e7c8; color: #7a5317; font-size: 13px; }
+.sv-plan-get { font-size: 14px; color: var(--member-green, #405e48); font-weight: 600; }
+.sv-pay { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.sv-pay button { min-height: 44px; padding: 8px 20px; border: 0; border-radius: 8px; background: #2f4a37; color: #fff; font: inherit; cursor: pointer; }
+.sv-pay button:disabled { opacity: .5; cursor: default; }
+.sv-rules { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 14px; line-height: 1.7; }
+.sv-history { margin: 0; padding: 0; list-style: none; }
+.sv-history li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--member-border, #dce2d8); }
+.sv-history li:first-child { border-top: 0; }
+.sv-history-what { display: grid; gap: 2px; }
+.sv-history-what a { font-size: 14px; }
+.sv-history small { font-size: 13px; color: var(--member-muted, #5d6b60); }
+.sv-history-amount { flex: none; display: grid; gap: 2px; text-align: right; font-weight: 600; color: var(--member-green, #405e48); font-variant-numeric: tabular-nums; }
+.sv-history-amount.minus { color: #8a4b2a; }
+.sv-history-amount small { font-weight: 400; }

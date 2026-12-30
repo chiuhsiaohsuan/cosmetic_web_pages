@@ -128,6 +128,14 @@ export class EcpayPaymentApi {
     if (onReturn) this.watchReturn(onReturn, waitMs);
     this.post(r.action, r.fields);
   }
+  /** 儲值金 (091): an online top-up by a 儲值方案; the browser goes to ECPay like an order payment. */
+  async startTopup(planId: string, method: EcpayMethod, onReturn?: (why: 'back' | 'stalled') => void, waitMs = 20000): Promise<void> {
+    const r = await firstValueFrom(this.http.post<{ action: string; fields: Record<string, string> }>(
+      environment.apiUrl + '/commerce/stored-value/topups', { planId: Number(planId), method }));
+    if (!/^https:\/\/payment(-stage)?\.ecpay\.com\.tw\//.test(r.action)) throw Error('付款頁面位址不正確，請聯絡客服。');
+    if (onReturn) this.watchReturn(onReturn, waitMs);
+    this.post(r.action, r.fields);
+  }
   private watchReturn(onReturn: (why: 'back' | 'stalled') => void, waitMs: number) {
     const win = this.document.defaultView;
     if (!win) return;

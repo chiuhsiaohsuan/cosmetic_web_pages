@@ -328,6 +328,20 @@
       - **指令（root，socket）：** `echo "aaf22de367bcf894136e35bedb2a17a9f3656bfc633132c26101d8dcb4ce28fb  backend/schema/cosmetic_v2/086-member-signup-survey.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/086-member-signup-survey.sql`。
       - **驗證：** 900 與 085 後相同（tables 137、fk 244、checks 161、triggers 56、wrongDefiner 0）；`SHOW COLUMNS FROM cosmetic_v2.users WHERE Field IN ('occupation','signup_source','signup_source_note')` 有三列。
       - **回退：** 只回退後端即可（欄位留著無害）。
+- [ ] **090 會員線上改期 / 取消預約（2026-12-30 新增，baseline-46，增量升級）：**
+  - **內容：** 新表 `service_booking_settings`（一列設定）：`member_change_hours` 預設 24，0 表示不開放線上改期與取消。會員在已確認預約開始前這麼多小時以前，可以在會員中心「我的療程」自行取消（這堂療程回到可預約），或選新時段送出改期申請（和預約申請一樣由後台確認；確認前原預約保留）。會員取消時，網站寄信到 `COMMERCE_ALERT_EMAIL`。後台「療程預約」可改小時數。`service_booking_requests` 新增 `reschedule`（標示改期申請）與 `ended`（已確認的預約後來被取消或改期），讓會員中心的預約紀錄顯示正確狀態。
+  - **權限：** 站台帳號 `service_booking_settings` 有 SELECT／UPDATE；站台權限變為 146 物件、114 可寫入；商城帳號不變。
+      - **時機：** 089 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：會員看不到改期與取消按鈕（維持請聯繫服務人員），後台顯示資料庫尚未套用 090。只執行一次；重複執行會在最後的 ALTER 停下（Duplicate column），不會改掉後台設定的小時數。
+      - **指令（root，socket）：** `echo "571e0d0ea204a975563919563d68240db889ac51e39d66ba868106c46f24e714  backend/schema/cosmetic_v2/090-member-booking-changes.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/090-member-booking-changes.sql`。
+      - **驗證：** 900 為 tables 145、fk 259、checks 169、triggers 56、wrongDefiner 0；`SELECT member_change_hours FROM cosmetic_v2.service_booking_settings` 一列（24）；`SHOW COLUMNS FROM cosmetic_v2.service_booking_requests LIKE 'ended'` 一列。
+      - **回退：** 只回退後端即可（資料表留著無害）。
+- [ ] **091 療程儲值金（2026-12-30 新增，baseline-47，增量升級）：**
+  - **內容：** 新表 `stored_value_plans`（後台儲值方案：儲值金額 100～200,000、贈送金額不超過儲值金額）、`stored_value_accounts`（每位會員一列：本金與贈送金）、`stored_value_topups`（綠界信用卡／ATM／超商代碼線上儲值，交易編號以 T 開頭，與訂單共用同一個綠界回傳網址；以及後台登錄的門市儲值）、`stored_value_entries`（每筆異動：儲值、支付療程、取消訂單退回、退款退回、退還儲值金）、`stored_value_order_uses`（每張療程訂單用了多少本金與贈送金）。儲值金只能支付療程；不足的部分照原本方式付款；每次扣款先扣本金、本金用完再扣贈送金；未付款訂單取消時退回；已付款訂單退款時，儲值金支付的比例退回儲值金、其餘照常退款（信用卡刷退金額會自動扣掉退回儲值金的部分）。會員要求退還時，後台退還剩餘本金（已儲值本金扣除已使用金額），贈送金不退。點數與會員等級照療程訂單計算，儲值本身不計。
+  - **權限：** 站台帳號 `stored_value_entries` 有 SELECT／INSERT，其餘四表 SELECT／INSERT／UPDATE；站台權限變為 151 物件、119 可寫入；商城帳號不變。
+      - **時機：** 090 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：前台不顯示儲值金，後台「儲值金」頁顯示資料庫尚未套用 091。只執行一次；重複執行無害（CREATE TABLE IF NOT EXISTS）。
+      - **指令（root，socket）：** `echo "d01811a57710e144f2ca42fcbd504388c62ae315b20ec662fe5c1160f6a71b03  backend/schema/cosmetic_v2/091-stored-value.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/091-stored-value.sql`。
+      - **驗證：** 900 為 tables 150、fk 263、checks 172、triggers 56、wrongDefiner 0；`SHOW TABLES FROM cosmetic_v2 LIKE 'stored\_value\_%'` 五列。
+      - **回退：** 只回退後端即可（資料表留著無害）。若已有會員儲值，回退前先確認餘額另行記錄，回退後會員看不到儲值金。
 - [ ] **087 包堂加贈、優惠券適用對象與療程首次體驗券（2026-12-28 新增，baseline-43，增量升級）：**
   - **內容：** `service_packages` 新增 `bonus_sessions`（加贈堂數，0～20，CHECK `chk_service_package_bonus`）與 `gift_note`（加贈贈品，最多 100 字）；`service_entitlements` 新增 `bonus_sessions`、`gift_note`、`gift_given_at`、`gift_given_by`（訂單保存加贈內容與贈品交付紀錄）；`coupons` 新增 `scope`（適用對象：goods 商品 / treatment 療程 / all 商品與療程，預設 goods）；`coupons.auto_issue` 與 `member_coupons.source` 加入 first_treatment（療程首次體驗券：像首購券一樣自動發給從未購買療程的會員，限第一次購買單堂療程）。既有方案、訂單與優惠券意義不變。
   - **權限：** 不變（站台帳號已有 `coupons`、`service_packages`、`service_entitlements` 的 SELECT／INSERT／UPDATE）。站台權限仍為 138 物件、106 可寫入。
@@ -350,6 +364,13 @@
       - **指令（root，socket）：** `echo "296ad8bfe66491684a5a49375be80838c60b7264527db489066560f185ff9357  backend/schema/cosmetic_v2/088-service-followups-and-surveys.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/088-service-followups-and-surveys.sql`。
       - **驗證：** 900 為 tables 144、fk 259、checks 168、triggers 56、wrongDefiner 0；`SELECT package_idle_days FROM cosmetic_v2.service_followup_settings` 一列（60）；`SELECT title,status FROM cosmetic_v2.surveys` 一列（療程體驗問卷、open）；`SELECT COUNT(*) FROM cosmetic_v2.survey_questions` 為 8；`SHOW COLUMNS FROM cosmetic_v2.users LIKE 'registered_at'` 一列。
       - **回退：** 只回退後端即可（資料表與欄位留著無害）。問卷答案是會員與顧客填的資料，不要回退資料庫。
+- [ ] **089 問卷低分提醒（2026-12-30 新增，baseline-45，增量升級）：**
+  - **內容：** `survey_responses` 新增 `low_score`（任一星級評分 1–2 顆星或推薦分數 0–6 即為低分）、`followed_up_at` / `followed_up_by`（後台「標示已處理」的時間與管理員），以及索引 `idx_survey_response_low`。套用時會把已收到的回覆補上低分標記（之後在後台顯示為待處理一次）。收到低分回覆時，網站會寄信到 `COMMERCE_ALERT_EMAIL`，後台「工作總覽」與「問卷」列出尚未處理的低分回覆。
+  - **權限：** 沒有新表與新權限（站台帳號原本就有 `survey_responses` 的 SELECT／INSERT／UPDATE）；站台權限維持 145 物件、113 可寫入。
+      - **時機：** 088 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：問卷照常收件，只是不標低分、不寄提醒，後台顯示資料庫尚未套用 089。只執行一次；重複執行會在 ALTER 停下（Duplicate column），不影響資料。
+      - **指令（root，socket）：** `echo "f52c51255d1b200cfc1b8767b6176536f267cc2cf7fd8b08c93c0255e950539b  backend/schema/cosmetic_v2/089-survey-low-scores.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/089-survey-low-scores.sql`。
+      - **驗證：** 900 不變：tables 144、fk 259、checks 168、triggers 56、wrongDefiner 0；`SHOW COLUMNS FROM cosmetic_v2.survey_responses LIKE 'low_score'` 一列；`SELECT COUNT(*) FROM cosmetic_v2.survey_responses WHERE low_score=1` 為已收到的低分回覆數。
+      - **回退：** 只回退後端即可（欄位留著無害）。
 - **正式主機建庫完成（2026-12-01，Step 1 第二次執行，baseline-7）：** 900 = tables 89、fk 182、checks 109、triggers 55、views 1、routines 1、auditView 2、crossFK／wrongDefiner／wrongRoutine 0、rows 0，view 擁有者為 `cosmetic_v2_definer@localhost`；901 以 `cosmetic_v2_app@127.0.0.1`（TCP）執行，auditRows 2；站台帳號權限涵蓋 90 個物件（89 表＋1 view）、58 個可寫入，無 TRIGGER／EXECUTE／ALTER／CREATE／DROP／GRANT OPTION，三個欄位級鎖定權限齊全，`points_redemption_orders` 與 `points_mall_*` 只讀、`products` 無 DELETE；以 `localhost` 登入被拒（ERROR 1045）。兩組資料庫密碼只存在環境檔。1-7 證據：`~/cosmetic_v2_build/build.log` ERROR 0，SHA-256 build.log `a1b51e5d…79869eb`、900-output.txt `9d81410a…f240ff2b17`、901-output.txt `19153cf5…f904fe8683`；第一次失敗的紀錄保留為 `build-attempt1.log`。
 - 參考：2026-11-26 已在 MySQL 8.4.13 容器（log_bin ON、trust OFF）以 root 依序執行 010→040、900，並以 `cosmetic_v2_app@127.0.0.1`（TCP）執行 901，上述數值與 GRANT 全部相符，`localhost` 登入被拒。見 `verification/linux-rehearsal-20261126/mysql-900-901.txt`。正式主機仍須照本節逐項執行。
 

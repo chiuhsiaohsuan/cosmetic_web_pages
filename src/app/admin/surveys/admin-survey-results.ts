@@ -7,6 +7,7 @@ import { taipeiDate } from '../orders/admin-cod-report';
 import { downloadText } from '../products/inventory-export';
 import { TYPE_LABEL, QuestionType } from '../../surveys/survey-types';
 import { taipeiTime } from './admin-surveys';
+import { AdminTodos } from '../admin-todos';
 
 interface Score { questionId: string; average: number | null; nps: number | null; answered: number; }
 interface Group { id: string | null; name: string; responses: number; scores: Score[]; }
@@ -23,7 +24,10 @@ export interface SurveyResults {
   byProduct: Group[]; byResource: Group[]; questions: QuestionResult[];
   filters: { products: { id: string; name: string }[]; resources: { id: string; name: string }[] };
 }
-interface ResponsePage { page: number; more: boolean; items: { id: string; via: string; member: string; productName: string | null; resourceName: string | null; submittedAt: string; rewarded: boolean; answers: Record<string, unknown> }[]; }
+export interface ResponseRow { id: string; via: string; member: string; productName: string | null; resourceName: string | null; submittedAt: string; rewarded: boolean; answers: Record<string, unknown>; lowScore?: boolean; followedUpAt?: string | null; }
+interface ResponsePage { page: number; more: boolean; lowReady?: boolean; items: ResponseRow[]; }
+/** 低分 (schema 089): 1–2 顆星 or 推薦分數 0–6. */
+export const isLowAnswer = (type: QuestionType, v: unknown) => typeof v === 'number' && ((type === 'rating' && v <= 2) || (type === 'nps' && v <= 6));
 const shift = (d: string, days: number) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + days); return t.toISOString().slice(0, 10); };
 
 /**
@@ -39,6 +43,7 @@ const shift = (d: string, days: number) => { const t = new Date(d + 'T00:00:00Z'
 })
 export class AdminSurveyResults implements OnInit {
   private http = inject(HttpClient);
+  private todos = inject(AdminTodos);
   surveyId = input.required<string>();
   readonly typeLabel = TYPE_LABEL;
   readonly time = taipeiTime;
@@ -56,6 +61,10 @@ export class AdminSurveyResults implements OnInit {
   page = signal<ResponsePage | null>(null);
   pageLoading = signal(false);
   exporting = signal(false);
+  /** 回覆明細: only the 低分 answers (089). */
+  onlyLow = false;
+  following = signal<string | null>(null);
+  readonly isLow = (q: QuestionResult, v: unknown) => isLowAnswer(q.type, v);
   readonly answerable = computed(() => (this.report()?.questions ?? []));
 
   private get base() { return `${environment.adminApiUrl}/surveys/${this.surveyId()}`; }
@@ -81,9 +90,22 @@ export class AdminSurveyResults implements OnInit {
   showResponses() { this.view.set('responses'); if (!this.page()) this.loadPage(1); }
   loadPage(n: number) {
     this.pageLoading.set(true);
-    this.http.get<ResponsePage>(`${this.base}/responses`, { params: this.params({ page: String(n) }) }).subscribe({
+    this.http.get<ResponsePage>(`${this.base}/responses`, { params: this.params({ page: String(n), ...(this.onlyLow ? { low: '1' } : {}) }) }).subscribe({
       next: (r) => { this.page.set(r); this.pageLoading.set(false); },
       error: (e: HttpErrorResponse) => { this.pageLoading.set(false); this.error.set(e.error?.message || '回覆明細暫時無法載入'); },
+    });
+  }
+  /** 標示已處理 / 改回待處理 for one 低分回覆 (089). */
+  followUp(row: ResponseRow, done: boolean) {
+    if (this.following()) return;
+    this.following.set(row.id); this.error.set('');
+    this.http.put<{ followedUpAt: string | null }>(`${environment.adminApiUrl}/surveys/responses/${row.id}/follow-up`, { done }).subscribe({
+      next: (r) => {
+        this.following.set(null);
+        this.page.update((p) => p && { ...p, items: p.items.map((x) => (x.id === row.id ? { ...x, followedUpAt: r.followedUpAt } : x)) });
+        this.todos.refresh(true);
+      },
+      error: (e: HttpErrorResponse) => { this.following.set(null); this.error.set(e.error?.message || '更新失敗，請稍後再試'); },
     });
   }
   exportCsv() {

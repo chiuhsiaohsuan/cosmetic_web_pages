@@ -1437,3 +1437,14 @@ fieldset:disabled input {
   }
 }
 .treatment-card .tc-sessions { color: #31533c; font-weight: 600; }
+
+/* 會員線上改期 / 取消 (090) */
+.change-box { margin-top: 12px; }
+.change-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.change-hint, .change-note, .reschedule-from { margin: 8px 0 0; font-size: 13px; color: #6b7a70; }
+.change-note { color: #7a5b2e; }
+.change-panel { margin-top: 12px; padding: 14px; border: 1px solid #e3e8e2; border-radius: 12px; background: #fafbf9; }
+.change-panel h4 { margin: 0 0 10px; font-size: 15px; }
+.change-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+.change-actions .cancel-button { display: inline-flex; align-items: center; margin: 0 !important; width: auto; }
+.change-actions .secondary-button { min-height: 44px; }

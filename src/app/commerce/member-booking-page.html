@@ -134,6 +134,7 @@
               <p>購買訂單 {{ o | orderNo }} · 已核對收款</p>
               @if(o.starts_at && o.appointment_status!=='completed'){<p>預約時間：{{o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800'}}（台灣時間）</p>}
               @if(treatmentState(o)==='unavailable'){<p>目前無可用預約權益，請聯繫客服確認；請勿重新付款。</p>}
+              @if(treatmentState(o)==='scheduled'){<ng-container [ngTemplateOutlet]="changeBox" [ngTemplateOutletContext]="{ $implicit: o }" />}
             </div>
             <div class="tc-side">
               <span class="status-badge">{{treatmentState(o)==='available'?'可預約':treatmentState(o)==='pending'?'待確認':treatmentState(o)==='scheduled'?'已預約':treatmentState(o)==='completed'?'已完成':'待客服確認'}}</span>
@@ -319,8 +320,8 @@
             <article class="request-card">
               <div class="request-top">
                 <span class="request-reference">訂單 {{ r | orderNo }}</span
-                ><span class="status-badge" [attr.data-status]="r.status">{{
-                  statusLabel(r.status)
+                ><span class="status-badge" [attr.data-status]="r.appointment_state === 'cancelled' ? 'cancelled' : r.status">{{
+                  requestLabel(r)
                 }}</span>
               </div>
               <h3>您的療程安排</h3>
@@ -350,6 +351,7 @@
                     <strong>{{ r.expires_at | date: 'M/d HH:mm' : '+0800' }}</strong
                     >，請留意您的申請進度。
                   </p>
+                  @if (r.reschedule_from) {<p class="reschedule-from">這是改期申請，原預約 {{ r.reschedule_from | date: 'M/d HH:mm' : '+0800' }} 在確認前仍為您保留。</p>}
                 </div>
                 @if (cancelTarget() !== r.id) {
                   <button
@@ -366,7 +368,7 @@
                 </div>
                 @if (cancelTarget() === r.id) {
                   <div class="cancel-confirm" role="group" aria-label="確認取消申請">
-                    <p>取消後將釋放時段，確定要取消嗎？</p>
+                    <p>{{ r.reschedule_from ? '取消改期申請後，原預約時間不變。確定要取消嗎？' : '取消後將釋放時段，確定要取消嗎？' }}</p>
                     <div>
                       <button
                         type="button"
@@ -389,10 +391,15 @@
                   </div>
                 }
               }
-              @if (r.status === 'approved') {
+              @if (r.status === 'approved' && (!r.appointment_state || r.appointment_state === 'scheduled')) {
+                @if (changeHours() > 0 && scheduledFor(r); as o) {
+                  <p class="approved-note">預約已確認，期待您的到訪。</p>
+                  <ng-container [ngTemplateOutlet]="changeBox" [ngTemplateOutletContext]="{ $implicit: o }" />
+                } @else {
                 <p class="approved-note">
                   預約已確認，期待您的到訪。如需調整時間，請聯繫服務人員。
                 </p>
+                }
               }
               @if (r.decision_reason) {
                 <p class="decision-note">處理說明：{{ r.decision_reason }}</p>
@@ -450,3 +457,53 @@
     }
   }
 </main>
+
+<!-- 會員線上改期 / 取消 (090): for one confirmed appointment (o: a treatment from 我的療程). -->
+<ng-template #changeBox let-o>
+  <div class="change-box">
+    @if (pendingChange(o); as p) {
+      <p class="change-note">改期申請確認中：{{ p.starts_at | date: 'M/d HH:mm' : '+0800' }}。確認前原預約仍為您保留，可在預約紀錄查看或取消申請。</p>
+    } @else if (canChange(o)) {
+      @if (!isChanging(o, 'reschedule') && !isChanging(o, 'cancel')) {
+        <div class="change-actions">
+          <button type="button" class="secondary-button" (click)="startReschedule(o)" [disabled]="busy() || unknown() || refreshRequired()">改期</button>
+          <button type="button" class="cancel-button" (click)="startCancel(o)" [disabled]="busy() || unknown() || refreshRequired()">取消預約</button>
+        </div>
+        <p class="change-hint">預約時間 {{ changeHours() }} 小時前，可以線上改期或取消。</p>
+      }
+      @if (isChanging(o, 'reschedule')) {
+        <div class="change-panel" role="group" aria-label="選擇新的時段">
+          <h4>選擇新的時段</h4>
+          @if (busy()) { <p class="inline-loading" role="status">正在確認可預約時段…</p> }
+          <div class="slot-options" role="radiogroup" aria-label="可改期時段">
+            @for (s of changeSlots(); track s.id) {
+              <label class="slot-option" [class.is-selected]="changeSlotId === s.id"
+                ><input type="radio" [name]="'change-slot-' + o.order_id" [value]="s.id" [(ngModel)]="changeSlotId" /><span class="slot-date"
+                  >{{ s.startsAt | date: 'M 月 d 日' : '+0800' }}<small>{{ weekday(s.startsAt) }}</small></span
+                ><span class="slot-time">{{ s.startsAt | date: 'HH:mm' : '+0800' }}<span aria-hidden="true"> – </span>{{ s.endsAt | date: 'HH:mm' : '+0800' }}</span
+                ><span class="slot-remaining">尚餘 {{ s.remaining }} 位</span><span class="radio-mark" aria-hidden="true"></span
+              ></label>
+            }
+          </div>
+          @if (!busy() && !changeSlots().length) { <p class="change-note">目前沒有其他可預約的時段，請稍後再查看，或聯繫服務人員協助。</p> }
+          <p class="change-hint">送出後由服務人員確認；確認前原預約時段仍為您保留。</p>
+          <div class="change-buttons">
+            <button type="button" class="secondary-button" (click)="closeChange()" [disabled]="busy()">先不改期</button>
+            <button type="button" class="primary-button" (click)="submitReschedule(o)" [disabled]="busy() || unknown() || !changeSlotId">送出改期申請</button>
+          </div>
+        </div>
+      }
+      @if (isChanging(o, 'cancel')) {
+        <div class="cancel-confirm" role="group" aria-label="確認取消預約">
+          <p>取消後時段將釋放，這堂療程之後可以再重新預約。確定要取消嗎？</p>
+          <div>
+            <button type="button" class="secondary-button" (click)="closeChange()" [disabled]="busy()">保留預約</button
+            ><button type="button" class="danger-button" (click)="cancelAppointment(o)" [disabled]="busy() || unknown()">確認取消</button>
+          </div>
+        </div>
+      }
+    } @else if (changeHours() > 0 && upcoming(o)) {
+      <p class="change-note">距離預約不到 {{ changeHours() }} 小時，如需改期或取消，請聯繫服務人員。</p>
+    }
+  </div>
+</ng-template>

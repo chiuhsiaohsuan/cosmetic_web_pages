@@ -2,7 +2,7 @@
 const Groups=require('../services/payment-groups');
 const CardRefunds=require('../services/ecpay-card-refunds');
 const express=require('express'),P=require('../services/commerce-policy'),S=require('../services/commerce-store'),O=require('../services/commerce-orders'),Services=require('../services/commerce-services'),Q=require('../services/sku-quote'),V=require('../services/sku-validation'),Completion=require('../services/points-completion-policy');
-function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quoteKey,shippingPolicy,now=()=>new Date(),health=require('../services/commerce-health').createHealth({env,now})}){
+function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quoteKey,shippingPolicy,mailer=null,now=()=>new Date(),health=require('../services/commerce-health').createHealth({env,now})}){
  const router=express.Router(),tokens=Buffer.isBuffer(quoteKey)&&quoteKey.length===32?Q.codec(quoteKey,()=>now().getTime()):null;
  const discountBps=env.COMMERCE_DISCOUNT_BPS===undefined?0:Number(env.COMMERCE_DISCOUNT_BPS);
  P.pricing([],'0.00',discountBps);
@@ -21,7 +21,7 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.use(verifyToken);
  // 綠界金流 (schema 066): start an online payment, read it, ask ECPay (admin: 向綠界查詢).
  router.use('/ecpay',require('./ecpay-payments').createEcpayPaymentRouter({pool,verifyAdmin,env,now}));
- router.use('/booking-requests',require('./service-booking-requests').createRouter({pool,env,now}));
+ router.use('/booking-requests',require('./service-booking-requests').createRouter({pool,env,now,mailer}));
  router.use('/booking',require('./service-schedule').createRouter({pool,verifyAdmin,env,now}));
  router.get('/requests/:key',work(async(c,req)=>{const [rows]=await c.query('SELECT scope,result_json FROM order_requests WHERE request_key=? AND scope LIKE ? LIMIT 2',[P.key(req.params.key),'commerce:%:'+V.id(String(req.user.id),'actor')]);if(rows.length>1)P.fail('REQUEST_SCOPE_AMBIGUOUS','請求識別不唯一，請人工查核',409);const row=rows[0];return !row?{status:'not_found',retryAllowed:false}:!row.result_json?{status:'unresolved',retryAllowed:false}:{status:'committed',result:typeof row.result_json==='string'?JSON.parse(row.result_json):row.result_json,retryAllowed:false};}));
  router.get('/orders',work(async(c,req)=>{
@@ -34,7 +34,9 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   const online=await require('../services/ecpay-payments').latestForOrders(c,rows.map(r=>String(r.order_id??r.id)));
   // 包堂 (080): sessions bought and done, for treatment orders.
   const sessions=await require('../services/service-packages').sessionsFor(c,rows.filter(r=>r.kind==='service').map(r=>String(r.order_id??r.id)));
-  return {items:rows.map(r=>({...serialize(r),payment_group:groups.get(String(r.order_id??r.id))||null,online_payment:online.get(String(r.order_id??r.id))||null,sessions:sessions.get(String(r.order_id??r.id))||null}))};
+  // 儲值金 (091): what the balance paid, and what is left to pay.
+  const stored=await require('../services/stored-value').usesFor(c,rows.map(r=>String(r.order_id??r.id)));
+  return {items:rows.map(r=>({...serialize(r),payment_group:groups.get(String(r.order_id??r.id))||null,online_payment:online.get(String(r.order_id??r.id))||null,sessions:sessions.get(String(r.order_id??r.id))||null,stored_value:storedView(stored.get(String(r.order_id??r.id)),r.total_amount)}))};
  }));
  router.get('/orders/:id',work(async(c,req)=>{
   const {order,terms}=await S.locked(c,req.params.id,actor(req));
@@ -47,12 +49,13 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   if(terms.kind==='service'){const SP=require('../services/service-packages'),s=(await SP.sessionsFor(c,[String(order.id)])).get(String(order.id));
    // 包堂加贈 (087): free sessions and the gift; the refund counts the paid sessions only.
    if(s)sessions={total:s.total,used:s.used,bonus:s.bonus||0,giftNote:s.giftNote||null,giftGivenAt:s.giftGivenAt||null,log:await SP.sessionLog(c,order.id),...(()=>{if(s.total<=1)return {unusedValue:null};const v=SP.refundValue(terms.goods_paid,terms.refunded_goods,s);return {unusedValue:require('../services/money').formatCents(v.cents),paidLeft:v.paidLeft};})()};}
-  return {sessions,payment_group:group,order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,payment_method:order.payment_method,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
+  const storedValue=storedView((await require('../services/stored-value').usesFor(c,[String(order.id)])).get(String(order.id)),order.total_amount);
+  return {sessions,stored_value:storedValue,payment_group:group,order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,payment_method:order.payment_method,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
  }));
  router.post('/services/:id/quote',work(async(c,req)=>{if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);const packageId=req.body?.packageId;if(packageId!=null&&!/^[1-9][0-9]{0,18}$/.test(String(packageId)))P.fail('SERVICE_PACKAGE_NOT_AVAILABLE','包堂方案不正確',400);
   // 療程首次體驗券 (087): { code } or { memberCouponId }; couponApplied stays on the server.
   const {couponApplied,...q}=await Services.quote(c,actor(req),req.params.id,{tokens,discountBps,packageId:packageId==null?null:String(packageId),coupon:require('../services/coupons').request(req.body?.coupon),withOptions:true});return q;}));
- router.post('/service-orders',work((c,req)=>{V.fields(req.body,['name','phone','email','quoteToken']);if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);return Services.createOrder(c,actor(req),req.body,req.get('Idempotency-Key'),{tokens,discountBps,now:now()});}));
+ router.post('/service-orders',work((c,req)=>{V.fields(req.body,['name','phone','email','quoteToken','useStoredValue']);if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);return Services.createOrder(c,actor(req),req.body,req.get('Idempotency-Key'),{tokens,discountBps,now:now()});}));
  router.post('/orders/:id/payment',work((c,req)=>{V.fields(req.body,['amount','payerName','accountLast5']);return S.idempotent(c,actor(req),'report-payment',req.get('Idempotency-Key'),{orderId:req.params.id,...req.body},()=>O.reportPayment(c,actor(req),req.params.id,req.body,now()));}));
  // 合併匯款: orders from one cart checkout are paid with one transfer (schema 052).
  router.post('/payment-groups',work((c,req)=>S.idempotent(c,actor(req),'payment-group',req.get('Idempotency-Key'),req.body,()=>Groups.create(c,actor(req),req.body,now()))));
@@ -61,7 +64,21 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.post('/orders/:id/refunds',work((c,req)=>{V.fields(req.body,['items','goodsAmount','shippingAmount','reason','refundAccount']);return O.requestRefund(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
  router.post('/orders/:id/complete',work((c,req)=>O.complete(c,actor(req),req.params.id,now())));
  router.post('/orders/:id/cancel',work((c,req)=>{V.fields(req.body,['reason']);return O.cancel(c,actor(req),req.params.id,req.body,req.get('Idempotency-Key'),now());}));
+ // 儲值金 (091): 會員中心 (balance, plans, history), online top-up through 綠界, and paying an unpaid treatment order.
+ const SV=require('../services/stored-value');
+ const memberOnly=req=>{if(req.user.role!=='member')P.fail('STORED_VALUE_MEMBER_ONLY','儲值金限會員使用',403);};
+ router.get('/stored-value',work(async(c,req)=>{memberOnly(req);return SV.memberView(c,actor(req),{now:now()});}));
+ router.post('/stored-value/topups',work((c,req)=>{V.fields(req.body,['planId','method']);return SV.startTopup(c,actor(req),req.body,{cfg:require('../services/ecpay-payments').requireConfig(env),now:now()});}));
+ router.post('/stored-value/refresh',async(req,res)=>{try{memberOnly(req);res.json(await SV.refreshOpen(pool,require('../services/ecpay-payments').requireConfig(env),actor(req),{now}));}catch(e){res.status(e.status||503).json({code:e.code||'STORED_VALUE_UNAVAILABLE',message:e.status?e.message:'暫時無法查詢，請稍後再試'});}});
+ router.post('/orders/:id/stored-value',work((c,req)=>{V.fields(req.body||{},[]);return S.idempotent(c,actor(req),'stored-value-use',req.get('Idempotency-Key'),{orderId:String(req.params.id)},()=>SV.useForOrder(c,actor(req),req.params.id,now()));}));
  router.use('/admin',verifyAdmin);
+ // 後台 › 儲值金: plans, members' balances, 門市儲值 and 退還儲值金.
+ router.get('/admin/stored-value/plans',work(async c=>({available:await SV.ready(c),items:await SV.plans(c,{all:true})})));
+ router.post('/admin/stored-value/plans',work(async(c,req)=>{V.fields(req.body,['id','name','payAmount','bonusAmount','active','sortOrder','expectedVersion']);const r=await SV.savePlan(c,actor(req),req.body,now());await S.audit(c,actor(req),null,'stored_value_plan',{id:r.id,payAmount:req.body.payAmount,bonusAmount:req.body.bonusAmount,active:req.body.active!==false});return r;}));
+ router.get('/admin/stored-value/accounts',work((c,req)=>SV.accounts(c,{q:typeof req.query.q==='string'?req.query.q:''})));
+ router.get('/admin/stored-value/accounts/:userId',work((c,req)=>SV.accountDetail(c,V.id(String(req.params.userId),'actor'),{now:now()})));
+ router.post('/admin/stored-value/accounts/:userId/topup',work((c,req)=>{V.fields(req.body,['planId','payAmount','bonusAmount','note']);return S.idempotent(c,actor(req),'stored-value-topup',req.get('Idempotency-Key'),{userId:String(req.params.userId),...req.body},()=>SV.shopTopup(c,actor(req),V.id(String(req.params.userId),'actor'),req.body,now()));}));
+ router.post('/admin/stored-value/accounts/:userId/withdraw',work((c,req)=>{V.fields(req.body,['note','expectedPrincipal','expectedBonus']);return S.idempotent(c,actor(req),'stored-value-withdraw',req.get('Idempotency-Key'),{userId:String(req.params.userId),...req.body},()=>SV.withdraw(c,actor(req),V.id(String(req.params.userId),'actor'),req.body,now()));}));
  router.get('/admin/services',work(async c=>({items:await Services.catalog(c,{admin:true})})));
  // 後台 › 付款方式 (068): switch each way to pay on or off; the environment still decides what can work at all.
  router.get('/admin/payment-settings',work(c=>require('../services/payment-settings').adminView(c,env)));
@@ -75,7 +92,12 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   const from=card.enabled?await CardRefunds.retryDays(c,rows,now()):new Map();
   // 退款帳戶 the member gave (070), for a refund not going back to a card.
   const accounts=await require('../services/refund-accounts').forRefunds(c,rows.map(r=>String(r.id)));
-  return {cardRefund:card.enabled,items:rows.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[],card_refund:card.attempts.get(String(row.id))||null,card_refund_from:from.get(String(row.id))||null,refund_account:accounts.get(String(row.id))||null}))};
+  // 儲值金 (091): the part of each refund that goes back to the member's balance (the rest is refunded as usual).
+  const svShare=new Map(),uses=await require('../services/stored-value').usesFor(c,rows.map(r=>String(r.order_id)));
+  for(const row of rows){const use=uses.get(String(row.order_id));if(!use)continue;
+   if(row.status==='approved'){const [[e]]=await c.query('SELECT principal_delta+bonus_delta AS amount FROM stored_value_entries WHERE refund_id=?',[row.id]);svShare.set(String(row.id),Number(e?.amount||0));}
+   else if(row.status==='requested'){const [[t]]=await c.query('SELECT goods_paid,refunded_goods FROM commerce_order_terms WHERE order_id=?',[row.order_id]);svShare.set(String(row.id),require('../services/stored-value').refundShare(use,{paid:Math.round(Number(t.goods_paid)),before:Math.round(Number(t.refunded_goods)),amount:Math.round(Number(row.goods_amount))}).wallet);}}
+  return {cardRefund:card.enabled,items:rows.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[],card_refund:card.attempts.get(String(row.id))||null,card_refund_from:from.get(String(row.id))||null,stored_value_refund:svShare.has(String(row.id))?svShare.get(String(row.id)):null,refund_account:accounts.get(String(row.id))||null}))};
  }));
  router.get('/admin/health',async(_req,res)=>{try{res.json(await health.status());}catch{res.status(503).json({code:'HEALTH_UNAVAILABLE'});}});
  router.get('/admin/notifications',work(async(c,req)=>{const r=await require('../services/commerce-notification-log').page(c,env,req.query);return {items:r.items.map(serialize),nextBefore:r.nextBefore};}));
@@ -114,5 +136,7 @@ async function loadRefundItems(c,refunds){
  return items;
 }
 const lineBookingUrl=P.bookingUrl;
+// 儲值金 (091): { used, principal, bonus, due } for an order the balance paid for (in whole or part), else null.
+function storedView(use,total){return use?{used:use.used,principal:use.principal,bonus:use.bonus,due:Math.max(0,Math.round(Number(total))-use.used)}:null;}
 function serialize(row){const result={...row};for(const [key,value]of Object.entries(result)){if((key.endsWith('_at')||key==='starts_at'||key==='ends_at')&&value)result[key]=P.fromSql(value);else if(['order_id','appointment_id','appointment_version'].includes(key)&&value!=null)result[key]=String(value);}return result;}
 module.exports={createCommerceRouter,lineBookingUrl,serialize};

@@ -18,6 +18,7 @@ const TODOS: Todo[] = [
   { key: 'chat', label: '客服訊息待回覆', path: '/admin/chat', count: null, hint: '前台線上客服的留言，尚未回覆' },
   { key: 'bookings', label: '預約申請', path: '/admin/service-schedule', count: null, hint: '等待確認的療程預約' },
   { key: 'reviews', label: '待審核評論', path: '/admin/reviews', count: null, hint: '會員評論的文字，等待審核後刊登' },
+  { key: 'surveyLow', label: '問卷低分待處理', path: '/admin/surveys', count: null, hint: '評分 1–2 顆星或推薦分數 0–6，請主動聯繫', onlyWhenAny: true },
   { key: 'stock', label: '庫存不足', path: '/admin/products/stock-alerts', count: null, hint: '販售中的規格已售完或低於門檻', onlyWhenAny: true },
   { key: 'online', label: '線上付款待處理', path: '/admin/payments', count: null, hint: '已付款但未入帳到訂單，需人工退款', onlyWhenAny: true },
   { key: 'cardRefunds', label: '刷退結果待確認', path: '/admin/refunds', count: null, hint: '未收到綠界回覆，請到綠界後台確認', onlyWhenAny: true },
@@ -93,6 +94,8 @@ export class AdminTodos {
           else set('chat', '—');
         }
       })(),
+      // 問卷低分 (089): answers not yet marked 已處理; 0 before 089 is applied.
+      read('surveyLow', async () => (await firstValueFrom(this.http.get<{ count: number }>(environment.adminApiUrl + '/surveys/low-scores').pipe(timeout(15000)))).count),
       read('reviews', async () => (await firstValueFrom(this.injector.get(ProductReviewsApi).adminList('pending', 1).pipe(timeout(15000)))).counts.pending),
       (async () => {
         try {

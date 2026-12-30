@@ -38,7 +38,7 @@ const NOW = new Date('2026-12-15T05:00:00Z');
 function order(id, kind, extra = {}) {
   orders.set(String(id), { order: { id, user_id: 7, payment_method: 'bank_transfer', payment_status: '未付款', order_status: '待付款', ...extra }, terms: { kind } });
 }
-const db = () => ({ async query(sql) { calls.push(['sql', sql.slice(0, 30)]); return [{}]; } });
+const db = () => ({ async query(sql) { calls.push(['sql', sql.slice(0, 30)]); return /stored_value_/.test(sql) ? [[]] : [{}]; } });
 const KEY = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
 test.beforeEach(() => { calls.length = 0; orders.clear(); groups = new Map(); openPayment = null; });
 

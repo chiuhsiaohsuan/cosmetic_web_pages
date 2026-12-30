@@ -122,13 +122,22 @@
     } @else {
       <section class="panel responses" [class.dim]="pageLoading()">
         @if (page(); as p) {
+          @if (p.lowReady) {
+            <label class="only-low"><input type="checkbox" name="onlyLow" [(ngModel)]="onlyLow" (ngModelChange)="loadPage(1)"> 只看低分回覆（1–2 顆星或推薦分數 0–6）</label>
+          }
+          @if (!p.items.length) { <p class="muted">{{ onlyLow ? '這段期間沒有低分回覆。' : '這段期間沒有回覆。' }}</p> }
           <div class="table-scroll"><table>
-            <thead><tr><th scope="col">填寫時間</th><th scope="col">會員</th>@if (r.byProduct.length) {<th scope="col">商品 / 療程</th>}@for (q of answerable(); track q.id) {<th scope="col">{{ q.title }}</th>}</tr></thead>
+            <thead><tr><th scope="col">填寫時間</th><th scope="col">會員</th>@if (p.lowReady) {<th scope="col">低分處理</th>}@if (r.byProduct.length) {<th scope="col">商品 / 療程</th>}@for (q of answerable(); track q.id) {<th scope="col">{{ q.title }}</th>}</tr></thead>
             <tbody>
               @for (row of p.items; track row.id) {
                 <tr><td class="when">{{ time(row.submittedAt) }}@if (row.via === 'link') {<small>公開連結</small>}</td><td class="who">{{ row.member }}@if (row.rewarded) {<small>已送券</small>}</td>
+                  @if (p.lowReady) {<td class="follow">@if (row.lowScore) {
+                    <span class="low-badge">低分</span>
+                    @if (row.followedUpAt) {<small>已處理 {{ time(row.followedUpAt) }}</small><button type="button" class="link" (click)="followUp(row, false)" [disabled]="following() === row.id">改回待處理</button>}
+                    @else {<button type="button" class="secondary" (click)="followUp(row, true)" [disabled]="following() === row.id">標示已處理</button>}
+                  }</td>}
                   @if (r.byProduct.length) {<td>{{ row.productName || '' }}@if (row.resourceName) {<small>{{ row.resourceName }}</small>}</td>}
-                  @for (q of answerable(); track q.id) { <td class="ans">{{ answer(q, row.answers[q.id]) }}</td> }</tr>
+                  @for (q of answerable(); track q.id) { <td class="ans" [class.low-ans]="isLow(q, row.answers[q.id])">{{ answer(q, row.answers[q.id]) }}</td> }</tr>
               }
             </tbody>
           </table></div>

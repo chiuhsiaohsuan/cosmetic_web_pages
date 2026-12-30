@@ -103,7 +103,8 @@ function fakeDb({ order = {}, terms = {}, payments = [], cash = [], mall = [], g
       if (/^INSERT INTO commerce_notifications/.test(sql)) { db.notices.push(args[2]); return [{ affectedRows: 1 }]; }
       if (/^INSERT INTO member_notifications/.test(sql)) return [{ affectedRows: 1 }];
       if (/^INSERT INTO commerce_admin_audit/.test(sql)) { db.audit = args[2]; return [{}]; }
-      throw Error('unexpected SQL: ' + sql.slice(0, 120));
+      if (/stored_value_/.test(sql)) return [[]]; // 儲值金 (091): none here
+    throw Error('unexpected SQL: ' + sql.slice(0, 120));
     },
   };
   return { db, c };
@@ -460,6 +461,7 @@ test('unapplied payments wait until settled; settling is recorded once, with an 
     if (/INSERT INTO commerce_admin_audit/.test(sql)) { db.audit.push(args); return [{}]; }
     if (/WHERE p.status='paid' AND p.applied_at IS NULL/.test(sql)) return [db.payments.filter((p) => p.status === 'paid' && !p.applied_at).map((p) => ({ ...p }))];
     if (/WHERE p.id=\? FOR UPDATE/.test(sql)) return [db.payments.filter((p) => p.id === args[0]).map((p) => ({ ...p }))];
+    if (/stored_value_/.test(sql)) return [[]]; // 儲值金 (091): none here
     throw new Error('unexpected ' + sql);
   } };
   assert.deepEqual((await E.unapplied(c)).map((p) => [p.id, p.orderId, p.needsReview]), [['1', '41', true], ['2', '42', true]]);

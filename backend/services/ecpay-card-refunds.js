@@ -114,7 +114,7 @@ async function refund(pool, actor, refundId, { env = process.env, fetchImpl = fe
   const prep = await S.transaction(pool, async (c) => {
     const [[hint]] = await c.query('SELECT CAST(order_id AS CHAR) AS order_id FROM commerce_refunds WHERE id=?', [String(refundId)]);
     if (!hint) fail('REFUND_NOT_FOUND', '找不到退款', 404);
-    await S.locked(c, hint.order_id, actor);
+    const terms = (await S.locked(c, hint.order_id, actor))?.terms;
     const [[r]] = await c.query('SELECT CAST(id AS CHAR) AS id,status,goods_amount,shipping_amount FROM commerce_refunds WHERE id=? FOR UPDATE', [String(refundId)]);
     if (r.status !== 'requested') fail('REFUND_DECISION_CONFLICT', '這筆退款已審核過', 409);
     const [[prior]] = await c.query('SELECT CAST(id AS CHAR) AS id,status,amount,actions,rtn_msg FROM ecpay_card_refunds WHERE refund_id=? FOR UPDATE', [r.id]);
@@ -123,7 +123,9 @@ async function refund(pool, actor, refundId, { env = process.env, fetchImpl = fe
     if (prior?.status === 'sending') fail('CARD_REFUND_OUTCOME_UNKNOWN', '上次刷退沒有收到綠界回覆，無法確定是否已退款。請到綠界廠商後台查這筆交易：已退刷就手動登錄完成；沒有就到綠界後台退刷後手動登錄。', 409);
     if (!p || p.choose_payment !== 'Credit' || !p.trade_no) fail('CARD_REFUND_NOT_CARD', '這筆訂單不是以信用卡線上付款，無法刷退，請以匯款退款後手動登錄', 409);
     if (Number(p.simulated) && cfg.mode !== 'stage') fail('CARD_REFUND_NOT_CARD', '這筆是模擬付款，沒有實際刷卡', 409);
-    const cents = Math.round(Number(r.goods_amount) * 100) + Number(r.shipping_amount) * 100;
+    // 儲值金 (091): the balance's share of the refund goes back to the balance, not to the card.
+    const wallet = terms?.kind === 'service' ? (await require('./stored-value').shareOf(c, hint.order_id, terms, r.goods_amount)).wallet : 0;
+    const cents = Math.round(Number(r.goods_amount) * 100) + Number(r.shipping_amount) * 100 - wallet * 100;
     if (cents <= 0 || cents % 100) fail('CARD_REFUND_AMOUNT', '刷退金額須為整數元，請到綠界廠商後台處理後手動登錄', 409);
     const amount = cents / 100;
     const [[sum]] = await c.query("SELECT COALESCE(SUM(amount),0) AS total FROM ecpay_card_refunds WHERE payment_id=? AND status IN ('sending','done')", [p.id]);

@@ -23,7 +23,7 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
   for(const row of due){const value=await transaction(async c=>{
    const {order,terms}=await S.locked(c,row.order_id);if(!owned(order.user_id))throw Error('Worker scope mismatch');if(order.payment_status!=='未付款'||order.order_status!=='待付款'||terms.reported_at||new Date(P.fromSql(terms.payment_due_at))>at)return {skipped:true};
    if(terms.kind==='physical')await require('./sku-orders').cancel(c,String(order.user_id),String(order.id),{reason:'當日匯款期限已過，未回報付款'},{key:'commerce-expiry-order-'+order.id,systemExpiry:true,expiryAt:at,notificationEnv:{COMMERCE_RELEASE_ENABLED:'true',IN_APP_NOTIFICATIONS_ENABLED:'true'}});
-   else{await c.query("UPDATE orders SET order_status='已取消',cancel_reason='付款逾期',cancelled_at=? WHERE id=?",[P.sqlDate(at),order.id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[order.id]);await require('./coupons').release(c,order.id);await require('./commerce-notifications').enqueue(c,{userId:order.user_id,kind:'order_cancelled',eventKey:'order:'+order.id+':cancelled'});}
+   else{await c.query("UPDATE orders SET order_status='已取消',cancel_reason='付款逾期',cancelled_at=? WHERE id=?",[P.sqlDate(at),order.id]);await c.query("UPDATE service_entitlements SET status='cancelled' WHERE order_id=?",[order.id]);await require('./coupons').release(c,order.id);await require('./stored-value').returnForCancelled(c,order.id,at);await require('./commerce-notifications').enqueue(c,{userId:order.user_id,kind:'order_cancelled',eventKey:'order:'+order.id+':cancelled'});}
    return {orderId:String(order.id)};
   });result.expiredOrders.push(value);}
   // 匯款期限提醒: once, when a bank-transfer order's deadline is within REMIND_BEFORE (6 h) and it was placed at least
@@ -55,7 +55,9 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
    // 線上客服 (076): threads with no message for a year.
    const chats=await transaction(c=>require('./customer-chat').purge(c)).catch(e=>{result.chatPurgeError=e.code||'UNKNOWN';return 0;});if(chats)result.chatsPurged=chats;}
   // 綠界金流 (066): ask ECPay about payments whose result may have been missed, at most every 5 minutes (not in a scoped run).
-  if(!scope&&at.getTime()-lastEcpay>=300000){const Ecpay=require('./ecpay-payments'),cfg=Ecpay.config(env);if(cfg.enabled){lastEcpay=at.getTime();try{const swept=await Ecpay.sweep(verifiedPool,cfg,{now:()=>at});if(swept.checked)result.ecpay=swept;}catch(e){result.ecpayError=e.code||'UNKNOWN';}}}
+  if(!scope&&at.getTime()-lastEcpay>=300000){const Ecpay=require('./ecpay-payments'),cfg=Ecpay.config(env);if(cfg.enabled){lastEcpay=at.getTime();try{const swept=await Ecpay.sweep(verifiedPool,cfg,{now:()=>at});if(swept.checked)result.ecpay=swept;}catch(e){result.ecpayError=e.code||'UNKNOWN';}
+   // 儲值金 (091): online top-ups whose result may have been missed.
+   try{const topups=await require('./stored-value').sweep(verifiedPool,cfg,{now:()=>at});if(topups.checked)result.storedValueTopups=topups;}catch(e){result.storedValueError=e.code||'UNKNOWN';}}}
   if(env.POINTS_ENABLED!=='true')return {status:'processed',...result};
   const lots=await transaction(async c=>(await scoped(c,"SELECT CAST(l.id AS CHAR) AS lotId,l.user_id AS userId FROM points_lots l JOIN commerce_order_terms t ON t.order_id=CAST(l.source_ref AS UNSIGNED) WHERE l.source_type='order_earn' AND l.effective_at IS NULL AND l.voided_at IS NULL AND l.matures_at<=? AND t.refund_state<>'full' AND NOT EXISTS(SELECT 1 FROM commerce_refunds r WHERE r.order_id=t.order_id AND r.status='requested') ORDER BY l.id LIMIT 50",[P.sqlDate(at)],'l.user_id'))[0]);
   for(const lot of lots){if(!owned(lot.userId))throw Error('Worker scope mismatch');result.activated.push(await transaction(c=>Points.activate(c,lot,{now:at})));}

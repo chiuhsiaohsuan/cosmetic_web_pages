@@ -543,6 +543,19 @@ function answersFor(questions, body) {
   return out;
 }
 
+// ---------- 低分提醒 (schema 089) ----------
+const LOW_MAX = Object.freeze({ rating: 2, nps: 6 });
+const SCALE_MAX = Object.freeze({ rating: 5, nps: 10 });
+const lowMissing = (e) => e && e.code === 'ER_BAD_FIELD_ERROR';
+const lowNotReady = () => fail('SURVEY_LOW_SCHEMA_MISSING', '資料庫尚未套用 089（問卷低分提醒）', 503);
+/** The 星級評分 answers of 1–2 and 推薦分數 answers of 0–6, in question order. */
+function lowItems(questions, answers) {
+  return questions.filter((q) => (q.type === 'rating' || q.type === 'nps') && Number.isInteger(answers[q.id]) && answers[q.id] <= LOW_MAX[q.type])
+    .map((q) => ({ questionId: q.id, title: q.title, type: q.type, value: answers[q.id], max: SCALE_MAX[q.type] }));
+}
+/** One line per low answer, e.g. 「整體滿意度：1 / 5 顆星」. */
+const lowText = (items) => items.map((x) => `${x.title}：${x.value} / ${x.max} ${x.type === 'rating' ? '顆星' : '分'}`);
+
 /** Answers a survey (once per invitation; on the 公開連結 once per member when the survey says so). */
 async function submit(pool, ref, user, body, { now = new Date() } = {}) {
   return guard(() => transaction(pool, async (c) => {
@@ -553,13 +566,18 @@ async function submit(pool, ref, user, body, { now = new Date() } = {}) {
     if (inv && new Date(P.fromSql(inv.expiresAt)) <= now) fail('SURVEY_EXPIRED', '這份問卷已超過填寫期限', 409);
     const member = inv ? String(inv.userId) : isMember(user) ? String(user.id) : null;
     if (!inv && s.audience === 'members' && !member) fail('SURVEY_LOGIN_REQUIRED', '請先登入會員再填寫', 401);
-    const answers = answersFor(await questionsOf(c, s.id, { visible: true }), body);
+    const visible = await questionsOf(c, s.id, { visible: true });
+    const answers = answersFor(visible, body);
+    const low = lowItems(visible, answers);
     if (!Object.keys(answers).length) fail('SURVEY_ANSWER_REQUIRED', '請至少回答 1 題');
     const once = !inv && member && s.onePerMember ? member : null;
     let r;
+    const values = [s.id, inv ? inv.id : null, inv ? 'invitation' : 'link', member, once, inv?.productId || null, inv?.resourceId || null, JSON.stringify(answers), P.sqlDate(now)];
+    const insert = (withLow) => c.query(`INSERT INTO survey_responses(survey_id,invitation_id,via,user_id,member_once,product_id,resource_id,answers,submitted_at${withLow ? ',low_score' : ''}) VALUES(?,?,?,?,?,?,?,?,?${withLow ? ',?' : ''})`,
+      withLow ? [...values, low.length ? 1 : 0] : values);
     try {
-      [r] = await c.query(`INSERT INTO survey_responses(survey_id,invitation_id,via,user_id,member_once,product_id,resource_id,answers,submitted_at) VALUES(?,?,?,?,?,?,?,?,?)`,
-        [s.id, inv ? inv.id : null, inv ? 'invitation' : 'link', member, once, inv?.productId || null, inv?.resourceId || null, JSON.stringify(answers), P.sqlDate(now)]);
+      // Before 089 there is no low_score column: the answer is saved without the mark.
+      try { [r] = await insert(true); } catch (e) { if (!lowMissing(e)) throw e; [r] = await insert(false); }
     } catch (e) {
       if (e.code === 'ER_DUP_ENTRY') fail('SURVEY_ALREADY_SUBMITTED', '您已經填寫過這份問卷了，謝謝您', 409);
       throw e;
@@ -577,8 +595,50 @@ async function submit(pool, ref, user, body, { now = new Date() } = {}) {
         reward = { name: coupon.name };
       }
     }
-    return { submitted: true, thanks: s.thanks, reward };
+    let alert = null;
+    if (low.length) {
+      const [[m]] = member ? await c.query('SELECT member_no AS memberNo FROM users WHERE id=?', [member]) : [[null]];
+      alert = { responseId, surveyId: s.id, surveyTitle: s.title, who: member ? m?.memberNo || '#' + member : '未登入', items: low };
+    }
+    // lowAlert is for the route (it mails 後台); the route does not send it to the visitor.
+    return { submitted: true, thanks: s.thanks, reward, lowAlert: alert };
   }));
+}
+
+/** The 低分提醒 e-mail to 後台 (COMMERCE_ALERT_EMAIL): which survey, who, and the low answers. */
+function lowAlertMail(alert) {
+  return { subject: '【網站通知】問卷收到低分回覆',
+    text: `問卷：${alert.surveyTitle}\n填寫人：${alert.who}\n\n${lowText(alert.items).map((t) => '・' + t).join('\n')}\n\n請登入後台「問卷」查看完整回覆並主動聯繫，處理後按「標示已處理」。` };
+}
+
+/** 後台: 低分回覆 not followed up yet (newest first), across all surveys. */
+async function lowScores(pool, { limit = 100 } = {}) {
+  let rows, total;
+  try {
+    [rows] = await pool.query(`SELECT CAST(r.id AS CHAR) AS id,CAST(r.survey_id AS CHAR) AS surveyId,s.title AS surveyTitle,CAST(r.user_id AS CHAR) AS userId,u.member_no AS memberNo,
+  p.name AS productName,sr.name AS resourceName,r.answers,${D('r.submitted_at', 'submittedAt')}
+FROM survey_responses r JOIN surveys s ON s.id=r.survey_id LEFT JOIN users u ON u.id=r.user_id LEFT JOIN products p ON p.id=r.product_id
+LEFT JOIN service_schedule_resources sr ON sr.id=r.resource_id
+WHERE r.low_score=1 AND r.followed_up_at IS NULL ORDER BY r.submitted_at DESC,r.id DESC LIMIT ?`, [limit]);
+    [[total]] = await pool.query('SELECT COUNT(*) AS n FROM survey_responses WHERE low_score=1 AND followed_up_at IS NULL');
+  } catch (e) { if (missing(e)) return { available: false, count: 0, items: [] }; throw e; }
+  const questions = new Map();
+  for (const id of new Set(rows.map((r) => r.surveyId))) questions.set(id, await questionsOf(pool, id));
+  return { available: true, count: Number(total.n), items: rows.map((r) => ({ id: r.id, surveyId: r.surveyId, surveyTitle: r.surveyTitle, member: who(r),
+    productName: r.productName || null, resourceName: r.resourceName || null, submittedAt: iso(r.submittedAt),
+    low: lowText(lowItems(questions.get(r.surveyId), json(r.answers) || {})) })) };
+}
+
+/** 後台: 標示已處理 (done) or back to 待處理 for one 低分回覆. */
+async function followUp(pool, adminId, responseId, body = {}, { now = new Date() } = {}) {
+  if (!ID.test(String(responseId))) fail('SURVEY_RESPONSE_NOT_FOUND', '找不到這筆回覆', 404);
+  const done = body.done !== false;
+  try {
+    const [r] = await pool.query('UPDATE survey_responses SET followed_up_at=?,followed_up_by=? WHERE id=? AND low_score=1',
+      [done ? P.sqlDate(now) : null, done ? adminId : null, String(responseId)]);
+    if (!r.affectedRows) fail('SURVEY_RESPONSE_NOT_FOUND', '找不到這筆低分回覆', 404);
+  } catch (e) { if (lowMissing(e)) lowNotReady(); throw e; }
+  return { id: String(responseId), followedUpAt: done ? now.toISOString() : null };
 }
 
 /** 會員中心 › 問卷: the invitations still open (newest first) and how many were answered. */
@@ -610,17 +670,22 @@ function filtered(id, q) {
   const range = require('./order-export').range(q);
   const where = ['r.survey_id=?', 'r.submitted_at>=?', 'r.submitted_at<?'], args = [String(id), P.sqlDate(range.start), P.sqlDate(range.end)];
   if (q.productId) { if (!ID.test(String(q.productId))) fail('SURVEY_FILTER_INVALID', '商品篩選不正確'); where.push('r.product_id=?'); args.push(String(q.productId)); }
+  if (q.low === '1') { where.push('r.low_score=1'); }
   if (q.resourceId) { if (!ID.test(String(q.resourceId))) fail('SURVEY_FILTER_INVALID', '服務人員篩選不正確'); where.push('r.resource_id=?'); args.push(String(q.resourceId)); }
   if (q.via === 'invitation' || q.via === 'link') { where.push('r.via=?'); args.push(q.via); }
-  return { range, where: where.join(' AND '), args };
+  return { range, where: where.join(' AND '), args, low: q.low === '1' };
 }
 async function responseRows(pool, id, q, { limit = 20000, offset = 0 } = {}) {
   const f = filtered(id, q);
-  const [rows] = await pool.query(`SELECT CAST(r.id AS CHAR) AS id,r.via,CAST(r.user_id AS CHAR) AS userId,u.member_no AS memberNo,CAST(r.product_id AS CHAR) AS productId,p.name AS productName,
+  const select = (withLow) => pool.query(`SELECT CAST(r.id AS CHAR) AS id,r.via,CAST(r.user_id AS CHAR) AS userId,u.member_no AS memberNo,CAST(r.product_id AS CHAR) AS productId,p.name AS productName,
   CAST(r.resource_id AS CHAR) AS resourceId,sr.name AS resourceName,r.answers,${D('r.submitted_at', 'submittedAt')},r.reward_member_coupon_id IS NOT NULL AS rewarded
+  ${withLow ? `,r.low_score AS lowScore,${D('r.followed_up_at', 'followedUpAt')}` : ''}
 FROM survey_responses r LEFT JOIN users u ON u.id=r.user_id LEFT JOIN products p ON p.id=r.product_id LEFT JOIN service_schedule_resources sr ON sr.id=r.resource_id
 WHERE ${f.where} ORDER BY r.submitted_at DESC,r.id DESC LIMIT ? OFFSET ?`, [...f.args, limit, offset]);
-  return { f, rows: rows.map((r) => ({ ...r, answers: json(r.answers) || {} })) };
+  let rows, lowReady = true;
+  // Before 089: no 低分 columns (the 只看低分 filter then says 089 is missing).
+  try { [rows] = await select(true); } catch (e) { if (!lowMissing(e)) throw e; if (f.low) lowNotReady(); lowReady = false; [rows] = await select(false); }
+  return { f, lowReady, rows: rows.map((r) => ({ ...r, answers: json(r.answers) || {} })) };
 }
 
 /** 問卷結果 for a Taipei date range (answers submitted in it), optionally one product / 服務人員 / way in. */
@@ -688,9 +753,10 @@ async function responses(pool, id, q = {}) {
   if (!ID.test(String(id))) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
   const page = Math.max(1, Math.min(1000, Number.parseInt(q.page, 10) || 1));
   return guard(async () => {
-    const { rows } = await responseRows(pool, String(id), q, { limit: PAGE + 1, offset: (page - 1) * PAGE });
-    return { page, more: rows.length > PAGE, items: rows.slice(0, PAGE).map((r) => ({ id: r.id, via: r.via, member: who(r), productName: r.productName || null,
-      resourceName: r.resourceName || null, submittedAt: iso(r.submittedAt), rewarded: !!Number(r.rewarded), answers: r.answers })) };
+    const { rows, lowReady } = await responseRows(pool, String(id), q, { limit: PAGE + 1, offset: (page - 1) * PAGE });
+    return { page, more: rows.length > PAGE, lowReady, items: rows.slice(0, PAGE).map((r) => ({ id: r.id, via: r.via, member: who(r), productName: r.productName || null,
+      resourceName: r.resourceName || null, submittedAt: iso(r.submittedAt), rewarded: !!Number(r.rewarded), answers: r.answers,
+      lowScore: !!Number(r.lowScore), followedUpAt: iso(r.followedUpAt) })) };
   });
 }
 
@@ -721,4 +787,4 @@ async function exportCsv(pool, id, q = {}) {
 }
 
 module.exports = { TYPES, TYPE_LABELS, LIMITS, surveyInput, answersFor, answerText, adminList, adminGet, create, update, setStatus, duplicate, remove,
-  run, sendPreview, send, form, submit, memberList, report, responses, exportCsv };
+  run, sendPreview, send, form, submit, memberList, report, responses, exportCsv, lowItems, lowAlertMail, lowScores, followUp };

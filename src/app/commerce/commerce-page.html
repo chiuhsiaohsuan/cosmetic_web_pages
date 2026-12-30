@@ -188,7 +188,11 @@
               <span class="field-label">Email<span class="req" aria-hidden="true">*</span></span>
               <input name="email" [(ngModel)]="email" type="email" maxlength="254" autocomplete="email" required />
             </label>
-          <button type="submit" [disabled]="busy() || unknown()">確認療程訂單，銀行匯款</button>
+          @if (svBalance(); as bal) {
+            <label class="use-stored-value"><input type="checkbox" name="useSv" [(ngModel)]="useSv" /> 使用儲值金（可用餘額 NT$ {{ bal | number:'1.0-0' }}）</label>
+            @if (useSv) { <p>{{ bal >= +q.pricing.total ? '儲值金全額支付，訂單成立後即可預約。' : '先扣儲值金 NT$ ' + (bal | number:'1.0-0') + '，其餘 NT$ ' + ((+q.pricing.total - bal) | number:'1.0-0') + ' 再依訂單資訊付款。' }}</p> }
+          }
+          <button type="submit" [disabled]="busy() || unknown()">{{ useSv && svBalance() ? '確認療程訂單' : '確認療程訂單，銀行匯款' }}</button>
           <button type="button" (click)="quote.set(null)" [disabled]="busy() || unknown()">返回療程選擇</button>
           </form>
         </section>
@@ -215,10 +219,11 @@
                   <div><span>付款狀態</span><strong>{{o.payment_status}}</strong></div>
                   <div><span>訂單金額</span><strong>NT$ {{o.total_amount | number:'1.0-0'}}</strong></div>
                 </div>
+                @if(o.stored_value; as sv){<p class="hint">儲值金支付 NT$ {{ sv.used | number:'1.0-0' }}{{ sv.due > 0 && o.payment_status !== '已付款' ? '，尚需付款 NT$ ' + (sv.due | number:'1.0-0') : '' }}</p>}
                 @if(o.payment_group; as g){
                   <p class="hint group-hint">合併匯款 #{{g.groupId}}：與訂單 {{ otherOrders(g, o.order_id) }} 一起匯款，合計 NT$ {{ g.total | number:'1.0-0' }}</p>}
                 @if(canBookService(o)){
-                  <p class="hint">{{o.appointment_status==='scheduled'?'療程預約已確認，可查看時間與進度。':'收款已核對，請前往療程預約選擇時段；已送出申請者可查看確認進度。'}}</p>}
+                  <p class="hint">{{o.appointment_status==='scheduled'?'療程預約已確認，可查看時間與進度。':(o.stored_value && !o.stored_value.due ? '儲值金付款完成，請前往療程預約選擇時段；已送出申請者可查看確認進度。' : '收款已核對，請前往療程預約選擇時段；已送出申請者可查看確認進度。')}}</p>}
               </div>
               <footer class="order-footer">
                 @if(canBookService(o)){<a routerLink="/member/booking">{{o.appointment_status==='scheduled'?'查看預約進度':'前往預約'}}</a>}
@@ -262,6 +267,7 @@
                 <dd>{{ op.name }}{{ +op.discount > 0 ? '（−NT$ ' + (op.discount | money) + '）' : '' }}{{ op.freeShipping ? '・免運' : '' }}</dd>
               </div> }
               @if (orderGift(d); as g) { <div><dt>滿額贈</dt><dd>{{ g.giftName }} × {{ g.quantity }}</dd></div> }
+              @if (d.stored_value; as sv) { <div><dt>儲值金支付</dt><dd>NT$ {{ sv.used | number:'1.0-0' }}{{ sv.due > 0 ? '（剩餘 NT$ ' + (sv.due | number:'1.0-0') + ' 另行付款）' : '' }}</dd></div> }
               <div><dt>退款</dt><dd>{{ refundLabel(d.order.refund_state) }}</dd></div>
             </dl>
             <h3 class="detail-title">購買內容</h3>
@@ -311,8 +317,16 @@
             @if (!admin() && user() && d.order.kind === 'physical' && (d.order.order_status === '已出貨' || d.order.order_status === '已完成')) { <app-order-reviews [orderId]="'' + d.order.order_id" /> }
             @if (!admin() && d.order.payment_status === '未付款' && d.order.order_status === '待付款') {
               <section class="pay-section" aria-labelledby="pay-section-title">
-                <h3 class="detail-title" id="pay-section-title">付款<span class="pay-total">應付 NT$ {{ (d.payment_group ? d.payment_group.total : d.order.total_amount) | number:'1.0-0' }}</span>
+                <h3 class="detail-title" id="pay-section-title">付款<span class="pay-total">應付 NT$ {{ (d.payment_group ? d.payment_group.total : due(d)) | number:'1.0-0' }}</span>
                 </h3>
+                @if (d.stored_value; as sv) { <p class="hint">已使用儲值金折抵 NT$ {{ sv.used | number:'1.0-0' }}，尚需付款 NT$ {{ sv.due | number:'1.0-0' }}。</p> }
+                @if (canUseStoredValue(d)) {
+                  <div class="pay-stored-value">
+                    <h4 class="pay-sub">儲值金</h4>
+                    <p class="hint">可用餘額 NT$ {{ svBalance() | number:'1.0-0' }}。{{ svBalance()! >= +d.order.total_amount ? '可以全額支付這筆療程。' : '先扣儲值金，剩餘金額再以下方方式付款。' }}</p>
+                    <div class="pay-online-actions"><button type="button" (click)="useStoredValue(d.order.order_id)" [disabled]="busy() || unknown()">使用儲值金付款</button></div>
+                  </div>
+                }
                 @if (d.payment_group; as g) {
               <ng-container *ngTemplateOutlet="groupBoxTpl; context: { d: d, g: g, where: '下方' }" />
                 }

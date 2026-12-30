@@ -54,7 +54,8 @@ function db() {
       if (sql.startsWith('INSERT INTO order_payment_groups')) { rows.push({ order_id: args[0], group_id: args[1] }); return [{}]; }
       if (sql.startsWith('SELECT CAST(order_id AS CHAR) AS order_id FROM order_payment_groups WHERE group_id=?'))
         return [rows.filter((r) => String(r.group_id) === String(args[0])).map((r) => ({ order_id: String(r.order_id) })).sort((a, b) => a.order_id - b.order_id)];
-      throw Error('unexpected sql ' + sql);
+      if (/stored_value_/.test(sql)) return [[]]; // 儲值金 (091): none here
+    throw Error('unexpected sql ' + sql);
     },
   };
 }

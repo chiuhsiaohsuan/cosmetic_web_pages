@@ -196,14 +196,18 @@
           <label><span class="field-label">Email<span class="req" aria-hidden="true">*</span></span><input name="svcEmail" [(ngModel)]="serviceContact.email" type="email" maxlength="254" autocomplete="email" required /></label>
         </div>
         <div class="service-checkout-foot">
-          @if (ecpay.methods().length) {
+          @if (svBalance(); as bal) {
+            <label class="use-stored-value"><input type="checkbox" name="svcUseSv" [(ngModel)]="useSv" /> 使用儲值金（可用餘額 NT$ {{ bal | number: '1.0-0' }}）</label>
+            @if (useSv) { <p class="sv-cover">儲值金折抵 NT$ {{ svCovers().used | number: '1.0-0' }}{{ svCovers().due ? '，其餘 NT$ ' + (svCovers().due | number: '1.0-0') + ' 以下方方式付款' : '，全額支付' }}</p> }
+          }
+          @if (ecpay.methods().length && !(useSv && svBalance() && !svCovers().due)) {
             <label class="service-pay"><span class="field-label">付款方式</span><select name="svcPay" [(ngModel)]="servicePay">
               @if (ecpay.bankTransfer()) { <option value="bank_transfer">銀行轉帳</option> }
               @for (m of ecpay.methods(); track m.code) { <option [value]="'ecpay:' + m.code">{{ ecpayAction[m.code] }}</option> }
             </select></label>
             @if (ecpay.inAppHint && servicePay.startsWith('ecpay:')) { <p class="in-app-hint">{{ ecpay.inAppHint }}</p> }
           }
-          <p>療程合計 <strong>NT$ {{ services.total() | number: '1.0-0' }}</strong>{{ ecpay.methods().length ? '' : '・付款方式：銀行匯款' }}</p>
+          <p>療程合計 <strong>NT$ {{ services.total() | number: '1.0-0' }}</strong>{{ ecpay.methods().length || (useSv && svBalance() && !svCovers().due) ? '' : '・付款方式：銀行匯款' }}</p>
           <button type="submit" class="primary" [disabled]="serviceBusy() || !store.logged()">{{ serviceBusy() ? '建立訂單中…' : '確認療程訂單' }}</button>
         </div>
       </form>
