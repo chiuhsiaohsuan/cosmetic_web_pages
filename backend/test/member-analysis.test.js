@@ -35,8 +35,11 @@ test('會員分析: totals, registrations, 等級, 得知管道, 職業, age, �
     [/FROM line_bindings b/, () => [[{ bound: 4, reachable: 3 }]]],
     [/DATEDIFF\(UTC_TIMESTAMP\(\),MAX\(o.paid_at\)\)/, () => [[{ id: 1, days: 3 }, { id: 2, days: 45 }, { id: 3, days: 400 }]]],
     [/COUNT\(s.id\) AS buyers/, () => [[{ k: 'friend', members: 2, buyers: 2, orders: 3, revenue: '4500.00' }, { k: null, members: 7, buyers: 1, orders: 1, revenue: '800.00' }]]],
+    [/FROM stored_value_accounts a JOIN users u/, () => [[{ principal: 8400, bonus: 1500, idle: 12 }, { principal: 5000, bonus: 0, idle: 200 }, { principal: 1000, bonus: 100, idle: null }]]],
   ]);
   const r = await A.report(pool, { now });
+  assert.deepEqual(r.storedValue, { holders: 3, principal: 14400, bonus: 1600, average: 5333,
+    idle: [{ label: '30 天內', count: 1 }, { label: '31–90 天', count: 0 }, { label: '91–180 天', count: 0 }, { label: '超過 180 天', count: 1 }, { label: '儲值後尚未使用', count: 1 }] });
   assert.deepEqual(r.totals, { members: 10, active: 9, buyers: 3, buyerRate: 30, newThisMonth: 3, lineBound: 4, lineReachable: 3 });
   assert.deepEqual(r.registrations.months.slice(-2), [{ month: '2026-11', count: 1 }, { month: '2026-12', count: 3 }]);
   assert.equal(r.registrations.before, 6);
@@ -50,7 +53,7 @@ test('會員分析: totals, registrations, 等級, 得知管道, 職業, age, �
   assert.deepEqual(r.bySource.map((s) => [s.label, s.members, s.buyers, s.revenue, s.perMember]), [['親友介紹', 2, 2, 4500, 2250], ['未填寫', 7, 1, 800, 114]]);
 });
 
-test('before 084 / 086 / 088 those parts are null and the rest still shows', async () => {
+test('before 084 / 086 / 088 / 091 those parts are null and the rest still shows', async () => {
   const pool = fake([
     [/SUM\(u.status='active'\) AS active/, () => [[{ members: 2, active: 2 }]]],
     [/registered_at|u.tier AS k|signup_source|occupation/, gone()],
@@ -58,9 +61,11 @@ test('before 084 / 086 / 088 those parts are null and the rest still shows', asy
     [/MONTH\(u.birthday\)/, () => [[]]],
     [/JOIN member_addresses a/, () => [[]]],
     [/FROM line_bindings b/, gone('ER_NO_SUCH_TABLE')],
+    [/stored_value_/, gone('ER_NO_SUCH_TABLE')],
     [/DATEDIFF/, () => [[]]],
   ]);
   const r = await A.report(pool, { now });
+  assert.equal(r.storedValue, null);
   assert.equal(r.registrations, null);
   assert.equal(r.tiers, null);
   assert.equal(r.sources, null);

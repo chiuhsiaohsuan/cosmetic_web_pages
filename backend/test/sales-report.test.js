@@ -95,7 +95,7 @@ test('no sales: zero totals and no product query; a bad range is refused before 
   const p = pool([[/FROM orders o LEFT JOIN users u/, () => [[]]], [/FROM commerce_refunds/, () => [[{ n: 0, amount: 0 }]]], noTreatments]);
   const r = await report(p, { from: '2026-12-01', to: '2026-12-01' });
   assert.equal(r.totals.average, 0);
-  assert.equal(p.log.length, 3); // orders, refunds, treatments (the 療程 part still shows sessions and unused sessions)
+  assert.equal(p.log.length, 5); // orders, refunds, treatments (the 療程 part still shows sessions and unused sessions), 儲值金 moves and balances
   await assert.rejects(report(p, { from: '2026-12-05', to: '2026-12-01' }), /結束日期/);
   await assert.rejects(report(p, { from: '2025-01-01', to: '2026-12-01' }), /366/);
 });
@@ -118,4 +118,32 @@ test('療程分析: 單堂 / 包堂 sold, sessions done, unused paid sessions at
   assert.deepEqual(t.outstanding, { orders: 1, paidSessions: 3, bonusSessions: 1, value: 7500 });
   assert.deepEqual(t.trial, { members: 4, converted: 1, rate: 25 });
   assert.deepEqual(t.byTreatment.map((r) => [r.name, r.revenue, r.sessionsDone, r.openSessions, r.openValue]), [['水光', 15500, 4, 4, 7500], ['淨膚', 0, 1, 0, 0]]);
+});
+
+test('儲值金: 期間儲值 split 線上 / 門市, use net of returns, 退還, and what members hold now', async () => {
+  const p = pool([
+    [/FROM orders o LEFT JOIN users u/, () => [[]]],
+    [/FROM commerce_refunds/, () => [[{ n: 0, amount: 0 }]]],
+    noTreatments,
+    [/FROM stored_value_entries e LEFT JOIN stored_value_topups t/, (sql, args) => { assert.equal(args.length, 2); return [[
+      { kind: 'topup', via: 'online', n: 2, members: 2, principal: '15000', bonus: '1500' },
+      { kind: 'topup', via: 'shop', n: 1, members: 1, principal: '10000', bonus: '1500' },
+      { kind: 'spend', via: null, n: 3, members: 2, principal: '-4000', bonus: '-600' },
+      { kind: 'spend_return', via: null, n: 1, members: 1, principal: '1000', bonus: '0' },
+      { kind: 'withdraw', via: null, n: 1, members: 1, principal: '-2000', bonus: '-500' }]]; }],
+    [/FROM stored_value_accounts WHERE principal\+bonus>0/, () => [[{ members: 2, principal: '20000', bonus: '1900' }]]],
+  ]);
+  const v = (await report(p, { from: '2026-12-01', to: '2026-12-31' })).storedValue;
+  assert.deepEqual(v, {
+    topups: { count: 3, principal: 25000, bonus: 3000, online: 15000, shop: 10000 },
+    used: { count: 3, principal: 3000, bonus: 600 },
+    withdrawn: { count: 1, principal: 2000, bonus: 500 },
+    held: { members: 2, principal: 20000, bonus: 1900 },
+  });
+});
+
+test('儲值金 is null before 091', async () => {
+  const gone = () => { throw Object.assign(Error('no'), { code: 'ER_NO_SUCH_TABLE' }); };
+  const p = pool([[/FROM orders o LEFT JOIN users u/, () => [[]]], [/FROM commerce_refunds/, () => [[{ n: 0, amount: 0 }]]], noTreatments, [/stored_value_/, gone]]);
+  assert.equal((await report(p, { from: '2026-12-01', to: '2026-12-31' })).storedValue, null);
 });

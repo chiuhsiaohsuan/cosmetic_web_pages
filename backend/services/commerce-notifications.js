@@ -23,6 +23,9 @@ function notificationText(kind,details={}){
  if(kind==='service_revisit'&&treatment&&Number.isInteger(details.days))return '距離您上次體驗'+treatment+'已經 '+details.days+' 天，歡迎再次預約，我們很期待再為您服務。';
  if(kind==='survey_invite'){const title=typeof details.surveyTitle==='string'&&details.surveyTitle?'「'+details.surveyTitle+'」':'問卷',gift=details.reward===true?'填寫完成可獲得一張優惠券。':'';return (treatment?(details.about==='goods'?'感謝您購買':'感謝您體驗')+treatment+'，邀請您花 1 分鐘填寫'+title+'，您的意見能幫助我們做得更好。':'邀請您填寫'+title+'，您的意見能幫助我們做得更好。')+gift;}
  // 會員自己取消 (090): the session can be booked again online.
+ const money=(v)=>Number.isInteger(v)&&v>=0?'NT$ '+v.toLocaleString('en-US'):null;
+ if(kind==='stored_value_added'&&money(details.amount)&&money(details.balance))return '儲值金已入帳 '+money(details.amount)+(details.bonus>0&&money(details.bonus)?'（含贈送金 '+money(details.bonus)+'）':'')+'，目前可用餘額 '+money(details.balance)+'，可用於支付療程費用。';
+ if(kind==='stored_value_withdrawn'&&money(details.principal)&&money(details.bonus))return '您的儲值金已辦理退還：剩餘本金 '+money(details.principal)+' 將另行退還給您'+(details.bonus>0?'，贈送金 '+money(details.bonus)+' 不退還':'')+'，目前餘額為 NT$ 0。';
  if(kind==='appointment_cancelled'&&details.byMember===true)return '您已取消療程預約。若需要重新預約，請至會員中心「我的療程」選擇時段。';
  if(!['appointment_confirmed','appointment_reminder'].includes(kind))return base;
  const value=details.startsAt;
@@ -39,7 +42,7 @@ async function enqueue(c,{userId,kind,eventKey,notBefore=new Date(),appointmentI
  if(inApp)await recordInApp(c,{userId,kind,eventKey,appointmentId,details});
 }
 async function recordInApp(c,{userId,kind,eventKey,appointmentId=null,details={}}){
- const category=kind.startsWith('points_')?'points':kind==='email_changed'?'security':kind.startsWith('shipment_')||kind.startsWith('redemption_')||kind==='pickup_store_closed'?'shipment':kind.startsWith('refund_')||kind==='payment_confirmed'?'payment':'order';const hash=crypto.createHash('sha256').update(P.VERSION+':'+eventKey).digest('hex');await c.query('INSERT INTO member_notifications(user_id,event_key,kind,category,reference_id,title,summary,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE event_key=event_key',[userId,hash,kind,category,String(details.orderId||details.familyId||appointmentId||0),notificationTitle(kind),notificationText(kind,details)]);
+ const category=kind.startsWith('points_')?'points':kind==='email_changed'?'security':kind.startsWith('shipment_')||kind.startsWith('redemption_')||kind==='pickup_store_closed'?'shipment':kind.startsWith('refund_')||kind==='payment_confirmed'||kind.startsWith('stored_value_')?'payment':'order';const hash=crypto.createHash('sha256').update(P.VERSION+':'+eventKey).digest('hex');await c.query('INSERT INTO member_notifications(user_id,event_key,kind,category,reference_id,title,summary,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE event_key=event_key',[userId,hash,kind,category,String(details.orderId||details.familyId||appointmentId||0),notificationTitle(kind),notificationText(kind,details)]);
 }
 TITLES.redemption_dispatched='兌換商品已出貨';
 TITLES.redemption_updated='兌換商品配送資料已更新';
@@ -76,6 +79,11 @@ TEMPLATES.exchange_rejected='換貨申請未核准，請至訂單明細查看說
 TITLES.exchange_rejected='換貨申請未核准';
 TEMPLATES.exchange_completed='換貨商品已寄出，請留意收件。';
 TITLES.exchange_completed='換貨商品已寄出';
+// 儲值金 (091): a top-up credited (online or 門市) and a 退還 (in-app; LINE only if COMMERCE_LINE_KINDS lists them).
+TEMPLATES.stored_value_added='儲值金已入帳，可至會員中心「我的儲值金」查看餘額。';
+TITLES.stored_value_added='儲值金已入帳';
+TEMPLATES.stored_value_withdrawn='您的儲值金已辦理退還，剩餘本金將另行退還給您，贈送金不退還，目前餘額為 0。';
+TITLES.stored_value_withdrawn='儲值金已退還';
 module.exports={TEMPLATES,TITLES,notificationTitle,enqueue,recordInApp,notificationText};
 // 會員等級 (084): upgrade / renewal / lowering, and 30 days before the tier is reviewed (in-app only; opens 會員等級).
 TEMPLATES.tier_upgraded='恭喜！您的會員等級已提升，可至會員中心「會員等級」查看等級權益。';

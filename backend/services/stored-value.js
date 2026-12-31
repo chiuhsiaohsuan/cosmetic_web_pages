@@ -24,11 +24,34 @@ const admin = (actor) => { if (actor?.role !== 'admin') fail('ADMIN_REQUIRED', '
 const amountOf = (v, { min = 0, max = MAX_PAY } = {}) => Number.isInteger(v) && v >= min && v <= max ? v : null;
 
 // ---------- 儲值方案 ----------
-const planView = (r) => ({ id: String(r.id), name: r.name, payAmount: whole(r.pay_amount), bonusAmount: whole(r.bonus_amount), active: !!Number(r.is_active), sortOrder: whole(r.sort_order), version: String(r.version) });
-async function plans(c, { all = false } = {}) {
+// 上架期間 (schema 092): optional Taipei calendar dates, both inclusive. Before 092 there are no dates and every 啟用 plan is offered.
+const taipeiToday = (now) => new Date(now.getTime() + 8 * 3600000).toISOString().slice(0, 10);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const dayOf = (v, label) => {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string' || !DAY.test(v) || new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) !== v) fail('STORED_VALUE_PLAN_INVALID', label + '格式不正確');
+  return v;
+};
+const periodMissing = (e) => e && e.code === 'ER_BAD_FIELD_ERROR' && /start_date|end_date/.test(String(e.sqlMessage || e.message || ''));
+const ON_SALE = '(start_date IS NULL OR start_date<=?) AND (end_date IS NULL OR end_date>=?)';
+const planView = (r, today) => {
+  const startDate = r.startDate || null, endDate = r.endDate || null;
+  const period = startDate && today < startDate ? 'upcoming' : endDate && today > endDate ? 'ended' : 'current';
+  return { id: String(r.id), name: r.name, payAmount: whole(r.pay_amount), bonusAmount: whole(r.bonus_amount), active: !!Number(r.is_active), sortOrder: whole(r.sort_order),
+    version: String(r.version), startDate, endDate, period };
+};
+/** 儲值方案: all (後台) or the ones members can buy today (啟用 and inside 上架期間). */
+async function plans(c, { all = false, now = new Date() } = {}) {
   if (!(await ready(c))) return [];
-  const [rows] = await c.query(`SELECT id,name,pay_amount,bonus_amount,is_active,sort_order,CAST(version AS CHAR) AS version FROM stored_value_plans${all ? '' : ' WHERE is_active=1'} ORDER BY sort_order,pay_amount,id LIMIT 50`);
-  return rows.map(planView);
+  const today = taipeiToday(now), cols = 'id,name,pay_amount,bonus_amount,is_active,sort_order,CAST(version AS CHAR) AS version';
+  let rows;
+  try {
+    [rows] = await c.query(`SELECT ${cols},DATE_FORMAT(start_date,'%Y-%m-%d') AS startDate,DATE_FORMAT(end_date,'%Y-%m-%d') AS endDate FROM stored_value_plans${all ? '' : ' WHERE is_active=1 AND ' + ON_SALE} ORDER BY sort_order,pay_amount,id LIMIT 50`, all ? [] : [today, today]);
+  } catch (e) {
+    if (!periodMissing(e)) throw e;
+    [rows] = await c.query(`SELECT ${cols} FROM stored_value_plans${all ? '' : ' WHERE is_active=1'} ORDER BY sort_order,pay_amount,id LIMIT 50`);
+  }
+  return rows.map((r) => planView(r, today));
 }
 /** 後台: add a plan (no id) or change one (id + expectedVersion). */
 async function savePlan(c, actor, body, now = new Date()) {
@@ -40,16 +63,28 @@ async function savePlan(c, actor, body, now = new Date()) {
   if (bonus === null || bonus > pay) fail('STORED_VALUE_PLAN_INVALID', '贈送金額須為整數，且不可超過儲值金額');
   const sort = Number.isInteger(body.sortOrder) && body.sortOrder >= 0 && body.sortOrder <= 999 ? body.sortOrder : 0;
   const active = body.active !== false;
+  const startDate = dayOf(body.startDate, '開始日期'), endDate = dayOf(body.endDate, '結束日期');
+  if (startDate && endDate && startDate > endDate) fail('STORED_VALUE_PLAN_INVALID', '結束日期不可早於開始日期');
   const at = P.sqlDate(now);
+  // Before 092 a plan without dates is saved as in 091; dates then ask for 092.
+  const write = async (withPeriod, run) => {
+    try { return await run(withPeriod); } catch (e) {
+      if (!periodMissing(e) || !withPeriod) throw e;
+      if (startDate || endDate) fail('STORED_VALUE_PERIOD_SCHEMA_MISSING', '資料庫尚未套用 092（上架期間），請先不填日期', 503);
+      return run(false);
+    }
+  };
   if (body.id == null) {
-    const [r] = await c.query('INSERT INTO stored_value_plans(name,pay_amount,bonus_amount,is_active,sort_order,updated_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)', [name, pay, bonus, active ? 1 : 0, sort, actor.id, at, at]);
+    const [r] = await write(true, (p) => c.query(`INSERT INTO stored_value_plans(name,pay_amount,bonus_amount,is_active,sort_order,${p ? 'start_date,end_date,' : ''}updated_by,created_at,updated_at) VALUES(?,?,?,?,?,${p ? '?,?,' : ''}?,?,?)`,
+      [name, pay, bonus, active ? 1 : 0, sort, ...(p ? [startDate, endDate] : []), actor.id, at, at]));
     return { id: String(r.insertId) };
   }
   if (!/^[1-9]\d{0,9}$/.test(String(body.id))) fail('STORED_VALUE_PLAN_NOT_FOUND', '找不到儲值方案', 404);
   const [[row]] = await c.query('SELECT CAST(version AS CHAR) AS version FROM stored_value_plans WHERE id=? FOR UPDATE', [String(body.id)]);
   if (!row) fail('STORED_VALUE_PLAN_NOT_FOUND', '找不到儲值方案', 404);
   if (String(body.expectedVersion) !== row.version) fail('STORED_VALUE_PLAN_CONFLICT', '方案已被修改，請重新整理', 409);
-  await c.query('UPDATE stored_value_plans SET name=?,pay_amount=?,bonus_amount=?,is_active=?,sort_order=?,updated_by=?,updated_at=?,version=version+1 WHERE id=?', [name, pay, bonus, active ? 1 : 0, sort, actor.id, at, String(body.id)]);
+  await write(true, (p) => c.query(`UPDATE stored_value_plans SET name=?,pay_amount=?,bonus_amount=?,is_active=?,sort_order=?,${p ? 'start_date=?,end_date=?,' : ''}updated_by=?,updated_at=?,version=version+1 WHERE id=?`,
+    [name, pay, bonus, active ? 1 : 0, sort, ...(p ? [startDate, endDate] : []), actor.id, at, String(body.id)]));
   return { id: String(body.id) };
 }
 
@@ -71,6 +106,8 @@ async function move(c, userId, dp, db, { kind, orderId = null, topupId = null, r
     [userId, kind, dp, db, principal, bonus, orderId, topupId, refundId, note, actorId, at]);
   return { principal, bonus, total: principal + bonus };
 }
+/** 儲值金 notices to the member (in-app; the transaction that moved the money also records the notice). */
+const notify = (c, userId, kind, eventKey, details) => require('./commerce-notifications').enqueue(c, { userId: String(userId), kind, eventKey, details });
 /** How a use of `amount` splits between 本金 and 贈送金: 本金 first, 贈送金 only once 本金 is used up, so the
  *  本金 left is always what was topped up less what was used, the amount a withdrawal refunds. */
 function split(principal, bonus, amount) {
@@ -176,6 +213,7 @@ async function shopTopup(c, actor, userId, body, now = new Date()) {
   const [r] = await c.query("INSERT INTO stored_value_topups(user_id,plan_id,plan_name,pay_amount,bonus_amount,method,status,note,paid_at,created_by,created_at) VALUES(?,?,?,?,?,'shop','paid',?,?,?,?)",
     [u.id, plan?.id || null, plan?.name || null, pay, bonus, note || null, at, actor.id, at]);
   const after = await move(c, u.id, pay, bonus, { kind: 'topup', topupId: r.insertId, note: note || null, actorId: actor.id, now });
+  await notify(c, u.id, 'stored_value_added', `sv_topup:${r.insertId}`, { amount: pay + bonus, bonus, balance: after.total });
   await S.audit(c, actor, null, 'stored_value_shop_topup', { userId: String(u.id), pay, bonus, topupId: String(r.insertId) });
   return { topupId: String(r.insertId), balance: after };
 }
@@ -188,6 +226,7 @@ async function withdraw(c, actor, userId, body, now = new Date()) {
   if (b.total <= 0) fail('STORED_VALUE_EMPTY', '這位會員沒有儲值金餘額', 409);
   if (Number(body.expectedPrincipal) !== b.principal || Number(body.expectedBonus) !== b.bonus) fail('STORED_VALUE_CHANGED', '餘額已變動，請重新整理後再確認', 409);
   await move(c, String(userId), -b.principal, -b.bonus, { kind: 'withdraw', note, actorId: actor.id, now });
+  await notify(c, userId, 'stored_value_withdrawn', `sv_withdraw:${userId}:${now.getTime()}`, { principal: b.principal, bonus: b.bonus });
   await S.audit(c, actor, null, 'stored_value_withdraw', { userId: String(userId), principal: b.principal, bonus: b.bonus });
   return { refundedPrincipal: b.principal, forfeitedBonus: b.bonus };
 }
@@ -207,7 +246,7 @@ async function history(c, userId, { now = new Date() } = {}) {
 /** 會員中心: balance, plans, history. */
 async function memberView(c, actor, { now = new Date() } = {}) {
   if (!(await ready(c))) return { available: false };
-  return { available: true, ...(await balance(c, String(actor.id))), plans: await plans(c), ...(await history(c, actor.id, { now })) };
+  return { available: true, ...(await balance(c, String(actor.id))), plans: await plans(c, { now }), ...(await history(c, actor.id, { now })) };
 }
 /** 後台: members with a balance (or matching q: 會員編號 / 姓名 / Email / 手機), largest first. */
 async function accounts(c, { q = '' } = {}) {
@@ -240,7 +279,10 @@ async function startTopup(c, actor, body, { cfg, now = new Date() } = {}) {
   if (!cfg.methods.includes(method)) fail('ECPAY_METHOD_INVALID', '請選擇付款方式');
   if (!(await require('./payment-settings').read(c)).enabled[method]) fail('ECPAY_METHOD_INVALID', '此付款方式目前未開放，請選擇其他付款方式', 409);
   if (!/^[1-9]\d{0,9}$/.test(String(body?.planId ?? ''))) fail('STORED_VALUE_PLAN_NOT_FOUND', '請選擇儲值方案', 400);
-  const [[plan]] = await c.query('SELECT id,name,pay_amount,bonus_amount FROM stored_value_plans WHERE id=? AND is_active=1', [String(body.planId)]);
+  const today = taipeiToday(now);
+  let plan;
+  try { [[plan]] = await c.query(`SELECT id,name,pay_amount,bonus_amount FROM stored_value_plans WHERE id=? AND is_active=1 AND ${ON_SALE}`, [String(body.planId), today, today]); }
+  catch (e) { if (!periodMissing(e)) throw e; [[plan]] = await c.query('SELECT id,name,pay_amount,bonus_amount FROM stored_value_plans WHERE id=? AND is_active=1', [String(body.planId)]); }
   if (!plan) fail('STORED_VALUE_PLAN_NOT_FOUND', '這個儲值方案已停止，請重新選擇', 409);
   await c.query('SELECT id FROM users WHERE id=? FOR UPDATE', [actor.id]);
   const [[open]] = await c.query("SELECT method FROM stored_value_topups WHERE user_id=? AND status='awaiting_payment' AND expire_at>? LIMIT 1", [actor.id, P.sqlDate(now)]);
@@ -284,7 +326,8 @@ async function applyTopup(c, cfg, fields, source, { now = new Date() } = {}) {
     const card = /^\d{4}$/.test(fields.card4no || '') ? fields.card4no : null;
     await c.query("UPDATE stored_value_topups SET status='paid',paid_at=?,trade_no=COALESCE(?,trade_no),payment_type=COALESCE(?,payment_type),card_last4=COALESCE(?,card_last4),simulated=?,rtn_code=?,rtn_msg=?,version=version+1 WHERE id=?",
       [paidAt, tradeNoValue, paymentType, card, simulated ? 1 : 0, code, msg, row.id]);
-    await move(c, row.user_id, whole(row.pay_amount), whole(row.bonus_amount), { kind: 'topup', topupId: row.id, now });
+    const after = await move(c, row.user_id, whole(row.pay_amount), whole(row.bonus_amount), { kind: 'topup', topupId: row.id, now });
+    await notify(c, row.user_id, 'stored_value_added', `sv_topup:${row.id}`, { amount: whole(row.pay_amount) + whole(row.bonus_amount), bonus: whole(row.bonus_amount), balance: after.total });
     return { ...result, status: 'paid', applied: true };
   }
   if ((code === E.ATM_ISSUED && row.method === 'ATM') || (code === E.CVS_ISSUED && row.method === 'CVS')) {

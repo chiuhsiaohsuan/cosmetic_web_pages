@@ -11,6 +11,7 @@ export interface SurveyRow {
   triggerScope: 'all' | 'products'; linePush: boolean; rewardCouponId: string | null; questions: number; invited: number; responses: number;
   responseRate: number | null; lastAnswerAt: string | null; updatedAt: string | null;
 }
+export interface StaffScore { id: string; name: string; responses: number; rating: number | null; ratings: number; nps: number | null; npsAnswers: number; low: number; open: number | null; }
 export interface LowScore { id: string; surveyId: string; surveyTitle: string; member: string; productName: string | null; resourceName: string | null; submittedAt: string | null; low: string[]; }
 export const STATUS_LABEL: Record<SurveyRow['status'], string> = { draft: '草稿', open: '開放中', closed: '已結束' };
 export const TRIGGER_LABEL: Record<SurveyRow['triggerKind'], string> = { none: '手動發送 / 公開連結', service_session: '每堂療程完成後', order_completed: '商品訂單完成後' };
@@ -39,8 +40,21 @@ export class AdminSurveys {
   /** 低分回覆待處理 (089): newest first, the total may be more than the list. */
   low = signal<{ count: number; items: LowScore[] }>({ count: 0, items: [] });
   following = signal<string | null>(null);
+  /** 處理備註 typed per 低分回覆 (092), sent with 標示已處理. */
+  notes: Record<string, string> = {};
 
-  constructor() { this.load(); this.loadLow(); }
+  /** 服務人員評分 (近 90 天, every survey). */
+  staff = signal<StaffScore[]>([]);
+  staffDays = signal(90);
+
+  constructor() { this.load(); this.loadLow(); this.loadStaff(); }
+
+  loadStaff() {
+    this.http.get<{ available: boolean; days: number; items: StaffScore[] }>(`${this.base}/staff-scores`).subscribe({
+      next: (r) => { this.staffDays.set(r.days); this.staff.set(r.available ? r.items : []); },
+      error: () => this.staff.set([]),
+    });
+  }
 
   loadLow() {
     this.http.get<{ available: boolean; count: number; items: LowScore[] }>(`${this.base}/low-scores`).subscribe({
@@ -52,12 +66,14 @@ export class AdminSurveys {
   followUp(l: LowScore) {
     if (this.following()) return;
     this.following.set(l.id);
-    this.http.put(`${this.base}/responses/${l.id}/follow-up`, { done: true }).subscribe({
+    this.http.put(`${this.base}/responses/${l.id}/follow-up`, { done: true, ...(this.notes[l.id]?.trim() ? { note: this.notes[l.id].trim() } : {}) }).subscribe({
       next: () => {
         this.following.set(null);
+        delete this.notes[l.id];
         this.low.update((x) => ({ count: Math.max(0, x.count - 1), items: x.items.filter((i) => i.id !== l.id) }));
         this.message.set('已標示為已處理');
         this.todos.refresh(true);
+        this.loadStaff();
       },
       error: (e: HttpErrorResponse) => { this.following.set(null); this.error.set(e.error?.message || '更新失敗，請稍後再試'); },
     });

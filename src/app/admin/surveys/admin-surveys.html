@@ -15,7 +15,7 @@
   @if (low().items.length) {
     <section class="admin-list-card low-panel" aria-labelledby="low-title">
       <h2 id="low-title">低分回覆待處理 <span class="low-count">{{ low().count | number }}</span></h2>
-      <p class="hint">評分 1–2 顆星或推薦分數 0–6 的回覆。請主動聯繫填寫人，處理後按「標示已處理」。</p>
+      <p class="hint">評分 1–2 顆星或推薦分數 0–6 的回覆。請主動聯繫填寫人，處理後可填寫處理備註，再按「標示已處理」。</p>
       <div class="admin-table-scroll" tabindex="0">
         <table class="promo-table low-table">
           <thead><tr><th>填寫時間</th><th>問卷</th><th>填寫人</th><th>商品 / 療程</th><th>低分題目</th><th></th></tr></thead>
@@ -29,6 +29,7 @@
                 <td class="low-items">@for (x of l.low; track $index) {<span>{{ x }}</span>}</td>
                 <td class="ops">
                   <button type="button" class="secondary" (click)="results(l)">查看回覆</button>
+                  <input class="follow-note" type="text" maxlength="200" placeholder="處理備註（選填）" aria-label="處理備註" [value]="notes[l.id] || ''" (input)="notes[l.id] = $any($event.target).value" [disabled]="following() === l.id" />
                   <button type="button" class="secondary" (click)="followUp(l)" [disabled]="following() === l.id">標示已處理</button>
                 </td>
               </tr>
@@ -66,6 +67,30 @@
                   <button type="button" class="secondary" (click)="duplicate(s)" [disabled]="busy()">複製</button>
                   @if (!s.builtIn && !s.invited && !s.responses) { <button type="button" class="secondary danger" (click)="remove(s)" [disabled]="busy()">刪除</button> }
                 </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (staff().length) {
+    <section class="admin-list-card staff-panel" aria-labelledby="staff-title">
+      <h2 id="staff-title">服務人員評分（近 {{ staffDays() }} 天）</h2>
+      <p class="hint">統計療程完成後發出的問卷中，指定服務人員的回覆（跨所有問卷）。平均星級為所有星級評分題的平均；低分為任一題 1–2 顆星或推薦分數 0–6。</p>
+      <div class="admin-table-scroll" tabindex="0">
+        <table class="promo-table staff-table">
+          <thead><tr><th>服務人員</th><th>回覆</th><th>平均星級</th><th>推薦分數（NPS）</th><th>低分回覆</th><th>待處理</th></tr></thead>
+          <tbody>
+            @for (g of staff(); track g.id) {
+              <tr>
+                <td>{{ g.name }}</td>
+                <td class="num">{{ g.responses | number }}</td>
+                <td class="num">@if (g.rating !== null) { {{ g.rating | number: '1.1-1' }} / 5 } @else { － }</td>
+                <td class="num">@if (g.nps !== null) { {{ g.nps }} } @else { － }</td>
+                <td class="num" [class.bad]="g.low > 0">{{ g.low | number }}</td>
+                <td class="num" [class.bad]="(g.open ?? 0) > 0">{{ g.open === null ? '－' : (g.open | number) }}</td>
               </tr>
             }
           </tbody>

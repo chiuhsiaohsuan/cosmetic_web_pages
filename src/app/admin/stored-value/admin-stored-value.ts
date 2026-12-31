@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -8,8 +9,8 @@ import {
   ENTRY_LABEL, StoredValueAccountDetail, StoredValueAccountRow, StoredValueApi, StoredValueEntry, StoredValuePlan, TOPUP_METHOD_LABEL,
 } from '../../services/stored-value';
 
-interface PlanForm { id: string | null; name: string; payAmount: string; bonusAmount: string; sortOrder: string; active: boolean; version: string }
-const emptyPlan = (): PlanForm => ({ id: null, name: '', payAmount: '', bonusAmount: '0', sortOrder: '0', active: true, version: '' });
+interface PlanForm { id: string | null; name: string; payAmount: string; bonusAmount: string; sortOrder: string; active: boolean; version: string; startDate: string; endDate: string }
+const emptyPlan = (): PlanForm => ({ id: null, name: '', payAmount: '', bonusAmount: '0', sortOrder: '0', active: true, version: '', startDate: '', endDate: '' });
 const whole = (v: string) => (/^\d+$/.test(String(v ?? '').trim()) ? Number(String(v).trim()) : NaN);
 
 /**
@@ -31,16 +32,16 @@ const whole = (v: string) => (/^\d+$/.test(String(v ?? '').trim()) ? Number(Stri
         <header class="admin-list-header"><h2>儲值方案</h2><span>會員在「我的儲值金」選擇方案線上儲值；門市儲值也可以直接套用方案</span></header>
         <div class="admin-table-scroll" tabindex="0">
           <table class="sv-table">
-            <thead><tr><th>方案名稱</th><th>儲值金額</th><th>加贈</th><th>可用金額</th><th>排序</th><th>狀態</th><th>操作</th></tr></thead>
+            <thead><tr><th>方案名稱</th><th>儲值金額</th><th>加贈</th><th>可用金額</th><th>上架期間</th><th>排序</th><th>狀態</th><th>操作</th></tr></thead>
             <tbody>
               @for (p of plans(); track p.id) {
-                <tr [class.inactive]="!p.active">
+                <tr [class.inactive]="!p.active || p.period === 'ended'">
                   <td>{{ p.name }}</td><td>NT$ {{ p.payAmount | number: '1.0-0' }}</td><td>NT$ {{ p.bonusAmount | number: '1.0-0' }}</td>
-                  <td>NT$ {{ p.payAmount + p.bonusAmount | number: '1.0-0' }}</td><td>{{ p.sortOrder }}</td><td>{{ p.active ? '開放中' : '已停用' }}</td>
+                  <td>NT$ {{ p.payAmount + p.bonusAmount | number: '1.0-0' }}</td><td class="period">{{ periodText(p) }}</td><td>{{ p.sortOrder }}</td><td>{{ statusText(p) }}</td>
                   <td class="actions"><button type="button" (click)="editPlan(p)">編輯</button>
                     <button type="button" (click)="togglePlan(p)" [disabled]="saving()">{{ p.active ? '停用' : '啟用' }}</button></td>
                 </tr>
-              } @empty { <tr><td colspan="7" class="muted">尚未建立儲值方案。</td></tr> }
+              } @empty { <tr><td colspan="8" class="muted">尚未建立儲值方案。</td></tr> }
             </tbody>
           </table>
         </div>
@@ -49,6 +50,9 @@ const whole = (v: string) => (/^\d+$/.test(String(v ?? '').trim()) ? Number(Stri
           <label>方案名稱<input name="pName" [(ngModel)]="planForm.name" maxlength="60" placeholder="例如：儲值 10,000 送 1,000" required /></label>
           <label>儲值金額（NT$）<input name="pPay" [(ngModel)]="planForm.payAmount" inputmode="numeric" placeholder="100～200,000" required /></label>
           <label>加贈金額（NT$）<input name="pBonus" [(ngModel)]="planForm.bonusAmount" inputmode="numeric" placeholder="0" /></label>
+          <label>開始日期<input type="date" name="pStart" [(ngModel)]="planForm.startDate" /></label>
+          <label>結束日期<input type="date" name="pEnd" [(ngModel)]="planForm.endDate" [min]="planForm.startDate" /></label>
+          <p class="hint">上架期間可不填（不限期間）。期間外的方案不會顯示給會員，門市儲值仍可選用。</p>
           <label>排序<input name="pSort" [(ngModel)]="planForm.sortOrder" inputmode="numeric" placeholder="0" /></label>
           <label class="check"><input type="checkbox" name="pActive" [(ngModel)]="planForm.active" /> 開放儲值</label>
           <div class="form-actions">
@@ -149,6 +153,7 @@ const whole = (v: string) => (/^\d+$/.test(String(v ?? '').trim()) ? Number(Stri
 })
 export class AdminStoredValue {
   private api = inject(StoredValueApi);
+  private route = inject(ActivatedRoute, { optional: true });
   readonly available = signal<boolean | null>(null);
   readonly plans = signal<StoredValuePlan[]>([]);
   readonly accounts = signal<StoredValueAccountRow[]>([]);
@@ -172,6 +177,9 @@ export class AdminStoredValue {
       const p = await this.api.plans();
       this.available.set(p.available); this.plans.set(p.items);
       if (p.available) await this.search(false);
+      // 會員管理 › 查看 › 查看儲值金明細 opens that member here.
+      const member = this.route?.snapshot.queryParamMap.get('member');
+      if (p.available && member && /^\d+$/.test(member)) await this.open(member);
     } catch (e) { this.fail(e, '儲值金資料載入失敗'); }
   }
   async search(mark = true) {
@@ -181,18 +189,34 @@ export class AdminStoredValue {
     } catch (e) { this.fail(e, '會員儲值金載入失敗'); }
   }
   editPlan(p: StoredValuePlan) {
-    this.planForm = { id: p.id, name: p.name, payAmount: String(p.payAmount), bonusAmount: String(p.bonusAmount), sortOrder: String(p.sortOrder), active: p.active, version: p.version };
+    this.planForm = { id: p.id, name: p.name, payAmount: String(p.payAmount), bonusAmount: String(p.bonusAmount), sortOrder: String(p.sortOrder), active: p.active, version: p.version,
+      startDate: p.startDate || '', endDate: p.endDate || '' };
+  }
+  /** 上架期間 as 2027/01/01 – 2027/01/31, 2027/01/01 起, 至 2027/01/31, or 不限. */
+  periodText(p: StoredValuePlan) {
+    const d = (v: string) => v.replace(/-/g, '/');
+    if (p.startDate && p.endDate) return d(p.startDate) + ' – ' + d(p.endDate);
+    if (p.startDate) return d(p.startDate) + ' 起';
+    if (p.endDate) return '至 ' + d(p.endDate);
+    return '不限';
+  }
+  statusText(p: StoredValuePlan) {
+    if (!p.active) return '已停用';
+    return p.period === 'upcoming' ? '未開始' : p.period === 'ended' ? '已結束' : '開放中';
   }
   async savePlan() {
     const f = this.planForm, pay = whole(f.payAmount), bonus = whole(f.bonusAmount || '0'), sort = whole(f.sortOrder || '0');
     if (!f.name.trim()) { this.error.set('請填寫方案名稱'); return; }
     if (!(pay >= 100 && pay <= 200000)) { this.error.set('儲值金額須為 100 至 200,000 的整數'); return; }
     if (!(bonus >= 0 && bonus <= pay)) { this.error.set('加贈金額須為整數，且不可超過儲值金額'); return; }
-    await this.writePlan({ ...(f.id ? { id: f.id, expectedVersion: f.version } : {}), name: f.name.trim(), payAmount: pay, bonusAmount: bonus, sortOrder: Number.isFinite(sort) ? sort : 0, active: f.active },
+    if (f.startDate && f.endDate && f.startDate > f.endDate) { this.error.set('結束日期不可早於開始日期'); return; }
+    await this.writePlan({ ...(f.id ? { id: f.id, expectedVersion: f.version } : {}), name: f.name.trim(), payAmount: pay, bonusAmount: bonus, sortOrder: Number.isFinite(sort) ? sort : 0, active: f.active,
+      startDate: f.startDate || null, endDate: f.endDate || null },
       f.id ? '已儲存方案' : '已新增方案');
   }
   async togglePlan(p: StoredValuePlan) {
-    await this.writePlan({ id: p.id, expectedVersion: p.version, name: p.name, payAmount: p.payAmount, bonusAmount: p.bonusAmount, sortOrder: p.sortOrder, active: !p.active },
+    await this.writePlan({ id: p.id, expectedVersion: p.version, name: p.name, payAmount: p.payAmount, bonusAmount: p.bonusAmount, sortOrder: p.sortOrder, active: !p.active,
+      startDate: p.startDate ?? null, endDate: p.endDate ?? null },
       p.active ? '已停用方案' : '已啟用方案');
   }
   private async writePlan(body: Parameters<StoredValueApi['savePlan']>[0], done: string) {

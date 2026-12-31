@@ -30,6 +30,21 @@ function readWorkerStatus(env, now = new Date()) {
   return { ...base, state: age > Math.max(10 * 60000, 3 * interval * 1000) ? 'stale' : 'ok' };
 }
 
+/**
+ * The site watchdog (tools/site-watchdog.cjs, cron every 5 minutes) writes its state file on every run; it is what mails
+ * when this API is down. off = never installed here (no file); stale = no run for 20 minutes (cron off, or the node
+ * path in the cron file no longer exists), so a later API or database failure would go unannounced.
+ */
+const watchdogFile = (env) => env.WATCHDOG_STATE_FILE || path.join(os.homedir(), '.cosmetic-v2-watchdog.json');
+const WATCHDOG_STALE_MS = 20 * 60000;
+function readWatchdog(env, now = new Date()) {
+  let s;
+  try { s = JSON.parse(fs.readFileSync(watchdogFile(env), 'utf8')); } catch (e) { return { state: e?.code === 'ENOENT' ? 'off' : 'stale' }; }
+  const at = Date.parse(s?.at);
+  if (!Number.isFinite(at)) return { state: 'stale' };
+  return { state: now.getTime() - at > WATCHDOG_STALE_MS ? 'stale' : 'ok', at: new Date(at).toISOString() };
+}
+
 function createHealth({ env, fetchImpl = globalThis.fetch, now = () => new Date(), mailer = null, log = console.error }) {
   let quotaCache = null;
   /** {enabled:false} | {enabled:true, used, limit (null = unlimited)} | {enabled:true, error:true}. Cached 5 minutes. */
@@ -65,7 +80,7 @@ function createHealth({ env, fetchImpl = globalThis.fetch, now = () => new Date(
     return { mac, apply: refused.length - mac, since: refused.length ? burst : null };
   }
   async function status() {
-    return { worker: readWorkerStatus(env, now()), line: await lineQuota(), payments: payments() };
+    return { worker: readWorkerStatus(env, now()), line: await lineQuota(), payments: payments(), watchdog: readWatchdog(env, now()) };
   }
 
   // Problems worth an e-mail. Each key is mailed once; a worker problem may be mailed again after it recovers.
@@ -79,6 +94,7 @@ function createHealth({ env, fetchImpl = globalThis.fetch, now = () => new Date(
     }
     const p = s.payments;
     if (p && p.mac + p.apply >= CALLBACK_ALERT_COUNT) list.push({ key: 'payment:' + p.since, text: paymentText(p) });
+    if (s.watchdog?.state === 'stale') list.push({ key: 'watchdog:' + (s.watchdog.at || ''), text: WATCHDOG_TEXT });
     return list;
   }
   const sent = new Set();
@@ -111,6 +127,9 @@ const WORKER_TEXT = Object.freeze({
   missing: '背景排程沒有回報狀態，可能沒有在執行。',
 });
 
+// Same wording as 工作總覽 (src/app/admin/commerce/commerce-health.ts).
+const WATCHDOG_TEXT = '網站監控程式超過 20 分鐘沒有執行：網站或資料庫停止時將無法寄出警示。請在主機執行 tail /home/chengyi/cosmetic-v2-watchdog.log 查看原因。';
+
 const CALLBACK_WINDOW_MS = 30 * 60000, CALLBACK_ALERT_COUNT = 3;
 // Same wording as 工作總覽 (paymentProblem in src/app/admin/commerce/commerce-health.ts).
 function paymentText({ mac, apply }) {
@@ -120,4 +139,4 @@ function paymentText({ mac, apply }) {
   return `最近 30 分鐘有 ${mac + apply} 則綠界付款通知沒有成功處理：${parts.join('、')}。付款結果可能沒有更新到訂單，請到後台「付款核對」或綠界廠商後台核對。`;
 }
 
-module.exports = { createHealth, paymentText, CALLBACK_ALERT_COUNT, writeWorkerStatus, readWorkerStatus, statusFile, WORKER_TEXT };
+module.exports = { createHealth, paymentText, CALLBACK_ALERT_COUNT, writeWorkerStatus, readWorkerStatus, statusFile, WORKER_TEXT, readWatchdog, WATCHDOG_TEXT };

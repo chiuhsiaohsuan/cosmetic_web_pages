@@ -4,7 +4,9 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../enviroments/enviroment';
 
 /** 療程儲值金 (schema 091). */
-export interface StoredValuePlan { id: string; name: string; payAmount: number; bonusAmount: number; active: boolean; sortOrder: number; version: string }
+export interface StoredValuePlan { id: string; name: string; payAmount: number; bonusAmount: number; active: boolean; sortOrder: number; version: string;
+  /** 上架期間 (092): Taipei dates, both inclusive; null = no limit. period: today before / inside / after them. */
+  startDate?: string | null; endDate?: string | null; period?: 'upcoming' | 'current' | 'ended' }
 export type StoredValueEntryKind = 'topup' | 'spend' | 'spend_return' | 'refund_return' | 'withdraw';
 export interface StoredValueEntry { id: string; kind: StoredValueEntryKind; principal: number; bonus: number; amount: number; balance: number; orderId: string | null; orderNo: string | null; note: string | null; createdAt: string }
 export interface StoredValueTopup {

@@ -29,6 +29,8 @@ export function healthProblems(h: CommerceHealth): string[] {
   if (h.worker.state !== 'ok') list.push(WORKER[h.worker.state] ?? '背景排程狀態不明。');
   const payment = paymentProblem(h.payments);
   if (payment) list.push(payment);
+  // Same wording as the alert e-mail (WATCHDOG_TEXT in backend/services/commerce-health.js).
+  if (h.watchdog?.state === 'stale') list.push('網站監控程式超過 20 分鐘沒有執行：網站或資料庫停止時將無法寄出警示。請在主機執行 tail /home/chengyi/cosmetic-v2-watchdog.log 查看原因。');
   if (h.line.enabled && h.line.error) list.push('無法讀取 LINE 訊息額度。');
   else if (h.line.limit && (h.line.used ?? 0) >= h.line.limit * 0.8)
     list.push(`LINE ${lineQuotaText(h.line)}，` + ((h.line.used ?? 0) >= h.line.limit ? '額度已用完，之後的通知只會留在站內通知。' : '即將用完。'));

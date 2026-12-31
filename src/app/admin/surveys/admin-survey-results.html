@@ -133,8 +133,8 @@
                 <tr><td class="when">{{ time(row.submittedAt) }}@if (row.via === 'link') {<small>公開連結</small>}</td><td class="who">{{ row.member }}@if (row.rewarded) {<small>已送券</small>}</td>
                   @if (p.lowReady) {<td class="follow">@if (row.lowScore) {
                     <span class="low-badge">低分</span>
-                    @if (row.followedUpAt) {<small>已處理 {{ time(row.followedUpAt) }}</small><button type="button" class="link" (click)="followUp(row, false)" [disabled]="following() === row.id">改回待處理</button>}
-                    @else {<button type="button" class="secondary" (click)="followUp(row, true)" [disabled]="following() === row.id">標示已處理</button>}
+                    @if (row.followedUpAt) {<small>已處理 {{ time(row.followedUpAt) }}</small>@if (row.followUpNote) {<span class="follow-note-text">{{ row.followUpNote }}</span>}<button type="button" class="link" (click)="followUp(row, false)" [disabled]="following() === row.id">改回待處理</button>}
+                    @else {@if (p.noteReady) {<input class="follow-note" type="text" maxlength="200" placeholder="處理備註（選填）" aria-label="處理備註" [value]="notes[row.id] || ''" (input)="notes[row.id] = $any($event.target).value" [disabled]="following() === row.id" />}<button type="button" class="secondary" (click)="followUp(row, true)" [disabled]="following() === row.id">標示已處理</button>}
                   }</td>}
                   @if (r.byProduct.length) {<td>{{ row.productName || '' }}@if (row.resourceName) {<small>{{ row.resourceName }}</small>}</td>}
                   @for (q of answerable(); track q.id) { <td class="ans" [class.low-ans]="isLow(q, row.answers[q.id])">{{ answer(q, row.answers[q.id]) }}</td> }</tr>

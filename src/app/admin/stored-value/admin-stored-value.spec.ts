@@ -34,13 +34,13 @@ describe('後台 › 儲值金 (091)', () => {
     expect(tables[1].textContent).toContain('NT$ 10,500');
     expect(el.textContent).toContain('1 位會員有餘額・本金合計 NT$ 9,100・贈送金合計 NT$ 1,400');
     const c = f.componentInstance;
-    c.planForm = { id: null, name: '儲值 10,000 送 1,500', payAmount: '10000', bonusAmount: '20000', sortOrder: '2', active: true, version: '' };
+    c.planForm = { id: null, name: '儲值 10,000 送 1,500', payAmount: '10000', bonusAmount: '20000', sortOrder: '2', active: true, version: '', startDate: '', endDate: '' };
     await c.savePlan();
     expect(c.error()).toBe('加贈金額須為整數，且不可超過儲值金額');
     c.planForm.bonusAmount = '1500';
     void c.savePlan();
     const post = http.expectOne((r) => r.url.endsWith('/admin/stored-value/plans') && r.method === 'POST');
-    expect(post.request.body).toEqual({ name: '儲值 10,000 送 1,500', payAmount: 10000, bonusAmount: 1500, sortOrder: 2, active: true });
+    expect(post.request.body).toEqual({ name: '儲值 10,000 送 1,500', payAmount: 10000, bonusAmount: 1500, sortOrder: 2, active: true, startDate: null, endDate: null });
     post.flush({ id: '2' });
     await tick();
     http.expectOne((r) => r.url.endsWith('/admin/stored-value/plans') && r.method === 'GET').flush({ available: true, items: [plan] });

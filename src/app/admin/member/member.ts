@@ -9,13 +9,14 @@ import { AdminMemberService } from '../../services/admin-member';
 import { AuthService } from '../../services/auth';
 import { SkinAnalysisService, SkinAnalysisRecord } from '../../services/skinAnalysis';
 import { ADMIN_TIER_NAMES, MemberTierPanel } from './member-tier-panel';
+import { MemberStoredValuePanel } from './member-stored-value-panel';
 import { AdminMemberAnalysis } from './member-analysis';
 import { signupSourceLabel } from '../../shared/signup-sources';
 
 @Component({
   selector: 'app-member',
 
-  imports: [AdminState, DatePipe, MemberTierPanel, AdminMemberAnalysis],
+  imports: [AdminState, DatePipe, MemberTierPanel, MemberStoredValuePanel, AdminMemberAnalysis],
 
   templateUrl: './member.html',
   styleUrl: './member.css',
