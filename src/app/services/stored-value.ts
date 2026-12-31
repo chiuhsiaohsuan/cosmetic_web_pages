@@ -7,6 +7,8 @@ import { environment } from '../../enviroments/enviroment';
 export interface StoredValuePlan { id: string; name: string; payAmount: number; bonusAmount: number; active: boolean; sortOrder: number; version: string;
   /** 上架期間 (092): Taipei dates, both inclusive; null = no limit. period: today before / inside / after them. */
   startDate?: string | null; endDate?: string | null; period?: 'upcoming' | 'current' | 'ended' }
+/** A plan as the public treatment page sees it. */
+export interface PublicStoredValuePlan { id: string; name: string; payAmount: number; bonusAmount: number; endDate: string | null }
 export type StoredValueEntryKind = 'topup' | 'spend' | 'spend_return' | 'refund_return' | 'withdraw';
 export interface StoredValueEntry { id: string; kind: StoredValueEntryKind; principal: number; bonus: number; amount: number; balance: number; orderId: string | null; orderNo: string | null; note: string | null; createdAt: string }
 export interface StoredValueTopup {
@@ -39,6 +41,8 @@ export class StoredValueApi {
   private key() { return new HttpHeaders({ 'Idempotency-Key': crypto.randomUUID() }); }
 
   view() { return firstValueFrom(this.http.get<StoredValueView>(this.base + '/stored-value')); }
+  /** 療程頁: the plans on sale today (public, visitors too). */
+  publicPlans() { return firstValueFrom(this.http.get<{ items: PublicStoredValuePlan[] }>(this.base + '/stored-value/plans')); }
   /** Back from 綠界 (or opening the page with a top-up open): ask 綠界 about it. */
   refresh() { return firstValueFrom(this.http.post<{ checked: boolean; status?: string }>(this.base + '/stored-value/refresh', {})); }
   /** Pay an unpaid treatment order with the balance (all of it, or as much as there is). */

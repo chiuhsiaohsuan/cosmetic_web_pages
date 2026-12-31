@@ -89,6 +89,10 @@ describe('commerce task sections', () => {
     f.detectChanges();
     expect(f.nativeElement.querySelector('#commerce-services-panel').hidden).toBe(false);
     expect(f.nativeElement.querySelector('#commerce-orders-panel').hidden).toBe(true);
+    // 儲值優惠 on the treatment list: the public plans, and the balance for a member.
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne((r) => r.url.endsWith('/commerce/stored-value/plans')).flush({ items: [] });
+    http.match((r) => r.url.endsWith('/commerce/stored-value')).forEach((r) => r.flush({ available: true, total: 0 }));
   });
   it('lets members select a refundable physical-item quantity from the saved order snapshot',async()=>{
     const f=await page('member'),c=f.componentInstance;

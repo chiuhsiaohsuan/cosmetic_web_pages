@@ -177,3 +177,18 @@ test('儲值方案上架期間 (092): members see only plans inside the Taipei d
   assert.deepEqual(await SV.savePlan(old, admin, { name: '常態', payAmount: 10000 }), { id: '9' });
   await assert.rejects(SV.savePlan(old, admin, { name: 'x', payAmount: 1000, endDate: '2027-01-31' }), { code: 'STORED_VALUE_PERIOD_SCHEMA_MISSING' });
 });
+
+test('療程頁的儲值方案 (public): only plans on sale today, without version, sort order or flags; nothing before 091', async () => {
+  const rows = [
+    { id: 1, name: '常態', pay_amount: 10000, bonus_amount: 1500, is_active: 1, sort_order: 0, version: '4', startDate: null, endDate: null },
+    { id: 2, name: '新年', pay_amount: 20000, bonus_amount: 3000, is_active: 1, sort_order: 1, version: '1', startDate: '2027-01-01', endDate: '2027-01-31' }];
+  const c = { async query(sql, a = []) {
+    if (sql.startsWith('SELECT user_id FROM stored_value_accounts LIMIT 0')) return [[]];
+    if (/FROM stored_value_plans WHERE is_active=1 AND /.test(sql)) return [rows.filter((r) => (!r.startDate || r.startDate <= a[0]) && (!r.endDate || r.endDate >= a[1]))];
+    throw Error('unexpected SQL: ' + sql.slice(0, 80));
+  } };
+  assert.deepEqual(await SV.publicPlans(c, { now: new Date('2026-12-31T12:00:00Z') }), [{ id: '1', name: '常態', payAmount: 10000, bonusAmount: 1500, endDate: null }]);
+  assert.deepEqual((await SV.publicPlans(c, { now: new Date('2027-01-05T04:00:00Z') })).map((p) => [p.name, p.endDate]), [['常態', null], ['新年', '2027-01-31']]);
+  const before091 = { async query() { throw Object.assign(Error("Table 'stored_value_accounts' doesn't exist"), { code: 'ER_NO_SUCH_TABLE' }); } };
+  assert.deepEqual(await SV.publicPlans(before091), []);
+});

@@ -72,6 +72,7 @@
                 <span class="go">前往預約時段<span aria-hidden="true"> →</span></span>
               </a>
             }
+            @if(user()?.role!=='admin'){<app-stored-value-offer [compact]="true" />}
           </div>
         </div>
       </div>
@@ -167,6 +168,7 @@
             </a>}
         } @empty { @if(!busy() && !error()) { <p>目前沒有開放的療程。</p> } }
       </div>
+      @if(!admin() && catalogMode() && !serviceDetailMode()){<app-stored-value-offer class="care-sv-offer" />}
       </div>
       @if (quote(); as q) {
         <section id="service-quote" class="service-quote">
