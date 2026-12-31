@@ -36,7 +36,7 @@
                   }
                 </div>
               </div>
-              @if(chosenPlan(service); as plan){<p class="sf-hint-text sf-plan-note">包堂一次付清，付款核對後每次預約一堂，不限使用期限。</p>
+              @if(chosenPlan(service); as plan){<p class="sf-hint-text sf-plan-note">包堂一次付清，付款確認後每次預約一堂，不限使用期限。</p>
               @if(plan.bonus_sessions || plan.gift_note){<p class="sf-hint-text sf-plan-gift">@if(plan.bonus_sessions){加贈 {{plan.bonus_sessions}} 堂（不另收費，共 {{plan.sessions + plan.bonus_sessions}} 堂）}@if(plan.bonus_sessions && plan.gift_note){・}@if(plan.gift_note){加贈：{{plan.gift_note}}}</p>}}
             }
             @if(user()?.role==='member'){
@@ -64,11 +64,11 @@
               <div class="sf-buy">
                 <a class="sf-btn solid" routerLink="/login" [queryParams]="{returnUrl:serviceReturnUrl()}">登入會員後購買</a>
               </div>
-              <p class="sf-hint-text">療程需以會員身分購買，付款核對後即可線上預約時段。</p>
+              <p class="sf-hint-text">療程需以會員身分購買，付款確認後即可線上預約時段。</p>
             }
             @if(user()?.role==='member'){
               <a class="sf-booking-card" routerLink="/member/booking">
-                <span class="text"><strong>已購買這個療程？</strong><small>付款核對完成後，即可到會員中心選擇預約時段。</small></span>
+                <span class="text"><strong>已購買這個療程？</strong><small>付款確認後，即可到會員中心選擇預約時段。</small></span>
                 <span class="go">前往預約時段<span aria-hidden="true"> →</span></span>
               </a>
             }
@@ -82,7 +82,7 @@
         <div class="care-steps-block"><p class="care-eyebrow">HOW TO BOOK</p><h2>購買之後，如何預約？</h2>
           <ol class="care-steps">
             <li><span>01</span><strong>加入購物車並結帳</strong><p>在購物車確認聯絡資料，建立療程訂單。</p></li>
-            <li><span>02</span><strong>匯款並等候核對</strong><p>依訂單資訊匯款並回報，服務人員確認收款。</p></li>
+            <li><span>02</span><strong>完成付款</strong><p>線上付款或使用儲值金會自動確認；選擇銀行匯款時，請依訂單資訊匯款並回報，由服務人員核對。</p></li>
             <li><span>03</span><strong>線上選擇時段</strong><p>到會員中心「我的療程」申請時段，等候服務人員確認。</p></li>
           </ol>
         </div>
@@ -108,7 +108,7 @@
     <div class="care-guide">
       <ol class="care-journey" aria-label="療程購買與預約方式">
         <li><span>01</span>選擇療程，加入購物車結帳</li>
-        <li><span>02</span>完成匯款，等候核對</li>
+        <li><span>02</span>完成付款</li>
         <li><span>03</span>到「我的療程」預約時段</li>
       </ol>
       <a class="care-owned" routerLink="/member/booking">已購買？前往我的療程 →</a>
@@ -137,7 +137,7 @@
         <a routerLink="/login" [queryParams]="{returnUrl:catalogMode()?'/services':'/orders'}">登入官網會員</a>後即可查看購買資訊；瀏覽療程不需登入。</p> }
       <div id="commerce-services-panel" class="commerce-panel" [hidden]="admin() ? adminTab() !== 'services' : !catalogMode() || serviceDetailMode()">
         @if(admin()){<div class="service-list-heading"><div><h2>療程商品清單</h2></div></div>}
-        @else{<div class="care-toolbar"><span>共 {{ services().length }} 項療程</span><span>付款核對後開放預約</span></div>}
+        @else{<div class="care-toolbar"><span>共 {{ services().length }} 項療程</span><span>付款確認後即可預約</span></div>}
       <div class="cards" [class.care-grid]="!admin()" [class.sf-grid]="!admin()">
         @for (s of services(); track s.id) {
           @if(admin()){
@@ -293,6 +293,15 @@
                   <span>{{ s.startsAt | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>
                 </li> }
               </ul> }
+            }
+            @if (d.no_shows?.length) {
+              <h3 class="detail-title">未到紀錄</h3>
+              <ul class="detail-list">
+                @for (n of d.no_shows; track $index) { <li>
+                  <span>{{ n.startsAt | date:'yyyy/MM/dd HH:mm':'+0800' }}</span>
+                  <span>{{ n.deducted ? (d.sessions?.total > 1 && n.sessionNo ? '已扣除第 ' + n.sessionNo + ' 堂' : '已扣除這一堂') : '未扣堂' }}</span>
+                </li> }
+              </ul>
             }
             @if (!admin() && d.order.kind === 'physical' && d.order.payment_method !== 'points') { <app-buy-again [items]="d.items" /> }
             @if (d.payments?.length) {

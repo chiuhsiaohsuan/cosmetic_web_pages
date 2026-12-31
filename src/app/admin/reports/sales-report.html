@@ -17,6 +17,7 @@
     <div class="range-actions">
       <button type="submit" [disabled]="loading()">查詢</button>
       <button type="button" class="refresh-btn secondary" (click)="load()" [disabled]="loading()" aria-label="重新整理報表" title="重新整理報表">↻</button>
+      <button type="button" class="secondary" (click)="download()" [disabled]="loading() || !data()">下載 CSV</button>
     </div>
   </form>
 

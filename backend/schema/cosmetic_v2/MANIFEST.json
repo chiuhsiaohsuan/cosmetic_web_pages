@@ -83,6 +83,7 @@
     "090-member-booking-changes.sql",
     "091-stored-value.sql",
     "092-follow-up-notes-and-plan-periods.sql",
+    "093-service-no-shows.sql",
     "900-verify-readonly.sql",
     "901-site-account-readonly.sql"
   ],
@@ -142,7 +143,8 @@
     "baseline-45 (2026-12-30): 089-survey-low-scores.sql adds 問卷低分提醒: survey_responses.low_score (tinyint, any 評分 ≤ 2 星 or NPS ≤ 6), followed_up_at / followed_up_by (後台「標示已處理」) and index idx_survey_response_low; existing responses are back-filled. No new tables, FKs, checks or grants (the app already has SELECT, INSERT, UPDATE on survey_responses). 900 output unchanged: tables 144, fk 259, checks 168, triggers 56; site grants 145 objects / 113 writable.",
     "baseline-46 (2026-12-30): 090-member-booking-changes.sql adds 會員線上改期 / 取消預約: service_booking_settings (one row: member_change_hours, default 24, 0 = members cannot change appointments online; app SELECT, UPDATE; CHECK chk_service_booking_settings). service_booking_requests.reschedule (marks a 改期申請) and ended (cancelled / moved: what became of an approved request's appointment; the app already has SELECT, INSERT, UPDATE). A member may cancel a confirmed appointment or send a 改期申請 (confirmed by the 後台 like any booking request) until that many hours before it starts. 900 output: tables 145 (+1), fk 259, checks 169 (+1), triggers 56; site grants 146 objects / 114 writable.",
     "baseline-47 (2026-12-30): 091-stored-value.sql adds 療程儲值金: stored_value_plans (後台儲值方案: pay_amount 100–200,000, bonus_amount ≤ pay_amount; CHECK chk_stored_value_plans), stored_value_accounts (one row per member: principal 本金 / bonus 贈送金), stored_value_topups (綠界 Credit / ATM / CVS top-ups, MerchantTradeNo T…, and 門市儲值 entered by the 後台; CHECK chk_stored_value_topups), stored_value_entries (every change: topup / spend / spend_return / refund_return / withdraw; app SELECT, INSERT) and stored_value_order_uses (what a treatment order took from the balance; CHECK chk_stored_value_order_uses). App SELECT, INSERT, UPDATE on the other four. 900 output: tables 150 (+5), fk 263 (+4), checks 172 (+3), triggers 56; site grants 151 objects / 119 writable.",
-    "baseline-48 (2026-12-31): 092-follow-up-notes-and-plan-periods.sql adds 低分回覆處理備註: survey_responses.follow_up_note (varchar 200, NULL; set with 標示已處理, cleared by 改回待處理), and 儲值方案上架期間: stored_value_plans.start_date / end_date (DATE, NULL, Taipei calendar days, both inclusive; CHECK chk_stored_value_plan_period start ≤ end). No new tables, FKs or grants (the app already has SELECT, INSERT, UPDATE on both tables). 900 output: tables 150, fk 263, checks 173 (+1), triggers 56; site grants 151 objects / 119 writable."
+    "baseline-48 (2026-12-31): 092-follow-up-notes-and-plan-periods.sql adds 低分回覆處理備註: survey_responses.follow_up_note (varchar 200, NULL; set with 標示已處理, cleared by 改回待處理), and 儲值方案上架期間: stored_value_plans.start_date / end_date (DATE, NULL, Taipei calendar days, both inclusive; CHECK chk_stored_value_plan_period start ≤ end). No new tables, FKs or grants (the app already has SELECT, INSERT, UPDATE on both tables). 900 output: tables 150, fk 263, checks 173 (+1), triggers 56; site grants 151 objects / 119 writable.",
+    "baseline-49 (2026-12-31): 093-service-no-shows.sql adds 療程未到紀錄: service_no_shows (one row each time the 後台 marks a booked session 未到; deducted 1 = the session is used up like a completed one and session_no is its number, 0 = the appointment is cancelled and the session can be booked again; FKs fk_service_no_show_entitlement / _member / _actor; CHECK chk_service_no_show; app SELECT, INSERT). 900 output: tables 151 (+1), fk 266 (+3), checks 174 (+1), triggers 56; site grants 152 objects / 120 writable."
   ],
   "files": {
     "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
@@ -194,6 +196,7 @@
     "089-survey-low-scores.sql": "f52c51255d1b200cfc1b8767b6176536f267cc2cf7fd8b08c93c0255e950539b",
     "090-member-booking-changes.sql": "571e0d0ea204a975563919563d68240db889ac51e39d66ba868106c46f24e714",
     "091-stored-value.sql": "d01811a57710e144f2ca42fcbd504388c62ae315b20ec662fe5c1160f6a71b03",
-    "092-follow-up-notes-and-plan-periods.sql": "d747187e0e84165450ae1d2f9d1d076aab67bbdaf1edefb88cec1d10860b82a8"
+    "092-follow-up-notes-and-plan-periods.sql": "d747187e0e84165450ae1d2f9d1d076aab67bbdaf1edefb88cec1d10860b82a8",
+    "093-service-no-shows.sql": "bc43bf880d8d55e1e7e51c01587750149b7881aed3e18d18dbd301c07c81d8a3"
   }
 }

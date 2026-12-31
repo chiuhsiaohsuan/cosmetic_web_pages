@@ -58,13 +58,14 @@ async function markCollected(c,id,at){
  if(o.user_id)await N.enqueue(c,{userId:o.user_id,kind:'payment_confirmed',details:{orderId:String(id)},eventKey:'order:'+id+':payment_confirmed'});
  return true;
 }
-async function complete(c,actor,id,now=new Date(),{service=false}={}){
+async function complete(c,actor,id,now=new Date(),{service=false,noShow=false}={}){
  if(service&&actor.role!=='admin')P.fail('ADMIN_REQUIRED','療程須由管理員確認完成',403);
  const {order,terms}=await S.locked(c,id,actor);if(order.order_status==='已完成'&&terms.completed_at)return {orderId:String(id),completed:true,replayed:true};
  if(order.payment_status!=='已付款'||terms.refund_state==='full'||await Points.openRefunds(c,id))P.fail('COMPLETION_NOT_ALLOWED','未收款或退款處理中，不能完成訂單',409);
  if(service!== (terms.kind==='service')||(!service&&order.order_status!=='已出貨')||(service&&order.order_status!=='已成立'))P.fail('COMPLETION_NOT_ALLOWED','訂單狀態不允許完成',409);
  let session=null;
- if(service){const [[a]]=await c.query('SELECT a.status,a.slot_id'+S.dateColumns('a',['starts_at','ends_at'])+' FROM service_appointments a WHERE order_id=? FOR UPDATE',[id]);if(!a||a.status!=='scheduled'||now<new Date(P.fromSql(a.ends_at)))P.fail('SERVICE_NOT_FINISHED','療程須到預約結束時間後由後台核銷',409);
+ if(service){const [[a]]=await c.query('SELECT a.status,a.slot_id'+S.dateColumns('a',['starts_at','ends_at'])+' FROM service_appointments a WHERE order_id=? FOR UPDATE',[id]);// 未到並扣堂 (093): may be marked once the appointment has started.
+  if(!a||a.status!=='scheduled'||now<new Date(P.fromSql(noShow?a.starts_at:a.ends_at)))P.fail('SERVICE_NOT_FINISHED','療程須到預約結束時間後由後台核銷',409);
   // 包堂 (080): every session but the last is logged and the order stays open for the next booking.
   session=await require('./service-packages').completeSession(c,actor,id,a,now);
   if(!session.last){await S.audit(c,actor,id,'complete_service_session',{session:session.done,sessions:session.total});return {orderId:String(id),completed:false,sessionCompleted:session.done,sessionsTotal:session.total};}}

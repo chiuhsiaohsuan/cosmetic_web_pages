@@ -179,15 +179,15 @@
         }
       </section>
       @if (store.lines().length) {
-        <p class="notice">療程不收運費，結帳時會與一般商品一起建立訂單，<strong>合併一次匯款</strong>；完成匯款核對後即可到「我的療程」預約時段。</p>
+        <p class="notice">療程不收運費，結帳時會與一般商品一起建立訂單，<strong>合併一次付款</strong>；付款確認後即可到「我的療程」預約時段。</p>
       } @else if (!checkout()) {
-        <p class="notice">療程不需寄送、不收運費。{{ services.items().length > 1 ? '多項療程會合併一次匯款。' : '' }}完成匯款核對後即可到「我的療程」預約時段。</p>
+        <p class="notice">療程不需寄送、不收運費。{{ services.items().length > 1 ? '多項療程會合併一次付款。' : '' }}付款確認後即可到「我的療程」預約時段。</p>
       }
       @if (checkout() && !store.lines().length && !mall.items().length) {
       <form class="service-checkout" (ngSubmit)="checkoutServices()">
         <div class="service-checkout-head">
           <h3>療程結帳</h3>
-          <p>{{ mall.items().length ? '點數兌換商品的運費另依兌換流程處理；' : '' }}{{ services.items().length > 1 ? '每項療程各建立一張訂單，合併一次匯款。' : '建立療程訂單後依訂單資訊匯款。' }}完成匯款核對後即可到「我的療程」預約時段。</p>
+          <p>{{ mall.items().length ? '點數兌換商品的運費另依兌換流程處理；' : '' }}{{ services.items().length > 1 ? '每項療程各建立一張訂單，合併一次付款。' : '建立療程訂單後，再選擇付款方式。' }}付款確認後即可到「我的療程」預約時段。</p>
         </div>
         <p class="form-required-note">標示 <span class="req" aria-hidden="true">*</span> 為必填欄位</p>
         <div class="service-contact">

@@ -70,6 +70,9 @@ TITLES.restock_available='到貨通知：商品已補貨';
 // 購物車遺留提醒 (074): goods left in the cart for a day without checking out (once per cart content; in-app only).
 TEMPLATES.cart_reminder='您的購物車還有商品尚未結帳，庫存與優惠以結帳時為準，歡迎回來完成訂購。';
 TITLES.cart_reminder='購物車還有商品未結帳';
+// 評論邀請: 3 days after an order with physical goods is completed, once per order (in-app only).
+TEMPLATES.review_invite='感謝您的訂購！商品使用起來還滿意嗎？歡迎到訂單明細分享使用心得，給其他會員參考。';
+TITLES.review_invite='歡迎分享商品使用心得';
 // 換貨申請 (074): each step of a member's exchange request (in-app; LINE only if COMMERCE_LINE_KINDS lists it).
 TEMPLATES.exchange_requested='已收到換貨申請，客服確認後會通知您。';
 TITLES.exchange_requested='已收到換貨申請';

@@ -349,6 +349,13 @@
       - **指令（root，socket）：** `echo "d747187e0e84165450ae1d2f9d1d076aab67bbdaf1edefb88cec1d10860b82a8  backend/schema/cosmetic_v2/092-follow-up-notes-and-plan-periods.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/092-follow-up-notes-and-plan-periods.sql`。
       - **驗證：** 900 為 tables 150、fk 263、checks 173、triggers 56、wrongDefiner 0；`SHOW COLUMNS FROM cosmetic_v2.survey_responses LIKE 'follow\_up\_note'` 一列；`SHOW COLUMNS FROM cosmetic_v2.stored_value_plans WHERE Field IN ('start_date','end_date')` 兩列。
       - **回退：** 只回退後端即可（欄位留著無害）。
+- [ ] **093 療程未到紀錄（2026-12-31 新增，baseline-49，增量升級）：**
+  - **內容：** 新增 `service_no_shows`（後台每次標示「未到」一列：預約時間、是否扣堂、扣堂時為第幾堂、標示時間與人員；CHECK `chk_service_no_show`；FK 對 `service_entitlements`、`users`）。扣堂＝這一堂視同完成（寫入 `service_session_logs`，最後一堂或單堂會完成訂單）；不扣堂＝取消這次預約，會員可重新預約。會員在「我的療程」看得到自己的未到紀錄，未到次數只在後台顯示。
+  - **權限：** 站台帳號 `service_no_shows` 有 SELECT／INSERT；站台權限變為 152 物件、120 可寫入；商城帳號不變。
+      - **時機：** 092 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：按「未到」會提示資料庫尚未套用 093，其餘照常。只執行一次；重複執行無害（CREATE TABLE IF NOT EXISTS）。
+      - **指令（root，socket）：** `echo "bc43bf880d8d55e1e7e51c01587750149b7881aed3e18d18dbd301c07c81d8a3  backend/schema/cosmetic_v2/093-service-no-shows.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/093-service-no-shows.sql`。
+      - **驗證：** 900 為 tables 151、fk 266、checks 174、triggers 56、wrongDefiner 0；`SHOW TABLES FROM cosmetic_v2 LIKE 'service\_no\_shows'` 一列。
+      - **回退：** 只回退後端即可（資料表留著無害）。
 - [ ] **087 包堂加贈、優惠券適用對象與療程首次體驗券（2026-12-28 新增，baseline-43，增量升級）：**
   - **內容：** `service_packages` 新增 `bonus_sessions`（加贈堂數，0～20，CHECK `chk_service_package_bonus`）與 `gift_note`（加贈贈品，最多 100 字）；`service_entitlements` 新增 `bonus_sessions`、`gift_note`、`gift_given_at`、`gift_given_by`（訂單保存加贈內容與贈品交付紀錄）；`coupons` 新增 `scope`（適用對象：goods 商品 / treatment 療程 / all 商品與療程，預設 goods）；`coupons.auto_issue` 與 `member_coupons.source` 加入 first_treatment（療程首次體驗券：像首購券一樣自動發給從未購買療程的會員，限第一次購買單堂療程）。既有方案、訂單與優惠券意義不變。
   - **權限：** 不變（站台帳號已有 `coupons`、`service_packages`、`service_entitlements` 的 SELECT／INSERT／UPDATE）。站台權限仍為 138 物件、106 可寫入。

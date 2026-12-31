@@ -48,6 +48,8 @@ function createWorker({pool,sender,verifyTarget,env={},now=()=>new Date(),userId
    const numbered=await transaction(c=>require('./member-numbers').assignMissing(c,{now:at})).catch(e=>{result.memberNoError=e.code||'UNKNOWN';return 0;});if(numbered)result.memberNumbers=numbered;
    // 療程後續關懷 (088): 包堂剩餘堂數提醒, 療程回訪提醒 and 體驗問卷 invitations.
    const followups=await transaction(c=>require('./service-followups').run(c,{now:at})).catch(e=>{result.followupError=e.code||'UNKNOWN';return null;});if(followups&&(followups.packageReminders||followups.revisitReminders))result.followups=followups;
+   // 評論邀請: once per order with physical goods, 3 days after it is completed.
+   const invited=await transaction(c=>require('./review-invites').run(c,{now:at})).catch(e=>{result.reviewInviteError=e.code||'UNKNOWN';return 0;});if(invited)result.reviewInvites=invited;
    // 問卷 (088): invitations for the surveys sent automatically (after a treatment session / a completed order).
    const surveys=await transaction(c=>require('./surveys').run(c,{now:at})).catch(e=>{result.surveyError=e.code||'UNKNOWN';return null;});if(surveys&&surveys.surveyInvites)result.surveys=surveys;
    // 登入紀錄 (075): kept 90 days.

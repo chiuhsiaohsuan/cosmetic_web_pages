@@ -1437,6 +1437,7 @@ fieldset:disabled input {
   }
 }
 .treatment-card .tc-sessions { color: #31533c; font-weight: 600; }
+.treatment-card .tc-noshow { color: #8a4b3c; }
 
 /* 會員線上改期 / 取消 (090) */
 .change-box { margin-top: 12px; }

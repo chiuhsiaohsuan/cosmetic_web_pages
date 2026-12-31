@@ -38,7 +38,9 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
   const sessions=await require('../services/service-packages').sessionsFor(c,rows.filter(r=>r.kind==='service').map(r=>String(r.order_id??r.id)));
   // 儲值金 (091): what the balance paid, and what is left to pay.
   const stored=await require('../services/stored-value').usesFor(c,rows.map(r=>String(r.order_id??r.id)));
-  return {items:rows.map(r=>({...serialize(r),payment_group:groups.get(String(r.order_id??r.id))||null,online_payment:online.get(String(r.order_id??r.id))||null,sessions:sessions.get(String(r.order_id??r.id))||null,stored_value:storedView(stored.get(String(r.order_id??r.id)),r.total_amount)}))};
+  // 療程未到 (093): the member sees their own 未到 records (and whether each was deducted).
+  const noShows=await require('../services/service-no-shows').forOrders(c,rows.filter(r=>r.kind==='service').map(r=>String(r.order_id??r.id)));
+  return {items:rows.map(r=>({...serialize(r),payment_group:groups.get(String(r.order_id??r.id))||null,online_payment:online.get(String(r.order_id??r.id))||null,sessions:sessions.get(String(r.order_id??r.id))||null,no_shows:noShows.get(String(r.order_id??r.id))||[],stored_value:storedView(stored.get(String(r.order_id??r.id)),r.total_amount)}))};
  }));
  router.get('/orders/:id',work(async(c,req)=>{
   const {order,terms}=await S.locked(c,req.params.id,actor(req));
@@ -52,7 +54,8 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
    // 包堂加贈 (087): free sessions and the gift; the refund counts the paid sessions only.
    if(s)sessions={total:s.total,used:s.used,bonus:s.bonus||0,giftNote:s.giftNote||null,giftGivenAt:s.giftGivenAt||null,log:await SP.sessionLog(c,order.id),...(()=>{if(s.total<=1)return {unusedValue:null};const v=SP.refundValue(terms.goods_paid,terms.refunded_goods,s);return {unusedValue:require('../services/money').formatCents(v.cents),paidLeft:v.paidLeft};})()};}
   const storedValue=storedView((await require('../services/stored-value').usesFor(c,[String(order.id)])).get(String(order.id)),order.total_amount);
-  return {sessions,stored_value:storedValue,payment_group:group,order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,payment_method:order.payment_method,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
+  const noShows=terms.kind==='service'?(await require('../services/service-no-shows').forOrders(c,[String(order.id)])).get(String(order.id))||[]:[];
+  return {sessions,no_shows:noShows,stored_value:storedValue,payment_group:group,order:serialize({id:order.id,order_status:order.order_status,payment_status:order.payment_status,payment_method:order.payment_method,total_amount:order.total_amount,receiver_name:order.receiver_name,...terms}),refunds:refunds.map(row=>({...serialize(row),items:refundItems.get(String(row.id))||[]})),items,payments};
  }));
  router.post('/services/:id/quote',work(async(c,req)=>{if(!tokens)P.fail('QUOTE_KEY_REQUIRED','報價金鑰尚未設定',503);const packageId=req.body?.packageId;if(packageId!=null&&!/^[1-9][0-9]{0,18}$/.test(String(packageId)))P.fail('SERVICE_PACKAGE_NOT_AVAILABLE','包堂方案不正確',400);
   // 療程首次體驗券 (087): { code } or { memberCouponId }; couponApplied stays on the server.
@@ -110,6 +113,9 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  // 包堂加贈 (087): the plan's gift was handed over.
  router.post('/admin/orders/:id/gift-given',work((c,req)=>require('../services/service-packages').markGift(c,actor(req),req.params.id,now())));
  router.post('/admin/orders/:id/complete-service',work((c,req)=>O.complete(c,actor(req),req.params.id,now(),{service:true})));
+ // 療程未到 (093): the 後台 chooses each time whether the session is deducted; the count per member is 後台-only.
+ router.post('/admin/orders/:id/no-show',work((c,req)=>{V.fields(req.body,['deduct']);return require('../services/service-no-shows').mark(c,actor(req),req.params.id,req.body,now());}));
+ router.get('/admin/members/:id/no-shows',work(async(c,req)=>({summary:await require('../services/service-no-shows').memberSummary(c,req.params.id)})));
  router.post('/admin/orders/:id/appointment',work((c,req)=>{V.fields(req.body,['expectedVersion','startsAt','endsAt','cancel','slotId']);return S.idempotent(c,actor(req),'appointment',req.get('Idempotency-Key'),{id:req.params.id,...req.body},()=>Services.appointment(c,actor(req),req.params.id,req.body,now(),{slotsEnabled:env.SERVICE_SLOTS_ENABLED==='true',holdsEnabled:env.SERVICE_BOOKING_REQUESTS_ENABLED==='true',clock:now}));}));
  // 刷退並核准: the refund goes back to the card through 綠界 DoAction, then the 退款 is approved. Its own transactions.
  router.post('/admin/refunds/:id/card-refund',async(req,res)=>{try{res.json(await CardRefunds.refund(pool,actor(req),req.params.id,{env,now}));}catch(e){res.status(e.status||503).json({code:e.code||'COMMERCE_UNAVAILABLE',message:e.status?e.message:'操作未確認完成，請重新整理頁面確認結果，不要重複送出',outcome:e.status?undefined:'unknown',retryAllowed:false});}});

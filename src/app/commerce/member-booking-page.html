@@ -131,8 +131,9 @@
             <div class="tc-main">
               <h3>{{treatmentName(o)}}</h3>
               @if(sessionText(o)){<p class="tc-sessions">包堂 {{sessionText(o)}}</p>}
-              <p>購買訂單 {{ o | orderNo }} · 已核對收款</p>
-              @if(o.starts_at && o.appointment_status!=='completed'){<p>預約時間：{{o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800'}}（台灣時間）</p>}
+              @for(n of o.no_shows || []; track $index){<p class="tc-noshow">未到紀錄：{{n.startsAt | date:'yyyy/MM/dd HH:mm':'+0800'}}・{{n.deducted ? '已扣除這一堂' : '未扣堂'}}</p>}
+              <p>購買訂單 {{ o | orderNo }} · 已付款</p>
+              @if(o.starts_at && o.appointment_status==='scheduled'){<p>預約時間：{{o.starts_at | date:'yyyy/MM/dd HH:mm':'+0800'}}（台灣時間）</p>}
               @if(treatmentState(o)==='unavailable'){<p>目前無可用預約權益，請聯繫客服確認；請勿重新付款。</p>}
               @if(treatmentState(o)==='scheduled'){<ng-container [ngTemplateOutlet]="changeBox" [ngTemplateOutletContext]="{ $implicit: o }" />}
             </div>
@@ -143,7 +144,7 @@
             </div>
           </article>
         } @empty {<div class="history-empty"><p>目前沒有進行中的療程</p><small>已完成的安排可至預約紀錄查看；尚待核款的購買請至我的訂單查看。</small><p><a routerLink="/services">探索適合您的療程 →</a></p></div>}
-        <nav class="treatment-shortcuts" aria-label="療程相關服務"><button type="button" (click)="historyStatus.set('all'); navigateScreen('history')" [disabled]="busy()||unknown()"><strong>預約紀錄</strong><span>申請結果與過往安排 →</span></button><a routerLink="/orders"><strong>訂單與付款</strong><span>匯款核對、明細與退款 →</span></a>@if(lineBookingUrl()){<a [href]="lineBookingUrl()" target="_blank" rel="noopener noreferrer" aria-label="在 LINE 開啟預約服務（另開視窗）"><strong>LINE 預約</strong><span>習慣使用 LINE？從這裡開啟 ↗</span></a>}</nav>
+        <nav class="treatment-shortcuts" aria-label="療程相關服務"><button type="button" (click)="historyStatus.set('all'); navigateScreen('history')" [disabled]="busy()||unknown()"><strong>預約紀錄</strong><span>申請結果與過往安排 →</span></button><a routerLink="/orders"><strong>訂單與付款</strong><span>付款、明細與退款 →</span></a>@if(lineBookingUrl()){<a [href]="lineBookingUrl()" target="_blank" rel="noopener noreferrer" aria-label="在 LINE 開啟預約服務（另開視窗）"><strong>LINE 預約</strong><span>習慣使用 LINE？從這裡開啟 ↗</span></a>}</nav>
       </section>
     }
     @if(!treatmentsMode || screen()!=='overview'){
@@ -433,7 +434,7 @@
             <span>01</span>
             <div>
               <strong>已付款療程才能預約</strong>
-              <p>完成匯款核對後，療程才會出現在可選清單。</p>
+              <p>付款確認後，療程才會出現在可選清單。</p>
             </div>
           </li>
           <li>
