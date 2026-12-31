@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,15 +14,17 @@ import { downloadQrPng, qrDataUrl } from '../../shared/qr-code';
 export interface EditorSurvey {
   id: string; builtIn: boolean; title: string; intro: string | null; thanks: string | null; status: 'draft' | 'open' | 'closed'; audience: 'members' | 'anyone';
   publicCode: string; triggerKind: 'none' | 'service_session' | 'order_completed'; triggerScope: 'all' | 'products'; delayHours: number; openDays: number;
-  linePush: boolean; rewardCouponId: string | null; onePerMember: boolean; version: string; triggerProducts: string[]; questions: SurveyQuestion[]; responses: number;
+  linePush: boolean; rewardCouponId: string | null; rewardPointCampaignId?: string | null; rewardPoints?: number | null; onePerMember: boolean; version: string; triggerProducts: string[]; questions: SurveyQuestion[]; responses: number;
 }
 export interface EditorOptions {
   treatments: { id: string; name: string; active: boolean }[]; goods: { id: string; name: string; active: boolean }[];
   coupons: { id: string; name: string; validDays: number }[];
+  /** 點數活動 (094) of kind 活動獎勵 a survey can give; null before 094. */
+  pointCampaigns?: { id: string; name: string; points: number; endsAt: string }[] | null;
 }
 interface Draft {
   title: string; intro: string; thanks: string; audience: 'members' | 'anyone'; triggerKind: EditorSurvey['triggerKind']; triggerScope: 'all' | 'products';
-  delayHours: string; openDays: string; linePush: boolean; rewardCouponId: string; onePerMember: boolean; triggerProducts: string[];
+  delayHours: string; openDays: string; linePush: boolean; rewardCouponId: string; rewardPointCampaignId: string; onePerMember: boolean; triggerProducts: string[];
 }
 /** A question being edited: `key` tracks it in the list (new questions have no id yet). */
 export interface EditQuestion extends SurveyQuestion { key: number; }
@@ -49,7 +51,7 @@ export function newQuestion(type: QuestionType): EditQuestion {
  */
 @Component({
   selector: 'app-admin-survey-editor',
-  imports: [FormsModule, RouterLink, DecimalPipe, SurveyQuestionsView, AdminSurveyResults],
+  imports: [FormsModule, RouterLink, DecimalPipe, NgTemplateOutlet, SurveyQuestionsView, AdminSurveyResults],
   templateUrl: './admin-survey-editor.html',
   styleUrls: ['../promotions/promotions.css', './admin-survey-editor.css'],
 })
@@ -59,6 +61,7 @@ export class AdminSurveyEditor {
   private router = inject(Router);
   private readonly base = `${environment.adminApiUrl}/surveys`;
   readonly groups = QUESTION_GROUPS;
+  readonly allTypes = QUESTION_GROUPS.flatMap((g) => g.types);
   readonly typeLabel = TYPE_LABEL;
   readonly statusLabel = STATUS_LABEL;
   readonly triggerLabel = TRIGGER_LABEL;
@@ -70,6 +73,8 @@ export class AdminSurveyEditor {
   hiddenQuestions = signal<SurveyQuestion[]>([]);
   draft: Draft = this.toDraft(null);
   selected = signal<number | null>(null);
+  /** Where the 「＋ 在此新增題目」 menu is open (a position in the list), if anywhere. */
+  insertAt = signal<number | null>(null);
   dirty = signal(false);
   preview = signal(false);
   previewAnswers: Answers = {};
@@ -99,7 +104,7 @@ export class AdminSurveyEditor {
   private toDraft(s: EditorSurvey | null): Draft {
     return { title: s?.title ?? '', intro: s?.intro ?? '', thanks: s?.thanks ?? '', audience: s?.audience ?? 'members', triggerKind: s?.triggerKind ?? 'none',
       triggerScope: s?.triggerScope ?? 'all', delayHours: String(s?.delayHours ?? 3), openDays: String(s?.openDays ?? 30), linePush: s?.linePush ?? false,
-      rewardCouponId: s?.rewardCouponId ?? '', onePerMember: s?.onePerMember ?? true, triggerProducts: [...(s?.triggerProducts ?? [])] };
+      rewardCouponId: s?.rewardCouponId ?? '', rewardPointCampaignId: s?.rewardPointCampaignId ?? '', onePerMember: s?.onePerMember ?? true, triggerProducts: [...(s?.triggerProducts ?? [])] };
   }
   private apply(r: { survey: EditorSurvey; options: EditorOptions }) {
     this.survey.set(r.survey);
@@ -124,10 +129,12 @@ export class AdminSurveyEditor {
   touch() { this.dirty.set(true); }
 
   // ---- 題目 ----
-  add(type: QuestionType) {
+  /** Adds a question at a position (from 「＋ 在此新增題目」), else after the selected one, else at the end. */
+  add(type: QuestionType, position?: number) {
     const q = newQuestion(type), list = [...this.questions()];
     const at = list.findIndex((x) => x.key === this.selected());
-    list.splice(at < 0 ? list.length : at + 1, 0, q);
+    list.splice(position != null ? Math.min(Math.max(position, 0), list.length) : at < 0 ? list.length : at + 1, 0, q);
+    this.insertAt.set(null);
     this.questions.set(list);
     this.selected.set(q.key);
     this.touch();
@@ -198,6 +205,8 @@ export class AdminSurveyEditor {
     this.draft.triggerProducts = on ? [...list, id] : list;
     this.touch();
   }
+  /** Whether the chosen 點數活動 is still one that can be picked (it may have ended or been switched off). */
+  listed(campaigns: { id: string }[], id: string) { return campaigns.some((p) => p.id === id); }
   products() { return this.draft.triggerKind === 'service_session' ? this.options().treatments : this.options().goods; }
   triggerChanged() { this.draft.triggerProducts = []; this.touch(); }
 
@@ -206,7 +215,7 @@ export class AdminSurveyEditor {
     return {
       title: d.title, intro: d.intro, thanks: d.thanks, audience: d.audience, triggerKind: d.triggerKind, triggerScope: d.triggerScope,
       delayHours: Number(String(d.delayHours).trim()), openDays: Number(String(d.openDays).trim()), linePush: d.linePush,
-      rewardCouponId: d.rewardCouponId || null, onePerMember: d.onePerMember, triggerProducts: d.triggerProducts,
+      rewardCouponId: d.rewardCouponId || null, ...(this.options().pointCampaigns ? { rewardPointCampaignId: d.rewardPointCampaignId || null } : {}), onePerMember: d.onePerMember, triggerProducts: d.triggerProducts,
       questions: this.questions().map((q) => ({ id: q.id || null, type: q.type, title: q.title, help: q.help || null, required: !!q.required,
         config: q.config?.min !== undefined || q.config?.max !== undefined ? { ...q.config, min: blankNumber(q.config?.min), max: blankNumber(q.config?.max) } : q.config })),
       expectedVersion: this.survey()?.version,

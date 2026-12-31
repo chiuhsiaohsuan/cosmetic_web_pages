@@ -1,0 +1,5 @@
+.point-table td small { display: block; color: #6b7a70; font-size: 12px; }
+.point-table .ops { min-width: 9.5em; }
+.price-table .sub { display: block; color: #6b7a70; font-size: 12px; }
+.page-foot { margin-top: 16px; text-align: center; }
+.page-foot a { color: #2f5a3c; }

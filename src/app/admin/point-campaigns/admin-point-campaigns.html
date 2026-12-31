@@ -1,0 +1,193 @@
+<section class="promo-admin">
+  <header class="page-header">
+    <div>
+      <h1>點數活動</h1>
+      <p class="lead">送點數給會員的活動：手動發放、問卷等活動獎勵，以及推薦好友。點數送出後立即可用，12 個月內有效，會員會收到站內通知。停用的活動可以刪除，已送出的點數會保留。</p>
+    </div>
+    <div class="create-actions">
+      <button class="admin-action-create" type="button" (click)="startCreate()" [disabled]="saving() || !ready()">＋ 點數活動</button>
+    </div>
+  </header>
+
+  @if (!ready()) { <p class="notice warn" role="status">資料庫尚未套用點數活動（094），完成升級後才能使用。</p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }} <button type="button" (click)="load()" class="refresh-btn" aria-label="重新載入" title="重新載入">↻</button></p> }
+  @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+
+  <nav class="filters" aria-label="點數活動狀態">
+    @for (f of filters; track f.id) {
+      <button type="button" [class.secondary]="filter() !== f.id" [attr.aria-pressed]="filter() === f.id" (click)="filter.set(f.id)">{{ f.label }} <span>{{ count(f.id) }}</span></button>
+    }
+    <input class="name-search" type="search" [ngModel]="nameQuery()" (ngModelChange)="nameQuery.set($event)" name="nameQuery" placeholder="搜尋名稱" aria-label="搜尋點數活動名稱" />
+    @if (campaignTags().length) {
+      <label class="tag-filter">活動標籤
+        <select [ngModel]="tagFilter()" (ngModelChange)="tagFilter.set($event)" name="tagFilter">
+          <option value="">全部標籤</option>
+          @for (t of campaignTags(); track t) { <option [value]="t">{{ t }}</option> }
+        </select>
+      </label>
+    }
+  </nav>
+
+  @if (loading()) {
+    <p role="status">正在載入…</p>
+  } @else if (!rows().length) {
+    <div class="empty">
+      <p>尚未建立任何點數活動。</p>
+      @if (ready()) { <div class="kind-starters"><button type="button" class="secondary" (click)="startCreate()">＋ 點數活動（例如：推薦好友送 300 點、問卷送 100 點）</button></div> }
+    </div>
+  } @else {
+    <section class="admin-list-card">
+      <div class="admin-table-scroll" tabindex="0">
+        <table class="promo-table coupon-table point-table">
+          <thead><tr><th>點數活動</th><th>贈送點數</th><th>發放方式</th><th>期間（台北）</th><th>已發放</th><th>狀態</th><th></th></tr></thead>
+          <tbody>
+            @for (c of shown(); track c.id) {
+              <tr [class.inactive]="status(c) === 'disabled' || status(c) === 'ended'">
+                <td>@if (c.campaignTag) { <span class="tag-line"><button type="button" class="campaign-tag" (click)="tagFilter.set(c.campaignTag)" title="只看這個標籤的點數活動">{{ c.campaignTag }}</button></span> }<strong>{{ c.name }}</strong></td>
+                <td class="num">{{ nt(c.points) }} 點</td>
+                <td>{{ autoLabel[c.autoIssue] }}</td>
+                <td class="when">@if (c.noEnd) {不限時間<br /><small>{{ when(c.startsAt) }} 起</small>} @else {{{ when(c.startsAt) }}<br />～ {{ when(c.endsAt) }}}</td>
+                <td class="num">{{ nt(c.granted) }} 次<small>共 {{ nt(c.grantedPoints) }} 點</small></td>
+                <td><span class="admin-status" [attr.data-state]="status(c) === 'active' ? 'active' : status(c) === 'scheduled' ? 'draft' : 'inactive'">{{ statusLabel[status(c)] }}</span></td>
+                <td class="ops">
+                  <button type="button" class="icon-text" (click)="startEdit(c)" [disabled]="saving()">編輯</button>
+                  @if (c.autoIssue === 'none') { <button type="button" class="icon-text" (click)="startIssue(c)" [disabled]="saving() || status(c) !== 'active'">發放</button> }
+                  <button type="button" class="icon-text" (click)="showGrants(c)" [disabled]="saving()">紀錄</button>
+                  <button type="button" class="icon-text" [class.danger]="c.isEnabled" (click)="toggle(c)" [disabled]="saving()">{{ c.isEnabled ? '停用' : '啟用' }}</button>
+                  @if (!c.isEnabled) { <button type="button" class="icon-text danger" (click)="remove(c)" [disabled]="saving()">刪除</button> }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="muted">沒有符合的點數活動。</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+  <p class="hint page-foot">活動獎勵請到「<a routerLink="/admin/surveys">問卷</a>」的「設定與發送」選擇；推薦好友的優惠券在「<a routerLink="/admin/coupons">優惠券</a>」設定，可與點數並用。</p>
+</section>
+
+@if (editing()) {
+  <dialog #editor class="promo-dialog small-dialog" (cancel)="$event.preventDefault(); close()" aria-labelledby="point-editor-title">
+    <form (ngSubmit)="save()">
+      <header class="dialog-head">
+        <h2 id="point-editor-title">{{ draft.id ? '編輯' : '新增' }}點數活動</h2>
+        <button type="button" class="icon-text" (click)="close()" aria-label="關閉">✕</button>
+      </header>
+      <div class="dialog-body">
+        <div class="grid">
+          <label class="wide"><span class="field-label">名稱（會員會在通知看到）<span class="req" aria-hidden="true">*</span></span>
+            <input name="name" [(ngModel)]="draft.name" maxlength="60" required placeholder="例如：推薦好友送 300 點" />
+          </label>
+          <label class="wide"><span class="field-label">活動標籤<small class="optional">（選填，只在後台顯示）</small></span>
+            <input name="campaignTag" [(ngModel)]="draft.campaignTag" maxlength="20" list="point-campaign-tags" placeholder="例如：開幕慶、年終回饋" />
+            <datalist id="point-campaign-tags">@for (t of suggestedTags(); track t) { <option [value]="t"></option> }</datalist>
+          </label>
+          <label><span class="field-label">發放方式</span>
+            <select name="autoIssue" [(ngModel)]="draft.autoIssue">
+              @for (a of autoKinds; track a) { <option [value]="a">{{ autoLabel[a] }}</option> }
+            </select>
+          </label>
+          <label><span class="field-label">贈送點數<span class="req" aria-hidden="true">*</span></span>
+            <input name="points" type="number" min="1" max="100000" step="1" inputmode="numeric" [(ngModel)]="draft.points" required />
+          </label>
+        </div>
+        <p class="hint">{{ rule(draft.autoIssue) }}@if (draft.autoIssue === 'referral_reward' || draft.autoIssue === 'referral_welcome') { 同一期間只能啟用一個{{ autoLabel[draft.autoIssue] }}活動。}點數立即可用，12 個月內有效。</p>
+        <div class="grid">
+          <fieldset class="audience wide period">
+            <legend>期間</legend>
+            <label class="radio"><input type="radio" name="period" [value]="false" [(ngModel)]="draft.noEnd" /> 指定開始與結束時間</label>
+            <label class="radio"><input type="radio" name="period" [value]="true" [(ngModel)]="draft.noEnd" /> 不限時間</label>
+          </fieldset>
+          @if (!draft.noEnd) {
+            <div class="wide date-row">
+              <label><span class="field-label">開始（台北時間）<span class="req" aria-hidden="true">*</span></span><input name="starts" type="datetime-local" [(ngModel)]="draft.starts" required /></label>
+              <label><span class="field-label">結束（台北時間）<span class="req" aria-hidden="true">*</span></span><input name="ends" type="datetime-local" [(ngModel)]="draft.ends" required /></label>
+            </div>
+          } @else {
+            <p class="hint wide">儲存後立即開始，沒有結束時間；不再使用時請停用。</p>
+          }
+        </div>
+        <label class="check enable"><input type="checkbox" name="enabled" [(ngModel)]="draft.enabled" /> 啟用（取消勾選則先儲存為停用）</label>
+        @if (formError()) { <p class="notice error" role="alert">{{ formError() }}</p> }
+      </div>
+      <footer class="dialog-foot">
+        <button type="button" class="secondary" (click)="close()" [disabled]="saving()">取消</button>
+        <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? '儲存中…' : '儲存' }}</button>
+      </footer>
+    </form>
+  </dialog>
+}
+
+@if (issuing(); as c) {
+  <dialog #issueDialog class="promo-dialog small-dialog" (cancel)="$event.preventDefault(); closeIssue()" aria-labelledby="point-issue-title">
+    <form (ngSubmit)="issue()">
+      <header class="dialog-head">
+        <h2 id="point-issue-title">發放「{{ c.name }}」</h2>
+        <button type="button" class="icon-text" (click)="closeIssue()" aria-label="關閉">✕</button>
+      </header>
+      <div class="dialog-body">
+        <label class="block-label"><span class="field-label">發放對象</span>
+          <select name="issueTo" [(ngModel)]="issueTo">
+            <option value="emails">指定會員 Email</option>
+            <option value="white">所有會員</option>
+            <option value="blue">藍鑽以上會員（藍鑽、紅鑽）</option>
+            <option value="red">紅鑽會員</option>
+          </select>
+        </label>
+        @if (issueTo === 'emails') {
+          <label class="block-label"><span class="field-label">會員 Email（每行一個，或以逗號分隔；一次最多 200 位）</span>
+            <textarea name="emails" rows="6" [(ngModel)]="emails"></textarea>
+          </label>
+        }
+        <p class="hint">每位會員 {{ nt(c.points) }} 點，立即可用、12 個月內有效，並收到站內通知；同一個活動每位會員只會收到一次。</p>
+        @if (issueResult(); as r) {
+          <p class="notice success" role="status">已發給 {{ r.given }} 位會員{{ r.already ? '；' + r.already + ' 位先前已收到' : '' }}。</p>
+          @if (r.notFound.length) { <p class="notice warn" role="status">找不到這些會員：{{ r.notFound.join('、') }}</p> }
+        }
+        @if (formError()) { <p class="notice error" role="alert">{{ formError() }}</p> }
+      </div>
+      <footer class="dialog-foot">
+        <button type="button" class="secondary" (click)="closeIssue()" [disabled]="saving()">關閉</button>
+        <button type="submit" class="primary" [disabled]="saving() || (issueTo === 'emails' && !emails.trim())">{{ saving() ? '發放中…' : '發放' }}</button>
+      </footer>
+    </form>
+  </dialog>
+}
+
+@if (grantsOf(); as c) {
+  <dialog #grantsDialog class="promo-dialog" (cancel)="$event.preventDefault(); closeGrants()" aria-labelledby="point-grants-title">
+    <div class="usage-wrap">
+      <header class="dialog-head">
+        <h2 id="point-grants-title">「{{ c.name }}」發放紀錄</h2>
+        <button type="button" class="icon-text" (click)="closeGrants()" aria-label="關閉">✕</button>
+      </header>
+      <div class="dialog-body">
+        @if (grants(); as g) {
+          <p class="hint">共發放 {{ nt(g.granted) }} 次、{{ nt(g.grantedPoints) }} 點。</p>
+          @if (g.items.length) {
+            <div class="admin-table-scroll">
+              <table class="price-table">
+                <thead><tr><th>會員</th><th>來源</th><th class="num">點數</th><th>時間（台北）</th></tr></thead>
+                <tbody>
+                  @for (r of g.items; track $index) {
+                    <tr><td>{{ r.name || '—' }}<small class="sub">{{ r.email }}</small></td><td>{{ sourceLabel[r.source] || r.source }}</td><td class="num">{{ nt(r.points) }}</td><td>{{ when(r.createdAt) }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="pager">
+              @if (g.page > 1) { <button type="button" class="secondary" (click)="showGrants(c, g.page - 1)">上一頁</button> }
+              @if (g.more) { <button type="button" class="secondary" (click)="showGrants(c, g.page + 1)">下一頁</button> }
+            </div>
+          } @else {
+            <p class="muted">還沒有發放紀錄。</p>
+          }
+        } @else {
+          <p role="status">正在載入…</p>
+        }
+      </div>
+    </div>
+  </dialog>
+}

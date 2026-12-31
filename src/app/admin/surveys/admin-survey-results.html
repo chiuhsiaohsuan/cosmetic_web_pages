@@ -35,7 +35,7 @@
       <div class="tile"><span>回覆</span><strong>{{ r.totals.responses | number }} 份</strong><small>邀請 {{ r.totals.viaInvitation }}・公開連結 {{ r.totals.viaLink }}</small></div>
       <div class="tile"><span>邀請回覆率</span><strong>@if (r.totals.responseRate != null) {{{ r.totals.responseRate }}%} @else {—}</strong><small>邀請 {{ r.totals.invited | number }} 份、已回覆 {{ r.totals.invitedAnswered | number }}</small></div>
       <div class="tile"><span>會員填寫</span><strong>{{ r.totals.members | number }} 份</strong><small>未登入 {{ r.totals.responses - r.totals.members }}</small></div>
-      @if (r.totals.rewarded) { <div class="tile"><span>已送獎勵</span><strong>{{ r.totals.rewarded | number }} 張</strong></div> }
+      @if (r.totals.rewarded) { <div class="tile"><span>已送獎勵</span><strong>{{ r.totals.rewarded | number }} 份</strong></div> }
     </div>
 
     <div class="view-switch" role="tablist" aria-label="結果檢視">
@@ -130,7 +130,7 @@
             <thead><tr><th scope="col">填寫時間</th><th scope="col">會員</th>@if (p.lowReady) {<th scope="col">低分處理</th>}@if (r.byProduct.length) {<th scope="col">商品 / 療程</th>}@for (q of answerable(); track q.id) {<th scope="col">{{ q.title }}</th>}</tr></thead>
             <tbody>
               @for (row of p.items; track row.id) {
-                <tr><td class="when">{{ time(row.submittedAt) }}@if (row.via === 'link') {<small>公開連結</small>}</td><td class="who">{{ row.member }}@if (row.rewarded) {<small>已送券</small>}</td>
+                <tr><td class="when">{{ time(row.submittedAt) }}@if (row.via === 'link') {<small>公開連結</small>}</td><td class="who">{{ row.member }}@if (row.rewarded) {<small>已送獎勵</small>}</td>
                   @if (p.lowReady) {<td class="follow">@if (row.lowScore) {
                     <span class="low-badge">低分</span>
                     @if (row.followedUpAt) {<small>已處理 {{ time(row.followedUpAt) }}</small>@if (row.followUpNote) {<span class="follow-note-text">{{ row.followUpNote }}</span>}<button type="button" class="link" (click)="followUp(row, false)" [disabled]="following() === row.id">改回待處理</button>}

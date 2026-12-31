@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ProductContent, cleanLayout, layoutFromTemplate, skinTypeFromResult, templateFor } from './product-content-v2';
+import { ProductContent, cleanLayout, layoutFromTemplate, skinTypeFromResult, templateFor, textParts } from './product-content-v2';
 
 describe('product page content (v2)', () => {
   it('templates follow the product type and empty rows/blocks are not saved', () => {
@@ -60,5 +60,28 @@ describe('product page content (v2)', () => {
     f.detectChanges();
     expect(f.nativeElement.querySelector('.attributes').textContent).toContain('適合膚質乾性、油性');
     expect(f.nativeElement.querySelector('.attributes').textContent).not.toContain('舊的文字');
+  });
+
+  it('shows the 營養標示 text as a table and leaves other text as it is', () => {
+    const body = '【 內容物 】\n土鳳梨餡、無鹽奶油。\n\n【 營養標示 】\n每一份量 50 公克，本包裝含 1 份。\n營養項目 每份 (50g)  每100公克\n熱量 196.2 大卡 392.4大卡\n脂肪 8.8公克 17.6公克\n飽和脂肪 5.6公克 11.2公克\n　自訂子項 1公克 2公克\n鈉 23.0毫克 46.0毫克\n\n以上數值僅供參考';
+    const parts = textParts(body);
+    expect(parts.map((p) => p.kind)).toEqual(['text', 'nutrition', 'text']);
+    expect(parts[0]).toEqual({ kind: 'text', text: '【 內容物 】\n土鳳梨餡、無鹽奶油。' });
+    const t = (parts[1] as Extract<(typeof parts)[number], { kind: 'nutrition' }>).table;
+    expect(t.serving).toEqual(['每一份量 50 公克，本包裝含 1 份。']);
+    expect(t.heads).toEqual(['每份(50g)', '每100公克']);
+    expect(t.rows.map((r) => [r.name, r.values, r.sub])).toEqual([
+      ['熱量', ['196.2 大卡', '392.4大卡'], false], ['脂肪', ['8.8公克', '17.6公克'], false], ['飽和脂肪', ['5.6公克', '11.2公克'], true],
+      ['自訂子項', ['1公克', '2公克'], true], ['鈉', ['23.0毫克', '46.0毫克'], false]]);
+    // Text without such rows stays one plain block.
+    expect(textParts('營養項目 每份\n請見包裝')).toEqual([{ kind: 'text', text: '營養項目 每份\n請見包裝' }]);
+
+    const f = TestBed.createComponent(ProductContent);
+    f.componentRef.setInput('layout', { version: 2, attributes: [], sections: [{ title: '成分與營養標示', kind: 'text', body }] });
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('table.nutrition tbody tr').length).toBe(5);
+    expect(el.querySelector('table.nutrition tr.sub th')!.textContent).toBe('飽和脂肪');
+    expect(el.querySelectorAll('.content-panel p.text').length).toBe(2);
   });
 });

@@ -190,7 +190,8 @@ async function listTransactions(c, userId, { before } = {}) {
   userId = parseIntId(userId);
   let sql = `SELECT CAST(t.id AS CHAR) AS id,t.type AS type,t.pending_delta AS pendingDelta,
 t.available_delta AS availableDelta,t.debt_delta AS debtDelta,CAST(t.order_id AS CHAR) AS orderId,
-DATE_FORMAT(t.created_at,${ISO}) AS createdAt FROM points_transactions t WHERE t.user_id=?`;
+DATE_FORMAT(t.created_at,${ISO}) AS createdAt,
+CASE WHEN t.type='adjust' AND t.reason LIKE 'reward:%' THEN SUBSTRING(t.reason,8) END AS reward FROM points_transactions t WHERE t.user_id=?`;
   const args = [userId];
   if (before !== undefined) {
     sql += ' AND t.id<?';
@@ -206,6 +207,8 @@ DATE_FORMAT(t.created_at,${ISO}) AS createdAt FROM points_transactions t WHERE t
     debtDelta: count(r.debtDelta),
     orderId: r.orderId ?? null,
     createdAt: iso(r.createdAt),
+    // 獎勵點數 (094): survey / referral / referral_welcome.
+    reward: r.reward ?? null,
   }));
   return { items, nextCursor: rows.length > PAGE ? items[PAGE - 1].id : null };
 }

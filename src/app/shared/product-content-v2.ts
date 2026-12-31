@@ -83,6 +83,54 @@ export class ProductFacts {
   });
 }
 
+/** A 營養標示 table found in a text block: the 每一份量 line, the column heads and the rows. */
+export interface NutritionTable { serving: string[]; heads: string[]; rows: { name: string; values: string[]; sub: boolean }[]; }
+export type TextPart = { kind: 'text'; text: string } | { kind: 'nutrition'; table: NutritionTable };
+/** Lines listed under another item on a Taiwanese nutrition label (飽和脂肪 / 反式脂肪 under 脂肪, 糖 under 碳水化合物). */
+const NUTRITION_SUB = /^(飽和脂肪|反式脂肪|單元不飽和脂肪|多元不飽和脂肪|糖|添加糖|膳食纖維)/;
+/** Splits a row into cells; a unit typed apart from its number (「196.2 大卡」) and a bracket typed apart from its head (「每份 (50g)」) stay with the cell before. */
+function cells(line: string): string[] {
+  const out: string[] = [];
+  for (const t of line.trim().split(/\s+/)) {
+    if (out.length && (/^[(（]/.test(t) || (!/\d/.test(t) && /\d/.test(out[out.length - 1]) && !/[^\d.,%]/.test(out[out.length - 1])))) out[out.length - 1] += /^[(（]/.test(t) ? t : ' ' + t;
+    else out.push(t);
+  }
+  return out;
+}
+/**
+ * Splits a text block into plain text and nutrition tables. A table starts at a line 「營養項目 每份 每100公克」 and takes
+ * the following lines that read 「name value value」 (as many values as heads); the 每一份量 / 本包裝含 lines just above
+ * it go into the table. Anything else stays as text, so a block that is not laid out this way shows as before.
+ */
+export function textParts(body: string): TextPart[] {
+  const lines = body.split(/\r?\n/);
+  const parts: TextPart[] = [];
+  let text: string[] = [];
+  const flush = () => { const t = text.join('\n').replace(/^\n+|\n+$/g, ''); if (t.trim()) parts.push({ kind: 'text', text: t }); text = []; };
+  for (let i = 0; i < lines.length; i++) {
+    const head = /^\s*營養項目\s+(.+)$/.exec(lines[i]);
+    const heads = head ? cells(head[1]) : [];
+    const rows: NutritionTable['rows'] = [];
+    let j = i + 1;
+    for (; head && heads.length && heads.length <= 3 && j < lines.length; j++) {
+      const c = cells(lines[j]);
+      if (c.length !== heads.length + 1 || /\d/.test(c[0]) || !c.slice(1).every((v) => /\d/.test(v))) break;
+      rows.push({ name: c[0], values: c.slice(1), sub: /^[\s\u3000]/.test(lines[j]) || NUTRITION_SUB.test(c[0]) });
+    }
+    if (rows.length < 2) { text.push(lines[i]); continue; }
+    const serving: string[] = [];
+    while (text.length && /每一?份量|本包裝含/.test(text[text.length - 1])) serving.unshift(text.pop()!.trim());
+    // The table has its own 營養標示 title: a typed 「【 營養標示 】」 line right above it is not shown twice.
+    while (text.length && !text[text.length - 1].trim()) text.pop();
+    if (text.length && /^[\s【\[]*營養標示[\s】\]:：]*$/.test(text[text.length - 1])) text.pop();
+    flush();
+    parts.push({ kind: 'nutrition', table: { serving, heads, rows } });
+    i = j - 1;
+  }
+  flush();
+  return parts;
+}
+
 /**
  * Storefront product content: basic-info rows, then tabs (one per block). The tab bar stays under the site header
  * while the content is read (a long 產品特色 image strip), and each block ends with a link to the next one. Without a layout it shows
@@ -110,7 +158,17 @@ export class ProductFacts {
             @if (s.kind === 'gallery') {
               @for (url of images(); track url) { <img [src]="url" [alt]="name() + ' ' + s.title" loading="lazy" /> }
             } @else {
-              <p class="text">{{ s.body }}</p>
+              @for (p of parts(s.body); track $index) {
+                @if (p.kind === 'text') { <p class="text">{{ p.text }}</p> }
+                @else {
+                  <table class="nutrition">
+                    <caption>營養標示</caption>
+                    @if (p.table.serving.length) { <thead class="serving"><tr><td [attr.colspan]="p.table.heads.length + 1">@for (l of p.table.serving; track $index) { <span>{{ l }}</span> }</td></tr></thead> }
+                    <thead><tr><th scope="col"></th>@for (h of p.table.heads; track $index) { <th scope="col">{{ h }}</th> }</tr></thead>
+                    <tbody>@for (r of p.table.rows; track $index) { <tr [class.sub]="r.sub"><th scope="row">{{ r.name }}</th>@for (v of r.values; track $index) { <td>{{ v }}</td> }</tr> }</tbody>
+                  </table>
+                }
+              }
             }
             @if (visible()[active() + 1]; as next) {
               <button type="button" class="next-tab" (click)="select(active() + 1)">{{ next.title }} <span aria-hidden="true">&gt;</span></button>
@@ -131,6 +189,7 @@ export class ProductContent {
   /** Detail pages show the basic info next to the price (app-product-facts) instead. */
   readonly showAttributes = input(true);
   readonly active = signal(0);
+  readonly parts = textParts;
   readonly skins = computed(() => skinTypeLabels(this.layout()?.skinTypes));
   /** Basic-info rows; a typed-in 「適合膚質」 row gives way to the checked skin types. */
   readonly rows = computed(() => (this.layout()?.attributes ?? []).filter((a) => !(this.skins().length && a.label === '適合膚質')));

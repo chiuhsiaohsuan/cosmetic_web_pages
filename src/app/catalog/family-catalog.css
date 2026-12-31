@@ -324,3 +324,13 @@ input:focus-visible {
 .combo-kicker { padding: 1px 8px; border: 1px solid var(--promo-gold-line, #e4d3a6); border-radius: 999px; background: var(--promo-gold-soft, #f8efd9); font-size: 11px; letter-spacing: .1em; }
 .combo-more { color: #8a7a52; font-size: 12px; }
 .sf-card-stars{--star-size:13px;margin:-2px 0 4px}
+
+/* 美妝以外（食品、農產等）：拿掉圓形底，照片填滿卡片上半部。美妝卡片維持原樣。 */
+.sf-grid .sf-card:not([data-division='beauty']) .sf-card-image::after {
+  display: none;
+}
+.sf-grid .sf-card:not([data-division='beauty']) .sf-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

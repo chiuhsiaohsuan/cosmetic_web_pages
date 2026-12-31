@@ -53,7 +53,23 @@
               <label class="field">完成後的感謝語<textarea name="thanks" rows="2" maxlength="300" [(ngModel)]="draft.thanks" (ngModelChange)="touch()" placeholder="感謝您的填寫！"></textarea></label>
             </div>
 
+            <ng-template #inserter let-at>
+              <div class="insert" [class.open]="insertAt() === at">
+                @if (insertAt() === at) {
+                  <div class="insert-menu" role="group" aria-label="選擇要新增的題型">
+                    @for (t of allTypes; track t.type) {
+                      <button type="button" class="type" (click)="add(t.type, at)"><span class="ic" aria-hidden="true">{{ t.icon }}</span>{{ t.label }}</button>
+                    }
+                    <button type="button" class="icon" (click)="insertAt.set(null)" aria-label="取消新增" title="取消">✕</button>
+                  </div>
+                } @else {
+                  <button type="button" class="insert-btn" (click)="insertAt.set(at)">＋ 在此新增題目</button>
+                }
+              </div>
+            </ng-template>
+
             @for (q of questions(); track q.key; let i = $index; let first = $first; let last = $last) {
+              <ng-container *ngTemplateOutlet="inserter; context: { $implicit: i }" />
               <article class="card q-card" [id]="'qe-' + q.key" [class.selected]="selected() === q.key" [class.section]="q.type === 'section'" (click)="selected.set(q.key)">
                 <header class="q-head">
                   <span class="q-no">@if (q.type === 'section') {§} @else {{{ number(q, i) }}}</span>
@@ -123,6 +139,7 @@
             } @empty {
               <p class="empty card">還沒有題目，請從右側選擇題型新增。</p>
             }
+            <ng-container *ngTemplateOutlet="inserter; context: { $implicit: questions().length }" />
 
             @if (hiddenQuestions().length) {
               <details class="card hidden-list">
@@ -149,7 +166,7 @@
                 }
               </div>
             }
-            <p class="note">新題目會加在選取的題目後面。</p>
+            <p class="note">新題目會加在選取的題目後面；也可以按題目之間的「＋ 在此新增題目」直接插入。</p>
           </aside>
         }
       </div>
@@ -198,13 +215,25 @@
           <label class="inline line"><input type="checkbox" name="line" [(ngModel)]="draft.linePush" (ngModelChange)="touch()" /><span>邀請同時推播 LINE（已綁定 LINE 的會員，點開即可填寫，不需登入）</span></label>
           <p class="note">LINE 免費方案每月有則數限制，每一位收到的會員算 1 則；超過額度後連付款、出貨通知也可能發不出去，請斟酌使用。</p>
 
-          <label class="field narrow">填寫獎勵
-            <select name="reward" [(ngModel)]="draft.rewardCouponId" (ngModelChange)="touch()">
-              <option value="">不送獎勵</option>
-              @for (c of options().coupons; track c.id) { <option [value]="c.id">{{ c.name }}（{{ c.validDays }} 天內有效）</option> }
-            </select>
-          </label>
-          <p class="note">只送給會員（未登入的填寫者沒有獎勵），每份回覆送一張。可選的是「優惠券」頁中啟用、由後台發放的會員優惠券。</p>
+          <fieldset class="field">
+            <legend>填寫獎勵</legend>
+            <label class="reward-row"><span>優惠券</span>
+              <select name="reward" [(ngModel)]="draft.rewardCouponId" (ngModelChange)="touch()">
+                <option value="">不送優惠券</option>
+                @for (c of options().coupons; track c.id) { <option [value]="c.id">{{ c.name }}（{{ c.validDays }} 天內有效）</option> }
+              </select>
+            </label>
+            @if (options().pointCampaigns; as campaigns) {
+              <label class="reward-row"><span>點數</span>
+                <select name="rewardPointCampaign" [(ngModel)]="draft.rewardPointCampaignId" (ngModelChange)="touch()">
+                  <option value="">不送點數</option>
+                  @if (draft.rewardPointCampaignId && !listed(campaigns, draft.rewardPointCampaignId)) { <option [value]="draft.rewardPointCampaignId">目前選擇的活動（已結束或停用，請改選）</option> }
+                  @for (p of campaigns; track p.id) { <option [value]="p.id">{{ p.name }}（{{ p.points.toLocaleString('en-US') }} 點）</option> }
+                </select>
+              </label>
+            }
+          </fieldset>
+          <p class="note">只送給會員（未登入的填寫者沒有獎勵），每份回覆送一次；優惠券與點數可以擇一或一起送。優惠券可選「優惠券」頁中啟用、由後台發放的會員優惠券。@if (options().pointCampaigns) {點數可選「<a routerLink="/admin/point-campaigns">點數活動</a>」中啟用、發放方式為「活動獎勵」的活動，送出後立即可用、12 個月內有效。}</p>
 
           <div class="form-actions"><button type="button" (click)="save()" [disabled]="saving() || !dirty()">{{ saving() ? '儲存中…' : dirty() ? '儲存設定' : '已儲存' }}</button></div>
         </section>

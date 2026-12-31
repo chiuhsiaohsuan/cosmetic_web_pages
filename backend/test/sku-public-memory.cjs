@@ -408,6 +408,8 @@ function fixture() {
     // 優惠券 (063): no coupon is set up in these fixtures, so the worker gives none.
     if (sql === 'SELECT scope FROM coupons LIMIT 0') return [[]]; // 087 適用對象
     if (sql.includes("FROM coupons c WHERE c.kind='member' AND c.auto_issue=?")) return [[]];
+    // 推薦好友獎勵點數 (094): none set in these fixtures.
+    if (sql.includes('FROM point_campaigns p WHERE p.auto_issue=?')) return [[]]; // 點數活動 (094): no referral campaign running
     if (sql.includes('FROM member_coupons m JOIN coupons c ON c.id=m.coupon_id')) return [[]];
     // 到貨通知 (072): nobody waits for a restock in these fixtures.
     if (sql.includes('FROM restock_requests r JOIN products p')) return [[]];

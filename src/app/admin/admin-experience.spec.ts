@@ -169,7 +169,7 @@ describe('admin information architecture and navigation', () => {
       '/admin/service-schedule', '/admin/service-followups',
       '/admin/chat',
       '/admin/members', '/admin/member-tiers', '/admin/stored-value', '/admin/points', '/admin/points-mall',
-      '/admin/promotions', '/admin/coupons', '/admin/surveys',
+      '/admin/promotions', '/admin/coupons', '/admin/point-campaigns', '/admin/surveys',
       '/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news',
       '/admin/shipping-methods', '/admin/payment-settings', '/admin/notifications', '/admin/security',
     ]);

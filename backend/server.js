@@ -189,6 +189,8 @@ app.use('/api/admin/chat', chatRouters.admin);
 const couponRouters = require('./routes/coupons').createCouponRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/member/coupons', couponRouters.member);
 app.use('/api/admin/coupons', couponRouters.admin);
+// 點數活動 (schema 094): 後台 › 行銷 › 點數活動 (手動發放, 活動獎勵 for 問卷, 推薦好友 points).
+app.use('/api/admin/point-campaigns', require('./routes/point-campaigns').createPointCampaignRouter({ pool: db.promise(), verifyToken, verifyAdmin }));
 // 會員等級 (084): 會員中心 › 會員等級 and 後台 › 會員等級.
 const tierRouters = require('./routes/member-tiers').createMemberTierRouters({ pool: db.promise(), verifyToken, verifyAdmin });
 app.use('/api/member/tier', tierRouters.member);
