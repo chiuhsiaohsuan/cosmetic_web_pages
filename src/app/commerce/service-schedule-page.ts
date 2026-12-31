@@ -64,9 +64,18 @@ import { OrderNoPipe, orderRef } from '../shared/order-no';
       @if(o.appointment_status==='scheduled'){
        <button type="button" class="secondary" (click)="orderId=o.id;cancel()">取消預約</button>
        <button type="button" (click)="completeService(o)">療程已完成</button>
+       @if(started(o)){<button type="button" class="danger-outline" (click)="openNoShow(o)">未到</button>}
       }
       @if(o.sessions?.giftNote&&!o.sessions.giftGivenAt){<button type="button" class="secondary" (click)="giftGiven(o)">贈品已交付</button>}
      </div>
+     @if(noShowId()===o.id){
+      <div class="picker no-show" role="group" [attr.aria-label]="'標示未到 '+orderRefOf(o)">
+       <strong>標示未到：{{ o | orderNo }} {{o.receiver_name}}・{{when(o.starts_at)}}</strong>
+       <label class="deduct"><input type="checkbox" [(ngModel)]="noShowDeduct"><span>扣掉這一堂{{sessionText(o)?'（'+sessionText(o)+'）':''}}</span></label>
+       <small>{{noShowDeduct?noShowDeductText(o):'不扣堂：取消這次預約，會員可重新預約這一堂。'}}</small>
+       <div class="row center"><button type="button" class="danger-outline" (click)="markNoShow(o)">確認未到</button><button type="button" class="secondary" (click)="noShowId.set('')">取消</button></div>
+      </div>
+     }
      @if(orderId===o.id){
       <div class="picker">
        <label>選擇時段<select [(ngModel)]="slotId"><option value="">請選擇</option>@for(s of eligibleSlots();track s.id){<option [value]="s.id">{{when(s.starts_at)}} · {{resourceLabel(s.resource_id)}}（已約 {{s.reserved}} / {{s.capacity}}）</option>}</select></label>
@@ -238,6 +247,13 @@ export class ServiceSchedulePage {
    :'確認訂單 '+orderRef(o)+' 的第 '+n+' / '+s.total+' 堂已完成？完成後會員可預約第 '+(n+1)+' 堂。';}
  /** 包堂加贈 (087): the plan's gift was handed over (recorded once). */
  async giftGiven(o:any){if(!(await this.dialog.confirm('確認訂單 '+orderRef(o)+' 的加贈贈品「'+o.sessions.giftNote+'」已交付給會員？',{title:'贈品已交付',okText:'確認已交付'})))return;return this.mutate('/admin/orders/'+o.id+'/gift-given',{},'POST','');}
+ /** 療程未到 (093): once the appointment has started. */
+ started(o:any){return o?.appointment_status==='scheduled'&&!!o.starts_at&&Date.parse(o.starts_at)<=Date.now();}
+ noShowId=signal('');noShowDeduct=false;
+ orderRefOf(o:any){return orderRef(o);}
+ openNoShow(o:any){this.orderId='';this.noShowDeduct=false;this.noShowId.set(String(o.id));}
+ noShowDeductText(o:any){const s=o?.sessions;if(!s||s.total<=1)return '扣堂：這次療程視同已使用，訂單完成，無法再預約或退款。';const n=Math.min(s.used+1,s.total);return n>=s.total?'扣堂：第 '+n+' / '+s.total+' 堂（最後一堂）視同已使用，訂單完成。':'扣堂：第 '+n+' / '+s.total+' 堂視同已使用，會員可預約第 '+(n+1)+' 堂。';}
+ async markNoShow(o:any){const deduct=this.noShowDeduct;await this.mutate('/admin/orders/'+o.id+'/no-show',{deduct},'POST','');if(!this.error())this.noShowId.set('');}
  async completeService(o:any){if(!(await this.dialog.confirm(this.completeText(o),{title:'療程完成',okText:'確認完成'})))return;return this.mutate('/admin/orders/'+o.id+'/complete-service',{},'POST','');}
  /** Slots grouped by Taipei calendar day, in time order. */
  slotDays(){const days=new Map<string,any[]>();for(const s of [...this.slots()].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))){const key=new Date(Date.parse(s.starts_at)+8*3600000).toISOString().slice(0,10);if(!days.has(key))days.set(key,[]);days.get(key)!.push(s);}return [...days].map(([date,slots])=>({date:date+'T00:00:00+08:00',slots}));}

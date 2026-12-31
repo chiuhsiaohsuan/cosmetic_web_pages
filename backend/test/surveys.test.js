@@ -10,6 +10,8 @@ function fake(handlers) {
   return { log, query: async (sql, args) => {
     log.push({ sql, args });
     for (const [re, fn] of handlers) if (re.test(sql)) return fn(sql, args);
+    // 點數活動 (094): unless a test says otherwise, the database is older than 094.
+    if (/^SELECT s.reward_point_campaign_id,p.points FROM surveys s,point_campaigns p LIMIT 0/.test(sql)) throw Object.assign(Error('no column'), { code: 'ER_BAD_FIELD_ERROR' });
     throw Error('unexpected SQL: ' + sql.slice(0, 90));
   } };
 }
@@ -166,7 +168,7 @@ test('邀請連結: answered without signing in, once, within the deadline; the 
   const coupon = { id: 7, name: '感謝填答 100 元', valid_days: 30, kind: 'member', is_enabled: 1 };
   const pool = submitPool({ survey: { id: '1', audience: 'members', rewardCouponId: '7' }, invite: inviteRow(), coupon });
   const r = await S.submit(pool, { by: 'invitation', token }, undefined, { answers: good }, { now });
-  assert.deepEqual(r, { submitted: true, thanks: '謝謝您', reward: { name: '感謝填答 100 元' }, lowAlert: null });
+  assert.deepEqual(r, { submitted: true, thanks: '謝謝您', reward: { name: '感謝填答 100 元', points: null }, lowAlert: null });
   const ins = pool.log.find((q) => /^INSERT INTO survey_responses/.test(q.sql)).args;
   assert.deepEqual(ins.slice(0, 7), ['1', '900', 'invitation', '6', null, '3', '2']);
   assert.equal(pool.log.find((q) => /^INSERT INTO member_coupons/.test(q.sql)).args[2], 'survey:77');
@@ -399,4 +401,43 @@ test('服務人員評分: last 90 days across surveys, 平均星級 / NPS / 低�
   assert.deepEqual((await S.staffScores(old, { now })).items.map((x) => [x.name, x.low, x.open]), [['小美', 1, null], ['阿芳', 1, null]]);
   const none = fake([[/./, () => { throw Object.assign(Error('no'), { code: 'ER_NO_SUCH_TABLE' }); }]]);
   assert.deepEqual(await S.staffScores(none, { now }), { available: false, days: 90, items: [] });
+});
+
+// Keep last: once a database with 094 is seen, the module remembers it.
+test('點數活動 (094): the invited member gets the 活動獎勵 points at once, recorded on the answer; none outside its period', async () => {
+  const PR = require('../services/points-rewards');
+  const real = PR.grant, grants = [];
+  PR.grant = async (_c, g) => { grants.push(g); return { status: 'posted' }; };
+  const campaign = (over = {}) => ({ id: '9', name: '問卷送點', campaign_tag: null, auto_issue: 'event', points: 200, starts_at: '2026-12-01T00:00:00.000000Z',
+    ends_at: '9999-12-31T23:59:59.000000Z', is_enabled: 1, version: '1', ...over });
+  const withPoints = (pool, row) => {
+    const handlers = [
+      [/^SELECT s.reward_point_campaign_id,p.points FROM surveys s,point_campaigns p LIMIT 0/, () => [[]]],
+      [/FROM point_campaigns p WHERE p.id=\? AND p.auto_issue='event'/, () => [[row]]],
+      [/^INSERT INTO point_campaign_grants/, () => [{ insertId: 1 }]],
+      [/^UPDATE survey_responses SET reward_points/, () => [{ affectedRows: 1 }]],
+    ];
+    const q = pool.query;
+    pool.query = async (sql, args) => { for (const [re, fn] of handlers) if (re.test(sql)) { pool.log.push({ sql, args }); return fn(); } return q(sql, args); };
+    return pool;
+  };
+  try {
+    const pool = withPoints(submitPool({ survey: { id: '1', audience: 'members', rewardPointCampaignId: '9', rewardPoints: 200 }, invite: inviteRow() }), campaign());
+    const r = await S.submit(pool, { by: 'invitation', token }, undefined, { answers: good }, { now });
+    assert.deepEqual(r.reward, { name: null, points: 200 });
+    assert.deepEqual(grants, [{ userId: '6', points: 200, kind: 'survey', ref: 'survey:77', now, label: undefined }]);
+    assert.deepEqual(pool.log.find((x) => /^INSERT INTO point_campaign_grants/.test(x.sql)).args.slice(0, 5), ['9', '6', 'survey:77', 'survey', 200]);
+    assert.deepEqual(pool.log.find((x) => /^UPDATE survey_responses SET reward_points/.test(x.sql)).args, [200, '77']);
+    assert.match(pool.log.find((x) => /FROM surveys s WHERE/.test(x.sql)).sql, /reward_point_campaign_id AS CHAR\) AS rewardPointCampaignId,\(SELECT pc.points FROM point_campaigns pc/);
+    const f = await S.form(pool, { by: 'invitation', token }, undefined, { now });
+    assert.deepEqual(f.reward, { name: null, points: 200, needsLogin: false });
+    // The campaign ended: the answer is saved without points.
+    grants.length = 0;
+    const late = withPoints(submitPool({ survey: { id: '1', audience: 'members', rewardPointCampaignId: '9', rewardPoints: null }, invite: inviteRow() }), campaign({ ends_at: '2026-12-20T00:00:00.000000Z' }));
+    assert.equal((await S.submit(late, { by: 'invitation', token }, undefined, { answers: good }, { now })).reward, null);
+    assert.equal(grants.length, 0);
+  } finally { PR.grant = real; }
+  assert.throws(() => S.surveyInput({ title: 'x', rewardPointCampaignId: 'abc' }), (e) => e.code === 'SURVEY_INPUT_INVALID');
+  assert.equal(S.surveyInput({ title: 'x', rewardPointCampaignId: '' }).rewardPointCampaignId, null);
+  assert.equal(S.surveyInput({ title: 'x', rewardPointCampaignId: 9 }).rewardPointCampaignId, '9');
 });

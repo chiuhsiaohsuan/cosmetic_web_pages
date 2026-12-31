@@ -26,6 +26,7 @@ function notificationText(kind,details={}){
  const money=(v)=>Number.isInteger(v)&&v>=0?'NT$ '+v.toLocaleString('en-US'):null;
  if(kind==='stored_value_added'&&money(details.amount)&&money(details.balance))return '儲值金已入帳 '+money(details.amount)+(details.bonus>0&&money(details.bonus)?'（含贈送金 '+money(details.bonus)+'）':'')+'，目前可用餘額 '+money(details.balance)+'，可用於支付療程費用。';
  if(kind==='stored_value_withdrawn'&&money(details.principal)&&money(details.bonus))return '您的儲值金已辦理退還：剩餘本金 '+money(details.principal)+' 將另行退還給您'+(details.bonus>0?'，贈送金 '+money(details.bonus)+' 不退還':'')+'，目前餘額為 NT$ 0。';
+ if(kind==='points_reward'&&Number.isSafeInteger(details.points)&&details.points>0&&typeof details.reason==='string'&&details.reason)return '您獲得'+details.reason.slice(0,64)+(details.reason.endsWith('」')?'':' ')+details.points.toLocaleString('en-US')+' 點，已可使用，可至會員中心「我的點數」查看。';
  if(kind==='appointment_cancelled'&&details.byMember===true)return '您已取消療程預約。若需要重新預約，請至會員中心「我的療程」選擇時段。';
  if(!['appointment_confirmed','appointment_reminder'].includes(kind))return base;
  const value=details.startsAt;
@@ -70,6 +71,12 @@ TITLES.restock_available='到貨通知：商品已補貨';
 // 購物車遺留提醒 (074): goods left in the cart for a day without checking out (once per cart content; in-app only).
 TEMPLATES.cart_reminder='您的購物車還有商品尚未結帳，庫存與優惠以結帳時為準，歡迎回來完成訂購。';
 TITLES.cart_reminder='購物車還有商品未結帳';
+// 獎勵點數 (094): survey and referral rewards, usable at once (in-app; LINE only if COMMERCE_LINE_KINDS lists it).
+TEMPLATES.points_reward='您獲得獎勵點數，已可使用，可至會員中心「我的點數」查看。';
+TITLES.points_reward='您獲得獎勵點數';
+// 評論邀請: 3 days after an order with physical goods is completed, once per order (in-app only).
+TEMPLATES.review_invite='感謝您的訂購！商品使用起來還滿意嗎？歡迎到訂單明細分享使用心得，給其他會員參考。';
+TITLES.review_invite='歡迎分享商品使用心得';
 // 換貨申請 (074): each step of a member's exchange request (in-app; LINE only if COMMERCE_LINE_KINDS lists it).
 TEMPLATES.exchange_requested='已收到換貨申請，客服確認後會通知您。';
 TITLES.exchange_requested='已收到換貨申請';

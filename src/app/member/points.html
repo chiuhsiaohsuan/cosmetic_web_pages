@@ -116,7 +116,7 @@
             @for (t of $any(history()).data; track t.id) {
               <li>
                 <div>
-                  <strong>{{ labels[t.type] || '點數異動' }}</strong>
+                  <strong>{{ (t.reward && rewardLabels[t.reward]) || labels[t.type] || '點數異動' }}</strong>
                   <time [attr.datetime]="t.createdAt">{{
                     t.createdAt | date: 'yyyy/MM/dd HH:mm' : '+0800'
                   }}</time>

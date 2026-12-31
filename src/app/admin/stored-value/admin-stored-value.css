@@ -14,8 +14,11 @@
 .sv-plan-form input[name='pName'] { width: 240px; }
 .form-actions { display: flex; justify-content: center; gap: 8px; }
 .sv-plan-form .form-actions { flex-basis: 100%; }
-.sv-search { display: flex; justify-content: center; gap: 8px; padding: 12px 16px 0; }
+/* 會員搜尋 sits on top of the table as its header bar: left-aligned, same border, no gap. */
+.sv-search { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px; margin: 12px 0 0; padding: 10px 14px;
+  border: 1px solid var(--admin-border, #dce2d8); border-bottom: 0; border-radius: 14px 14px 0 0; background: #f7f9f5; }
 .sv-search input { width: min(320px, 100%); }
+.sv-search + .admin-table-scroll { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
 .sv-detail .admin-list-header { position: relative; padding-right: 60px; }
 .sv-detail .admin-list-header .close { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); width: 34px; height: 34px; min-height: 0; padding: 0; border: 1px solid #cdd8c7; border-radius: 999px; background: #fff; box-shadow: none; font-size: 22px; line-height: 1; cursor: pointer; color: #4f5b53; }
 .sv-detail-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; padding: 16px; }

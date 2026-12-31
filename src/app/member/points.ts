@@ -25,6 +25,8 @@ export const POINTS_TYPE_LABELS: Record<string, string> = {
   adjust: '人工調整',
   reversal: '沖正',
 };
+/** 獎勵點數 (094). */
+export const POINTS_REWARD_LABELS: Record<string, string> = { survey: '問卷獎勵', referral: '推薦好友獎勵', referral_welcome: '推薦好友獎勵', manual: '點數贈送' };
 
 @Component({
   selector: 'app-points-page',
@@ -40,6 +42,7 @@ export class PointsPage implements OnInit {
   pendingLots=signal<Load<PendingPointsLot[]>>({state:'loading'});pendingHasMore=signal(false);
   private api = inject(PointsService);
   readonly labels = POINTS_TYPE_LABELS;
+  readonly rewardLabels = POINTS_REWARD_LABELS;
   summary = signal<Load<PointsSummary>>({ state: 'loading' });
   expiring = signal<Load<ExpiringLot[]>>({ state: 'loading' });
   history = signal<Load<PointsTransaction[]>>({ state: 'loading' });

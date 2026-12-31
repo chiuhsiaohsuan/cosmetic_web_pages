@@ -47,6 +47,8 @@ test('the referrer gets one coupon per friend once the friend completes an order
   const given = [];
   const c = { query: async (q, a) => {
     if (/FROM coupons c WHERE c.kind='member' AND c.auto_issue=\?/.test(q)) return [[running && a[0] === 'referral_reward' ? coupon : undefined].filter(Boolean)];
+    // Before 094 the site account has no grant on point_campaigns: MySQL says 「SELECT command denied」.
+    if (/FROM point_campaigns p WHERE p.auto_issue=/.test(q)) throw Object.assign(Error('denied'), { code: 'ER_TABLEACCESS_DENIED_ERROR' });
     if (q.startsWith('SELECT r.referee_id')) return [rewarded ? [] : [{ referee_id: 9, referrer_id: 5, order_id: 40 }]];
     if (q.startsWith('UPDATE member_referrals')) { const ok = !rewarded; rewarded = true; return [{ affectedRows: ok ? 1 : 0 }]; }
     if (q.startsWith('INSERT INTO member_coupons')) { given.push(a); return [{ insertId: 12 }]; }
@@ -58,4 +60,32 @@ test('the referrer gets one coupon per friend once the friend completes an order
   assert.equal(given[0][1], 5);
   assert.equal(given[0][2], 'referral_reward:9');
   assert.equal(await R.rewardDue(c), 0);
+});
+
+test('點數活動 (094): once the friend completes an order, the running 推薦好友 campaigns give the referrer and the friend points (with or without a coupon)', async () => {
+  const PR = require('../services/points-rewards');
+  const real = PR.grant, grants = [], rows = [];
+  PR.grant = async (_c, g) => { grants.push(g); return { status: 'posted' }; };
+  const campaign = (id, kind, points) => ({ id, name: kind, campaign_tag: null, auto_issue: kind, points, starts_at: '2026-12-01T00:00:00.000000Z', ends_at: '9999-12-31T23:59:59.000000Z', is_enabled: 1, version: '1' });
+  let rewarded = false;
+  const c = { query: async (q, a) => {
+    if (/FROM coupons c WHERE c.kind='member' AND c.auto_issue=\?/.test(q)) return [[]];
+    if (/FROM point_campaigns p WHERE p.auto_issue=\?/.test(q)) return [[a[0] === 'referral_reward' ? campaign('3', 'referral_reward', 300) : campaign('4', 'referral_welcome', 100)]];
+    if (q.startsWith('SELECT r.referee_id')) return [rewarded ? [] : [{ referee_id: 9, referrer_id: 5, order_id: 40 }]];
+    if (q.startsWith('UPDATE member_referrals')) { const ok = !rewarded; rewarded = true; return [{ affectedRows: ok ? 1 : 0 }]; }
+    if (/SELECT id FROM users WHERE id=\?/.test(q)) return [[{ id: 9 }]];
+    if (q.startsWith('INSERT INTO point_campaign_grants')) { rows.push(a); return [{ insertId: rows.length }]; }
+    throw Error('unexpected ' + q);
+  } };
+  const now = new Date('2026-12-31T04:00:00Z');
+  try {
+    assert.equal(await R.rewardDue(c, { now }), 1);
+    assert.deepEqual(grants, [
+      { userId: 5, points: 300, kind: 'referral', ref: 'referral:9', now, label: undefined },
+      { userId: 9, points: 100, kind: 'referral_welcome', ref: 'referral_welcome:9', now, label: undefined },
+    ]);
+    assert.deepEqual(rows.map((x) => x.slice(0, 5)), [['3', 5, 'referral:9', 'referral_reward', 300], ['4', 9, 'referral_welcome:9', 'referral_welcome', 100]]);
+    assert.equal(await R.rewardDue(c, { now }), 0);
+    assert.equal(grants.length, 2);
+  } finally { PR.grant = real; }
 });

@@ -5,7 +5,9 @@ import { environment } from '../../enviroments/enviroment';
 import { CouponTerms, couponTerms } from '../services/coupons';
 
 interface ReferralOffer extends CouponTerms { name: string; validDays: number; }
-interface Referral { code: string; invited: number; rewarded: number; welcome: ReferralOffer | null; reward: ReferralOffer | null; }
+interface Referral { code: string; invited: number; rewarded: number; welcome: ReferralOffer | null; reward: ReferralOffer | null;
+  /** 獎勵點數 (094), given when the friend's first order is completed (0 = none). */
+  points?: { referrer: number; referee: number }; }
 
 /** 推薦好友 (schema 075): the member's code and link, what a friend and the member get, and how many friends joined. */
 @Component({
@@ -26,11 +28,13 @@ interface Referral { code: string; invited: number; rewarded: number; welcome: R
         </div>
       </div>
       <ul class="offers">
-        <li><strong>好友</strong>：@if (d.welcome; as w) { 以推薦碼註冊即獲得「{{ w.name }}」（{{ terms(w) }}，{{ w.validDays }} 天內有效）。 } @else { 目前沒有新會員禮。 }</li>
-        <li><strong>您</strong>：@if (d.reward; as r) { 好友第一筆訂單完成後，獲得「{{ r.name }}」（{{ terms(r) }}，{{ r.validDays }} 天內有效），每位好友一張。 } @else { 目前沒有推薦獎勵。 }</li>
+        <li><strong>好友</strong>：@if (d.welcome; as w) { 以推薦碼註冊即獲得「{{ w.name }}」（{{ terms(w) }}，{{ w.validDays }} 天內有效）。 }
+          @if (d.points?.referee) { 第一筆訂單完成後獲得 {{ pts(d.points!.referee) }} 點。 }
+          @if (!d.welcome && !d.points?.referee) { 目前沒有新會員禮。 }</li>
+        <li><strong>您</strong>：@if (d.reward || d.points?.referrer) { 好友第一筆訂單完成後，獲得{{ yours(d) }}，每位好友一次。 } @else { 目前沒有推薦獎勵。 }</li>
       </ul>
       <p class="stats">已有 <strong>{{ d.invited }}</strong> 位好友以您的推薦碼註冊，其中 <strong>{{ d.rewarded }}</strong> 位已完成第一筆訂單。</p>
-      <p class="note">優惠券會放在「<a routerLink="/member/coupons">我的優惠券</a>」。好友須是新註冊的會員，且不能推薦自己。</p>
+      <p class="note">優惠券會放在「<a routerLink="/member/coupons">我的優惠券</a>」，點數會直接存入「<a routerLink="/member/points">我的點數</a>」並可立即使用。好友須是新註冊的會員，且不能推薦自己。</p>
     }
   </section>`,
   styles: `
@@ -58,6 +62,14 @@ export class ReferralPage {
       next: (r) => this.data.set(r),
       error: (e: HttpErrorResponse) => this.error.set(e.error?.message || '推薦好友暫時無法使用，請稍後再試'),
     });
+  }
+  pts(n: number) { return n.toLocaleString('en-US'); }
+  /** 「coupon」（terms）and / or N 點. */
+  yours(d: Referral) {
+    const parts = [];
+    if (d.reward) parts.push('「' + d.reward.name + '」（' + this.terms(d.reward) + '，' + d.reward.validDays + ' 天內有效）');
+    if (d.points?.referrer) parts.push(this.pts(d.points.referrer) + ' 點');
+    return parts.join('與 ');
   }
   link(code: string) { return `${location.origin}/register?ref=${code}`; }
   lineUrl(code: string) { return 'https://line.me/R/msg/text/?' + encodeURIComponent(`我在承檍購物，用我的推薦碼 ${code} 註冊會員有優惠：${this.link(code)}`); }

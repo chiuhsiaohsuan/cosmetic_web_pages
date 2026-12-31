@@ -112,9 +112,12 @@ function surveyInput(body) {
     openDays: whole(body.openDays ?? 30, '填寫期限', 1, 180),
     linePush: body.linePush === true,
     rewardCouponId: body.rewardCouponId == null || body.rewardCouponId === '' ? null : String(body.rewardCouponId),
+    // 點數活動 (094): a 活動獎勵 campaign; null / '' = none.
+    rewardPointCampaignId: body.rewardPointCampaignId == null || body.rewardPointCampaignId === '' ? null : String(body.rewardPointCampaignId),
     onePerMember: body.onePerMember !== false,
   };
   if (s.rewardCouponId != null && !ID.test(s.rewardCouponId)) fail('SURVEY_INPUT_INVALID', '獎勵優惠券不正確');
+  if (s.rewardPointCampaignId != null && !ID.test(s.rewardPointCampaignId)) fail('SURVEY_INPUT_INVALID', '獎勵點數活動不正確');
   const products = Array.isArray(body.triggerProducts) ? [...new Set(body.triggerProducts.map(String))] : [];
   if (products.some((p) => !ID.test(p)) || products.length > 200) fail('SURVEY_INPUT_INVALID', '指定商品資料不正確');
   s.triggerProducts = s.triggerKind === 'none' || s.triggerScope === 'all' ? [] : products;
@@ -130,9 +133,21 @@ function surveyInput(body) {
 const SURVEY_COLS = `CAST(s.id AS CHAR) AS id,s.seed_key AS seedKey,s.title,s.intro,s.thanks,s.status,s.audience,s.public_code AS publicCode,s.trigger_kind AS triggerKind,
 s.trigger_scope AS triggerScope,s.delay_hours AS delayHours,s.open_days AS openDays,s.line_push AS linePush,CAST(s.reward_coupon_id AS CHAR) AS rewardCouponId,
 s.one_per_member AS onePerMember,CAST(s.version AS CHAR) AS version,${D('s.created_at', 'createdAt')},${D('s.updated_at', 'updatedAt')}`;
+// 點數活動 (094): before it there is no reward_point_campaign_id column, and the site account cannot read point_campaigns
+// (remembered once seen). rewardPoints is what the chosen 活動獎勵 gives now (null when it is off or outside its period).
+let pointsColumn = false;
+async function pointsReady(c) {
+  if (pointsColumn) return true;
+  try { await c.query('SELECT s.reward_point_campaign_id,p.points FROM surveys s,point_campaigns p LIMIT 0'); pointsColumn = true; }
+  catch (e) { if (!require('./point-campaigns').missing(e)) throw e; }
+  return pointsColumn;
+}
+const POINTS_NOW = `(SELECT pc.points FROM point_campaigns pc WHERE pc.id=s.reward_point_campaign_id AND pc.auto_issue='event' AND pc.is_enabled=1 AND pc.deleted_at IS NULL
+AND pc.starts_at<=UTC_TIMESTAMP(3) AND pc.ends_at>UTC_TIMESTAMP(3))`;
+const cols = async (c) => SURVEY_COLS + ((await pointsReady(c)) ? `,CAST(s.reward_point_campaign_id AS CHAR) AS rewardPointCampaignId,${POINTS_NOW} AS rewardPoints` : ',NULL AS rewardPointCampaignId,NULL AS rewardPoints');
 const surveyOut = (r) => ({ id: r.id, builtIn: r.seedKey === 'service_experience', title: r.title, intro: r.intro, thanks: r.thanks, status: r.status, audience: r.audience,
   publicCode: r.publicCode, triggerKind: r.triggerKind, triggerScope: r.triggerScope, delayHours: Number(r.delayHours), openDays: Number(r.openDays),
-  linePush: !!Number(r.linePush), rewardCouponId: r.rewardCouponId || null, onePerMember: !!Number(r.onePerMember), version: r.version,
+  linePush: !!Number(r.linePush), rewardCouponId: r.rewardCouponId || null, rewardPointCampaignId: r.rewardPointCampaignId || null, rewardPoints: r.rewardPoints == null ? null : Number(r.rewardPoints), onePerMember: !!Number(r.onePerMember), version: r.version,
   createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt) });
 const questionOut = (r) => ({ id: String(r.id), type: r.type, title: r.title, help: r.help, required: !!Number(r.required), config: json(r.config), hidden: !!Number(r.hidden) });
 
@@ -148,7 +163,7 @@ async function answeredCount(c, surveyId) {
 /** 後台 › 問卷: every survey with its counts (newest first). */
 async function adminList(pool) {
   return guard(async () => {
-    const [rows] = await pool.query(`SELECT ${SURVEY_COLS},(SELECT COUNT(*) FROM survey_questions q WHERE q.survey_id=s.id AND q.hidden=0 AND q.type<>'section') AS questions,
+    const [rows] = await pool.query(`SELECT ${await cols(pool)},(SELECT COUNT(*) FROM survey_questions q WHERE q.survey_id=s.id AND q.hidden=0 AND q.type<>'section') AS questions,
   (SELECT COUNT(*) FROM survey_invitations i WHERE i.survey_id=s.id) AS invited,(SELECT COUNT(*) FROM survey_invitations i WHERE i.survey_id=s.id AND i.response_id IS NOT NULL) AS invitedAnswered,
   (SELECT COUNT(*) FROM survey_responses r WHERE r.survey_id=s.id) AS responses,(SELECT ${D('MAX(r.submitted_at)', 'x')} FROM survey_responses r WHERE r.survey_id=s.id) AS lastAnswer
 FROM surveys s ORDER BY s.status='closed',s.id DESC LIMIT 200`);
@@ -165,6 +180,8 @@ ORDER BY f.product_kind='service' DESC,p.status='active' DESC,p.id DESC LIMIT 50
     treatments: products.filter((p) => p.kind === 'service').map((p) => ({ id: p.id, name: p.name, active: p.status === 'active' })),
     goods: products.filter((p) => p.kind !== 'service').map((p) => ({ id: p.id, name: p.name, active: p.status === 'active' })),
     coupons: await require('./coupons').rewardOptions(c),
+    // 點數活動 (094) a survey can give; null before 094.
+    pointCampaigns: (await pointsReady(c)) ? await require('./point-campaigns').eventOptions(c) : null,
   };
 }
 
@@ -172,7 +189,7 @@ ORDER BY f.product_kind='service' DESC,p.status='active' DESC,p.id DESC LIMIT 50
 async function adminGet(pool, id) {
   if (!ID.test(String(id))) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
   return guard(async () => {
-    const [[r]] = await pool.query(`SELECT ${SURVEY_COLS} FROM surveys s WHERE s.id=?`, [String(id)]);
+    const [[r]] = await pool.query(`SELECT ${await cols(pool)} FROM surveys s WHERE s.id=?`, [String(id)]);
     if (!r) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
     const [products] = await pool.query('SELECT CAST(product_id AS CHAR) AS id FROM survey_trigger_products WHERE survey_id=? ORDER BY product_id', [String(id)]);
     return { survey: { ...surveyOut(r), triggerProducts: products.map((p) => p.id), questions: await questionsOf(pool, String(id)),
@@ -184,6 +201,8 @@ async function adminGet(pool, id) {
 async function checkRefs(c, s) {
   if (s.rewardCouponId && !(await require('./coupons').rewardCoupon(c, s.rewardCouponId)))
     fail('SURVEY_INPUT_INVALID', '獎勵優惠券須為啟用中、由後台發放的會員優惠券');
+  if (s.rewardPointCampaignId && !(await require('./point-campaigns').eventCampaign(c, s.rewardPointCampaignId)))
+    fail('SURVEY_INPUT_INVALID', '獎勵點數須為啟用中、發放方式為「活動獎勵」的點數活動');
   if (s.triggerProducts.length) {
     const kind = s.triggerKind === 'service_session' ? "f.product_kind='service'" : "f.product_kind<>'service'";
     const [[n]] = await c.query(`SELECT COUNT(*) AS n FROM products p JOIN product_families f ON f.id=p.family_id WHERE p.id IN (?) AND ${kind}`, [s.triggerProducts]);
@@ -233,6 +252,12 @@ async function writeProducts(c, surveyId, products) {
   if (products.length) await c.query('INSERT INTO survey_trigger_products(survey_id,product_id) VALUES ?', [products.map((p) => [surveyId, p])]);
 }
 
+/** 點數活動 (094). Before 094 only "none" can be saved. */
+async function writePoints(c, surveyId, campaignId) {
+  if (!(await pointsReady(c))) { if (campaignId) fail('SURVEY_POINTS_NOT_READY', '資料庫尚未套用點數活動（094），請先完成升級', 409); return; }
+  await c.query('UPDATE surveys SET reward_point_campaign_id=? WHERE id=?', [campaignId, surveyId]);
+}
+
 /** A new survey (a draft). */
 async function create(pool, actorId, body) {
   const s = surveyInput(body);
@@ -244,6 +269,7 @@ VALUES(?,?,?,'draft',?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`, 
     const id = String(r.insertId);
     await writeQuestions(c, id, s.questions, false);
     await writeProducts(c, id, s.triggerProducts);
+    await writePoints(c, id, s.rewardPointCampaignId);
     return { id };
   }));
 }
@@ -263,6 +289,7 @@ async function update(pool, actorId, id, body) {
     await c.query(`UPDATE surveys SET title=?,intro=?,thanks=?,audience=?,trigger_kind=?,trigger_scope=?,delay_hours=?,open_days=?,line_push=?,reward_coupon_id=?,one_per_member=?,
 version=version+1,updated_by=?,updated_at=UTC_TIMESTAMP(3) WHERE id=?`, [s.title, s.intro, s.thanks, s.audience, s.triggerKind, s.triggerScope, s.delayHours, s.openDays,
       s.linePush ? 1 : 0, s.rewardCouponId, s.onePerMember ? 1 : 0, actorId, String(id)]);
+    await writePoints(c, String(id), s.rewardPointCampaignId);
   }));
   return adminGet(pool, id);
 }
@@ -317,7 +344,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, [survey.id, token, userId, dedupeKey, source, 
     P.sqlDate(new Date(now.getTime() + Number(survey.openDays) * DAY))]);
   if (made.affectedRows !== 1) return false;
   await require('./commerce-notifications').enqueue(c, { userId, kind: 'survey_invite', eventKey: `survey:inv:${made.insertId}`,
-    details: { surveyTitle: survey.title, productName, about: source === 'order_completed' ? 'goods' : source === 'service_session' ? 'service' : null, token, reward: !!survey.rewardCouponId, line: !!survey.linePush, ...(orderId ? { orderId: String(orderId) } : {}) } });
+    details: { surveyTitle: survey.title, productName, about: source === 'order_completed' ? 'goods' : source === 'service_session' ? 'service' : null, token, reward: !!survey.rewardCouponId, ...(survey.rewardPoints ? { rewardPoints: survey.rewardPoints } : {}), line: !!survey.linePush, ...(orderId ? { orderId: String(orderId) } : {}) } });
   return true;
 }
 
@@ -326,7 +353,7 @@ async function run(c, { now = new Date(), limit = RUN_LIMIT } = {}) {
   const out = { surveyInvites: 0 };
   let surveys;
   try {
-    [surveys] = await c.query(`SELECT ${SURVEY_COLS} FROM surveys s WHERE s.status='open' AND s.trigger_kind<>'none' ORDER BY s.id`);
+    [surveys] = await c.query(`SELECT ${await cols(c)} FROM surveys s WHERE s.status='open' AND s.trigger_kind<>'none' ORDER BY s.id`);
   } catch (e) { if (missing(e)) return out; throw e; }
   for (const raw of surveys) {
     const s = surveyOut(raw);
@@ -399,7 +426,7 @@ async function send(pool, id, body = {}, { now = new Date() } = {}) {
   if (!ID.test(String(id))) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
   const f = audienceFilter(body);
   return guard(() => transaction(pool, async (c) => {
-    const [[raw]] = await c.query(`SELECT ${SURVEY_COLS} FROM surveys s WHERE s.id=? FOR UPDATE`, [String(id)]);
+    const [[raw]] = await c.query(`SELECT ${await cols(c)} FROM surveys s WHERE s.id=? FOR UPDATE`, [String(id)]);
     if (!raw) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
     const s = surveyOut(raw);
     if (s.status !== 'open') fail('SURVEY_NOT_OPEN', '請先發布問卷再發送', 409);
@@ -422,11 +449,11 @@ async function locate(c, ref, { lock = false } = {}) {
   e.sessions_total AS sessionsTotal FROM survey_invitations i LEFT JOIN products p ON p.id=i.product_id LEFT JOIN service_entitlements e ON e.order_id=i.order_id AND i.session_no IS NOT NULL
 WHERE i.token=?${lock ? ' FOR UPDATE' : ''}`, [ref.token]);
     if (!i) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
-    const [[s]] = await c.query(`SELECT ${SURVEY_COLS} FROM surveys s WHERE s.id=?`, [i.surveyId]);
+    const [[s]] = await c.query(`SELECT ${await cols(c)} FROM surveys s WHERE s.id=?`, [i.surveyId]);
     return { survey: surveyOut(s), invitation: i };
   }
   if (!CODE.test(String(ref.code || ''))) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
-  const [[s]] = await c.query(`SELECT ${SURVEY_COLS} FROM surveys s WHERE s.public_code=?${lock ? ' FOR SHARE' : ''}`, [ref.code]);
+  const [[s]] = await c.query(`SELECT ${await cols(c)} FROM surveys s WHERE s.public_code=?${lock ? ' FOR SHARE' : ''}`, [ref.code]);
   if (!s) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
   return { survey: surveyOut(s), invitation: null };
 }
@@ -450,8 +477,10 @@ async function form(pool, ref, user, { now = new Date() } = {}) {
       const [[done]] = await pool.query('SELECT 1 AS x FROM survey_responses WHERE survey_id=? AND member_once=?', [s.id, String(user.id)]);
       if (done) state = 'answered';
     }
-    let reward = null;
-    if (s.rewardCouponId) { const coupon = await require('./coupons').rewardCoupon(pool, s.rewardCouponId); if (coupon) reward = { name: coupon.name }; }
+    // A coupon (by name), points, or both.
+    let reward = null, couponName = null;
+    if (s.rewardCouponId) { const coupon = await require('./coupons').rewardCoupon(pool, s.rewardCouponId); if (coupon) couponName = coupon.name; }
+    if (couponName || s.rewardPoints) reward = { name: couponName, points: s.rewardPoints || null };
     return {
       state, title: s.title, intro: s.intro, thanks: s.thanks, audience: s.audience,
       about: inv && inv.productName ? { productName: inv.productName, sessionNo: inv.sessionNo == null ? null : Number(inv.sessionNo),
@@ -592,7 +621,16 @@ async function submit(pool, ref, user, body, { now = new Date() } = {}) {
       if (coupon && u && await Coupons.give(c, { coupon, userId: member, key: `survey:${responseId}`, source: 'survey', now })) {
         const [[mc]] = await c.query('SELECT id FROM member_coupons WHERE issue_key=?', [`survey:${responseId}`]);
         if (mc) await c.query('UPDATE survey_responses SET reward_member_coupon_id=? WHERE id=?', [mc.id, responseId]);
-        reward = { name: coupon.name };
+        reward = { name: coupon.name, points: null };
+      }
+    }
+    // 點數活動 (094): the 活動獎勵 while it runs; usable at once; once per answer.
+    const campaign = member && s.rewardPointCampaignId ? await require('./point-campaigns').eventCampaign(c, s.rewardPointCampaignId, now) : null;
+    if (campaign) {
+      const [[u]] = await c.query(`SELECT u.id FROM users u WHERE u.id=? AND ${MEMBER}`, [member]);
+      if (u && await require('./point-campaigns').give(c, { campaign, userId: member, source: 'survey', key: `survey:${responseId}`, now })) {
+        await c.query('UPDATE survey_responses SET reward_points=? WHERE id=?', [Number(campaign.points), responseId]);
+        reward = { name: reward ? reward.name : null, points: Number(campaign.points) };
       }
     }
     let alert = null;
@@ -685,7 +723,7 @@ async function memberList(pool, userId, { now = new Date() } = {}) {
   let rows, answered;
   try {
     [rows] = await pool.query(`SELECT i.token,s.title,p.name AS productName,i.session_no AS sessionNo,e.sessions_total AS sessionsTotal,${D('i.invited_at', 'invitedAt')},${D('i.expires_at', 'expiresAt')},
-  s.reward_coupon_id IS NOT NULL AS reward
+  s.reward_coupon_id IS NOT NULL AS reward${(await pointsReady(pool)) ? `,${POINTS_NOW} AS rewardPoints` : ''}
 FROM survey_invitations i JOIN surveys s ON s.id=i.survey_id LEFT JOIN products p ON p.id=i.product_id LEFT JOIN service_entitlements e ON e.order_id=i.order_id AND i.session_no IS NOT NULL
 WHERE i.user_id=? AND i.response_id IS NULL AND i.expires_at>? AND s.status='open' ORDER BY i.id DESC LIMIT 50`, [userId, P.sqlDate(now)]);
     [[answered]] = await pool.query('SELECT COUNT(*) AS n FROM survey_responses WHERE user_id=?', [userId]);
@@ -693,7 +731,7 @@ WHERE i.user_id=? AND i.response_id IS NULL AND i.expires_at>? AND s.status='ope
   return {
     available: true,
     pending: rows.map((r) => ({ token: r.token, title: r.title, productName: r.productName || null, sessionNo: r.sessionNo == null ? null : Number(r.sessionNo),
-      sessionsTotal: r.sessionsTotal == null ? null : Number(r.sessionsTotal), invitedAt: iso(r.invitedAt), expiresAt: iso(r.expiresAt), reward: !!Number(r.reward) })),
+      sessionsTotal: r.sessionsTotal == null ? null : Number(r.sessionsTotal), invitedAt: iso(r.invitedAt), expiresAt: iso(r.expiresAt), reward: !!Number(r.reward), rewardPoints: r.rewardPoints == null ? null : Number(r.rewardPoints) })),
     answered: Number(answered.n),
   };
 }
@@ -716,9 +754,11 @@ function filtered(id, q) {
 }
 async function responseRows(pool, id, q, { limit = 20000, offset = 0 } = {}) {
   const f = filtered(id, q);
+  // 已送獎勵: a coupon, or points (094).
+  const rewardedCol = (await pointsReady(pool)) ? '(r.reward_member_coupon_id IS NOT NULL OR r.reward_points IS NOT NULL)' : 'r.reward_member_coupon_id IS NOT NULL';
   // level 2: 低分 + 處理備註 (092); 1: 低分 only (089); 0: neither.
   const select = (level) => pool.query(`SELECT CAST(r.id AS CHAR) AS id,r.via,CAST(r.user_id AS CHAR) AS userId,u.member_no AS memberNo,CAST(r.product_id AS CHAR) AS productId,p.name AS productName,
-  CAST(r.resource_id AS CHAR) AS resourceId,sr.name AS resourceName,r.answers,${D('r.submitted_at', 'submittedAt')},r.reward_member_coupon_id IS NOT NULL AS rewarded
+  CAST(r.resource_id AS CHAR) AS resourceId,sr.name AS resourceName,r.answers,${D('r.submitted_at', 'submittedAt')},${rewardedCol} AS rewarded
   ${level ? `,r.low_score AS lowScore,${D('r.followed_up_at', 'followedUpAt')}` : ''}${level > 1 ? ',r.follow_up_note AS followUpNote' : ''}
 FROM survey_responses r LEFT JOIN users u ON u.id=r.user_id LEFT JOIN products p ON p.id=r.product_id LEFT JOIN service_schedule_resources sr ON sr.id=r.resource_id
 WHERE ${f.where} ORDER BY r.submitted_at DESC,r.id DESC LIMIT ? OFFSET ?`, [...f.args, limit, offset]);
@@ -736,7 +776,7 @@ WHERE ${f.where} ORDER BY r.submitted_at DESC,r.id DESC LIMIT ? OFFSET ?`, [...f
 async function report(pool, id, q = {}) {
   if (!ID.test(String(id))) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
   return guard(async () => {
-    const [[raw]] = await pool.query(`SELECT ${SURVEY_COLS} FROM surveys s WHERE s.id=?`, [String(id)]);
+    const [[raw]] = await pool.query(`SELECT ${await cols(pool)} FROM surveys s WHERE s.id=?`, [String(id)]);
     if (!raw) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
     const s = surveyOut(raw);
     const questions = await questionsOf(pool, s.id);

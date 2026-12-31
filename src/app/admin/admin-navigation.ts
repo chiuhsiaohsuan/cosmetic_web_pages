@@ -117,6 +117,12 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         description: '優惠代碼、生日券、首購券與發放',
       },
       {
+        label: '點數活動',
+        path: '/admin/point-campaigns',
+        icon: 'points',
+        description: '手動送點、問卷等活動獎勵與推薦好友點數',
+      },
+      {
         label: '問卷',
         path: '/admin/surveys',
         icon: 'check',
@@ -200,7 +206,7 @@ export const SIDEBAR_SECTIONS: ReadonlyArray<{ label: string; paths: string[] }>
   { label: '療程預約', paths: ['/admin/service-schedule', '/admin/service-followups'] },
   { label: '線上客服', paths: ['/admin/chat'] },
   { label: '會員與點數', paths: ['/admin/members', '/admin/member-tiers', '/admin/stored-value', '/admin/points', '/admin/points-mall'] },
-  { label: '行銷', paths: ['/admin/promotions', '/admin/coupons', '/admin/surveys'] },
+  { label: '行銷', paths: ['/admin/promotions', '/admin/coupons', '/admin/point-campaigns', '/admin/surveys'] },
   { label: '網站內容', paths: ['/admin/home-banners', '/admin/storefront', '/admin/articles', '/admin/news'] },
   { label: '設定', paths: ['/admin/shipping-methods', '/admin/payment-settings', '/admin/notifications', '/admin/security'] },
 ];

@@ -54,7 +54,7 @@
             @for (s of rows(); track s.id) {
               <tr [class.inactive]="s.status === 'closed'">
                 <td class="name"><a [routerLink]="['/admin/surveys', s.id]"><strong>{{ s.title }}</strong></a>
-                  <small>@if (s.builtIn) {內建・}{{ s.audience === 'anyone' ? '非會員也可填寫' : '限會員填寫' }}@if (s.linePush) {・LINE 推播}@if (s.rewardCouponId) {・填寫送券}</small></td>
+                  <small>@if (s.builtIn) {內建・}{{ s.audience === 'anyone' ? '非會員也可填寫' : '限會員填寫' }}@if (s.linePush) {・LINE 推播}@if (s.rewardPoints) {・填寫送 {{ s.rewardPoints }} 點} @else if (s.rewardCouponId) {・填寫送券}</small></td>
                 <td>{{ triggerLabel[s.triggerKind] }}@if (s.triggerKind !== 'none' && s.triggerScope === 'products') {<small>指定商品 / 療程</small>}</td>
                 <td class="num">{{ s.questions }}</td>
                 <td class="num">{{ s.responses | number }}</td>

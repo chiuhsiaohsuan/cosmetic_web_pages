@@ -122,6 +122,7 @@ export const routes: Routes = [
       { path: 'security', loadComponent: () => import('./admin/security/admin-security').then((m) => m.AdminSecurity) },
       { path: 'sales-report', loadComponent: () => import('./admin/reports/sales-report').then((m) => m.SalesReport) },
       { path: 'coupons', loadComponent: () => import('./admin/coupons/admin-coupons').then((m) => m.AdminCoupons) },
+      { path: 'point-campaigns', loadComponent: () => import('./admin/point-campaigns/admin-point-campaigns').then((m) => m.AdminPointCampaigns) },
       { path: 'storefront', loadComponent: () => import('./admin/storefront/storefront-admin').then((m) => m.StorefrontAdmin) },
       { path: 'orders/add', loadComponent: () => import('./admin/orders/admin-order-add/admin-order-add').then((m) => m.AdminOrderAdd) },
       { path: 'orders', loadComponent: () => import('./admin/orders/admin-orders').then((m) => m.AdminOrders) },

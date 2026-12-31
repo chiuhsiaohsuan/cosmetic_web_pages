@@ -117,6 +117,51 @@ describe('AdminSurveyEditor (088)', () => {
     st.flush({ survey: survey({ status: 'open', version: '4' }), options });
     expect(c.survey()!.status).toBe('open');
   });
+
+  it('「＋ 在此新增題目」 between questions opens the types and inserts the new question right there', () => {
+    const { f, c, http, el } = setup();
+    http.expectOne((r) => r.url.endsWith('/surveys/5')).flush({ survey: survey(), options });
+    f.detectChanges();
+    const inserts = el.querySelectorAll('.insert-btn');
+    expect(inserts.length).toBe(3); // before each question and after the last
+    (inserts[1] as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(c.insertAt()).toBe(1);
+    const menu = el.querySelector('.insert-menu')!;
+    const date = Array.from(menu.querySelectorAll('button.type')).find((b) => b.textContent!.includes('日期')) as HTMLButtonElement;
+    date.click();
+    f.detectChanges();
+    expect(c.questions().map((q) => q.type)).toEqual(['single', 'date', 'rating']);
+    expect(c.insertAt()).toBeNull();
+    expect(el.querySelector('.insert-menu')).toBeNull();
+    expect(c.selected()).toBe(c.questions()[1].key);
+  });
+
+  it('填寫獎勵: a 活動獎勵 點數活動 next to the coupon once 094 is in; an ended choice stays visible; before 094 no points field', () => {
+    const { f, c, http, el } = setup('send');
+    const campaigns = [{ id: '3', name: '問卷送點', points: 1200, endsAt: '2027-03-31T15:59:59.000Z' }];
+    http.expectOne((r) => r.url.endsWith('/surveys/5')).flush({ survey: survey({ rewardPointCampaignId: '3' }), options: { ...options, pointCampaigns: campaigns } });
+    f.detectChanges();
+    expect(c.draft.rewardPointCampaignId).toBe('3');
+    const select = el.querySelector('select[name=rewardPointCampaign]') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent!.trim())).toEqual(['不送點數', '問卷送點（1,200 點）']);
+    c.draft.rewardCouponId = '7'; c.touch();
+    c.save();
+    let put = http.expectOne((r) => r.method === 'PUT');
+    expect(put.request.body).toEqual(expect.objectContaining({ rewardCouponId: '7', rewardPointCampaignId: '3' }));
+    put.flush({ survey: survey({ rewardCouponId: '7', rewardPointCampaignId: '9', version: '3' }), options: { ...options, pointCampaigns: campaigns } });
+    f.detectChanges();
+    expect(Array.from((el.querySelector('select[name=rewardPointCampaign]') as HTMLSelectElement).options).map((o) => o.textContent!.trim())).toContain('目前選擇的活動（已結束或停用，請改選）');
+    c.draft.rewardPointCampaignId = ''; c.touch();
+    c.save();
+    put = http.expectOne((r) => r.method === 'PUT');
+    expect(put.request.body.rewardPointCampaignId).toBeNull();
+    put.flush({ survey: survey({ version: '4' }), options: { ...options, pointCampaigns: null } });
+    f.detectChanges();
+    expect(el.querySelector('select[name=rewardPointCampaign]')).toBeNull();
+    c.touch(); c.save();
+    expect('rewardPointCampaignId' in http.expectOne((r) => r.method === 'PUT').request.body).toBe(false);
+  });
 });
 
 describe('AdminSurveys (088)', () => {

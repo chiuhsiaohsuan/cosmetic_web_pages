@@ -5,8 +5,11 @@
 // 推薦好友（推薦人）券, once per new member. Both coupons are ordinary 會員優惠券 set up in 後台 › 優惠券 (auto_issue
 // referral_welcome / referral_reward); with none running, nothing is given (a pending referral is rewarded once one is).
 // Before 075 there are no codes: the page says the feature is not open, registration is unaffected.
+// 點數活動 (094): besides the coupons, a running 推薦好友・推薦人 / 新會員 點數活動 (後台 › 行銷 › 點數活動) gives points to the
+// referrer and to the new member, both when the new member's first order is completed (never at registration).
 const crypto = require('node:crypto');
 const Coupons = require('./coupons');
+const Campaigns = require('./point-campaigns');
 
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L
 const CODE = /^[2-9A-HJKMNP-Z]{8}$/;
@@ -40,6 +43,12 @@ async function codeFor(c, userId) {
   return made.code;
 }
 
+/** Points a running referral 點數活動 gives, for the 推薦好友 page: {referrer, referee} (0 = none; also before 094). */
+async function pointOffer(c, now) {
+  const [ref, wel] = [await Campaigns.autoCampaign(c, 'referral_reward', now), await Campaigns.autoCampaign(c, 'referral_welcome', now)];
+  return { referrer: ref ? Number(ref.points) : 0, referee: wel ? Number(wel.points) : 0 };
+}
+
 /** What a coupon gives, for the 推薦好友 page: name and terms, or null when none of that kind is running. */
 async function offer(c, kind, now) {
   const r = await Coupons.autoCoupon(c, kind, now);
@@ -51,7 +60,8 @@ async function mine(pool, userId, now = new Date()) {
   try {
     const code = await codeFor(pool, userId);
     const [[n]] = await pool.query('SELECT COUNT(*) AS invited,SUM(rewarded_at IS NOT NULL) AS rewarded FROM member_referrals WHERE referrer_id=?', [userId]);
-    return { code, invited: Number(n.invited || 0), rewarded: Number(n.rewarded || 0), welcome: await offer(pool, 'referral_welcome', now), reward: await offer(pool, 'referral_reward', now) };
+    return { code, invited: Number(n.invited || 0), rewarded: Number(n.rewarded || 0), welcome: await offer(pool, 'referral_welcome', now), reward: await offer(pool, 'referral_reward', now),
+      points: await pointOffer(pool, now) };
   } catch (e) {
     if (missing(e)) throw notOpen();
     throw e;
@@ -83,11 +93,15 @@ async function attach(pool, refereeId, code, now = new Date()) {
   }
 }
 
-/** Worker: gives the 推薦人 coupon for new members whose first order is now completed. Returns how many were given. */
+/**
+ * Worker: for new members whose first order is now completed, gives the 推薦人 coupon and the 獎勵點數 (推薦人 and 新會員,
+ * 094). Returns how many referrals were rewarded.
+ */
 async function rewardDue(c, { now = new Date(), limit = 50 } = {}) {
   try {
     const reward = await Coupons.autoCoupon(c, 'referral_reward', now);
-    if (!reward) return 0;
+    const referrerCampaign = await Campaigns.autoCampaign(c, 'referral_reward', now), refereeCampaign = await Campaigns.autoCampaign(c, 'referral_welcome', now);
+    if (!reward && !referrerCampaign && !refereeCampaign) return 0;
     const [rows] = await c.query(`SELECT r.referee_id,r.referrer_id,MIN(o.id) AS order_id FROM member_referrals r
 JOIN orders o ON o.user_id=r.referee_id AND o.order_status='已完成' AND o.payment_method<>'points'
 JOIN users u ON u.id=r.referrer_id AND u.status='active' AND u.is_deleted=0
@@ -96,7 +110,14 @@ WHERE r.rewarded_at IS NULL GROUP BY r.referee_id,r.referrer_id ORDER BY r.refer
     for (const r of rows) {
       const [mark] = await c.query('UPDATE member_referrals SET rewarded_at=UTC_TIMESTAMP(3),rewarded_order_id=? WHERE referee_id=? AND rewarded_at IS NULL', [r.order_id, r.referee_id]);
       if (mark.affectedRows !== 1) continue;
-      if (await Coupons.give(c, { coupon: reward, userId: r.referrer_id, key: `referral_reward:${r.referee_id}`, source: 'referral_reward', now })) given++;
+      let any = false;
+      if (reward && await Coupons.give(c, { coupon: reward, userId: r.referrer_id, key: `referral_reward:${r.referee_id}`, source: 'referral_reward', now })) any = true;
+      if (referrerCampaign && await Campaigns.give(c, { campaign: referrerCampaign, userId: r.referrer_id, source: 'referral_reward', key: `referral:${r.referee_id}`, now })) any = true;
+      if (refereeCampaign) {
+        const [[u]] = await c.query("SELECT id FROM users WHERE id=? AND status='active' AND is_deleted=0", [r.referee_id]);
+        if (u && await Campaigns.give(c, { campaign: refereeCampaign, userId: r.referee_id, source: 'referral_welcome', key: `referral_welcome:${r.referee_id}`, now })) any = true;
+      }
+      if (any) given++;
     }
     return given;
   } catch (e) {

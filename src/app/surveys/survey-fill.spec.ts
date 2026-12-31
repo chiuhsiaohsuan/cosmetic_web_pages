@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { Location } from '@angular/common';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 import { SurveyFill } from './survey-fill';
 import { answersPayload, blankAnswers, missingRequired } from './survey-types';
 
@@ -84,5 +86,27 @@ describe('SurveyFill (088)', () => {
     b.http.expectOne(() => true).flush({ message: 'x' }, { status: 404, statusText: 'Not Found' });
     b.f.detectChanges();
     expect(b.el.textContent).toContain('找不到這份問卷');
+  });
+
+  it('‹ 返回 goes back to the previous page, or home when opened directly; points rewards are told on the page and after sending', () => {
+    const { f, c, http, el } = setup({ code: 'Abc123Def456' });
+    http.expectOne(() => true).flush(form({ reward: { name: '感謝券', points: 1200, needsLogin: false } }));
+    f.detectChanges();
+    expect(el.querySelector('.reward')!.textContent).toContain('填寫完成可獲得「感謝券」與 1,200 點');
+    const loc = TestBed.inject(Location), router = TestBed.inject(Router);
+    const back = vi.spyOn(loc, 'back').mockImplementation(() => undefined), go = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    vi.spyOn(history, 'state', 'get').mockReturnValue({ navigationId: 3 });
+    (el.querySelector('button.back') as HTMLButtonElement).click();
+    expect(back).toHaveBeenCalled();
+    vi.spyOn(history, 'state', 'get').mockReturnValue(null);
+    c.back();
+    expect(go).toHaveBeenCalledWith('/');
+    c.answers['2'] = '小美'; c.answers['4'] = { choice: 'o3' }; c.answers['6'] = 5; c.answers['7'] = 9;
+    c.send();
+    http.expectOne((r) => r.method === 'POST').flush({ submitted: true, thanks: null, reward: { name: null, points: 1200 } });
+    f.detectChanges();
+    expect(el.querySelector('.thanks')!.textContent).toContain('已送出 1,200 點到您的會員帳號');
+    expect(el.querySelector('.thanks')!.textContent).not.toContain('我的優惠券');
+    vi.restoreAllMocks();
   });
 });

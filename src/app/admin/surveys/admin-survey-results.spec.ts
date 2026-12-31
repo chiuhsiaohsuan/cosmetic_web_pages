@@ -28,7 +28,7 @@ describe('AdminSurveyResults (088)', () => {
     const http = TestBed.inject(HttpTestingController), el = f.nativeElement as HTMLElement;
     http.expectOne((r) => r.url.endsWith('/surveys/1/report')).flush(report);
     f.detectChanges();
-    expect(Array.from(el.querySelectorAll('.tile strong')).map((t) => t.textContent!.trim())).toEqual(['3 份', '50%', '2 份', '1 張']);
+    expect(Array.from(el.querySelectorAll('.tile strong')).map((t) => t.textContent!.trim())).toEqual(['3 份', '50%', '2 份', '1 份']);
     const compare = Array.from(el.querySelectorAll('table.compare'));
     expect(compare.length).toBe(2);
     expect(compare[0].textContent).toContain('水光');

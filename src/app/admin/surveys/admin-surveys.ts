@@ -8,7 +8,7 @@ import { AdminTodos } from '../admin-todos';
 
 export interface SurveyRow {
   id: string; builtIn: boolean; title: string; status: 'draft' | 'open' | 'closed'; audience: 'members' | 'anyone'; triggerKind: 'none' | 'service_session' | 'order_completed';
-  triggerScope: 'all' | 'products'; linePush: boolean; rewardCouponId: string | null; questions: number; invited: number; responses: number;
+  triggerScope: 'all' | 'products'; linePush: boolean; rewardCouponId: string | null; rewardPoints?: number | null; questions: number; invited: number; responses: number;
   responseRate: number | null; lastAnswerAt: string | null; updatedAt: string | null;
 }
 export interface StaffScore { id: string; name: string; responses: number; rating: number | null; ratings: number; nps: number | null; npsAnswers: number; low: number; open: number | null; }

@@ -5,6 +5,8 @@ import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../../enviroments/enviroment';
 import { taipeiDate } from '../orders/admin-cod-report';
+import { downloadText } from '../products/inventory-export';
+import { salesCsv, salesCsvName } from './sales-report-csv';
 
 export interface SalesPoint { period: string; revenue: number; orders: number; }
 export interface SalesReportData {
@@ -93,6 +95,8 @@ export class SalesReport {
     this.load();
   }
   custom() { this.preset.set(''); this.load(); }
+  /** Everything on the page for the chosen period, as a CSV file for Excel. */
+  download() { const d = this.data(); if (d) downloadText(salesCsv(d), salesCsvName(d)); }
 
   load() {
     if (!this.from || !this.to) return this.error.set('請選擇開始與結束日期');

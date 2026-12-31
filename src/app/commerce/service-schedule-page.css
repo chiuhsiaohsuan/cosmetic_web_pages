@@ -15,6 +15,9 @@
 .pill.on { background: #e3efe4; color: #2f6b43; }
 .picker { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px; border: 1px solid #d6ddd8; border-radius: 8px; background: #fbfcfa; }
 .picker small { color: #59655d; }
+.no-show { border-color: #e2c4c4; background: #fdf8f8; }
+.no-show .deduct { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; cursor: pointer; }
+.no-show .deduct input { width: 18px; height: 18px; margin: 0; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row.center { justify-content: center; }
 .row input { min-height: 40px; border: 1px solid #c9d1cc; border-radius: 6px; padding: 6px 10px; font: inherit; min-width: 220px; }

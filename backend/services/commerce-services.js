@@ -97,7 +97,7 @@ async function createOrder(c,actor,body,key,{tokens,discountBps=0,now=new Date()
   return {orderId:String(o.insertId),total:current.pricing.total,orderStatus:'待付款',paymentStatus:'未付款',...terms};
  });
 }
-async function appointment(c,actor,id,body,now=new Date(),{slotsEnabled=process.env.SERVICE_SLOTS_ENABLED==='true',holdsEnabled=process.env.SERVICE_BOOKING_REQUESTS_ENABLED==='true',excludeRequestId=null,clock=()=>now,byMember=false}={}){
+async function appointment(c,actor,id,body,now=new Date(),{slotsEnabled=process.env.SERVICE_SLOTS_ENABLED==='true',holdsEnabled=process.env.SERVICE_BOOKING_REQUESTS_ENABLED==='true',excludeRequestId=null,clock=()=>now,byMember=false,noShow=false}={}){
  // 會員線上取消 (090) comes through service-booking-member-changes.memberCancel only.
  if(actor.role!=='admin'&&!(byMember&&actor.role==='member'&&body.cancel===true))P.fail('ADMIN_REQUIRED','需要管理員權限',403);
  if(holdsEnabled&&!slotsEnabled)P.fail('SCHEDULE_DISABLED','預約申請已啟用，不能繞過時段管理',503);
@@ -118,8 +118,9 @@ async function appointment(c,actor,id,body,now=new Date(),{slotsEnabled=process.
  if(old)await c.query('UPDATE service_appointments SET starts_at=?,ends_at=?,status=?,version=version+1,updated_at=?'+(slotsEnabled?',slot_id=?':'')+' WHERE id=?',[P.sqlDate(cancel?P.fromSql(old.starts_at):start),P.sqlDate(cancel?P.fromSql(old.ends_at):end),cancel?'cancelled':'scheduled',P.sqlDate(now),...(slotsEnabled?[slotId]:[]),old.id]);
  else{await c.query('INSERT INTO service_appointments(order_id,user_id,starts_at,ends_at,created_by,updated_at'+(slotsEnabled?',slot_id':'')+') VALUES(?,?,?,?,?,?'+(slotsEnabled?',?':'')+')',[id,order.user_id,P.sqlDate(start),P.sqlDate(end),actor.id,P.sqlDate(now),...(slotsEnabled?[slotId]:[])]);appointmentId=await require('./sku-repository').lastId(c);}
  await c.query('UPDATE service_entitlements SET status=? WHERE order_id=?',[cancel?'available':'booked',id]);
- await N.enqueue(c,{userId:order.user_id,kind:cancel?'appointment_cancelled':'appointment_confirmed',eventKey:'appointment:'+appointmentId+':'+version+':notice',appointmentId,appointmentVersion:version,details:{orderId:String(id),startsAt:cancel?P.fromSql(old.starts_at):start.toISOString(),...(byMember?{byMember:true}:{})}});
+ // 未到不扣堂 (093): the member is not sent 預約已取消; 我的療程 shows the 未到 record.
+ if(!noShow)await N.enqueue(c,{userId:order.user_id,kind:cancel?'appointment_cancelled':'appointment_confirmed',eventKey:'appointment:'+appointmentId+':'+version+':notice',appointmentId,appointmentVersion:version,details:{orderId:String(id),startsAt:cancel?P.fromSql(old.starts_at):start.toISOString(),...(byMember?{byMember:true}:{})}});
  if(!cancel)for(const hours of [24,2]){const at=new Date(start.getTime()-hours*3600000);if(at>=now)await N.enqueue(c,{userId:order.user_id,kind:'appointment_reminder',inApp:false,eventKey:'appointment:'+appointmentId+':'+version+':'+hours,notBefore:at,appointmentId,appointmentVersion:version,details:{orderId:String(id),startsAt:start.toISOString()}});}
- await S.audit(c,actor,id,cancel?(byMember?'member_cancel_appointment':'cancel_appointment'):'schedule_appointment',{appointmentId,version});return {appointmentId,version:String(version),status:cancel?'cancelled':'scheduled'};
+ await S.audit(c,actor,id,cancel?(noShow?'no_show_appointment':byMember?'member_cancel_appointment':'cancel_appointment'):'schedule_appointment',{appointmentId,version});return {appointmentId,version:String(version),status:cancel?'cancelled':'scheduled'};
 }
 module.exports={catalog,publicCatalog,createCatalog,updatePrice,quote,createOrder,appointment};

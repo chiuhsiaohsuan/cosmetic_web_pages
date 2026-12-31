@@ -5,7 +5,7 @@ import { environment } from '../../enviroments/enviroment';
 
 export interface PendingSurvey {
   token: string; title: string; productName: string | null; sessionNo: number | null; sessionsTotal: number | null;
-  invitedAt: string | null; expiresAt: string | null; reward: boolean;
+  invitedAt: string | null; expiresAt: string | null; reward: boolean; rewardPoints?: number | null;
 }
 export interface SurveyList { available: boolean; pending: PendingSurvey[]; answered: number; }
 
@@ -32,7 +32,7 @@ export interface SurveyList { available: boolean; pending: PendingSurvey[]; answ
               <div>
                 <h3>{{ s.title }}</h3>
                 @if (s.productName) { <p class="about">{{ s.productName }}@if (s.sessionNo && (s.sessionsTotal ?? 0) > 1) {・第 {{ s.sessionNo }} / {{ s.sessionsTotal }} 堂}</p> }
-                <p class="meta">請於 {{ date(s.expiresAt) }} 前填寫@if (s.reward) {<span class="gift">填寫送優惠券</span>}</p>
+                <p class="meta">請於 {{ date(s.expiresAt) }} 前填寫@if (s.rewardPoints) {<span class="gift">填寫送 {{ s.rewardPoints.toLocaleString('en-US') }} 點</span>} @else if (s.reward) {<span class="gift">填寫送優惠券</span>}</p>
               </div>
               <a class="button" [routerLink]="['/survey/i', s.token]">填寫問卷</a>
             </li>

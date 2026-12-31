@@ -24,3 +24,19 @@
   .attributes { grid-template-columns: 1fr; gap: 2px; }
   .attributes dd { margin-bottom: 8px; }
 }
+/* 營養標示: the text typed as 「營養項目 每份 每100公克」 rows, shown as a label table. */
+.text + .nutrition, .nutrition + .text { margin-top: 20px; }
+.nutrition { width: 100%; max-width: 460px; border-collapse: collapse; border: 2px solid var(--color-ink); background: var(--color-card); color: var(--color-ink); font-size: 15px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.nutrition caption { padding: 0 0 8px; caption-side: top; text-align: left; color: var(--color-ink); font-size: 16px; font-weight: 600; letter-spacing: .08em; }
+.nutrition .serving td { padding: 10px 14px; border-bottom: 1px solid var(--color-ink); text-align: left; }
+.nutrition .serving span { display: block; }
+.nutrition th, .nutrition td { padding: 7px 14px; border-bottom: 1px solid var(--color-line); text-align: right; white-space: nowrap; }
+.nutrition th[scope=row] { text-align: left; font-weight: 400; white-space: normal; }
+.nutrition thead th { border-bottom: 2px solid var(--color-ink); color: var(--color-muted); font-size: 14px; font-weight: 500; }
+.nutrition tbody tr:last-child > * { border-bottom: 0; }
+.nutrition tr.sub th[scope=row] { padding-left: 32px; color: var(--color-text); }
+@media (max-width: 640px) {
+  .nutrition { font-size: 14px; }
+  .nutrition th, .nutrition td { padding: 6px 10px; }
+  .nutrition tr.sub th[scope=row] { padding-left: 24px; }
+}

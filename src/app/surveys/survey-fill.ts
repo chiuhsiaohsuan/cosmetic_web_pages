@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, signal } from '@angular/core';
+import { Location } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -11,7 +12,8 @@ export interface SurveyForm {
   title: string; intro: string | null; thanks: string | null; audience: 'members' | 'anyone';
   about: { productName: string; sessionNo: number | null; sessionsTotal: number | null } | null;
   expiresAt: string | null;
-  reward: { name: string; needsLogin: boolean } | null;
+  /** A coupon (by name), points (094), or both. */
+  reward: { name: string | null; points?: number | null; needsLogin: boolean } | null;
   questions: SurveyQuestion[];
 }
 
@@ -23,6 +25,7 @@ export interface SurveyForm {
   selector: 'app-survey-fill',
   imports: [FormsModule, RouterLink, SurveyQuestionsView],
   template: `<section class="fill" aria-labelledby="survey-title">
+    <p class="back-row"><button type="button" class="back" (click)="back()">‹ 返回</button></p>
     @if (!form() && !loadError()) { <p role="status" class="center">正在讀取問卷…</p> }
     @if (loadError()) { <div class="card"><h1 id="survey-title">問卷</h1><p class="error" role="alert">{{ loadError() }}</p></div> }
     @if (form(); as f) {
@@ -34,7 +37,10 @@ export interface SurveyForm {
         @if (done()) {
           <div class="thanks" role="status" tabindex="-1">
             <p>{{ done()!.thanks || '感謝您的填寫！' }}</p>
-            @if (done()!.reward) { <p class="gift">已送出「{{ done()!.reward!.name }}」到您的會員帳號，可至會員中心「我的優惠券」查看。</p> }
+            @if (done()!.reward; as r) {
+              @if (r.name) { <p class="gift">已送出「{{ r.name }}」到您的會員帳號，可至會員中心「我的優惠券」查看。</p> }
+              @if (r.points) { <p class="gift">已送出 {{ r.points.toLocaleString('en-US') }} 點到您的會員帳號，可至會員中心「我的點數」查看。</p> }
+            }
           </div>
           <p class="center"><a class="button secondary" routerLink="/">回到首頁</a></p>
         } @else {
@@ -49,8 +55,8 @@ export interface SurveyForm {
             @default {
               @if (f.intro) { <p class="intro">{{ f.intro }}</p> }
               @if (f.reward) {
-                <p class="reward">@if (f.reward.needsLogin) {登入會員後填寫，完成可獲得「{{ f.reward.name }}」。<a routerLink="/login" [queryParams]="{ returnUrl: here }">登入會員</a>}
-                  @else {填寫完成可獲得「{{ f.reward.name }}」。}</p>
+                <p class="reward">@if (f.reward.needsLogin) {登入會員後填寫，完成可獲得{{ rewardText(f.reward) }}。<a routerLink="/login" [queryParams]="{ returnUrl: here }">登入會員</a>}
+                  @else {填寫完成可獲得{{ rewardText(f.reward) }}。}</p>
               }
               @if (f.expiresAt) { <p class="meta">請於 {{ date(f.expiresAt) }} 前填寫</p> }
               <form (ngSubmit)="send()" novalidate data-form-guard="custom" [attr.aria-label]="f.title">
@@ -67,6 +73,9 @@ export interface SurveyForm {
   </section>`,
   styles: `
     .fill { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+    .back-row { margin: 0 0 10px; }
+    .back { padding: 6px 4px; border: 0; background: none; color: #4d6b57; font: inherit; font-size: 15px; cursor: pointer; }
+    .back:hover { color: #2f5a3c; text-decoration: underline; }
     .card { padding: 28px 28px 32px; border: 1px solid #dce2d8; border-radius: 14px; background: #fff; }
     h1 { margin: 0 0 6px; font-size: 24px; color: #2f3b33; text-align: center; }
     .about { margin: 0 0 12px; color: #4d6b57; text-align: center; font-weight: 600; }
@@ -101,7 +110,8 @@ export class SurveyFill {
   error = signal('');
   errorId = signal<string | null>(null);
   sending = signal(false);
-  done = signal<{ thanks: string | null; reward: { name: string } | null } | null>(null);
+  done = signal<{ thanks: string | null; reward: { name: string | null; points?: number | null } | null } | null>(null);
+  private location = inject(Location);
   answers: Answers = {};
 
   constructor() {
@@ -123,7 +133,7 @@ export class SurveyFill {
     const answers = answersPayload(f.questions, this.answers);
     if (!Object.keys(answers).length) return this.fail('請至少回答 1 題', null);
     this.sending.set(true); this.error.set(''); this.errorId.set(null);
-    this.http.post<{ thanks: string | null; reward: { name: string } | null }>(this.url, { answers }).subscribe({
+    this.http.post<{ thanks: string | null; reward: { name: string | null; points?: number | null } | null }>(this.url, { answers }).subscribe({
       next: (r) => {
         this.sending.set(false); this.done.set({ thanks: r.thanks, reward: r.reward });
         setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector?.('.thanks')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }));
@@ -139,6 +149,16 @@ export class SurveyFill {
   private fail(message: string, questionId: string | null) {
     this.error.set(message); this.errorId.set(questionId);
     if (questionId) setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector?.('#q-' + questionId)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }));
+  }
+  /** 「name」、N 點, or both. */
+  rewardText(r: { name: string | null; points?: number | null }) {
+    return [r.name ? '「' + r.name + '」' : '', r.points ? (r.name ? '' : ' ') + r.points.toLocaleString('en-US') + ' 點' : ''].filter(Boolean).join('與 ');
+  }
+  /** Back to where the visitor came from; opened straight from a link (LINE, QR Code, e-mail), to the home page. */
+  back() {
+    const id = (history.state as { navigationId?: number } | null)?.navigationId ?? 1;
+    if (id > 1) this.location.back();
+    else void this.router.navigateByUrl('/');
   }
   /** Taipei calendar date. */
   date(iso: string | null) { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t + 8 * 3600000).toISOString().slice(0, 10).replace(/-/g, '/') : ''; }
