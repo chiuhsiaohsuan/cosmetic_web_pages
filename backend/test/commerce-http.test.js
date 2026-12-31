@@ -139,3 +139,10 @@ test('online payment methods are public (the cart asks for visitors); starting a
  assert.equal((await request(f.app,'/api/commerce/ecpay/orders/1/start',{method:'POST',headers:csrf,body:{method:'Credit'}})).status,401);
  assert.equal((await request(f.app,'/api/commerce/ecpay/orders/1')).status,401);
 });
+test('儲值方案 for the treatment page are public (visitors see the offer); the balance and top-ups still need a member session',async()=>{
+ const f=fixture(),plans=await request(f.app,'/api/commerce/stored-value/plans');
+ assert.equal(plans.status,200);assert.deepEqual(plans.body,{items:[]});
+ assert.equal((await request(f.app,'/api/commerce/stored-value')).status,401);
+ const csrf={cookie:'csrf='+'a'.repeat(64),'x-csrf-token':'a'.repeat(64)};
+ assert.equal((await request(f.app,'/api/commerce/stored-value/topups',{method:'POST',headers:csrf,body:{planId:'1',method:'Credit'}})).status,401);
+});

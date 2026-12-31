@@ -53,6 +53,10 @@ async function plans(c, { all = false, now = new Date() } = {}) {
   }
   return rows.map((r) => planView(r, today));
 }
+/** 療程頁 (訪客也看得到): the plans on sale today, with only what a visitor needs (no version, sort order or flags). */
+async function publicPlans(c, { now = new Date() } = {}) {
+  return (await plans(c, { now })).map((p) => ({ id: p.id, name: p.name, payAmount: p.payAmount, bonusAmount: p.bonusAmount, endDate: p.endDate }));
+}
 /** 後台: add a plan (no id) or change one (id + expectedVersion). */
 async function savePlan(c, actor, body, now = new Date()) {
   admin(actor); await need(c);
@@ -384,5 +388,5 @@ async function sweep(pool, cfg, { fetchImpl, now = () => new Date(), limit = 3 }
   return out;
 }
 
-module.exports = { ready, plans, savePlan, balance, split, usesFor, usedOn, dueOf, useForOrder, returnForCancelled, refundShare, shareOf, applyRefund,
+module.exports = { ready, plans, publicPlans, savePlan, balance, split, usesFor, usedOn, dueOf, useForOrder, returnForCancelled, refundShare, shareOf, applyRefund,
   shopTopup, withdraw, memberView, accounts, accountDetail, startTopup, applyTopup, refreshOpen, sweep, tradeNo };

@@ -25,6 +25,7 @@ import { SkuCartStore } from '../catalog/sku-cart';
 import { PointsMallCheckoutApi } from '../services/points-mall-checkout';
 import { cancelMallParts, mallCancelLeft, submitMallShipping } from './payment-group-mall';
 import { StoredValueApi, storedValuePayLabel } from '../services/stored-value';
+import { StoredValueOffer } from './stored-value-offer';
 import { EcpayPaymentApi, EcpayPayment, EcpayMethod, EcpayOutcome, ECPAY_ACTION, ONLINE_NOTICE, isEcpayMethod } from '../services/ecpay-payment';
 
 import { OrderNoPipe, orderRefs } from '../shared/order-no';
@@ -42,7 +43,7 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [OrderNoPipe, MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, MemberPageHeader, ProductContent, ProductFacts, OrderShipping, PayNumber, OrderReviews, OrderExchange, BuyAgain, RefundRequestDialog],
+  selector: 'app-commerce-page', imports: [OrderNoPipe, MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, MemberPageHeader, ProductContent, ProductFacts, OrderShipping, PayNumber, OrderReviews, OrderExchange, BuyAgain, RefundRequestDialog, StoredValueOffer],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {

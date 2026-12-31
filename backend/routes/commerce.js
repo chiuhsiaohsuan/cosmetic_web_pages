@@ -16,6 +16,8 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.use((_req,res,next)=>P.enabled(env)?next():res.status(503).json({code:'COMMERCE_DISABLED'}));
  router.use((_req,res,next)=>{try{P.assertConfiguration(env,quoteKey);next();}catch(e){res.status(503).json({code:e.code||'COMMERCE_NOT_READY',message:'上線功能設定尚未完成'});}});
  router.get('/services',work(async c=>({items:await Services.publicCatalog(c)})));
+ // 儲值方案 (療程頁): public, so visitors see the offer too; only plans on sale today, without internal fields.
+ router.get('/stored-value/plans',work(async c=>({items:await require('../services/stored-value').publicPlans(c,{now:now()})})));
  // Which online payment methods are open: public, the cart asks it for visitors too (a 401 would send them to the login page).
  router.get('/ecpay/methods',require('./ecpay-payments').methodsHandler(env,pool));
  router.use(verifyToken);
