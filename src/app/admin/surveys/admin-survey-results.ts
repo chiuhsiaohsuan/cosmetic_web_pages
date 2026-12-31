@@ -24,8 +24,8 @@ export interface SurveyResults {
   byProduct: Group[]; byResource: Group[]; questions: QuestionResult[];
   filters: { products: { id: string; name: string }[]; resources: { id: string; name: string }[] };
 }
-export interface ResponseRow { id: string; via: string; member: string; productName: string | null; resourceName: string | null; submittedAt: string; rewarded: boolean; answers: Record<string, unknown>; lowScore?: boolean; followedUpAt?: string | null; }
-interface ResponsePage { page: number; more: boolean; lowReady?: boolean; items: ResponseRow[]; }
+export interface ResponseRow { id: string; via: string; member: string; productName: string | null; resourceName: string | null; submittedAt: string; rewarded: boolean; answers: Record<string, unknown>; lowScore?: boolean; followedUpAt?: string | null; followUpNote?: string | null; }
+interface ResponsePage { page: number; more: boolean; lowReady?: boolean; noteReady?: boolean; items: ResponseRow[]; }
 /** 低分 (schema 089): 1–2 顆星 or 推薦分數 0–6. */
 export const isLowAnswer = (type: QuestionType, v: unknown) => typeof v === 'number' && ((type === 'rating' && v <= 2) || (type === 'nps' && v <= 6));
 const shift = (d: string, days: number) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + days); return t.toISOString().slice(0, 10); };
@@ -64,6 +64,8 @@ export class AdminSurveyResults implements OnInit {
   /** 回覆明細: only the 低分 answers (089). */
   onlyLow = false;
   following = signal<string | null>(null);
+  /** 處理備註 typed per 低分回覆 (092), sent with 標示已處理. */
+  notes: Record<string, string> = {};
   readonly isLow = (q: QuestionResult, v: unknown) => isLowAnswer(q.type, v);
   readonly answerable = computed(() => (this.report()?.questions ?? []));
 
@@ -99,10 +101,12 @@ export class AdminSurveyResults implements OnInit {
   followUp(row: ResponseRow, done: boolean) {
     if (this.following()) return;
     this.following.set(row.id); this.error.set('');
-    this.http.put<{ followedUpAt: string | null }>(`${environment.adminApiUrl}/surveys/responses/${row.id}/follow-up`, { done }).subscribe({
+    const note = done ? this.notes[row.id]?.trim() : '';
+    this.http.put<{ followedUpAt: string | null; followUpNote?: string | null }>(`${environment.adminApiUrl}/surveys/responses/${row.id}/follow-up`, { done, ...(note ? { note } : {}) }).subscribe({
       next: (r) => {
         this.following.set(null);
-        this.page.update((p) => p && { ...p, items: p.items.map((x) => (x.id === row.id ? { ...x, followedUpAt: r.followedUpAt } : x)) });
+        delete this.notes[row.id];
+        this.page.update((p) => p && { ...p, items: p.items.map((x) => (x.id === row.id ? { ...x, followedUpAt: r.followedUpAt, followUpNote: r.followUpNote ?? null } : x)) });
         this.todos.refresh(true);
       },
       error: (e: HttpErrorResponse) => { this.following.set(null); this.error.set(e.error?.message || '更新失敗，請稍後再試'); },

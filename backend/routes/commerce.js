@@ -73,8 +73,8 @@ function createCommerceRouter({pool,verifyToken,verifyAdmin,env=process.env,quot
  router.post('/orders/:id/stored-value',work((c,req)=>{V.fields(req.body||{},[]);return S.idempotent(c,actor(req),'stored-value-use',req.get('Idempotency-Key'),{orderId:String(req.params.id)},()=>SV.useForOrder(c,actor(req),req.params.id,now()));}));
  router.use('/admin',verifyAdmin);
  // 後台 › 儲值金: plans, members' balances, 門市儲值 and 退還儲值金.
- router.get('/admin/stored-value/plans',work(async c=>({available:await SV.ready(c),items:await SV.plans(c,{all:true})})));
- router.post('/admin/stored-value/plans',work(async(c,req)=>{V.fields(req.body,['id','name','payAmount','bonusAmount','active','sortOrder','expectedVersion']);const r=await SV.savePlan(c,actor(req),req.body,now());await S.audit(c,actor(req),null,'stored_value_plan',{id:r.id,payAmount:req.body.payAmount,bonusAmount:req.body.bonusAmount,active:req.body.active!==false});return r;}));
+ router.get('/admin/stored-value/plans',work(async c=>({available:await SV.ready(c),items:await SV.plans(c,{all:true,now:now()})})));
+ router.post('/admin/stored-value/plans',work(async(c,req)=>{V.fields(req.body,['id','name','payAmount','bonusAmount','active','sortOrder','expectedVersion','startDate','endDate']);const r=await SV.savePlan(c,actor(req),req.body,now());await S.audit(c,actor(req),null,'stored_value_plan',{id:r.id,payAmount:req.body.payAmount,bonusAmount:req.body.bonusAmount,active:req.body.active!==false});return r;}));
  router.get('/admin/stored-value/accounts',work((c,req)=>SV.accounts(c,{q:typeof req.query.q==='string'?req.query.q:''})));
  router.get('/admin/stored-value/accounts/:userId',work((c,req)=>SV.accountDetail(c,V.id(String(req.params.userId),'actor'),{now:now()})));
  router.post('/admin/stored-value/accounts/:userId/topup',work((c,req)=>{V.fields(req.body,['planId','payAmount','bonusAmount','note']);return S.idempotent(c,actor(req),'stored-value-topup',req.get('Idempotency-Key'),{userId:String(req.params.userId),...req.body},()=>SV.shopTopup(c,actor(req),V.id(String(req.params.userId),'actor'),req.body,now()));}));

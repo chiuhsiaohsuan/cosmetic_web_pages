@@ -5,7 +5,7 @@ const SV = require('../services/stored-value');
 
 // A small in-memory stand-in for the 091 tables (accounts, entries, topups, uses, plans).
 function fakeDb({ ready = true } = {}) {
-  const db = { accounts: new Map(), entries: [], topups: [], uses: new Map(), plans: [], audit: [] };
+  const db = { accounts: new Map(), entries: [], topups: [], uses: new Map(), plans: [], audit: [], notices: [] };
   const c = {
     db,
     async query(sql, a = []) {
@@ -18,6 +18,8 @@ function fakeDb({ ready = true } = {}) {
       if (sql.startsWith('INSERT INTO stored_value_topups')) { const id = String(db.topups.length + 1); db.topups.push({ id, sql, args: a, status: /'paid'/.test(sql) ? 'paid' : 'started' }); return [{ insertId: id }]; }
       if (sql.startsWith('SELECT id FROM users')) return [[{ id: a[0] }]];
       if (sql.startsWith('SELECT id,name,pay_amount,bonus_amount FROM stored_value_plans')) return [db.plans.filter((p) => p.id === a[0])];
+      if (sql.startsWith('INSERT INTO commerce_notifications')) { db.notices.push({ user: String(a[0]), key: a[1], kind: a[2], text: JSON.parse(a[3]).text }); return [{}]; }
+      if (sql.startsWith('INSERT INTO member_notifications')) return [{}];
       if (sql.startsWith('INSERT INTO commerce_admin_audit')) { db.audit.push(a); return [{}]; }
       if (sql.includes('FROM stored_value_order_uses WHERE status=\'used\' AND order_id IN')) return [[...db.uses].filter(([id, u]) => a.includes(id) && u.status === 'used').map(([id, u]) => ({ order_id: id, ...u }))];
       if (sql.includes("FROM stored_value_order_uses WHERE order_id=? AND status='used' FOR UPDATE")) { const u = db.uses.get(String(a[0])); return [u && u.status === 'used' ? [{ user_id: u.user, ...u }] : []]; }
@@ -78,6 +80,11 @@ test('門市儲值 credits 本金 + 贈送金 at once; 退還儲值金 pays back
   assert.deepEqual(w, { refundedPrincipal: 10500, forfeitedBonus: 1000 });
   assert.deepEqual(await SV.balance(c, '7'), { principal: 0, bonus: 0, total: 0 });
   assert.deepEqual(c.db.entries.map((e) => [e.kind, e.principal, e.bonus, e.after]), [['topup', 10000, 1000, 11000], ['topup', 500, 0, 11500], ['withdraw', -10500, -1000, 0]]);
+  // The member is told each time: 入帳 with the new balance, 退還 with the 本金 refunded and the 贈送金 forfeited.
+  assert.deepEqual(c.db.notices.map((n) => n.kind), ['stored_value_added', 'stored_value_added', 'stored_value_withdrawn']);
+  assert.equal(c.db.notices[0].text, '儲值金已入帳 NT$ 11,000（含贈送金 NT$ 1,000），目前可用餘額 NT$ 11,000，可用於支付療程費用。');
+  assert.equal(c.db.notices[1].text, '儲值金已入帳 NT$ 500，目前可用餘額 NT$ 11,500，可用於支付療程費用。');
+  assert.equal(c.db.notices[2].text, '您的儲值金已辦理退還：剩餘本金 NT$ 10,500 將另行退還給您，贈送金 NT$ 1,000 不退還，目前餘額為 NT$ 0。');
 });
 
 test('a cancelled unpaid order gives back exactly what it took, once', async () => {
@@ -107,6 +114,7 @@ test('綠界 top-up: a number is kept, the paid notice credits once with the exa
   assert.equal((await SV.applyTopup(c, cfg, { MerchantTradeNo: 'T1ABC', RtnCode: '1', TradeAmt: '3000' }, 'notify')).reason, 'already_recorded');
   assert.deepEqual(await SV.balance(c, '7'), { principal: 3000, bonus: 200, total: 3200 });
   assert.equal(c.db.entries.length, 1);
+  assert.deepEqual(c.db.notices.map((n) => [n.kind, n.key]), [['stored_value_added', 'sv_topup:1']]);
   // A simulated payment counts on stage only.
   c.db.topups.push({ no: 'T2ABC', status: 'started', row: { id: '2', user_id: '7', pay_amount: 1000, bonus_amount: 0, method: 'Credit', created_at: '2026-12-30T01:00:00.000000Z' } });
   assert.equal((await SV.applyTopup(c, { mode: 'production' }, { MerchantTradeNo: 'T2ABC', RtnCode: '1', TradeAmt: '1000', SimulatePaid: '1' }, 'notify')).reason, 'simulated_ignored');
@@ -126,4 +134,46 @@ test('儲值方案: amounts are checked before anything is written', async () =>
   await assert.rejects(SV.savePlan(c, admin, { name: 'x', payAmount: 1000, bonusAmount: 1001 }), { code: 'STORED_VALUE_PLAN_INVALID' });
   await assert.rejects(SV.savePlan(c, { id: 2, role: 'member' }, { name: 'x', payAmount: 1000 }), { code: 'ADMIN_REQUIRED' });
   await assert.rejects(SV.savePlan(fakeDb({ ready: false }), admin, { name: 'x', payAmount: 1000 }), { code: 'STORED_VALUE_SCHEMA_MISSING' });
+});
+
+test('儲值方案上架期間 (092): members see only plans inside the Taipei dates; 後台 sees all with 未開始 / 已結束; before 092 dates are refused', async () => {
+  const log = [];
+  const rows = [
+    { id: 1, name: '常態', pay_amount: 10000, bonus_amount: 1000, is_active: 1, sort_order: 0, version: '1', startDate: null, endDate: null },
+    { id: 2, name: '新年', pay_amount: 20000, bonus_amount: 3000, is_active: 1, sort_order: 1, version: '1', startDate: '2027-01-01', endDate: '2027-01-31' },
+    { id: 3, name: '聖誕', pay_amount: 5000, bonus_amount: 500, is_active: 1, sort_order: 2, version: '1', startDate: '2026-12-01', endDate: '2026-12-25' }];
+  const c = { async query(sql, a = []) {
+    log.push({ sql, a });
+    if (sql.startsWith('SELECT user_id FROM stored_value_accounts LIMIT 0')) return [[]];
+    if (/FROM stored_value_plans WHERE is_active=1 AND \(start_date IS NULL OR start_date<=\?\) AND \(end_date IS NULL OR end_date>=\?\)/.test(sql))
+      return [rows.filter((r) => (!r.startDate || r.startDate <= a[0]) && (!r.endDate || r.endDate >= a[1]))];
+    if (/DATE_FORMAT\(start_date/.test(sql)) return [rows];
+    if (sql.startsWith('INSERT INTO stored_value_plans')) return [{ insertId: 9 }];
+    throw Error('unexpected SQL: ' + sql.slice(0, 80));
+  } };
+  // 2026-12-31 20:00 Taipei = 2026-12-31 12:00 UTC: 新年 has not started, 聖誕 has ended.
+  const now = new Date('2026-12-31T12:00:00Z');
+  assert.deepEqual((await SV.plans(c, { now })).map((p) => p.name), ['常態']);
+  assert.deepEqual(log.at(-1).a, ['2026-12-31', '2026-12-31']);
+  assert.deepEqual((await SV.plans(c, { all: true, now })).map((p) => [p.name, p.period, p.startDate, p.endDate]),
+    [['常態', 'current', null, null], ['新年', 'upcoming', '2027-01-01', '2027-01-31'], ['聖誕', 'ended', '2026-12-01', '2026-12-25']]);
+  // 2027-01-01 00:30 Taipei is still 2026-12-31 in UTC: 新年 is on sale.
+  assert.deepEqual((await SV.plans(c, { now: new Date('2026-12-31T16:30:00Z') })).map((p) => p.name), ['常態', '新年']);
+  const admin = { id: 1, role: 'admin' };
+  await SV.savePlan(c, admin, { name: '春節', payAmount: 10000, bonusAmount: 2000, startDate: '2027-02-01', endDate: '2027-02-10' });
+  assert.match(log.at(-1).sql, /start_date,end_date/);
+  assert.deepEqual(log.at(-1).a.slice(5, 7), ['2027-02-01', '2027-02-10']);
+  await assert.rejects(SV.savePlan(c, admin, { name: 'x', payAmount: 1000, startDate: '2027-02-10', endDate: '2027-02-01' }), /結束日期不可早於開始日期/);
+  await assert.rejects(SV.savePlan(c, admin, { name: 'x', payAmount: 1000, startDate: '2027-02-30' }), /開始日期格式不正確/);
+  const noCol = Object.assign(Error("Unknown column 'start_date' in 'field list'"), { code: 'ER_BAD_FIELD_ERROR' });
+  const old = { async query(sql) {
+    if (sql.startsWith('SELECT user_id FROM stored_value_accounts LIMIT 0')) return [[]];
+    if (/start_date/.test(sql)) throw noCol;
+    if (sql.startsWith('SELECT id,name,pay_amount')) return [[rows[0]]];
+    if (sql.startsWith('INSERT INTO stored_value_plans')) return [{ insertId: 9 }];
+    throw Error('unexpected SQL: ' + sql.slice(0, 80));
+  } };
+  assert.deepEqual((await SV.plans(old, { now })).map((p) => [p.name, p.period]), [['常態', 'current']]);
+  assert.deepEqual(await SV.savePlan(old, admin, { name: '常態', payAmount: 10000 }), { id: '9' });
+  await assert.rejects(SV.savePlan(old, admin, { name: 'x', payAmount: 1000, endDate: '2027-01-31' }), { code: 'STORED_VALUE_PERIOD_SCHEMA_MISSING' });
 });

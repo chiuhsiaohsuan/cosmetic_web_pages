@@ -16,6 +16,8 @@ export interface MemberAnalysis {
   counties: { top: Count[]; unknown: number };
   recency: Count[];
   bySource: { key: string; label: string; members: number; buyers: number; orders: number; revenue: number; perMember: number }[];
+  /** 儲值會員 (null before 091; missing from an older server). */
+  storedValue?: { holders: number; principal: number; bonus: number; average: number; idle: Count[] } | null;
 }
 
 /** 後台 › 會員管理 › 會員分析: who the members are (as of now), read only. */
@@ -79,6 +81,27 @@ export interface MemberAnalysis {
           <p class="note">以已付款、未取消的訂單計算（點數兌換不算）。</p>
         </section>
       </div>
+
+      @if (d.storedValue; as sv) {
+        <section class="panel" aria-labelledby="ma-sv" [class.dim]="loading()">
+          <h2 id="ma-sv">儲值會員</h2>
+          <div class="tiles">
+            <div class="tile"><span>有儲值金餘額</span><strong>{{ sv.holders | number }}</strong><small>位會員</small></div>
+            <div class="tile"><span>未使用本金</span><strong>NT$ {{ sv.principal | number }}</strong></div>
+            <div class="tile"><span>未使用贈送金</span><strong>NT$ {{ sv.bonus | number }}</strong></div>
+            <div class="tile"><span>平均餘額</span><strong>NT$ {{ sv.average | number }}</strong></div>
+          </div>
+          @if (sv.holders) {
+            <h2 class="sub">最近一次使用儲值金</h2>
+            <ul class="bars">
+              @for (r of sv.idle; track r.label) {
+                <li><span class="name">{{ r.label }}</span><span class="track">@if (r.count) {<span class="fill" [style.width.%]="pct(r.count, max(sv.idle))"></span>}</span><span class="value">{{ r.count }}</span></li>
+              }
+            </ul>
+            <p class="note">只算目前仍有餘額的會員。久未使用的會員可在「儲值金」頁查看明細，或主動聯繫安排療程。</p>
+          }
+        </section>
+      }
 
       <div class="split" [class.dim]="loading()">
         <section class="panel" aria-labelledby="ma-src">

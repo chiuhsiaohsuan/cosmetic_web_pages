@@ -54,6 +54,7 @@ function createSurveyRouters({ pool, verifyToken, verifyAdmin, now = () => new D
   admin.get('/', run(() => S.adminList(pool)));
   admin.post('/', run((req) => S.create(pool, req.user.id, req.body)));
   admin.get('/low-scores', run(() => S.lowScores(pool)));
+  admin.get('/staff-scores', run(() => S.staffScores(pool, { now: now() })));
   admin.put('/responses/:responseId/follow-up', run((req) => S.followUp(pool, req.user.id, req.params.responseId, req.body, { now: now() })));
   admin.get('/:id', run((req) => S.adminGet(pool, req.params.id)));
   admin.put('/:id', run((req) => S.update(pool, req.user.id, req.params.id, req.body)));

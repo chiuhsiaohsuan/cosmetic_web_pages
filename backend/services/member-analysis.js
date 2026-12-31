@@ -10,6 +10,7 @@ const TIERS = [['white', '白鑽'], ['blue', '藍鑽'], ['red', '紅鑽']];
 const SOURCES = [['friend', '親友介紹'], ['social', '社群媒體'], ['onsite', '現場體驗'], ['other', '其他']];
 const AGES = [[0, 20, '未滿 20 歲'], [20, 30, '20–29 歲'], [30, 40, '30–39 歲'], [40, 50, '40–49 歲'], [50, 60, '50–59 歲'], [60, 200, '60 歲以上']];
 const RECENCY = [[0, 30, '30 天內'], [31, 90, '31–90 天'], [91, 180, '91–180 天'], [181, 365, '181–365 天'], [366, 100000, '超過一年']];
+const IDLE = [[0, 30, '30 天內'], [31, 90, '31–90 天'], [91, 180, '91–180 天'], [181, Infinity, '超過 180 天']];
 const MEMBER = "u.role='member' AND u.is_deleted=0";
 const SALE = "o.payment_status='已付款' AND o.order_status<>'已取消' AND o.payment_method<>'points'";
 const missing = (e) => e && (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_FIELD_ERROR');
@@ -59,6 +60,19 @@ FROM users u JOIN orders o ON o.user_id=u.id WHERE ${MEMBER} AND ${SALE} GROUP B
   const recency = RECENCY.map(([lo, hi, label]) => ({ label, count: buyers.filter((b) => Number(b.days) >= lo && Number(b.days) <= hi).length }));
   recency.push({ label: '尚未消費', count: Math.max(0, members - buyers.length) });
 
+  // 儲值會員 (091): members holding a balance, and how long since they last paid with it (never used = 儲值後尚未使用).
+  const held = await optional(pool, `SELECT a.principal,a.bonus,DATEDIFF(UTC_TIMESTAMP(),MAX(IF(e.kind='spend',e.created_at,NULL))) AS idle
+FROM stored_value_accounts a JOIN users u ON u.id=a.user_id LEFT JOIN stored_value_entries e ON e.user_id=a.user_id
+WHERE ${MEMBER} AND a.principal+a.bonus>0 GROUP BY a.user_id,a.principal,a.bonus`, [], null);
+  let storedValue = null;
+  if (held) {
+    const principal = held.reduce((s, r) => s + Number(r.principal), 0), bonus = held.reduce((s, r) => s + Number(r.bonus), 0);
+    const used = held.filter((r) => r.idle != null);
+    storedValue = { holders: held.length, principal, bonus, average: held.length ? Math.round((principal + bonus) / held.length) : 0,
+      idle: [...IDLE.map(([lo, hi, label]) => ({ label, count: used.filter((r) => Number(r.idle) >= lo && Number(r.idle) <= hi).length })),
+        { label: '儲值後尚未使用', count: held.length - used.length }] };
+  }
+
   // 得知管道 → what those members bought so far (086).
   let bySource = [];
   if (sources) {
@@ -90,6 +104,7 @@ WHERE ${MEMBER} GROUP BY u.signup_source`, [], []);
     counties: { top: counties.map((r) => ({ label: r.k, count: Number(r.n) })), unknown: Math.max(0, members - counties.reduce((s, r) => s + Number(r.n), 0)) },
     recency,
     bySource,
+    storedValue,
   };
 }
 

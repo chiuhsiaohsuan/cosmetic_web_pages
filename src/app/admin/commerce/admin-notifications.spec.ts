@@ -55,6 +55,8 @@ describe('admin notifications: LINE push state and quota', () => {
     expect(healthProblems({ worker: { state: 'ok' }, line: { enabled: true, used: 200, limit: 200 } }))
       .toEqual(['LINE 本月已用 200 / 200 則，額度已用完，之後的通知只會留在站內通知。']);
     expect(healthProblems({ worker: { state: 'ok' }, line: { enabled: true, error: true } })).toEqual(['無法讀取 LINE 訊息額度。']);
+    expect(healthProblems({ worker: { state: 'ok' }, line: { enabled: false }, watchdog: { state: 'stale' } })[0]).toContain('網站監控程式超過 20 分鐘沒有執行');
+    expect(healthProblems({ worker: { state: 'ok' }, line: { enabled: false }, watchdog: { state: 'off' } })).toEqual([]);
     expect(healthProblems({ worker: { state: 'ok' }, line: { enabled: true, used: 159, limit: 200 } })).toEqual([]);
     for (const state of ['stale', 'halted', 'stopped', 'config_error', 'missing'] as const)
       expect(healthProblems({ worker: { state }, line: { enabled: false } })[0]).toContain('背景排程');

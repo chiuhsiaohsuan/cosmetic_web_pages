@@ -2,7 +2,8 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const H = require('../services/commerce-health'), LK = require('../services/commerce-line-kinds');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'health-'));
-const envFor = (extra = {}) => ({ COMMERCE_WORKER_STATUS_FILE: path.join(dir, 'w-' + Math.random().toString(36).slice(2) + '.json'), ...extra });
+const envFor = (extra = {}) => ({ COMMERCE_WORKER_STATUS_FILE: path.join(dir, 'w-' + Math.random().toString(36).slice(2) + '.json'),
+  WATCHDOG_STATE_FILE: path.join(dir, 'd-' + Math.random().toString(36).slice(2) + '.json'), ...extra });
 const T0 = new Date('2026-12-09T12:00:00Z'), at = (min) => new Date(T0.getTime() + min * 60000);
 
 test('worker state: ok while fresh, stale after 10 minutes, halted / config_error as written, missing when never reported', () => {
@@ -80,4 +81,28 @@ test('LINE kinds: default pushes only the notices members act on or wait for; al
   assert.equal(LK.pushesToLine({ COMMERCE_LINE_KINDS: 'all' }, 'shipment_updated'), true);
   assert.equal(LK.pushesToLine({ COMMERCE_LINE_KINDS: ' order_created , shipment_updated ' }, 'shipment_updated'), true);
   assert.equal(LK.pushesToLine({ COMMERCE_LINE_KINDS: 'order_created' }, 'payment_confirmed'), false);
+});
+
+test('site watchdog: off when never installed, ok while it runs, stale (and mailed once) after 20 minutes without a run', async () => {
+  const mails = [], mailer = { sendMail: async (m) => { mails.push(m); } };
+  const env = envFor({ COMMERCE_ALERT_EMAIL: 'admin@example.test', MAIL_FROM: 'site@example.test' });
+  H.writeWorkerStatus(env, { status: 'running', at: T0.toISOString(), intervalSeconds: 60 });
+  assert.deepEqual(H.readWatchdog(env, T0), { state: 'off' });
+  fs.writeFileSync(env.WATCHDOG_STATE_FILE, JSON.stringify({ checks: {}, at: T0.toISOString() }));
+  assert.deepEqual(H.readWatchdog(env, at(19)), { state: 'ok', at: T0.toISOString() });
+  assert.equal(H.readWatchdog(env, at(21)).state, 'stale');
+  fs.writeFileSync(env.WATCHDOG_STATE_FILE, '{broken');
+  assert.equal(H.readWatchdog(env, T0).state, 'stale');
+  fs.writeFileSync(env.WATCHDOG_STATE_FILE, JSON.stringify({ checks: {}, at: T0.toISOString() }));
+  let clock = at(5);
+  const h = H.createHealth({ env, mailer, now: () => clock });
+  assert.deepEqual(await h.checkAndAlert(), []);
+  clock = at(9);
+  H.writeWorkerStatus(env, { status: 'running', at: at(9).toISOString(), intervalSeconds: 60 });
+  clock = at(25);
+  H.writeWorkerStatus(env, { status: 'running', at: at(25).toISOString(), intervalSeconds: 60 });
+  assert.equal((await h.checkAndAlert()).length, 1);
+  assert.match(mails[0].text, /網站監控程式超過 20 分鐘沒有執行/);
+  clock = at(30); H.writeWorkerStatus(env, { status: 'running', at: at(30).toISOString(), intervalSeconds: 60 });
+  await h.checkAndAlert(); assert.equal(mails.length, 1, 'mailed once until the watchdog runs again');
 });

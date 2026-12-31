@@ -73,6 +73,7 @@ async function report(pool, q = {}) {
   revenue = money(revenue);
   const customers = await customerAnalysis(pool, orders, start);
   const treatments = await treatmentAnalysis(pool, start, end);
+  const storedValue = await storedValueAnalysis(pool, start, end);
   return {
     from: q.from, to: q.to, unit: monthly ? 'month' : 'day',
     totals: { revenue, orders: orders.length, average: orders.length ? Math.round(revenue / orders.length) : 0, refunds: refunds.amount,
@@ -82,6 +83,7 @@ async function report(pool, q = {}) {
     top: top.map((t) => ({ familyId: t.family_id, name: t.name || '商品', quantity: Number(t.quantity), revenue: money(t.revenue) })),
     customers,
     treatments,
+    storedValue,
   };
 }
 
@@ -159,6 +161,27 @@ WHERE r.status='active' AND mc.source='first_treatment' AND ${SALE}`, [start, en
 }
 
 /** 客單價 bands (NT$, lower bound included). */
+/** 儲值金 (091): money in (儲值), money used on treatments (net of what came back), 退還, and what members hold now. */
+async function storedValueAnalysis(pool, start, end) {
+  let moves, held;
+  try {
+    [moves] = await pool.query(`SELECT e.kind,IF(e.kind='topup',IF(t.method='shop','shop','online'),NULL) AS via,COUNT(*) AS n,COUNT(DISTINCT e.user_id) AS members,
+  COALESCE(SUM(e.principal_delta),0) AS principal,COALESCE(SUM(e.bonus_delta),0) AS bonus
+FROM stored_value_entries e LEFT JOIN stored_value_topups t ON t.id=e.topup_id WHERE e.created_at>=? AND e.created_at<? GROUP BY e.kind,via`, [start, end]);
+    [[held]] = await pool.query('SELECT COUNT(*) AS members,COALESCE(SUM(principal),0) AS principal,COALESCE(SUM(bonus),0) AS bonus FROM stored_value_accounts WHERE principal+bonus>0');
+  } catch (e) { if (missingSchema(e)) return null; throw e; }
+  const sum = (pred) => moves.filter(pred).reduce((s, r) => ({ count: s.count + Number(r.n), principal: s.principal + Number(r.principal), bonus: s.bonus + Number(r.bonus) }), { count: 0, principal: 0, bonus: 0 });
+  const topups = sum((r) => r.kind === 'topup'), online = sum((r) => r.kind === 'topup' && r.via === 'online'), shop = sum((r) => r.kind === 'topup' && r.via === 'shop');
+  // Used = spent on treatments less what came back to the balance (cancelled before payment, refunded).
+  const used = sum((r) => ['spend', 'spend_return', 'refund_return'].includes(r.kind)), spends = sum((r) => r.kind === 'spend'), out = sum((r) => r.kind === 'withdraw');
+  return {
+    topups: { count: topups.count, principal: topups.principal, bonus: topups.bonus, online: online.principal, shop: shop.principal },
+    used: { count: spends.count, principal: -used.principal, bonus: -used.bonus },
+    withdrawn: { count: out.count, principal: -out.principal, bonus: -out.bonus },
+    held: { members: Number(held?.members || 0), principal: Number(held?.principal || 0), bonus: Number(held?.bonus || 0) },
+  };
+}
+
 const BANDS = [[0, 500], [500, 1000], [1000, 2000], [2000, 3000], [3000, 5000], [5000, Infinity]];
 const bandLabel = ([lo, hi]) => (hi === Infinity ? `NT$ ${lo.toLocaleString('en-US')} 以上` : lo === 0 ? `NT$ ${hi.toLocaleString('en-US')} 以下` : `NT$ ${lo.toLocaleString('en-US')}～${(hi - 1).toLocaleString('en-US')}`);
 async function customerAnalysis(pool, orders, start) {

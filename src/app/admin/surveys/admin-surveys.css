@@ -17,3 +17,11 @@
 .low-table .low-items span { display: block; color: #b3261e; font-weight: 600; white-space: nowrap; }
 .low-table .ops { white-space: nowrap; }
 .low-table .ops button { margin: 3px; }
+.low-table .ops .follow-note { width: 200px; margin: 3px; }
+
+/* 服務人員評分 (近 90 天) */
+.staff-panel { margin-top: 18px; }
+.staff-panel h2 { margin: 0 0 4px; font-size: 18px; text-align: center; }
+.staff-panel .hint { margin: 0 0 10px; color: #6b7a70; font-size: 13px; text-align: center; }
+.staff-table .num { white-space: nowrap; }
+.staff-table .bad { color: #b3261e; font-weight: 600; }

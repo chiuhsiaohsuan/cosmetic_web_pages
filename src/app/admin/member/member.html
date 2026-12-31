@@ -129,6 +129,7 @@
 
       @if (selectedUser().role === 'member') {
         <app-member-tier-panel [userId]="selectedUser().id" [tier]="selectedUser().tier" [until]="selectedUser().tierUntil" (changed)="tierChanged(selectedUser().id, $event)" />
+        <app-member-stored-value-panel [userId]="selectedUser().id" />
       }
 
       <div class="skin-analysis">

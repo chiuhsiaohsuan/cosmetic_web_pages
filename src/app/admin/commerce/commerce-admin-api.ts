@@ -58,6 +58,8 @@ export interface CommerceHealth {
   line: { enabled: boolean; used?: number; limit?: number | null; error?: boolean };
   /** ECPay payment notices refused in the last 30 minutes (bad check code / could not be saved). */
   payments?: { mac: number; apply: number; since: string | null };
+  /** The cron site watchdog: off = not installed on this host, stale = no run for 20 minutes. */
+  watchdog?: { state: 'ok' | 'stale' | 'off'; at?: string };
 }
 
 /** Thrown when the server may or may not have applied a change; the page must reload instead of retrying. */

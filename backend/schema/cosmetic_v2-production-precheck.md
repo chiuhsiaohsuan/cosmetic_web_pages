@@ -342,6 +342,13 @@
       - **指令（root，socket）：** `echo "d01811a57710e144f2ca42fcbd504388c62ae315b20ec662fe5c1160f6a71b03  backend/schema/cosmetic_v2/091-stored-value.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/091-stored-value.sql`。
       - **驗證：** 900 為 tables 150、fk 263、checks 172、triggers 56、wrongDefiner 0；`SHOW TABLES FROM cosmetic_v2 LIKE 'stored\_value\_%'` 五列。
       - **回退：** 只回退後端即可（資料表留著無害）。若已有會員儲值，回退前先確認餘額另行記錄，回退後會員看不到儲值金。
+- [ ] **092 低分回覆處理備註與儲值方案上架期間（2026-12-31 新增，baseline-48，增量升級）：**
+  - **內容：** `survey_responses` 新增 `follow_up_note`（低分回覆「標示已處理」時可填的處理備註，最多 200 字；改回待處理時清除）。`stored_value_plans` 新增 `start_date`、`end_date`（上架期間，台北日期，兩端都含，可不填；CHECK `chk_stored_value_plan_period` 開始日不晚於結束日）。期間外的方案不顯示給會員、不能線上儲值；後台仍列出（標示未開始／已結束），門市儲值仍可選。
+  - **權限：** 不變（站台帳號已有兩表的 SELECT／INSERT／UPDATE）。站台權限仍為 151 物件、119 可寫入；商城帳號不變。
+      - **時機：** 091 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：標示已處理照常（不能填備註，填了會提示尚未套用 092）；儲值方案不能設定期間，啟用的方案照常顯示。只執行一次；重複執行會在第一句停下（Duplicate column），不會改動資料。
+      - **指令（root，socket）：** `echo "d747187e0e84165450ae1d2f9d1d076aab67bbdaf1edefb88cec1d10860b82a8  backend/schema/cosmetic_v2/092-follow-up-notes-and-plan-periods.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/092-follow-up-notes-and-plan-periods.sql`。
+      - **驗證：** 900 為 tables 150、fk 263、checks 173、triggers 56、wrongDefiner 0；`SHOW COLUMNS FROM cosmetic_v2.survey_responses LIKE 'follow\_up\_note'` 一列；`SHOW COLUMNS FROM cosmetic_v2.stored_value_plans WHERE Field IN ('start_date','end_date')` 兩列。
+      - **回退：** 只回退後端即可（欄位留著無害）。
 - [ ] **087 包堂加贈、優惠券適用對象與療程首次體驗券（2026-12-28 新增，baseline-43，增量升級）：**
   - **內容：** `service_packages` 新增 `bonus_sessions`（加贈堂數，0～20，CHECK `chk_service_package_bonus`）與 `gift_note`（加贈贈品，最多 100 字）；`service_entitlements` 新增 `bonus_sessions`、`gift_note`、`gift_given_at`、`gift_given_by`（訂單保存加贈內容與贈品交付紀錄）；`coupons` 新增 `scope`（適用對象：goods 商品 / treatment 療程 / all 商品與療程，預設 goods）；`coupons.auto_issue` 與 `member_coupons.source` 加入 first_treatment（療程首次體驗券：像首購券一樣自動發給從未購買療程的會員，限第一次購買單堂療程）。既有方案、訂單與優惠券意義不變。
   - **權限：** 不變（站台帳號已有 `coupons`、`service_packages`、`service_entitlements` 的 SELECT／INSERT／UPDATE）。站台權限仍為 138 物件、106 可寫入。

@@ -325,11 +325,18 @@ test('低分待處理: newest first across surveys with the low answers; 標示�
   assert.deepEqual(list.items.map((x) => [x.id, x.member, x.low]), [['77', 'CY260006', ['整體滿意度：2 / 5 顆星']], ['76', '未登入', ['推薦意願：3 / 10 分']]]);
   assert.equal(list.items[0].submittedAt, '2026-12-28T03:00:00.000Z');
 
-  const upd = fake([[/^UPDATE survey_responses SET followed_up_at=\?,followed_up_by=\? WHERE id=\? AND low_score=1/, (_sql, args) => [{ affectedRows: args[2] === '77' ? 1 : 0 }]]]);
-  assert.deepEqual(await S.followUp(upd, 3, '77', {}, { now }), { id: '77', followedUpAt: now.toISOString() });
-  assert.deepEqual(upd.log[0].args, ['2026-12-28 04:00:00.000', 3, '77']);
-  assert.deepEqual(await S.followUp(upd, 3, '77', { done: false }, { now }), { id: '77', followedUpAt: null });
-  assert.deepEqual(upd.log[1].args, [null, null, '77']);
+  const upd = fake([[/^UPDATE survey_responses SET followed_up_at=\?,followed_up_by=\?,follow_up_note=\? WHERE id=\? AND low_score=1/, (_sql, args) => [{ affectedRows: args[3] === '77' ? 1 : 0 }]]]);
+  assert.deepEqual(await S.followUp(upd, 3, '77', { note: '  已電話聯繫\n下次加贈保養 ' }, { now }), { id: '77', followedUpAt: now.toISOString(), followUpNote: '已電話聯繫 下次加贈保養' });
+  assert.deepEqual(upd.log[0].args, ['2026-12-28 04:00:00.000', 3, '已電話聯繫 下次加贈保養', '77']);
+  assert.deepEqual(await S.followUp(upd, 3, '77', { done: false, note: '忽略' }, { now }), { id: '77', followedUpAt: null, followUpNote: null });
+  assert.deepEqual(upd.log[1].args, [null, null, null, '77']);
+  await assert.rejects(S.followUp(upd, 3, '77', { note: '字'.repeat(201) }, { now }), (e) => e.code === 'SURVEY_FOLLOW_UP_NOTE_INVALID');
+  await assert.rejects(S.followUp(upd, 3, '77', { note: 5 }, { now }), (e) => e.code === 'SURVEY_FOLLOW_UP_NOTE_INVALID');
+  // Before 092: 已處理 still works without a note; a note asks for 092.
+  const noNote = Object.assign(Error("Unknown column 'follow_up_note' in 'field list'"), { code: 'ER_BAD_FIELD_ERROR' });
+  const old = fake([[/follow_up_note/, () => { throw noNote; }], [/^UPDATE survey_responses SET followed_up_at=\?,followed_up_by=\? WHERE id=\?/, () => [{ affectedRows: 1 }]]]);
+  assert.deepEqual(await S.followUp(old, 3, '77', {}, { now }), { id: '77', followedUpAt: now.toISOString(), followUpNote: null });
+  await assert.rejects(S.followUp(old, 3, '77', { note: '已聯繫' }, { now }), (e) => e.code === 'SURVEY_NOTE_SCHEMA_MISSING' && e.status === 503);
   await assert.rejects(S.followUp(upd, 3, '78', {}, { now }), (e) => e.status === 404);
   await assert.rejects(S.followUp(upd, 3, 'x', {}, { now }), (e) => e.status === 404);
 });
@@ -367,4 +374,29 @@ test('低分提醒 e-mail: sent to COMMERCE_ALERT_EMAIL after a low answer, neve
   await post(noAddress, { ...good, '6': 1 });
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(sent.length, 1);
+});
+
+test('服務人員評分: last 90 days across surveys, 平均星級 / NPS / 低分 / 待處理 per 服務人員; before 089 低分 comes from the answers', async () => {
+  const rows = [
+    { id: '2', name: '小美', surveyId: '5', answers: JSON.stringify({ '6': 5, '7': 10 }), low: 0, open: 1 },
+    { id: '2', name: '小美', surveyId: '5', answers: { '6': 2, '7': 9 }, low: 1, open: 1 },
+    { id: '3', name: '阿芳', surveyId: '5', answers: { '6': 4, '7': 5 }, low: 1, open: 0 },
+    { id: '2', name: '小美', surveyId: '5', answers: { '6': 4 }, low: 0, open: 1 }];
+  const pool = fake([
+    [/FROM survey_responses r JOIN service_schedule_resources sr/, (sql, args) => { assert.match(sql, /low_score/); assert.deepEqual(args, ['2026-09-29 04:00:00.000']); return [rows]; }],
+    [/FROM survey_questions WHERE survey_id=\?/, () => [Q]],
+  ]);
+  const r = await S.staffScores(pool, { now });
+  assert.equal(r.available, true);
+  assert.deepEqual(r.items.map((x) => [x.name, x.responses, x.rating, x.ratings, x.nps, x.npsAnswers, x.low, x.open]),
+    [['小美', 3, 3.67, 3, 100, 2, 1, 1], ['阿芳', 1, 4, 1, -100, 1, 1, 0]]);
+  const bad = Object.assign(Error('Unknown column'), { code: 'ER_BAD_FIELD_ERROR' });
+  const old = fake([
+    [/low_score/, () => { throw bad; }],
+    [/FROM survey_responses r JOIN service_schedule_resources sr/, () => [rows.map(({ low, open, ...x }) => x)]],
+    [/FROM survey_questions WHERE survey_id=\?/, () => [Q]],
+  ]);
+  assert.deepEqual((await S.staffScores(old, { now })).items.map((x) => [x.name, x.low, x.open]), [['小美', 1, null], ['阿芳', 1, null]]);
+  const none = fake([[/./, () => { throw Object.assign(Error('no'), { code: 'ER_NO_SUCH_TABLE' }); }]]);
+  assert.deepEqual(await S.staffScores(none, { now }), { available: false, days: 90, items: [] });
 });

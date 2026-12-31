@@ -9,7 +9,7 @@
 //   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
 //   node tools/rehearsal/rehearsal.cjs ecpay-on               綠界物流 on ECPay's public stage merchant (applies 061 if missing)
-//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066–091 if missing)
+//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066–092 if missing)
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
 //   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
@@ -17,6 +17,10 @@
 //   node tools/rehearsal/rehearsal.cjs start                  start the stopped containers and PM2 again (after a reboot)
 //   node tools/rehearsal/rehearsal.cjs db-restart-check       empty MySQL's login cache (= a MySQL restart) and restart PM2;
 //                                                            PASS when both processes stay up. Run after every dependency upgrade.
+//   node tools/rehearsal/rehearsal.cjs restore-drill [<set-dir>] 還原演練: restore a backup set (cosmetic-v2-backup) into a
+//                                                            throwaway MySQL and run its restore-check. No dir: back up the
+//                                                            rehearsal DB first. A production set copied here: secrets.tar.gz
+//                                                            is never copied in. The throwaway container is always removed.
 //   node tools/rehearsal/rehearsal.cjs status | logs | web | down
 const { spawnSync, spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
@@ -88,7 +92,7 @@ async function up(flags) {
     exec(NAME.db, `mysql --default-character-set=utf8mb4 < /tmp/cosmetic_v2/${f}`);
   exec(NAME.db, 'umask 077; mysql --default-character-set=utf8mb4 --raw < /tmp/cosmetic_v2/040-application-accounts.sql > /root/accounts.out 2>/dev/null');
   // Later numbered files (e.g. 050) run in MANIFEST order after the accounts exist; 9xx are verification only.
-  for (const f of JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, 'MANIFEST.json'), 'utf8')).order.filter((x) => /^0[5-8][0-9]-/.test(x)))
+  for (const f of JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, 'MANIFEST.json'), 'utf8')).order.filter((x) => /^0[5-9][0-9]-/.test(x)))
     exec(NAME.db, `mysql --default-character-set=utf8mb4 < /tmp/cosmetic_v2/${f}`);
   const verify = exec(NAME.db, 'mysql --default-character-set=utf8mb4 -N -B < /tmp/cosmetic_v2/900-verify-readonly.sql | head -1').stdout.trim();
   const expect = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, 'MANIFEST.json'), 'utf8')).expect;
@@ -444,6 +448,12 @@ async function ecpayPayOn() {
     docker(['cp', path.join(SCHEMA_DIR, '091-stored-value.sql'), `${NAME.db}:/tmp/091-stored-value.sql`]);
     exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/091-stored-value.sql');
   }
+  const s092 = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='survey_responses' AND column_name='follow_up_note'\"").stdout.trim();
+  if (s092 !== '1') {
+    step('Apply 092-follow-up-notes-and-plan-periods.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '092-follow-up-notes-and-plan-periods.sql'), `${NAME.db}:/tmp/092-follow-up-notes-and-plan-periods.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/092-follow-up-notes-and-plan-periods.sql');
+  }
   // ECPay's published 金流 test merchant (developers.ecpay.com.tw 測試介接資訊); not a secret.
   const values = { ECPAY_PAYMENT_ENABLED: 'true', ECPAY_PAYMENT_ENV: 'stage', ECPAY_PAYMENT_MERCHANT_ID: '3002607',
     ECPAY_PAYMENT_HASH_KEY: 'pwFHCqoQZGmho4w6', ECPAY_PAYMENT_HASH_IV: 'EkRm7iFT261dpevs', ECPAY_PAYMENT_API_BASE: 'http://localhost:' + PORT.web,
@@ -621,6 +631,56 @@ async function dbRestartCheck() {
 }
 
 async function get(p) { return fetch(API + p, { signal: AbortSignal.timeout(5000) }); }
+// ---------- restore-drill (還原演練) ----------
+const RESTORE = 'cosmetic-rh-restore';
+const BACKUP_SH = path.join(ROOT, 'backend', 'deploy', 'cosmetic-v2-backup.sh');
+const DRILL_TOOLS = 'command -v tar >/dev/null && command -v cmp >/dev/null && command -v gzip >/dev/null && command -v flock >/dev/null || microdnf install -y tar gzip diffutils findutils util-linux procps-ng >/dev/null 2>&1';
+async function restoreDrill([setDir]) {
+  const drill = path.join(STATE, 'restore-drill');
+  fs.mkdirSync(drill, { recursive: true });
+  let set;
+  if (setDir) {
+    set = path.resolve(setDir);
+    for (const want of ['meta.txt', 'SHA256SUMS', 'db.sql.gz', 'uploads.tar.gz', 'grants.sql', 'counts-before.tsv', 'counts-after.tsv'])
+      if (!fs.existsSync(path.join(set, want))) throw Error('Not a complete backup set (missing ' + want + '): ' + set);
+  } else {
+    if (!exists(NAME.db)) throw Error('Rehearsal is not running. Run "up" or "start" first, or give a backup set directory.');
+    step('Back up the rehearsal database with backend/deploy/cosmetic-v2-backup.sh (synthetic uploads / secrets)');
+    exec(NAME.db, DRILL_TOOLS);
+    docker(['cp', BACKUP_SH, NAME.db + ':/tmp/cosmetic-v2-backup.sh']);
+    // Stand-in upload and secrets folders: empty files with the names restore-check looks for, nothing secret.
+    exec(NAME.db, 'rm -rf /tmp/drill-app /tmp/drill-backups && mkdir -p /tmp/drill-app/cosmetic-uploads/products /tmp/drill-app/cosmetic-secrets'
+      + ' && echo drill > /tmp/drill-app/cosmetic-uploads/products/drill.txt && cd /tmp/drill-app/cosmetic-secrets && touch cosmetic-v2.env sku-approval.json sku-quote.key');
+    console.log(exec(NAME.db, 'APP_HOME=/tmp/drill-app BACKUP_ROOT=/tmp/drill-backups MIN_FREE_MB=100 bash /tmp/cosmetic-v2-backup.sh').stdout.trim());
+    const name = exec(NAME.db, 'ls -1 /tmp/drill-backups | grep -E "^20" | tail -n 1').stdout.trim();
+    set = path.join(drill, name);
+    fs.rmSync(set, { recursive: true, force: true });
+    docker(['cp', NAME.db + ':/tmp/drill-backups/' + name, set]);
+    exec(NAME.db, 'rm -rf /tmp/drill-app /tmp/drill-backups /tmp/cosmetic-v2-backup.sh');
+  }
+  if (exists(RESTORE)) docker(['rm', '-f', RESTORE], { quiet: true });
+  let passed = false;
+  try {
+    step('Throwaway MySQL (' + RESTORE + ') and restore-check');
+    ensureImage(IMAGE.mysql);
+    docker(['run', '-d', '--name', RESTORE, '-e', 'MYSQL_ROOT_PASSWORD=' + crypto.randomBytes(24).toString('base64url'), IMAGE.mysql]);
+    await waitFor('MySQL ready', 180, () => /ready for connections.*port: 3306/s.test(docker(['logs', RESTORE], { allowFail: true }).stderr));
+    exec(RESTORE, 'umask 077; printf "[client]\nuser=root\npassword=%s\n" "$MYSQL_ROOT_PASSWORD" > /root/.my.cnf');
+    exec(RESTORE, DRILL_TOOLS);
+    exec(RESTORE, 'mkdir -p /tmp/set');
+    // Every file of the set except secrets.tar.gz (restore-check then says the secrets stay on the server).
+    for (const f of fs.readdirSync(set)) if (f !== 'secrets.tar.gz' || !setDir) docker(['cp', path.join(set, f), RESTORE + ':/tmp/set/' + f]);
+    docker(['cp', BACKUP_SH, RESTORE + ':/tmp/cosmetic-v2-backup.sh']);
+    const r = exec(RESTORE, 'bash /tmp/cosmetic-v2-backup.sh restore-check /tmp/set 2>&1', { allowFail: true });
+    console.log(r.stdout.trim());
+    passed = r.status === 0 && /RESTORE_CHECK PASS/.test(r.stdout);
+  } finally {
+    docker(['rm', '-f', RESTORE], { allowFail: true, quiet: true });
+  }
+  console.log(passed ? '\nPASS: the backup set restores (structure, grants, row counts and uploads match).' : '\nFAIL: see the restore-check lines above.');
+  if (!passed) process.exitCode = 1;
+}
+
 async function waitFor(label, seconds, check) {
   for (let i = 0; i < seconds; i++) { if (await check()) return; await sleep(1000); }
   throw Error(`Timed out waiting for ${label}`);
@@ -628,8 +688,8 @@ async function waitFor(label, seconds, check) {
 
 async function main([cmd, ...rest]) {
   const commands = { up: () => up(rest), 'promote-admin': () => promoteAdmin(rest[0]), calendar: () => calendar(rest[0]),
-    'mall-on': mallOn, 'ecpay-on': ecpayOn, 'ecpay-pay': ecpayPayOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app: () => app(rest), start, 'db-restart-check': dbRestartCheck, status, logs, web, down };
-  if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(5, 16).join('\n')); process.exitCode = 1; return; }
+    'mall-on': mallOn, 'ecpay-on': ecpayOn, 'ecpay-pay': ecpayPayOn, 'grant-points': () => grantPoints(rest[0], rest[1]), 'expire-order': () => expireOrder(rest[0]), app: () => app(rest), start, 'db-restart-check': dbRestartCheck, 'restore-drill': () => restoreDrill(rest), status, logs, web, down };
+  if (!commands[cmd]) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(5, 24).join('\n')); process.exitCode = 1; return; }
   await commands[cmd]();
 }
 main(process.argv.slice(2)).catch((e) => { console.error('\nERROR: ' + e.message); process.exitCode = 1; });

@@ -205,6 +205,21 @@
         <p class="note">單堂、包堂與營業額依付款日計算；完成堂數依後台按「完成」的日期；未使用堂數與金額是目前的數字（不受期間影響，含加贈堂數，金額只計付費堂數）。</p>
       </section>
     }
+
+    @if (d.storedValue; as v) {
+      <section class="panel" aria-labelledby="sv-title" [class.dim]="loading()">
+        <h2 id="sv-title">儲值金</h2>
+        <dl class="kpis">
+          <div><dt>期間儲值</dt><dd>NT$ {{ v.topups.principal | number: '1.0-0' }}</dd></div>
+          <div><dt>期間加贈</dt><dd>NT$ {{ v.topups.bonus | number: '1.0-0' }}</dd></div>
+          <div><dt>期間使用</dt><dd>NT$ {{ v.used.principal + v.used.bonus | number: '1.0-0' }}</dd></div>
+          <div><dt>目前未使用本金</dt><dd>NT$ {{ v.held.principal | number: '1.0-0' }}</dd></div>
+        </dl>
+        <p class="coupon-line">期間儲值 {{ v.topups.count }} 筆（線上 NT$ {{ v.topups.online | number: '1.0-0' }}、門市 NT$ {{ v.topups.shop | number: '1.0-0' }}）；使用 {{ v.used.count }} 筆，其中本金 NT$ {{ v.used.principal | number: '1.0-0' }}、贈送金 NT$ {{ v.used.bonus | number: '1.0-0' }}@if (v.withdrawn.count) {；退還 {{ v.withdrawn.count }} 筆，退回本金 NT$ {{ v.withdrawn.principal | number: '1.0-0' }}、作廢贈送金 NT$ {{ v.withdrawn.bonus | number: '1.0-0' }}}。</p>
+        <p class="coupon-line">目前 <strong>{{ v.held.members }}</strong> 位會員有餘額：本金 <strong>NT$ {{ v.held.principal | number: '1.0-0' }}</strong>（預收款，即全部退還時應退的金額）、贈送金 NT$ {{ v.held.bonus | number: '1.0-0' }}。</p>
+        <p class="note">儲值的錢在會員用掉之前不算營業額；會員用儲值金買療程時，療程照常計入上方的營業額。期間使用已扣除取消與退款退回的金額；目前餘額不受期間影響。</p>
+      </section>
+    }
   } @else if (loading()) {
     <p role="status">正在載入…</p>
   }

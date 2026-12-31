@@ -17,6 +17,14 @@ export interface SalesReportData {
   customers?: CustomerAnalysis;
   /** 療程分析 (null before 080; missing from an older server). */
   treatments?: TreatmentAnalysis | null;
+  /** 儲值金 (null before 091; missing from an older server). */
+  storedValue?: StoredValueAnalysis | null;
+}
+export interface StoredValueAnalysis {
+  topups: { count: number; principal: number; bonus: number; online: number; shop: number };
+  used: { count: number; principal: number; bonus: number };
+  withdrawn: { count: number; principal: number; bonus: number };
+  held: { members: number; principal: number; bonus: number };
 }
 export interface MemberGroup { key: string; label: string; members: number; orders: number; revenue: number; average: number; }
 export interface TreatmentAnalysis {

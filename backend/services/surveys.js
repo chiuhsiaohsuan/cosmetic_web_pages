@@ -630,15 +630,54 @@ WHERE r.low_score=1 AND r.followed_up_at IS NULL ORDER BY r.submitted_at DESC,r.
 }
 
 /** 後台: 標示已處理 (done) or back to 待處理 for one 低分回覆. */
+// 處理備註 (schema 092): optional, up to 200 characters, kept with 已處理 and cleared by 改回待處理.
+const noteMissing = (e) => lowMissing(e) && /follow_up_note/.test(String(e.sqlMessage || e.message || ''));
 async function followUp(pool, adminId, responseId, body = {}, { now = new Date() } = {}) {
   if (!ID.test(String(responseId))) fail('SURVEY_RESPONSE_NOT_FOUND', '找不到這筆回覆', 404);
   const done = body.done !== false;
+  if (body.note != null && typeof body.note !== 'string') fail('SURVEY_FOLLOW_UP_NOTE_INVALID', '處理備註格式不正確');
+  const note = done ? String(body.note ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : '';
+  if ([...note].length > 200) fail('SURVEY_FOLLOW_UP_NOTE_INVALID', '處理備註最多 200 字');
+  const at = done ? P.sqlDate(now) : null, by = done ? adminId : null;
   try {
-    const [r] = await pool.query('UPDATE survey_responses SET followed_up_at=?,followed_up_by=? WHERE id=? AND low_score=1',
-      [done ? P.sqlDate(now) : null, done ? adminId : null, String(responseId)]);
+    let r;
+    try { [r] = await pool.query('UPDATE survey_responses SET followed_up_at=?,followed_up_by=?,follow_up_note=? WHERE id=? AND low_score=1', [at, by, note || null, String(responseId)]); }
+    catch (e) {
+      if (!noteMissing(e)) throw e;
+      if (note) fail('SURVEY_NOTE_SCHEMA_MISSING', '資料庫尚未套用 092（處理備註），請先不填備註', 503);
+      [r] = await pool.query('UPDATE survey_responses SET followed_up_at=?,followed_up_by=? WHERE id=? AND low_score=1', [at, by, String(responseId)]);
+    }
     if (!r.affectedRows) fail('SURVEY_RESPONSE_NOT_FOUND', '找不到這筆低分回覆', 404);
   } catch (e) { if (lowMissing(e)) lowNotReady(); throw e; }
-  return { id: String(responseId), followedUpAt: done ? now.toISOString() : null };
+  return { id: String(responseId), followedUpAt: done ? now.toISOString() : null, followUpNote: note || null };
+}
+
+/**
+ * 後台 › 問卷 › 服務人員評分: every answer tied to a 服務人員 (療程完成後的邀請) in the last `days` days, across surveys:
+ * 平均星級 (every 星級評分 answer), 推薦分數 NPS, and how many answers were 低分 (any 1–2 星 or 0–6 分) / still 待處理.
+ */
+async function staffScores(pool, { days = 90, now = new Date() } = {}) {
+  const since = P.sqlDate(new Date(now.getTime() - days * 86400000));
+  const select = (withLow) => pool.query(`SELECT CAST(r.resource_id AS CHAR) AS id,sr.name,CAST(r.survey_id AS CHAR) AS surveyId,r.answers${withLow ? ',r.low_score AS low,r.followed_up_at IS NULL AS open' : ''}
+FROM survey_responses r JOIN service_schedule_resources sr ON sr.id=r.resource_id WHERE r.submitted_at>=? ORDER BY r.id DESC LIMIT 20000`, [since]);
+  let rows, withLow = true;
+  try {
+    try { [rows] = await select(true); } catch (e) { if (!lowMissing(e)) throw e; withLow = false; [rows] = await select(false); }
+  } catch (e) { if (missing(e)) return { available: false, days, items: [] }; throw e; }
+  const questions = new Map();
+  for (const id of new Set(rows.map((r) => r.surveyId))) questions.set(id, await questionsOf(pool, id));
+  const by = new Map();
+  for (const r of rows) {
+    const qs = questions.get(r.surveyId) || [], a = json(r.answers) || {};
+    if (!by.has(r.id)) by.set(r.id, { id: r.id, name: r.name || '已移除', responses: 0, ratings: [], nps: [], low: 0, open: 0 });
+    const g = by.get(r.id);
+    g.responses++;
+    for (const q of qs) if (Number.isInteger(a[q.id])) { if (q.type === 'rating') g.ratings.push(a[q.id]); else if (q.type === 'nps') g.nps.push(a[q.id]); }
+    const isLow = withLow ? !!Number(r.low) : lowItems(qs, a).length > 0;
+    if (isLow) { g.low++; if (withLow && Number(r.open)) g.open++; }
+  }
+  return { available: true, days, items: [...by.values()].map((g) => ({ id: g.id, name: g.name, responses: g.responses, rating: average(g.ratings), ratings: g.ratings.length,
+    nps: nps(g.nps), npsAnswers: g.nps.length, low: g.low, open: withLow ? g.open : null })).sort((a, b) => b.responses - a.responses || a.name.localeCompare(b.name, 'zh-Hant')) };
 }
 
 /** 會員中心 › 問卷: the invitations still open (newest first) and how many were answered. */
@@ -677,15 +716,20 @@ function filtered(id, q) {
 }
 async function responseRows(pool, id, q, { limit = 20000, offset = 0 } = {}) {
   const f = filtered(id, q);
-  const select = (withLow) => pool.query(`SELECT CAST(r.id AS CHAR) AS id,r.via,CAST(r.user_id AS CHAR) AS userId,u.member_no AS memberNo,CAST(r.product_id AS CHAR) AS productId,p.name AS productName,
+  // level 2: 低分 + 處理備註 (092); 1: 低分 only (089); 0: neither.
+  const select = (level) => pool.query(`SELECT CAST(r.id AS CHAR) AS id,r.via,CAST(r.user_id AS CHAR) AS userId,u.member_no AS memberNo,CAST(r.product_id AS CHAR) AS productId,p.name AS productName,
   CAST(r.resource_id AS CHAR) AS resourceId,sr.name AS resourceName,r.answers,${D('r.submitted_at', 'submittedAt')},r.reward_member_coupon_id IS NOT NULL AS rewarded
-  ${withLow ? `,r.low_score AS lowScore,${D('r.followed_up_at', 'followedUpAt')}` : ''}
+  ${level ? `,r.low_score AS lowScore,${D('r.followed_up_at', 'followedUpAt')}` : ''}${level > 1 ? ',r.follow_up_note AS followUpNote' : ''}
 FROM survey_responses r LEFT JOIN users u ON u.id=r.user_id LEFT JOIN products p ON p.id=r.product_id LEFT JOIN service_schedule_resources sr ON sr.id=r.resource_id
 WHERE ${f.where} ORDER BY r.submitted_at DESC,r.id DESC LIMIT ? OFFSET ?`, [...f.args, limit, offset]);
-  let rows, lowReady = true;
-  // Before 089: no 低分 columns (the 只看低分 filter then says 089 is missing).
-  try { [rows] = await select(true); } catch (e) { if (!lowMissing(e)) throw e; if (f.low) lowNotReady(); lowReady = false; [rows] = await select(false); }
-  return { f, lowReady, rows: rows.map((r) => ({ ...r, answers: json(r.answers) || {} })) };
+  let rows, lowReady = true, noteReady = true;
+  // Before 089: no 低分 columns (the 只看低分 filter then says 089 is missing). Before 092: no 處理備註.
+  try { [rows] = await select(2); } catch (e) {
+    if (!lowMissing(e)) throw e;
+    noteReady = false;
+    try { [rows] = await select(1); } catch (e2) { if (!lowMissing(e2)) throw e2; if (f.low) lowNotReady(); lowReady = false; [rows] = await select(0); }
+  }
+  return { f, lowReady, noteReady, rows: rows.map((r) => ({ ...r, answers: json(r.answers) || {} })) };
 }
 
 /** 問卷結果 for a Taipei date range (answers submitted in it), optionally one product / 服務人員 / way in. */
@@ -753,10 +797,10 @@ async function responses(pool, id, q = {}) {
   if (!ID.test(String(id))) fail('SURVEY_NOT_FOUND', '找不到這份問卷', 404);
   const page = Math.max(1, Math.min(1000, Number.parseInt(q.page, 10) || 1));
   return guard(async () => {
-    const { rows, lowReady } = await responseRows(pool, String(id), q, { limit: PAGE + 1, offset: (page - 1) * PAGE });
-    return { page, more: rows.length > PAGE, lowReady, items: rows.slice(0, PAGE).map((r) => ({ id: r.id, via: r.via, member: who(r), productName: r.productName || null,
+    const { rows, lowReady, noteReady } = await responseRows(pool, String(id), q, { limit: PAGE + 1, offset: (page - 1) * PAGE });
+    return { page, more: rows.length > PAGE, lowReady, noteReady, items: rows.slice(0, PAGE).map((r) => ({ id: r.id, via: r.via, member: who(r), productName: r.productName || null,
       resourceName: r.resourceName || null, submittedAt: iso(r.submittedAt), rewarded: !!Number(r.rewarded), answers: r.answers,
-      lowScore: !!Number(r.lowScore), followedUpAt: iso(r.followedUpAt) })) };
+      lowScore: !!Number(r.lowScore), followedUpAt: iso(r.followedUpAt), followUpNote: r.followUpNote || null })) };
   });
 }
 
@@ -787,4 +831,4 @@ async function exportCsv(pool, id, q = {}) {
 }
 
 module.exports = { TYPES, TYPE_LABELS, LIMITS, surveyInput, answersFor, answerText, adminList, adminGet, create, update, setStatus, duplicate, remove,
-  run, sendPreview, send, form, submit, memberList, report, responses, exportCsv, lowItems, lowAlertMail, lowScores, followUp };
+  run, sendPreview, send, form, submit, memberList, report, responses, exportCsv, lowItems, lowAlertMail, lowScores, followUp, staffScores };

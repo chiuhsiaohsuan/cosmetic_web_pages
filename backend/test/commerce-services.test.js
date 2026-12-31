@@ -181,8 +181,8 @@ test('包堂加贈 (087): the plan name, snapshot and entitlement carry the free
 });
 test('療程首次體驗券 (087): a 單堂 quote lists and applies it; the order records it once',async()=>{
  const db=fixture(),writes=[],base=db.query;
- const trial={id:'5',name:'療程體驗折 50',kind:'member',code:null,auto_issue:'first_treatment',audience:'members',discount_type:'amount',amount_off:50,percent_off_bps:null,max_discount:null,min_amount:null,valid_days:30,total_limit:null,per_buyer_limit:null,starts_at:'2026-11-01T00:00:00.000000Z',ends_at:'2027-01-01T00:00:00.000000Z',is_enabled:1,version:'1',scope:'treatment'};
- const given={id:'3',coupon_id:'5',source:'first_treatment',status:'available',valid_from:'2026-11-01T00:00:00.000000Z',valid_until:'2026-12-31T00:00:00.000000Z'};
+ const trial={id:'5',name:'療程體驗折 50',kind:'member',code:null,auto_issue:'first_treatment',audience:'members',discount_type:'amount',amount_off:50,percent_off_bps:null,max_discount:null,min_amount:null,valid_days:30,total_limit:null,per_buyer_limit:null,starts_at:'2026-11-01T00:00:00.000000Z',ends_at:'2099-01-01T00:00:00.000000Z',is_enabled:1,version:'1',scope:'treatment'};
+ const given={id:'3',coupon_id:'5',source:'first_treatment',status:'available',valid_from:'2026-11-01T00:00:00.000000Z',valid_until:'2098-12-31T00:00:00.000000Z'};
  let serviceOrders=0;
  db.query=async(sql,a=[])=>{
   if(sql==='SELECT scope FROM coupons LIMIT 0')return [[]];
