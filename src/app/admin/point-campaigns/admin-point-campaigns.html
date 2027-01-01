@@ -2,7 +2,7 @@
   <header class="page-header">
     <div>
       <h1>點數活動</h1>
-      <p class="lead">送點數給會員的活動：手動發放、問卷等活動獎勵，以及推薦好友。點數送出後立即可用，12 個月內有效，會員會收到站內通知。停用的活動可以刪除，已送出的點數會保留。</p>
+      <p class="lead">送點數給會員的活動：手動發放、問卷獎勵、推薦好友，以及商品評論。點數送出後立即可用，12 個月內有效，會員會收到站內通知。停用的活動可以刪除，已送出的點數會保留。</p>
     </div>
     <div class="create-actions">
       <button class="admin-action-create" type="button" (click)="startCreate()" [disabled]="saving() || !ready()">＋ 點數活動</button>
@@ -65,7 +65,7 @@
       </div>
     </section>
   }
-  <p class="hint page-foot">活動獎勵請到「<a routerLink="/admin/surveys">問卷</a>」的「設定與發送」選擇；推薦好友的優惠券在「<a routerLink="/admin/coupons">優惠券</a>」設定，可與點數並用。</p>
+  <p class="hint page-foot">問卷獎勵請到「<a routerLink="/admin/surveys">問卷</a>」的「設定與發送」選擇；推薦好友的優惠券在「<a routerLink="/admin/coupons">優惠券</a>」設定，可與點數並用。</p>
 </section>
 
 @if (editing()) {
@@ -93,7 +93,7 @@
             <input name="points" type="number" min="1" max="100000" step="1" inputmode="numeric" [(ngModel)]="draft.points" required />
           </label>
         </div>
-        <p class="hint">{{ rule(draft.autoIssue) }}@if (draft.autoIssue === 'referral_reward' || draft.autoIssue === 'referral_welcome') { 同一期間只能啟用一個{{ autoLabel[draft.autoIssue] }}活動。}點數立即可用，12 個月內有效。</p>
+        <p class="hint">{{ rule(draft.autoIssue) }}@if (automatic(draft.autoIssue)) { 同一期間只能啟用一個{{ autoLabel[draft.autoIssue] }}活動。}點數立即可用，12 個月內有效。</p>
         <div class="grid">
           <fieldset class="audience wide period">
             <legend>期間</legend>

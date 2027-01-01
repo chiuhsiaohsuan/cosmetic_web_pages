@@ -1,3 +1,4 @@
+import { HELP, HelpTip } from '../shared/help-tip';
 import { MemberPageHeader } from './member-page-header';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -26,15 +27,16 @@ export const POINTS_TYPE_LABELS: Record<string, string> = {
   reversal: '沖正',
 };
 /** 獎勵點數 (094). */
-export const POINTS_REWARD_LABELS: Record<string, string> = { survey: '問卷獎勵', referral: '推薦好友獎勵', referral_welcome: '推薦好友獎勵', manual: '點數贈送' };
+export const POINTS_REWARD_LABELS: Record<string, string> = { survey: '問卷獎勵', referral: '推薦好友獎勵', referral_welcome: '推薦好友獎勵', manual: '點數贈送', review: '評論獎勵' };
 
 @Component({
   selector: 'app-points-page',
-  imports: [MemberPageHeader, DatePipe, DecimalPipe, RouterLink],
+  imports: [HelpTip, MemberPageHeader, DatePipe, DecimalPipe, RouterLink],
   templateUrl: './points.html',
   styleUrl: './points.css',
 })
 export class PointsPage implements OnInit {
+  readonly help = HELP;
   private readonly destroy=inject(DestroyRef);
   private refreshId=0;
   constructor() { this.destroy.onDestroy(()=>this.refreshId++);this.api.watchIdentity(() => { this.refreshId++;this.summary.set({state:'error',why:'login'});this.expiring.set({state:'error',why:'login'});this.history.set({state:'error',why:'login'});this.pendingLots.set({state:'error',why:'login'});this.next.set(null);this.more.set(false);this.moreError.set(''); }, this.destroy); }

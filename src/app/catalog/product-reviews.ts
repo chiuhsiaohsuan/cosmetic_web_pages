@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ProductReviewsApi, PublicReview, ReviewSummary } from '../services/product-reviews';
 import { ReviewStars } from '../shared/review-stars';
 import { ReviewPhotos } from '../shared/review-photos';
+import { ReviewRules } from '../shared/review-rules';
 
 /**
  * 商品頁 › 顧客評論 (schema 062): the score of every review's stars (sent stars count at once) and the written reviews
@@ -13,13 +14,14 @@ import { ReviewPhotos } from '../shared/review-photos';
  */
 @Component({
   selector: 'app-product-reviews',
-  imports: [ReviewStars, DatePipe, RouterLink, ReviewPhotos],
+  imports: [ReviewStars, DatePipe, RouterLink, ReviewPhotos, ReviewRules],
   template: `
     @if (summary(); as s) {
       @if (s.count) {
         <section class="reviews" aria-labelledby="reviews-title">
           <div class="head">
             <h2 id="reviews-title">顧客評論</h2>
+            <app-review-rules />
             @if (s.texts > 1) {
             <label class="sort">排序
               <select [value]="sort()" (change)="resort($any($event.target).value)">
@@ -63,7 +65,7 @@ import { ReviewPhotos } from '../shared/review-photos';
         </section>
       } @else {
         <section class="reviews empty" aria-labelledby="reviews-title">
-          <div class="head"><h2 id="reviews-title">顧客評論</h2></div>
+          <div class="head"><h2 id="reviews-title">顧客評論</h2><app-review-rules /></div>
           <p class="no-text">目前還沒有評論。購買並收到商品後，可到會員中心的訂單明細撰寫評論。</p>
         </section>
       }

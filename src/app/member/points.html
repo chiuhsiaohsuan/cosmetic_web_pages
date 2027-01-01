@@ -3,7 +3,7 @@
   @if(releaseUI){<p class="meta">購物依商品折扣後的實付金額累積點數（運費不列入）。訂單完成後第 8 天生效，且須確認沒有退款，效期為生效日起 1 年。若有待補扣的點數，會先從餘額扣除。</p>}
 
   <section aria-labelledby="overview-title">
-    <h2 id="overview-title">點數總覽</h2>
+    <div class="help-row heading"><h2 id="overview-title">點數總覽</h2>@if(releaseUI){<app-help-tip heading="點數" [lines]="help.points" />}</div>
     @switch (summary().state) {
       @case ('loading') {
         <div class="member-state" role="status">正在載入點數…</div>

@@ -419,7 +419,7 @@ test('服務人員評分: last 90 days across surveys, 平均星級 / NPS / 低�
 });
 
 // Keep last: once a database with 094 is seen, the module remembers it.
-test('點數活動 (094): the invited member gets the 活動獎勵 points at once, recorded on the answer; none outside its period', async () => {
+test('點數活動 (094): the invited member gets the 問卷獎勵 points at once, recorded on the answer; none outside its period', async () => {
   const PR = require('../services/points-rewards');
   const real = PR.grant, grants = [];
   PR.grant = async (_c, g) => { grants.push(g); return { status: 'posted' }; };

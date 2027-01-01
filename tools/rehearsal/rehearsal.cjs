@@ -9,7 +9,7 @@
 //   node tools/rehearsal/rehearsal.cjs calendar <admin-email> DBA step: import/approve/select 2026 and 2027
 //   node tools/rehearsal/rehearsal.cjs mall-on                enable points mall checkout and restart the API
 //   node tools/rehearsal/rehearsal.cjs ecpay-on               綠界物流 on ECPay's public stage merchant (applies 061 if missing)
-//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066–094 if missing)
+//   node tools/rehearsal/rehearsal.cjs ecpay-pay              綠界金流 on ECPay's public stage merchant (applies 066–095 if missing)
 //   node tools/rehearsal/rehearsal.cjs grant-points <email> <n> rehearsal only: give a member effective points
 //   node tools/rehearsal/rehearsal.cjs expire-order <id>      move an unpaid order's payment deadline into the past
 //   node tools/rehearsal/rehearsal.cjs app [--worktree]       redeploy backend code from git HEAD (keeps the database);
@@ -465,6 +465,12 @@ async function ecpayPayOn() {
     step('Apply 094-reward-points.sql');
     docker(['cp', path.join(SCHEMA_DIR, '094-reward-points.sql'), `${NAME.db}:/tmp/094-reward-points.sql`]);
     exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/094-reward-points.sql');
+  }
+  const s095 = exec(NAME.db, "mysql -N -B -e \"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='cosmetic_v2' AND table_name='product_reviews' AND column_name='text_submitted_at'\"").stdout.trim();
+  if (s095 !== '1') {
+    step('Apply 095-review-points.sql');
+    docker(['cp', path.join(SCHEMA_DIR, '095-review-points.sql'), `${NAME.db}:/tmp/095-review-points.sql`]);
+    exec(NAME.db, 'mysql --default-character-set=utf8mb4 < /tmp/095-review-points.sql');
   }
   // ECPay's published 金流 test merchant (developers.ecpay.com.tw 測試介接資訊); not a secret.
   const values = { ECPAY_PAYMENT_ENABLED: 'true', ECPAY_PAYMENT_ENV: 'stage', ECPAY_PAYMENT_MERCHANT_ID: '3002607',

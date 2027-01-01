@@ -356,13 +356,19 @@
       - **指令（root，socket）：** `echo "bc43bf880d8d55e1e7e51c01587750149b7881aed3e18d18dbd301c07c81d8a3  backend/schema/cosmetic_v2/093-service-no-shows.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/093-service-no-shows.sql`。
       - **驗證：** 900 為 tables 151、fk 266、checks 174、triggers 56、wrongDefiner 0；`SHOW TABLES FROM cosmetic_v2 LIKE 'service\_no\_shows'` 一列。
       - **回退：** 只回退後端即可（資料表留著無害）。
-- [ ] **094 點數活動：手動送點、問卷等活動獎勵與推薦好友點數（2026-12-31 新增，baseline-50，增量升級）：**
-  - **內容：** 新表 `point_campaigns`（後台「行銷 › 點數活動」，管理方式比照優惠券：名稱、活動標籤、發放方式〔手動發放 / 活動獎勵 / 推薦好友・推薦人 / 推薦好友・新會員〕、贈送點數 1～100000、期間、啟用、刪除；CHECK `chk_point_campaigns`）；新表 `point_campaign_grants`（每次發放一列，即發放紀錄；同一事件不重複發；FK 對 `point_campaigns`、`users`；CHECK `chk_point_campaign_grants`）；`surveys` 新增 `reward_point_campaign_id`（問卷選擇的活動獎勵，FK `fk_survey_reward_point_campaign`）；`survey_responses` 新增 `reward_points`（這份回覆送出的點數）。推薦點數在新會員第一筆訂單完成後才發，雙方都拿；手動發放同一活動每位會員一次。點數立即可用、12 個月到期，沿用既有點數批次（`admin_grant`）與異動紀錄（`adjust`），點數資料表不變。優惠券獎勵照舊，可與點數並用。
+- [ ] **094 點數活動：手動送點、問卷獎勵與推薦好友點數（2026-12-31 新增，baseline-50，增量升級）：**
+  - **內容：** 新表 `point_campaigns`（後台「行銷 › 點數活動」，管理方式比照優惠券：名稱、活動標籤、發放方式〔手動發放 / 問卷獎勵 / 推薦好友・推薦人 / 推薦好友・新會員〕、贈送點數 1～100000、期間、啟用、刪除；CHECK `chk_point_campaigns`）；新表 `point_campaign_grants`（每次發放一列，即發放紀錄；同一事件不重複發；FK 對 `point_campaigns`、`users`；CHECK `chk_point_campaign_grants`）；`surveys` 新增 `reward_point_campaign_id`（問卷選擇的問卷獎勵，FK `fk_survey_reward_point_campaign`）；`survey_responses` 新增 `reward_points`（這份回覆送出的點數）。推薦點數在新會員第一筆訂單完成後才發，雙方都拿；手動發放同一活動每位會員一次。點數立即可用、12 個月到期，沿用既有點數批次（`admin_grant`）與異動紀錄（`adjust`），點數資料表不變。優惠券獎勵照舊，可與點數並用。
   - **權限：** 站台帳號 `point_campaigns` 有 SELECT／INSERT／UPDATE、`point_campaign_grants` 有 SELECT／INSERT；站台權限變為 154 物件、122 可寫入；商城帳號不變。
       - **時機：** 093 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：點數活動頁提示資料庫尚未套用 094，問卷只能送優惠券，推薦好友照舊只送優惠券。只執行一次；重複執行會在 surveys 加欄位那句停下（Duplicate column），不會改動資料。
       - **指令（root，socket）：** `echo "fc2491bb897378ff6fee66ab5a1b16d6e39bfa692f0c71d271201050cbd0f165  backend/schema/cosmetic_v2/094-reward-points.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/094-reward-points.sql`。
       - **驗證：** 900 為 tables 153、fk 269、checks 176、triggers 56、wrongDefiner 0；`SHOW TABLES FROM cosmetic_v2 LIKE 'point\_campaign%'` 兩列；`SHOW COLUMNS FROM cosmetic_v2.surveys LIKE 'reward\_point\_campaign\_id'` 一列。
       - **回退：** 只回退後端即可（資料表與欄位留著無害）。已發出的點數保留在會員帳上。
+- [ ] **095 評論送點數（2027-01-01 新增，baseline-51，增量升級）：**
+  - **內容：** 點數活動的發放方式與發放紀錄來源各多兩種：`review_rating`（商品評論・評分：送出星等就給，幾顆星都一樣）、`review_text`（商品評論・心得 / 照片：後台審核通過時再給）；每則評論各最多一次。`product_reviews` 新增 `text_submitted_at`（心得或照片的送出時間；活動期間內送出、活動結束後才審核通過的仍會給）。095 之前寫的評論不補送。不新增資料表、約束與權限，既有資料不變。
+      - **時機：** 094 之後、重啟含本次功能的後端之前執行。後端若先上也不會壞：評論照常使用、不送點數；建立這兩種點數活動時會提示尚未套用 095。只執行一次；重複執行會在 product_reviews 加欄位那句停下（Duplicate column），不會改動資料。
+      - **指令（root，socket）：** `echo "a33f3b447ba0e810c5f2420e761aa043b61a734512971c030a99c2a4d3cbacc0  backend/schema/cosmetic_v2/095-review-points.sql" | sha256sum -c` 須顯示「正確」/ OK，再 `sudo mysql --default-character-set=utf8mb4 < backend/schema/cosmetic_v2/095-review-points.sql`。
+      - **驗證：** 900 的數字與 094 相同（tables 153、fk 269、checks 176、triggers 56、wrongDefiner 0）；`SHOW COLUMNS FROM cosmetic_v2.product_reviews LIKE 'text\_submitted\_at'` 一列；`SHOW COLUMNS FROM cosmetic_v2.point_campaigns LIKE 'auto\_issue'` 的類型含 `review_text`。
+      - **回退：** 先在後台停用這兩種點數活動，再回退後端（欄位留著無害）。已發出的點數保留在會員帳上。
 - [ ] **087 包堂加贈、優惠券適用對象與療程首次體驗券（2026-12-28 新增，baseline-43，增量升級）：**
   - **內容：** `service_packages` 新增 `bonus_sessions`（加贈堂數，0～20，CHECK `chk_service_package_bonus`）與 `gift_note`（加贈贈品，最多 100 字）；`service_entitlements` 新增 `bonus_sessions`、`gift_note`、`gift_given_at`、`gift_given_by`（訂單保存加贈內容與贈品交付紀錄）；`coupons` 新增 `scope`（適用對象：goods 商品 / treatment 療程 / all 商品與療程，預設 goods）；`coupons.auto_issue` 與 `member_coupons.source` 加入 first_treatment（療程首次體驗券：像首購券一樣自動發給從未購買療程的會員，限第一次購買單堂療程）。既有方案、訂單與優惠券意義不變。
   - **權限：** 不變（站台帳號已有 `coupons`、`service_packages`、`service_entitlements` 的 SELECT／INSERT／UPDATE）。站台權限仍為 138 物件、106 可寫入。

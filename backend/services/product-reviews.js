@@ -5,6 +5,7 @@
 // only for one of the published reasons (評論刊登規範). The result reaches the member as an in-app notice (no LINE push:
 // review kinds are not in COMMERCE_LINE_KINDS). Treatments and the points mall are not reviewed.
 const N = require('./commerce-notifications');
+const Campaigns = require('./point-campaigns');
 
 const fail = (status, code, message) => { throw Object.assign(new Error(message), { status, code }); };
 const invalid = (message) => fail(400, 'REVIEW_INVALID', message);
@@ -154,6 +155,30 @@ async function setMask(pool, reviewId, body = {}) {
   const shown = maskText(old.body, [...(await listTerms(pool)).map((t) => t.term), ...terms]);
   return { id: rid, maskTerms: terms, shownBody: shown, version: String(Number(ver) + 1) };
 }
+// 評論送點數 (schema 095, 點數活動): the stars give points when sent, whatever their number; the text or pictures give
+// more when approved. Each once per review. Nothing is given before 095 or while no campaign of that kind runs.
+/** Notes when the text or picture to check was sent (sql: a fixed expression); does nothing before 095. */
+async function markTextSent(c, rid, sql = 'UTC_TIMESTAMP(3)') {
+  try { await c.query(`UPDATE product_reviews SET text_submitted_at=${sql} WHERE id=?`, [rid]); }
+  catch (e) { if (e.code !== 'ER_BAD_FIELD_ERROR') throw e; }
+}
+/** When the approved text was sent, or null (before 095, or sent before it). */
+async function textSentAt(c, rid) {
+  try {
+    const [[r]] = await c.query(`SELECT ${utc('text_submitted_at', 'sent_at')} FROM product_reviews WHERE id=?`, [rid]);
+    return r && r.sent_at ? new Date(iso(r.sent_at)) : null;
+  } catch (e) { if (e.code === 'ER_BAD_FIELD_ERROR') return null; throw e; }
+}
+/** Gives the points of the `kind` campaign that ran when the member sent it (`sentAt`), in the caller's transaction. */
+async function reward(c, kind, rid, userId, sentAt = new Date()) {
+  const campaign = await Campaigns.autoCampaign(c, kind, sentAt);
+  return campaign ? Campaigns.give(c, { campaign, userId, source: kind, key: `${kind}:${rid}` }) : false;
+}
+/** What a review sent now gives: { rating, text } points, null where no campaign runs. */
+async function rewardsNow(pool) {
+  const [rating, body] = [await Campaigns.autoCampaign(pool, 'review_rating'), await Campaigns.autoCampaign(pool, 'review_text')];
+  return { rating: rating ? Number(rating.points) : null, text: body ? Number(body.points) : null };
+}
 const reasonText = (r) => (r.reason_code ? REASONS[r.reason_code] + (r.reason_note ? `：${r.reason_note}` : '') : null);
 
 // The general products of one of the member's own orders that may be reviewed.
@@ -197,7 +222,7 @@ async function mine(pool, userId, orderId) {
   const photos = await photosOf(pool, rows.map((r) => String(r.id)));
   const mask = await masker(pool, rows.map((r) => String(r.id)));
   const view = (r) => memberView(r, photos.get(String(r.id)) || [], mask(r.id, r.body));
-  return { items: items.map((x) => ({ familyId: x.family_id, name: x.name, review: by.has(x.family_id) ? view(by.get(x.family_id)) : null })) };
+  return { items: items.map((x) => ({ familyId: x.family_id, name: x.name, review: by.has(x.family_id) ? view(by.get(x.family_id)) : null })), rewards: await rewardsNow(pool) };
 }
 
 async function submit(pool, user, body = {}) {
@@ -206,17 +231,23 @@ async function submit(pool, user, body = {}) {
   const [[ok]] = await pool.query(ELIGIBLE + ' AND oi.family_id_snapshot=? GROUP BY oi.family_id_snapshot', [orderId, user.id, familyId]);
   if (!ok) fail(403, 'REVIEW_NOT_ALLOWED', '訂單出貨後才能評論，且只能評論這筆訂單買過的商品');
   const status = statusFor(v);
+  const c = await pool.getConnection();
   try {
-    const [r] = await pool.query(
+    await c.beginTransaction();
+    const [r] = await c.query(
       `INSERT INTO product_reviews(family_id,order_id,user_id,rating,body,display_name,status,reviewed_at,created_at,updated_at)
        VALUES(?,?,?,?,?,?,?,${status === 'approved' ? 'UTC_TIMESTAMP(3)' : 'NULL'},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
       [familyId, orderId, user.id, v.rating, v.body, v.displayName, status]);
-    const [[row]] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE id=?`, [r.insertId]);
+    if (v.body) await markTextSent(c, r.insertId);
+    await reward(c, 'review_rating', r.insertId, user.id);
+    const [[row]] = await c.query(`SELECT ${COLS} FROM product_reviews WHERE id=?`, [r.insertId]);
+    await c.commit();
     return { review: memberView(row) };
   } catch (e) {
+    await c.rollback().catch(() => {});
     if (e.code === 'ER_DUP_ENTRY') fail(409, 'REVIEW_EXISTS', '這筆訂單的這項商品已經寫過評論');
     throw e;
-  }
+  } finally { c.release(); }
 }
 
 /**
@@ -240,6 +271,11 @@ async function edit(pool, userId, reviewId, body = {}) {
   if (!r.affectedRows) fail(409, 'REVIEW_VERSION', '評論已有變更，請重新整理後再試');
   // New text: the words 後台 picked from the old text no longer apply.
   if (!sameText) await pool.query('UPDATE product_reviews SET mask_terms=NULL WHERE id=?', [rid]).catch((e) => { if (!maskMissing(e)) throw e; });
+  // New or sent-back text counts as sent now; text still waiting keeps its first time; rewording a shown text is not new.
+  if (!sameText && v.body) {
+    if (old.body == null || old.status === 'rejected') await markTextSent(pool, rid);
+    else if (old.status === 'pending') await markTextSent(pool, rid, 'COALESCE(text_submitted_at,UTC_TIMESTAMP(3))');
+  }
   const [[row]] = await pool.query(`SELECT ${COLS} FROM product_reviews WHERE id=? AND user_id=?`, [rid, userId]);
   return { review: memberView(row, photos, (await masker(pool, [rid]))(rid, row.body)) };
 }
@@ -263,6 +299,7 @@ async function addPhoto(pool, userId, reviewId, body = {}, storedPath) {
     await c.query('INSERT INTO product_review_photos(review_id,stored_path,created_at) VALUES(?,?,UTC_TIMESTAMP(3))', [rid, storedPath]);
     await c.query(
       `UPDATE product_reviews SET status='pending',reason_code=NULL,reason_note=NULL,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=?`, [rid]);
+    await markTextSent(c, rid, old.status === 'pending' ? 'COALESCE(text_submitted_at,UTC_TIMESTAMP(3))' : 'UTC_TIMESTAMP(3)');
     const [[row]] = await c.query(`SELECT ${COLS} FROM product_reviews WHERE id=?`, [rid]);
     const photos = (await photosOf(c, [rid])).get(rid) || [];
     await c.commit();
@@ -400,6 +437,10 @@ async function decide(pool, adminId, reviewId, body = {}) {
     if (!r.affectedRows) fail(409, 'REVIEW_VERSION', '評論已有變更，請重新整理後再試');
     const kind = { approve: 'review_approved', reject: 'review_rejected', hide: 'review_hidden' }[body.action];
     if (kind) await N.enqueue(c, { userId: row.user_id, kind, eventKey: `review:${rid}:${body.action}:${row.version}`, details: { orderId: String(row.order_id) } });
+    if (body.action === 'approve') {
+      const sentAt = await textSentAt(c, rid);
+      if (sentAt) await reward(c, 'review_text', rid, row.user_id, sentAt);
+    }
     await c.commit();
     return { id: rid, status: row.status, version: String(row.version) };
   } catch (e) {

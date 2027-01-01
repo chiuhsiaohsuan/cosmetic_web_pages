@@ -7,6 +7,7 @@ import { OrderReviews } from '../commerce/order-reviews';
 import { AdminReviews } from '../admin/reviews/admin-reviews';
 import { ReviewStars } from '../shared/review-stars';
 import { ReviewPolicy } from '../review-policy/review-policy';
+import { HELP, HelpTip } from '../shared/help-tip';
 import { REASONS, ReviewSummaries } from '../services/product-reviews';
 import { environment } from '../../enviroments/enviroment';
 
@@ -203,5 +204,47 @@ describe('商品評論', () => {
     f.detectChanges();
     const items = [...f.nativeElement.querySelectorAll('ol li strong')].map((x: Element) => x.textContent);
     expect(items).toEqual(Object.values(REASONS));
+  });
+
+  it('「?」 opens the 評論規則 (reviewers may have been given points) on the product page; it closes again', () => {
+    const f = TestBed.createComponent(ProductReviews);
+    f.componentRef.setInput('familyId', '7'); f.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/reviews/family/7')).flush({ summary, page: 1, pages: 1, items: [review] });
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement, ask = el.querySelector('.ask') as HTMLButtonElement;
+    expect(ask.getAttribute('aria-label')).toBe('評論規則說明');
+    expect(el.querySelector('.rules')).toBeNull();
+    ask.click(); f.detectChanges();
+    expect(ask.getAttribute('aria-expanded')).toBe('true');
+    expect(el.querySelector('.rules')!.textContent).toContain('部分評論者可能獲贈點數');
+    expect(el.querySelector('.rules a')!.getAttribute('href')).toBe('/review-policy');
+    (el.querySelector('.shut') as HTMLButtonElement).click(); f.detectChanges();
+    expect(el.querySelector('.rules')).toBeNull();
+    f.destroy();
+  });
+
+  it('我的訂單 says how many points a review gives, only while a campaign runs', () => {
+    const f = TestBed.createComponent(OrderReviews);
+    f.componentRef.setInput('orderId', '30'); f.detectChanges();
+    http.expectOne(`${api}/member/reviews/order/30`).flush({ items: [{ familyId: '7', name: 'PDRN 精華', review: null }], rewards: { rating: 50, text: 1000 } });
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.reward').textContent).toBe('送出評分可得 50 點，心得或照片審核通過再得 1,000 點（每則評論各一次）。');
+    f.componentInstance.rewards.set({ rating: null, text: 100 }); f.detectChanges();
+    expect(f.nativeElement.querySelector('.reward').textContent).toBe('心得或照片審核通過可得 100 點（每則評論一次）。');
+    f.componentInstance.rewards.set({ rating: null, text: null }); f.detectChanges();
+    expect(f.nativeElement.querySelector('.reward')).toBeNull();
+  });
+
+  it('the 「?」 is an icon with a name for screen readers; Escape closes its note', () => {
+    const f = TestBed.createComponent(HelpTip);
+    f.componentRef.setInput('heading', '包堂'); f.componentRef.setInput('lines', HELP.packages); f.detectChanges();
+    const el: HTMLElement = f.nativeElement, ask = el.querySelector('.ask') as HTMLButtonElement;
+    expect(ask.getAttribute('aria-label')).toBe('包堂說明');
+    expect(ask.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+    ask.click(); f.detectChanges();
+    expect(el.querySelectorAll('.rules li').length).toBe(HELP.packages.length);
+    expect(ask.getAttribute('aria-controls')).toBe(el.querySelector('.rules')!.id);
+    ask.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); f.detectChanges();
+    expect(el.querySelector('.rules')).toBeNull();
   });
 });

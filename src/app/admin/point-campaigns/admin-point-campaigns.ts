@@ -24,8 +24,8 @@ const blank = (): Draft => ({ id: null, version: null, name: '', campaignTag: ''
 const toIso = (v: string) => new Date(`${v}:00+08:00`).toISOString();
 
 /**
- * 後台 › 行銷 › 點數活動 (schema 094), managed like 優惠券: 手動發放 (by e-mail or 會員等級), 活動獎勵 (a 問卷 picks it),
- * and 推薦好友 points for the referrer and the new member. Points are usable at once and valid for 12 months.
+ * 後台 › 行銷 › 點數活動 (schema 094), managed like 優惠券: 手動發放 (by e-mail or 會員等級), 問卷獎勵 (a 問卷 picks it),
+ * 推薦好友 points for the referrer and the new member, and 商品評論 points (095) for stars and for approved text / pictures. Points are usable at once and valid for 12 months.
  */
 @Component({
   selector: 'app-admin-point-campaigns',
@@ -47,7 +47,9 @@ export class AdminPointCampaigns {
   readonly statusLabel = STATUS_LABEL;
   readonly autoLabel = POINT_AUTO_LABEL;
   readonly sourceLabel = POINT_GRANT_SOURCE_LABEL;
-  readonly autoKinds: PointAutoIssue[] = ['none', 'event', 'referral_reward', 'referral_welcome'];
+  readonly autoKinds: PointAutoIssue[] = ['none', 'event', 'referral_reward', 'referral_welcome', 'review_rating', 'review_text'];
+  /** Given by itself: only one enabled campaign of the kind at a time. */
+  automatic(a: PointAutoIssue) { return a !== 'none' && a !== 'event'; }
   readonly when = taipeiText;
   readonly filters: { id: 'all' | Status; label: string }[] = [
     { id: 'all', label: '全部' }, { id: 'active', label: '進行中' }, { id: 'scheduled', label: '未開始' }, { id: 'ended', label: '已結束' }, { id: 'disabled', label: '已停用' },
@@ -92,6 +94,8 @@ export class AdminPointCampaigns {
       event: '在問卷的「填寫獎勵」選擇這個活動；會員填寫送出後立即獲得。',
       referral_reward: '以推薦碼註冊的好友第一筆訂單完成後，發給推薦人；每位好友一次。',
       referral_welcome: '以推薦碼註冊的新會員第一筆訂單完成後，發給新會員；每人一次。',
+      review_rating: '會員送出商品評分後立即發給，幾顆星都一樣；每則評論一次。',
+      review_text: '會員的心得或照片審核通過後發給，可與評分的點數累加；每則評論一次。活動期間內送出、之後才審核通過的也會發。',
     }[a];
   }
 

@@ -1,3 +1,4 @@
+import { HELP, HelpTip } from '../shared/help-tip';
 import { OrderReviews } from './order-reviews';
 import { OrderExchange } from './order-exchange';
 import { BuyAgain } from '../orders/buy-again';
@@ -43,10 +44,11 @@ export function paymentDeadlineForDisplay(exclusiveUtc: unknown): string | null 
   return instant.toISOString();
 }
 @Component({
-  selector: 'app-commerce-page', imports: [OrderNoPipe, MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, MemberPageHeader, ProductContent, ProductFacts, OrderShipping, PayNumber, OrderReviews, OrderExchange, BuyAgain, RefundRequestDialog, StoredValueOffer],
+  selector: 'app-commerce-page', imports: [HelpTip, OrderNoPipe, MoneyPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, NgTemplateOutlet, MemberPageHeader, ProductContent, ProductFacts, OrderShipping, PayNumber, OrderReviews, OrderExchange, BuyAgain, RefundRequestDialog, StoredValueOffer],
   templateUrl: './commerce-page.html', styleUrls: ['../orders/orders.css','./commerce-page.css','./service-storefront.css'],
 })
 export class CommercePage {
+  readonly help = HELP;
   private document = inject(DOCUMENT);
   browseServices(){this.document.querySelector('#commerce-services-panel')?.scrollIntoView({behavior:'smooth',block:'start'});}
   readonly orderCategories = [...ORDER_CATEGORIES.slice(0,2),{id:'services',label:'療程'},...ORDER_CATEGORIES.slice(2)];

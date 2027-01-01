@@ -1,3 +1,4 @@
+import { HELP, HelpTip } from '../shared/help-tip';
 import { contactOf } from '../shared/member-contact';
 import { sumMoney, multiplyMoney, subtractMoney } from '../shared/money';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -37,11 +38,12 @@ import { EcpayPaymentApi, ECPAY_ACTION, isEcpayMethod } from '../services/ecpay-
 import { StoredValueApi } from '../services/stored-value';
 @Component({
   selector: 'app-sku-cart-page',
-  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, AddressFields, SkuOrderPreview, ConfirmRemove, RecentlyViewedStrip],
+  imports: [HelpTip, DatePipe, DecimalPipe, RouterLink, FormsModule, AddressFields, SkuOrderPreview, ConfirmRemove, RecentlyViewedStrip],
   templateUrl: './sku-cart-page.html',
   styleUrl: './sku-cart-page.css',
 })
 export class SkuCartPage {
+  readonly help = HELP;
   checkout = input(false);
   store = inject(SkuCartStore);
   api = inject(CatalogApi);

@@ -10,6 +10,8 @@ export interface ReviewSummary { count: number; average: number | null; stars: n
 export interface ReviewPage { summary: ReviewSummary; page: number; pages: number; items: PublicReview[]; }
 export interface MyReview { /** What the product page shows when some words are masked (*). */ shownBody?: string; id: string; rating: number; body: string | null; displayName: string | null; status: ReviewStatus; reason: string | null; reply: string | null; createdAt: string; version: string; photos?: string[]; }
 export interface ReviewableItem { familyId: string; name: string; review: MyReview | null; }
+/** 評論送點數 (schema 095): points a review sent now gives; null where no campaign runs. */
+export interface ReviewRewards { rating: number | null; text: number | null; }
 export interface ReviewInput { rating: number; body: string; displayName: string; }
 export interface AdminReview {
   id: string; familyId: string; productName: string; slug: string; orderId: string; rating: number; body: string; displayName: string | null;
@@ -49,7 +51,7 @@ export class ProductReviewsApi {
   summaries(ids: string[]) {
     return this.http.get<{ items: { familyId: string; count: number; average: number }[] }>(`${this.base}/reviews/summary`, { params: { ids: ids.join(',') } });
   }
-  mine(orderId: string) { return this.http.get<{ items: ReviewableItem[] }>(`${this.base}/member/reviews/order/${orderId}`); }
+  mine(orderId: string) { return this.http.get<{ items: ReviewableItem[]; rewards?: ReviewRewards }>(`${this.base}/member/reviews/order/${orderId}`); }
   submit(orderId: string, familyId: string, v: ReviewInput) {
     return this.http.post<{ review: MyReview }>(`${this.base}/member/reviews`, { orderId, familyId, ...v });
   }

@@ -51,3 +51,5 @@
 .add-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .photo-hint { display: block; margin-top: 4px; color: #888; font-size: 12px; }
 .mine .masked-note { color: #5f6b5c; font-size: 13px; }
+.title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.reward { margin: 0 0 8px; color: #2f6b43; font-size: 14px; font-weight: 600; }

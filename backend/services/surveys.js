@@ -112,7 +112,7 @@ function surveyInput(body) {
     openDays: whole(body.openDays ?? 30, '填寫期限', 1, 180),
     linePush: body.linePush === true,
     rewardCouponId: body.rewardCouponId == null || body.rewardCouponId === '' ? null : String(body.rewardCouponId),
-    // 點數活動 (094): a 活動獎勵 campaign; null / '' = none.
+    // 點數活動 (094): a 問卷獎勵 campaign; null / '' = none.
     rewardPointCampaignId: body.rewardPointCampaignId == null || body.rewardPointCampaignId === '' ? null : String(body.rewardPointCampaignId),
     onePerMember: body.onePerMember !== false,
   };
@@ -134,7 +134,7 @@ const SURVEY_COLS = `CAST(s.id AS CHAR) AS id,s.seed_key AS seedKey,s.title,s.in
 s.trigger_scope AS triggerScope,s.delay_hours AS delayHours,s.open_days AS openDays,s.line_push AS linePush,CAST(s.reward_coupon_id AS CHAR) AS rewardCouponId,
 s.one_per_member AS onePerMember,CAST(s.version AS CHAR) AS version,${D('s.created_at', 'createdAt')},${D('s.updated_at', 'updatedAt')}`;
 // 點數活動 (094): before it there is no reward_point_campaign_id column, and the site account cannot read point_campaigns
-// (remembered once seen). rewardPoints is what the chosen 活動獎勵 gives now (null when it is off or outside its period).
+// (remembered once seen). rewardPoints is what the chosen 問卷獎勵 gives now (null when it is off or outside its period).
 let pointsColumn = false;
 async function pointsReady(c) {
   if (pointsColumn) return true;
@@ -202,7 +202,7 @@ async function checkRefs(c, s) {
   if (s.rewardCouponId && !(await require('./coupons').rewardCoupon(c, s.rewardCouponId)))
     fail('SURVEY_INPUT_INVALID', '獎勵優惠券須為啟用中、由後台發放的會員優惠券');
   if (s.rewardPointCampaignId && !(await require('./point-campaigns').eventCampaign(c, s.rewardPointCampaignId)))
-    fail('SURVEY_INPUT_INVALID', '獎勵點數須為啟用中、發放方式為「活動獎勵」的點數活動');
+    fail('SURVEY_INPUT_INVALID', '獎勵點數須為啟用中、發放方式為「問卷獎勵」的點數活動');
   if (s.triggerProducts.length) {
     const kind = s.triggerKind === 'service_session' ? "f.product_kind='service'" : "f.product_kind<>'service'";
     const [[n]] = await c.query(`SELECT COUNT(*) AS n FROM products p JOIN product_families f ON f.id=p.family_id WHERE p.id IN (?) AND ${kind}`, [s.triggerProducts]);
@@ -626,7 +626,7 @@ async function submit(pool, ref, user, body, { now = new Date() } = {}) {
         reward = { name: coupon.name, points: null };
       }
     }
-    // 點數活動 (094): the 活動獎勵 while it runs; usable at once; once per answer.
+    // 點數活動 (094): the 問卷獎勵 while it runs; usable at once; once per answer.
     const campaign = member && s.rewardPointCampaignId ? await require('./point-campaigns').eventCampaign(c, s.rewardPointCampaignId, now) : null;
     if (campaign) {
       const [[u]] = await c.query(`SELECT u.id FROM users u WHERE u.id=? AND ${MEMBER}`, [member]);
