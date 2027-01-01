@@ -102,8 +102,10 @@ test('修改已有人填寫的問卷: the type is kept, a removed question is hi
 test('自動發送: one invitation per completed session, with its own link, in-app and on LINE when the survey says so', async () => {
   const c = fake([
     [/FROM surveys s WHERE s.status='open' AND s.trigger_kind<>'none'/, () => [[surveyRow({ id: '1', title: '療程體驗問卷', triggerKind: 'service_session', linePush: 1, rewardCouponId: '7' })]]],
+    [/^SELECT id FROM service_no_shows LIMIT 0/, () => [[]]],
     [/FROM service_session_logs l JOIN service_entitlements e/, (sql, args) => {
       assert.doesNotMatch(sql, /survey_trigger_products/);
+      assert.match(sql, /NOT EXISTS\(SELECT 1 FROM service_no_shows ns WHERE ns.order_id=l.order_id AND ns.deducted=1 AND ns.session_no=l.session_no\)/);
       assert.deepEqual(args, ['2026-12-28 01:00:00.000', '2026-12-21 01:00:00.000', '1', 100]);
       return [[{ orderId: '50', sessionNo: 2, completedAt: '2026-12-27 10:00:00.000000', userId: 6, productId: '3', name: '水光', resourceId: '2' }]];
     }],
@@ -126,6 +128,19 @@ test('自動發送: one invitation per completed session, with its own link, in-
   const line = await require('../services/commerce-line-message').lineMessage(c, { kind: 'survey_invite' }, payload);
   assert.deepEqual(line, { lines: ['【問卷邀請】', payload.text], path: '/survey/i/' + payload.token, linkLabel: '填寫問卷' });
   assert.deepEqual(await S.run(fake([[/./, () => { throw Object.assign(Error('no'), { code: 'ER_NO_SUCH_TABLE' }); }]]), { now }), { surveyInvites: 0 });
+});
+
+test('自動發送 before 093: no 未到 table (or no grant on it) leaves the invitations as they were', async () => {
+  for (const code of ['ER_NO_SUCH_TABLE', 'ER_TABLEACCESS_DENIED_ERROR']) {
+    let asked = 0;
+    const c = fake([
+      [/FROM surveys s WHERE s.status='open' AND s.trigger_kind<>'none'/, () => [[surveyRow({ triggerKind: 'service_session' })]]],
+      [/^SELECT id FROM service_no_shows LIMIT 0/, () => { throw Object.assign(Error('x'), { code }); }],
+      [/FROM service_session_logs l JOIN service_entitlements e/, (sql) => { asked++; assert.doesNotMatch(sql, /service_no_shows/); return [[]]; }],
+    ]);
+    assert.deepEqual(await S.run(c, { now }), { surveyInvites: 0 });
+    assert.equal(asked, 1);
+  }
 });
 
 test('自動發送 (商品): completed goods orders with a chosen product; a survey made today does not reach back', async () => {

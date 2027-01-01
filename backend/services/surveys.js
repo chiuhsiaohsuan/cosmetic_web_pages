@@ -361,11 +361,13 @@ async function run(c, { now = new Date(), limit = RUN_LIMIT } = {}) {
     const since = P.sqlDate(new Date(Math.max(new Date(s.createdAt).getTime(), now.getTime() - (s.delayHours * HOUR + LOOKBACK_DAYS * DAY))));
     const scoped = s.triggerScope === 'products';
     if (s.triggerKind === 'service_session') {
+      const attended = await require('./service-no-shows').attendedOnly(c); // 未到 (扣堂) is not asked
       const [rows] = await c.query(`SELECT CAST(l.order_id AS CHAR) AS orderId,l.session_no AS sessionNo,${D('l.completed_at', 'completedAt')},e.user_id AS userId,
   CAST(e.product_id AS CHAR) AS productId,p.name,CAST(sl.resource_id AS CHAR) AS resourceId
 FROM service_session_logs l JOIN service_entitlements e ON e.order_id=l.order_id JOIN users u ON u.id=e.user_id JOIN products p ON p.id=e.product_id
   LEFT JOIN service_schedule_slots sl ON sl.id=l.slot_id
 WHERE l.completed_at<=? AND l.completed_at>? AND ${MEMBER}
+  ${attended}
   ${scoped ? 'AND EXISTS(SELECT 1 FROM survey_trigger_products t WHERE t.survey_id=? AND t.product_id=e.product_id)' : ''}
   AND NOT EXISTS(SELECT 1 FROM survey_invitations v WHERE v.survey_id=? AND v.dedupe_key=CONCAT('session:',l.order_id,':',l.session_no))
 ORDER BY l.completed_at,l.order_id LIMIT ?`, [due, since, ...(scoped ? [s.id] : []), s.id, limit]);
