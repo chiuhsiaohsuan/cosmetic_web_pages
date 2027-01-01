@@ -11,12 +11,23 @@
 const P = require('./commerce-policy');
 const S = require('./commerce-store');
 
-const missing = (e) => e && (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_FIELD_ERROR');
+// Before 093 the site account has no grant on the table, and MySQL then answers 'access denied' instead of 'no such table'.
+const missing = (e) => e && (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_FIELD_ERROR' || e.code === 'ER_TABLEACCESS_DENIED_ERROR');
 const ID = /^[1-9][0-9]{0,19}$/;
 
 async function ready(c) {
   try { await c.query('SELECT id FROM service_no_shows LIMIT 0'); }
   catch (e) { if (missing(e)) P.fail('SERVICE_NO_SHOWS_NOT_READY', '資料庫尚未套用療程未到紀錄（093），請先完成升級', 409); throw e; }
+}
+
+/**
+ * A condition that leaves the sessions used up by a 未到 out of a query on service_session_logs (alias l): the member was
+ * not there, so nothing about that session is asked (療程問卷). Empty before 093.
+ */
+async function attendedOnly(c) {
+  try { await c.query('SELECT id FROM service_no_shows LIMIT 0'); }
+  catch (e) { if (missing(e)) return ''; throw e; }
+  return 'AND NOT EXISTS(SELECT 1 FROM service_no_shows ns WHERE ns.order_id=l.order_id AND ns.deducted=1 AND ns.session_no=l.session_no)';
 }
 
 /** 後台 › 預約管理: marks the order's booked session 未到. body: {deduct: boolean}. */
@@ -74,4 +85,4 @@ async function memberSummary(c, userId) {
   } catch (e) { if (missing(e)) return null; throw e; }
 }
 
-module.exports = { mark, forOrders, memberSummary };
+module.exports = { mark, attendedOnly, forOrders, memberSummary };

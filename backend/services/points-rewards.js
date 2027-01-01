@@ -10,7 +10,7 @@ const R = require('./points-repository');
 const Calendar = require('./points-calendar');
 const P = require('./commerce-policy');
 
-const KINDS = Object.freeze({ survey: '問卷獎勵', referral: '推薦好友獎勵', referral_welcome: '推薦好友獎勵', manual: '點數贈送' });
+const KINDS = Object.freeze({ survey: '問卷獎勵', referral: '推薦好友獎勵', referral_welcome: '推薦好友獎勵', manual: '點數贈送', review: '評論獎勵' });
 const REF = /^[a-z_]{1,20}:[0-9A-Za-z:_-]{1,40}$/; // with reward: it fits points_lots.source_ref (64)
 const MAX = 100000;
 

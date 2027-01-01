@@ -137,7 +137,7 @@ describe('AdminSurveyEditor (088)', () => {
     expect(c.selected()).toBe(c.questions()[1].key);
   });
 
-  it('填寫獎勵: a 活動獎勵 點數活動 next to the coupon once 094 is in; an ended choice stays visible; before 094 no points field', () => {
+  it('填寫獎勵: a 問卷獎勵 點數活動 next to the coupon once 094 is in; an ended choice stays visible; before 094 no points field', () => {
     const { f, c, http, el } = setup('send');
     const campaigns = [{ id: '3', name: '問卷送點', points: 1200, endsAt: '2027-03-31T15:59:59.000Z' }];
     http.expectOne((r) => r.url.endsWith('/surveys/5')).flush({ survey: survey({ rewardPointCampaignId: '3' }), options: { ...options, pointCampaigns: campaigns } });

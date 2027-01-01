@@ -197,7 +197,7 @@
         </div>
         <div class="service-checkout-foot">
           @if (svBalance(); as bal) {
-            <label class="use-stored-value"><input type="checkbox" name="svcUseSv" [(ngModel)]="useSv" /> 使用儲值金（可用餘額 NT$ {{ bal | number: '1.0-0' }}）</label>
+            <div class="help-row"><label class="use-stored-value"><input type="checkbox" name="svcUseSv" [(ngModel)]="useSv" /> 使用儲值金（可用餘額 NT$ {{ bal | number: '1.0-0' }}）</label><app-help-tip heading="儲值金" [lines]="help.storedValue" /></div>
             @if (useSv) { <p class="sv-cover">儲值金折抵 NT$ {{ svCovers().used | number: '1.0-0' }}{{ svCovers().due ? '，其餘 NT$ ' + (svCovers().due | number: '1.0-0') + ' 以下方方式付款' : '，全額支付' }}</p> }
           }
           @if (ecpay.methods().length && !(useSv && svBalance() && !svCovers().due)) {
@@ -271,7 +271,7 @@
       <aside class="cart-side" aria-label="優惠與小計">
         @if (store.lines().length) {
           <section class="side-card coupon-card" aria-labelledby="coupon-card-title">
-            <h2 id="coupon-card-title">優惠券與優惠碼</h2>
+            <div class="help-row heading"><h2 id="coupon-card-title">優惠券與優惠碼</h2><app-help-tip heading="優惠券" [lines]="help.coupons" /></div>
             @if (store.logged()) {
               @if (preview()?.coupon; as c) {
                 <p class="coupon-applied" role="status">已套用：{{ c.name }}{{ c.code ? '（' + c.code + '）' : '' }}

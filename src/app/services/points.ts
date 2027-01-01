@@ -61,7 +61,7 @@ export interface PointsTransaction {
   orderId: string | null;
   createdAt: string;
   /** 獎勵點數 (094): why the points were given. */
-  reward?: 'survey' | 'referral' | 'referral_welcome' | null;
+  reward?: 'survey' | 'referral' | 'referral_welcome' | 'manual' | 'review' | null;
 }
 export interface PointsTransactionPage {
   items: PointsTransaction[];

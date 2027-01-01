@@ -85,6 +85,7 @@
     "092-follow-up-notes-and-plan-periods.sql",
     "093-service-no-shows.sql",
     "094-reward-points.sql",
+    "095-review-points.sql",
     "900-verify-readonly.sql",
     "901-site-account-readonly.sql"
   ],
@@ -146,7 +147,8 @@
     "baseline-47 (2026-12-30): 091-stored-value.sql adds 療程儲值金: stored_value_plans (後台儲值方案: pay_amount 100–200,000, bonus_amount ≤ pay_amount; CHECK chk_stored_value_plans), stored_value_accounts (one row per member: principal 本金 / bonus 贈送金), stored_value_topups (綠界 Credit / ATM / CVS top-ups, MerchantTradeNo T…, and 門市儲值 entered by the 後台; CHECK chk_stored_value_topups), stored_value_entries (every change: topup / spend / spend_return / refund_return / withdraw; app SELECT, INSERT) and stored_value_order_uses (what a treatment order took from the balance; CHECK chk_stored_value_order_uses). App SELECT, INSERT, UPDATE on the other four. 900 output: tables 150 (+5), fk 263 (+4), checks 172 (+3), triggers 56; site grants 151 objects / 119 writable.",
     "baseline-48 (2026-12-31): 092-follow-up-notes-and-plan-periods.sql adds 低分回覆處理備註: survey_responses.follow_up_note (varchar 200, NULL; set with 標示已處理, cleared by 改回待處理), and 儲值方案上架期間: stored_value_plans.start_date / end_date (DATE, NULL, Taipei calendar days, both inclusive; CHECK chk_stored_value_plan_period start ≤ end). No new tables, FKs or grants (the app already has SELECT, INSERT, UPDATE on both tables). 900 output: tables 150, fk 263, checks 173 (+1), triggers 56; site grants 151 objects / 119 writable.",
     "baseline-49 (2026-12-31): 093-service-no-shows.sql adds 療程未到紀錄: service_no_shows (one row each time the 後台 marks a booked session 未到; deducted 1 = the session is used up like a completed one and session_no is its number, 0 = the appointment is cancelled and the session can be booked again; FKs fk_service_no_show_entitlement / _member / _actor; CHECK chk_service_no_show; app SELECT, INSERT). 900 output: tables 151 (+1), fk 266 (+3), checks 174 (+1), triggers 56; site grants 152 objects / 120 writable.",
-    "baseline-50 (2026-12-31): 094-reward-points.sql adds 點數活動: point_campaigns (後台 › 行銷 › 點數活動, like coupons: name, campaign_tag, auto_issue none 手動發放 / event 活動獎勵 / referral_reward / referral_welcome, points 1-100000, period, is_enabled, soft delete; CHECK chk_point_campaigns), point_campaign_grants (one row per grant, unique grant_key; FK to point_campaigns and users; CHECK chk_point_campaign_grants), surveys.reward_point_campaign_id (FK fk_survey_reward_point_campaign) and survey_responses.reward_points. A grant is an ordinary admin_grant points lot with an adjust ledger row (reason reward:<source>), usable at once and valid 12 months; the points tables are unchanged. Grants the site account SELECT, INSERT, UPDATE on point_campaigns and SELECT, INSERT on point_campaign_grants."
+    "baseline-50 (2026-12-31): 094-reward-points.sql adds 點數活動: point_campaigns (後台 › 行銷 › 點數活動, like coupons: name, campaign_tag, auto_issue none 手動發放 / event 活動獎勵 / referral_reward / referral_welcome, points 1-100000, period, is_enabled, soft delete; CHECK chk_point_campaigns), point_campaign_grants (one row per grant, unique grant_key; FK to point_campaigns and users; CHECK chk_point_campaign_grants), surveys.reward_point_campaign_id (FK fk_survey_reward_point_campaign) and survey_responses.reward_points. A grant is an ordinary admin_grant points lot with an adjust ledger row (reason reward:<source>), usable at once and valid 12 months; the points tables are unchanged. Grants the site account SELECT, INSERT, UPDATE on point_campaigns and SELECT, INSERT on point_campaign_grants.",
+    "baseline-51 (2027-01-01): 095-review-points.sql adds 評論送點數: point_campaigns.auto_issue and point_campaign_grants.source also accept review_rating (商品評論・評分, given when the stars are sent) and review_text (商品評論・心得 / 照片, given when 後台 approves them), each once per review; product_reviews.text_submitted_at (when the text or picture being checked was sent; NULL for reviews sent before 095). No new tables, constraints or grants."
   ],
   "files": {
     "010-database-and-definer.sql": "c5a844c9192d1ca9b6a030cafc4d6924037aa4a43a4247e1a7b2685f69519fb8",
@@ -200,6 +202,7 @@
     "091-stored-value.sql": "d01811a57710e144f2ca42fcbd504388c62ae315b20ec662fe5c1160f6a71b03",
     "092-follow-up-notes-and-plan-periods.sql": "d747187e0e84165450ae1d2f9d1d076aab67bbdaf1edefb88cec1d10860b82a8",
     "093-service-no-shows.sql": "bc43bf880d8d55e1e7e51c01587750149b7881aed3e18d18dbd301c07c81d8a3",
-    "094-reward-points.sql": "fc2491bb897378ff6fee66ab5a1b16d6e39bfa692f0c71d271201050cbd0f165"
+    "094-reward-points.sql": "fc2491bb897378ff6fee66ab5a1b16d6e39bfa692f0c71d271201050cbd0f165",
+    "095-review-points.sql": "a33f3b447ba0e810c5f2420e761aa043b61a734512971c030a99c2a4d3cbacc0"
   }
 }

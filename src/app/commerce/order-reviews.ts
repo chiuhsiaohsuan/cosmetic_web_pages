@@ -2,7 +2,8 @@ import { Component, effect, inject, input, signal, untracked } from '@angular/co
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ReviewPhotos } from '../shared/review-photos';
-import { BODY_MAX, BODY_MIN, MyReview, NAME_MAX, PHOTO_MAX, ProductReviewsApi, ReviewableItem, charCount } from '../services/product-reviews';
+import { ReviewRules } from '../shared/review-rules';
+import { BODY_MAX, BODY_MIN, MyReview, NAME_MAX, PHOTO_MAX, ProductReviewsApi, ReviewRewards, ReviewableItem, charCount } from '../services/product-reviews';
 import { ReviewStars } from '../shared/review-stars';
 
 interface Draft { familyId: string; reviewId: string | null; version: string | null; rating: number; body: string; displayName: string; }
@@ -15,11 +16,12 @@ interface Draft { familyId: string; reviewId: string | null; version: string | n
  */
 @Component({
   selector: 'app-order-reviews',
-  imports: [FormsModule, ReviewStars, RouterLink, ReviewPhotos],
+  imports: [FormsModule, ReviewStars, RouterLink, ReviewPhotos, ReviewRules],
   template: `
     @if (items().length) {
       <section class="order-reviews" aria-labelledby="order-reviews-title">
-        <h3 class="detail-title" id="order-reviews-title">商品評論</h3>
+        <div class="title-row"><h3 class="detail-title" id="order-reviews-title">商品評論</h3><app-review-rules /></div>
+        @if (rewardText(); as t) { <p class="reward">{{ t }}</p> }
         <p class="hint">評分送出後立即計入商品分數；心得可選填，依<a routerLink="/review-policy" target="_blank">評論刊登規範</a>審核後顯示在商品頁。請勿填寫療效或醫療相關用語。</p>
         <ul>
           @for (it of items(); track it.familyId) {
@@ -110,6 +112,15 @@ export class OrderReviews {
   photoFor = signal<string | null>(null);
   photoError = signal('');
   items = signal<ReviewableItem[]>([]);
+  rewards = signal<ReviewRewards | null>(null);
+  /** 評論送點數: what a review sent now gives; empty when nothing is given. */
+  rewardText() {
+    const r = this.rewards(), n = (x: number) => x.toLocaleString('en-US');
+    if (r?.rating && r.text) return `送出評分可得 ${n(r.rating)} 點，心得或照片審核通過再得 ${n(r.text)} 點（每則評論各一次）。`;
+    if (r?.rating) return `送出評分可得 ${n(r.rating)} 點（每則評論一次）。`;
+    if (r?.text) return `心得或照片審核通過可得 ${n(r.text)} 點（每則評論一次）。`;
+    return '';
+  }
   draft = signal<Draft | null>(null);
   busy = signal(false);
   error = signal('');
@@ -120,7 +131,7 @@ export class OrderReviews {
       const id = this.orderId();
       untracked(() => {
         this.items.set([]); this.draft.set(null); this.error.set(''); this.notice.set('');
-        this.api.mine(id).subscribe({ next: (r) => { if (id === this.orderId()) this.items.set(r.items); }, error: () => this.items.set([]) });
+        this.api.mine(id).subscribe({ next: (r) => { if (id === this.orderId()) { this.items.set(r.items); this.rewards.set(r.rewards ?? null); } }, error: () => this.items.set([]) });
       });
     });
   }

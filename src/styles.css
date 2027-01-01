@@ -196,3 +196,10 @@ table :is(th, td) { text-align: center; vertical-align: middle; }
 /* Reload / refresh buttons show only ↻ site-wide (2026-12-16); the words are the aria-label and tooltip. */
 button.refresh-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; font-size: 19px !important; line-height: 1; font-family: system-ui, sans-serif !important; }
 .refresh-glyph { font-size: 18px; line-height: 1; font-family: system-ui, sans-serif; }
+
+/* A heading or option with its 「?」 (app-help-tip); the opened note goes below at full width. */
+.help-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.help-row > :is(h2, h3, h4, label, span) { flex: 0 1 auto !important; margin: 0 !important; }
+.service-checkout-foot > .help-row { flex: 1 0 100%; }
+.help-row.heading { margin-bottom: 12px; }
+.help-row.sf-plan-help { margin: 0 0 18px; }

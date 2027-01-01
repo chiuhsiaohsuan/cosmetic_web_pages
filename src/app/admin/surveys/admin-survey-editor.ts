@@ -19,7 +19,7 @@ export interface EditorSurvey {
 export interface EditorOptions {
   treatments: { id: string; name: string; active: boolean }[]; goods: { id: string; name: string; active: boolean }[];
   coupons: { id: string; name: string; validDays: number }[];
-  /** 點數活動 (094) of kind 活動獎勵 a survey can give; null before 094. */
+  /** 點數活動 (094) of kind 問卷獎勵 a survey can give; null before 094. */
   pointCampaigns?: { id: string; name: string; points: number; endsAt: string }[] | null;
 }
 interface Draft {

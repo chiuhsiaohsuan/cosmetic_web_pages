@@ -120,7 +120,7 @@ export const ADMIN_GROUPS: ReadonlyArray<{ label: string; items: AdminEntry[] }>
         label: '點數活動',
         path: '/admin/point-campaigns',
         icon: 'points',
-        description: '手動送點、問卷等活動獎勵與推薦好友點數',
+        description: '手動送點、問卷、推薦好友與評論點數',
       },
       {
         label: '問卷',

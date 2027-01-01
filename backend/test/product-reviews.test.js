@@ -12,6 +12,9 @@ function fakePool(handlers) {
     if (/FROM product_review_photos WHERE review_id IN/.test(sql)) return [[]]; // 評論照片 (074): none unless a test says so
     if (/FROM review_masked_terms|SELECT id, mask_terms FROM/.test(sql)) return [[]]; // 敏感字遮蔽 (081): nothing unless a test says so
     if (/SET mask_terms=NULL/.test(sql)) return [{ affectedRows: 1 }];
+    // 評論送點數 (095): the database is older than 095 and no campaign runs, unless a test says otherwise.
+    if (/text_submitted_at/.test(sql)) throw Object.assign(Error('old'), { code: 'ER_BAD_FIELD_ERROR' });
+    if (/FROM point_campaigns p WHERE p.auto_issue=\?/.test(sql)) return [[]];
     throw Error('unexpected SQL: ' + sql.slice(0, 80));
   };
   const conn = { query, beginTransaction: async () => log.push({ sql: 'BEGIN' }), commit: async () => log.push({ sql: 'COMMIT' }),
@@ -62,11 +65,12 @@ test('written reviews wait for checking; stars only are shown at once (nothing t
   const { review } = await S.submit(p, member, { ...ok, displayName: '小美' });
   assert.deepEqual(review, { photos: [], id: '5', rating: 5, body: '保濕效果很好，質地清爽', displayName: '小美', status: 'pending', reason: null,
     reply: null, createdAt: '2026-12-10T02:00:00.123Z', version: '1' });
-  assert.equal(p.log[1].args[6], 'pending');
-  assert.match(p.log[1].sql, /NULL,UTC_TIMESTAMP\(3\),UTC_TIMESTAMP\(3\)\)/); // not reviewed yet
+  const sentRow = (x) => x.log.find((l) => /INSERT INTO product_reviews/.test(l.sql));
+  assert.equal(sentRow(p).args[6], 'pending');
+  assert.match(sentRow(p).sql, /NULL,UTC_TIMESTAMP\(3\),UTC_TIMESTAMP\(3\)\)/); // not reviewed yet
   const q = sent('approved');
   await S.submit(q, member, { ...ok, body: '' });
-  assert.deepEqual(q.log[1].args.slice(4, 7), [null, null, 'approved']);
+  assert.deepEqual(sentRow(q).args.slice(4, 7), [null, null, 'approved']);
 });
 
 test('a member may change a review at any time: new stars count at once, unchanged text keeps its status, changed text is checked again', async () => {
@@ -270,4 +274,68 @@ test('敏感字遮蔽 (081): list words and the words picked from a review show 
   assert.deepEqual(done.maskTerms, ['line', 'LINE']);
   assert.equal(done.shownBody, '用了一週痘痘消炎了，推薦給 **** 好友 abc123');
   assert.deepEqual(rowFor.log.find((x) => /SET mask_terms=\?/.test(x.sql)).args, [JSON.stringify(['line', 'LINE']), '5', '3']);
+});
+
+test('評論送點數 (095): stars give points when sent, the text when approved (by the time it was sent), each once per review', async () => {
+  const PR = require('../services/points-rewards');
+  const real = PR.grant, grants = [], keys = new Set();
+  PR.grant = async (_c, g) => { grants.push([g.userId, g.points, g.kind, g.ref]); return { status: 'posted' }; };
+  const asked = [];
+  let sentAt = '2027-01-05T02:00:00.000000Z', old = row();
+  const points = [
+    [/FROM point_campaigns p WHERE p.auto_issue=\?/, (_s, a) => { asked.push(a); return [[{ id: a[0] === 'review_rating' ? '8' : '9', points: a[0] === 'review_rating' ? 50 : 100 }]]; }],
+    [/^INSERT INTO point_campaign_grants/, (_s, a) => { if (keys.has(a[2])) throw Object.assign(Error('dup'), { code: 'ER_DUP_ENTRY' }); keys.add(a[2]); return [{}]; }],
+    [/SET text_submitted_at=/, () => [{ affectedRows: 1 }]],
+    [/DATE_FORMAT\(text_submitted_at/, () => [[{ sent_at: sentAt }]]],
+  ];
+  const marks = (p) => p.log.filter((l) => /SET text_submitted_at=/.test(l.sql)).map((l) => l.sql.match(/text_submitted_at=(.*) WHERE/)[1]);
+  try {
+    // One star or five: the same points. Stars only: nothing is waiting, so no time is noted.
+    const submit = () => fakePool([...points,
+      [/FROM orders o JOIN order_items/, () => [[{ family_id: '7', name: 'PDRN 精華' }]]],
+      [/^\s*INSERT INTO product_reviews/, () => [{ insertId: 5 }]],
+      [/FROM product_reviews WHERE id=\?/, () => [[row()]]]]);
+    const stars = submit();
+    await S.submit(stars, member, { ...ok, rating: 1, body: '' });
+    assert.deepEqual(grants, [[2, 50, 'review', 'review_rating:5']]);
+    assert.deepEqual(marks(stars), []);
+    assert.equal(stars.log.at(-1).sql, 'COMMIT');
+    const text = submit();
+    await S.submit(text, member, ok); // the same review again: no second grant
+    assert.equal(grants.length, 1);
+    assert.deepEqual(marks(text), ['UTC_TIMESTAMP(3)']);
+
+    // Approval gives the text's points, for the campaign running when it was sent; a turned-down text gives none.
+    const decide = () => fakePool([...points,
+      [/^\s*UPDATE product_reviews SET status/, () => [{ affectedRows: 1 }]],
+      [/FROM product_reviews WHERE id=\?/, () => [[row({ status: 'approved', version: 2 })]]],
+      [/member_notifications|commerce_|FROM users/, () => [[{ affectedRows: 1 }]]]]);
+    asked.length = 0;
+    await S.decide(decide(), 1, '5', { version: '1', action: 'approve' });
+    assert.deepEqual(grants[1], [2, 100, 'review', 'review_text:5']);
+    assert.deepEqual(asked, [['review_text', '2027-01-05 02:00:00.000', '2027-01-05 02:00:00.000']]);
+    await S.decide(decide(), 1, '5', { version: '1', action: 'approve' }); // approved again after a change
+    await S.decide(decide(), 1, '5', { version: '1', action: 'reject', reasonCode: 'medical' });
+    await S.decide(decide(), 1, '5', { version: '1', action: 'show' });
+    sentAt = null; keys.clear(); // sent before 095: not given afterwards
+    await S.decide(decide(), 1, '5', { version: '1', action: 'approve' });
+    assert.equal(grants.length, 2);
+
+    // Changing: added or sent-back text is new; waiting text keeps its time; rewording a shown text is not new.
+    const edit = async (o) => {
+      old = row(o);
+      const p = fakePool([...points, [/^\s*SELECT .* FROM product_reviews WHERE id=\? AND user_id=\?/s, () => [[old]]], [/^\s*UPDATE product_reviews/, () => [{ affectedRows: 1 }]]]);
+      await S.edit(p, 2, '5', { version: '1', rating: 4, body: '香味很舒服，吸收快速，不黏膩' });
+      return marks(p);
+    };
+    assert.deepEqual(await edit({ status: 'approved', body: null }), ['UTC_TIMESTAMP(3)']);
+    assert.deepEqual(await edit({ status: 'rejected', reason_code: 'medical' }), ['UTC_TIMESTAMP(3)']);
+    assert.deepEqual(await edit({ status: 'pending' }), ['COALESCE(text_submitted_at,UTC_TIMESTAMP(3))']);
+    assert.deepEqual(await edit({ status: 'approved' }), []);
+    assert.equal(grants.length, 2);
+
+    // 我的訂單 tells what a review gives now.
+    const mine = fakePool([...points, [/FROM orders o JOIN order_items/, () => [[{ family_id: '7', name: 'PDRN 精華' }]]], [/FROM product_reviews/, () => [[]]]]);
+    assert.deepEqual((await S.mine(mine, 2, '30')).rewards, { rating: 50, text: 100 });
+  } finally { PR.grant = real; }
 });

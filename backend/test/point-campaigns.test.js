@@ -43,11 +43,12 @@ test('建立與修改: one enabled 推薦好友 campaign of a kind per period; t
   ]);
   assert.deepEqual(await S.create(p, 1, body()), { id: '7' });
   assert.deepEqual(p.log.find((x) => /^INSERT INTO point_campaigns/.test(x.sql)).args.slice(0, 4), ['年終回饋', '年終', 'none', 300]);
-  // 手動發放 / 活動獎勵 may overlap; a second 推薦好友・推薦人 may not.
+  // 手動發放 / 問卷獎勵 may overlap; a second 推薦好友・推薦人 may not.
   other = { name: '推薦送 300' };
   await S.create(p, 1, body({ autoIssue: 'event' }));
   await assert.rejects(S.create(p, 1, body({ autoIssue: 'referral_reward' })), (e) => e.code === 'POINT_CAMPAIGN_AUTO_TAKEN' && /推薦好友・推薦人/.test(e.message));
   await S.create(p, 1, body({ autoIssue: 'referral_reward', isEnabled: false }));
+  await assert.rejects(S.create(p, 1, body({ autoIssue: 'review_text' })), (e) => e.code === 'POINT_CAMPAIGN_AUTO_TAKEN' && /商品評論・心得/.test(e.message));
   other = null;
   assert.deepEqual(await S.update(p, '3', body({ version: '2', points: 500 })), { id: '3' });
   await assert.rejects(S.update(p, '3', body({ version: '1' })), (e) => e.code === 'POINT_CAMPAIGN_VERSION');
@@ -120,11 +121,14 @@ test('列表與發放紀錄; before 094 the list says not ready and the lookups 
     assert.equal(await S.eventOptions(old, now), null);
     await assert.rejects(S.create(old, 1, body()), (e) => e.code === 'POINT_CAMPAIGNS_NOT_READY' && e.status === 503);
   }
+  // Before 095 the 商品評論 kinds are not in the column's list.
+  const before095 = pool([[/SELECT name FROM point_campaigns/, () => [[]]], [/./, () => { throw Object.assign(Error('truncated'), { code: 'WARN_DATA_TRUNCATED' }); }]]);
+  await assert.rejects(S.create(before095, 1, body({ autoIssue: 'review_rating' })), (e) => e.status === 503 && /095/.test(e.message));
   const down = pool([[/./, () => { throw Object.assign(Error('down'), { code: 'ECONNRESET' }); }]]);
   await assert.rejects(S.adminList(down), (e) => e.code === 'ECONNRESET');
 });
 
-test('活動獎勵 for a 問卷: only an enabled event campaign, and with a time only while it runs', async () => {
+test('問卷獎勵 for a 問卷: only an enabled event campaign, and with a time only while it runs', async () => {
   let r = row({ auto_issue: 'event' });
   const p = pool([[/FROM point_campaigns p WHERE p.id=\? AND p.auto_issue='event'/, () => [r ? [r] : []]]]);
   assert.equal((await S.eventCampaign(p, '3', now)).id, '3');

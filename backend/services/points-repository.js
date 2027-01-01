@@ -207,7 +207,7 @@ CASE WHEN t.type='adjust' AND t.reason LIKE 'reward:%' THEN SUBSTRING(t.reason,8
     debtDelta: count(r.debtDelta),
     orderId: r.orderId ?? null,
     createdAt: iso(r.createdAt),
-    // 獎勵點數 (094): survey / referral / referral_welcome.
+    // 獎勵點數 (094): survey / referral / referral_welcome / manual / review.
     reward: r.reward ?? null,
   }));
   return { items, nextCursor: rows.length > PAGE ? items[PAGE - 1].id : null };

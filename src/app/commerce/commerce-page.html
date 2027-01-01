@@ -36,6 +36,7 @@
                   }
                 </div>
               </div>
+              <div class="help-row sf-plan-help"><span class="sf-hint-text">包堂規則</span><app-help-tip heading="包堂" [lines]="help.packages" /></div>
               @if(chosenPlan(service); as plan){<p class="sf-hint-text sf-plan-note">包堂一次付清，付款確認後每次預約一堂，不限使用期限。</p>
               @if(plan.bonus_sessions || plan.gift_note){<p class="sf-hint-text sf-plan-gift">@if(plan.bonus_sessions){加贈 {{plan.bonus_sessions}} 堂（不另收費，共 {{plan.sessions + plan.bonus_sessions}} 堂）}@if(plan.bonus_sessions && plan.gift_note){・}@if(plan.gift_note){加贈：{{plan.gift_note}}}</p>}}
             }
@@ -191,7 +192,7 @@
               <input name="email" [(ngModel)]="email" type="email" maxlength="254" autocomplete="email" required />
             </label>
           @if (svBalance(); as bal) {
-            <label class="use-stored-value"><input type="checkbox" name="useSv" [(ngModel)]="useSv" /> 使用儲值金（可用餘額 NT$ {{ bal | number:'1.0-0' }}）</label>
+            <div class="help-row"><label class="use-stored-value"><input type="checkbox" name="useSv" [(ngModel)]="useSv" /> 使用儲值金（可用餘額 NT$ {{ bal | number:'1.0-0' }}）</label><app-help-tip heading="儲值金" [lines]="help.storedValue" /></div>
             @if (useSv) { <p>{{ bal >= +q.pricing.total ? '儲值金全額支付，訂單成立後即可預約。' : '先扣儲值金 NT$ ' + (bal | number:'1.0-0') + '，其餘 NT$ ' + ((+q.pricing.total - bal) | number:'1.0-0') + ' 再依訂單資訊付款。' }}</p> }
           }
           <button type="submit" [disabled]="busy() || unknown()">{{ useSv && svBalance() ? '確認療程訂單' : '確認療程訂單，銀行匯款' }}</button>
@@ -333,7 +334,7 @@
                 @if (d.stored_value; as sv) { <p class="hint">已使用儲值金折抵 NT$ {{ sv.used | number:'1.0-0' }}，尚需付款 NT$ {{ sv.due | number:'1.0-0' }}。</p> }
                 @if (canUseStoredValue(d)) {
                   <div class="pay-stored-value">
-                    <h4 class="pay-sub">儲值金</h4>
+                    <div class="help-row"><h4 class="pay-sub">儲值金</h4><app-help-tip heading="儲值金" [lines]="help.storedValue" /></div>
                     <p class="hint">可用餘額 NT$ {{ svBalance() | number:'1.0-0' }}。{{ svBalance()! >= +d.order.total_amount ? '可以全額支付這筆療程。' : '先扣儲值金，剩餘金額再以下方方式付款。' }}</p>
                     <div class="pay-online-actions"><button type="button" (click)="useStoredValue(d.order.order_id)" [disabled]="busy() || unknown()">使用儲值金付款</button></div>
                   </div>

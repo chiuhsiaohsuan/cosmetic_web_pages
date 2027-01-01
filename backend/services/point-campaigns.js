@@ -1,10 +1,11 @@
 'use strict';
 /**
  * 點數活動 (schema 094): 後台 › 行銷 › 點數活動, managed like 優惠券. A campaign gives a set number of points, usable at
- * once and valid for 12 months (points-rewards), in one of four ways:
+ * once and valid for 12 months (points-rewards), in one of these ways:
  *   none (手動發放)        後台 gives it by e-mail or 會員等級, once per member per campaign;
- *   event (活動獎勵)       a 問卷 picks it, and each member who answers gets the points;
- *   referral_reward / referral_welcome (推薦好友・推薦人 / 新會員)  when the new member's first order is completed.
+ *   event (問卷獎勵)       a 問卷 picks it, and each member who answers gets the points;
+ *   referral_reward / referral_welcome (推薦好友・推薦人 / 新會員)  when the new member's first order is completed;
+ *   review_rating / review_text (商品評論・評分 / 心得、照片; schema 095)  when stars are sent / when the text or pictures are approved.
  * Every grant is a point_campaign_grants row (the campaign's 發放紀錄) keyed by the event, so nothing is given twice.
  * Before 094 the tables are missing (or, for the site account, not granted): lists are empty and saving says so.
  */
@@ -13,10 +14,11 @@ const T = require('./campaign-tags');
 const PR = require('./points-rewards');
 
 const ID = /^[1-9]\d{0,9}$/;
-const AUTO = ['none', 'event', 'referral_reward', 'referral_welcome'];
-const AUTO_LABEL = Object.freeze({ none: '手動發放', event: '活動獎勵', referral_reward: '推薦好友・推薦人', referral_welcome: '推薦好友・新會員' });
+const AUTO = ['none', 'event', 'referral_reward', 'referral_welcome', 'review_rating', 'review_text'];
+const AUTO_LABEL = Object.freeze({ none: '手動發放', event: '問卷獎勵', referral_reward: '推薦好友・推薦人', referral_welcome: '推薦好友・新會員',
+  review_rating: '商品評論・評分', review_text: '商品評論・心得 / 照片' });
 /** The points-rewards kind (member history label) for each way of giving. */
-const SOURCE_KIND = Object.freeze({ manual: 'manual', survey: 'survey', referral_reward: 'referral', referral_welcome: 'referral_welcome' });
+const SOURCE_KIND = Object.freeze({ manual: 'manual', survey: 'survey', referral_reward: 'referral', referral_welcome: 'referral_welcome', review_rating: 'review', review_text: 'review' });
 const OPEN_END = '9999-12-31T23:59:59.000Z';
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const PAGE = 20;
@@ -84,13 +86,15 @@ async function transaction(pool, work) {
   } catch (e) {
     await c.rollback().catch(() => {});
     if (missing(e)) notReady();
+    // Before 095 the 商品評論 ways of giving are not in the column's list.
+    if (e.code === 'WARN_DATA_TRUNCATED') V.fail('POINT_CAMPAIGNS_NOT_READY', '資料庫尚未套用評論送點數（095），請先完成升級', 503);
     throw e;
   } finally { c.release(); }
 }
 
-/** Only one enabled referral campaign of each kind may overlap, or it would be unclear which one is given. */
+/** Only one enabled automatic (推薦好友 / 商品評論) campaign of each kind may overlap, or it would be unclear which one is given. */
 async function assertSingleAuto(c, v, id) {
-  if (!v.autoIssue.startsWith('referral') || !v.isEnabled) return;
+  if (v.autoIssue === 'none' || v.autoIssue === 'event' || !v.isEnabled) return;
   const [[other]] = await c.query('SELECT name FROM point_campaigns WHERE auto_issue=? AND is_enabled=1 AND deleted_at IS NULL AND id<>? AND ends_at>? AND starts_at<? LIMIT 1',
     [v.autoIssue, id || 0, sqlDate(v.startsAt), sqlDate(v.endsAt)]);
   if (other) V.fail('POINT_CAMPAIGN_AUTO_TAKEN', `同一期間已有啟用中的${AUTO_LABEL[v.autoIssue]}點數活動「${other.name}」，請先停用或錯開期間`, 409);
@@ -144,7 +148,7 @@ async function remove(pool, id, version) {
 
 /**
  * Gives a campaign's points to a member for the event `key` (manual:<campaign>:<member>, survey:<response>,
- * referral:<referee>, referral_welcome:<referee>), in the caller's transaction. False when that event already gave them.
+ * referral:<referee>, referral_welcome:<referee>, review_rating:<review>, review_text:<review>), in the caller's transaction. False when that event already gave them.
  */
 async function give(c, { campaign, userId, source, key, now = new Date(), by = null, notifyName = false }) {
   if (!Object.hasOwn(SOURCE_KIND, source)) throw Error('unknown point campaign source');
@@ -172,7 +176,7 @@ ORDER BY p.id DESC LIMIT 1`, [kind, at, at]);
   }
 }
 
-/** A 活動獎勵 campaign by id (for a 問卷): enabled and not deleted; with `now`, only while it runs. Null otherwise. */
+/** A 問卷獎勵 campaign by id (for a 問卷): enabled and not deleted; with `now`, only while it runs. Null otherwise. */
 async function eventCampaign(c, id, now = null) {
   if (id == null || !ID.test(String(id))) return null;
   try {
@@ -186,7 +190,7 @@ async function eventCampaign(c, id, now = null) {
   }
 }
 
-/** The 活動獎勵 campaigns a 問卷 can pick (enabled, not ended); null before 094. */
+/** The 問卷獎勵 campaigns a 問卷 can pick (enabled, not ended); null before 094. */
 async function eventOptions(c, now = new Date()) {
   try {
     const [rows] = await c.query(`SELECT ${COLS} FROM point_campaigns p WHERE p.auto_issue='event' AND p.is_enabled=1 AND p.deleted_at IS NULL AND p.ends_at>?

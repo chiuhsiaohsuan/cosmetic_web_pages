@@ -1,7 +1,7 @@
 .reviews { margin: 40px 0 8px; padding-top: 28px; border-top: 1px solid #e6e2da; }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .head h2 { margin: 0; font-size: 22px; }
-.sort { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: #5d6a5b; }
+.sort { display: inline-flex; margin-left: auto; align-items: center; gap: 8px; font-size: 14px; color: #5d6a5b; }
 .sort select { padding: 6px 10px; border: 1px solid #d7d2c8; border-radius: 8px; background: #fff; font: inherit; }
 .overview { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 360px); gap: 28px; align-items: center; margin: 18px 0 8px; }
 .score { display: grid; justify-items: center; gap: 6px; padding: 14px; border-radius: 12px; background: #f7f5f0; --star-size: 18px; }
